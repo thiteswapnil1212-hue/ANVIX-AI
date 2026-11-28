@@ -113,12 +113,98 @@ export function isLastRowCutOff(args: {
   return lastRowEndPx > args.scrollTopPx + args.clientHeightPx;
 }
 /**
- * Whether a row can be top-anchored: the maximum scroll offset must
- * reach the row's top. maxScrollOffset = scrollHeight - viewport,
- * and the row's top sits tailBelowRow below the end of the rows, so
- * the condition is spacer + bottomPad + tail >= viewport. The top
- * padding cancels out of both sides and is not needed here.
+ * Follow target while streaming: the scrollTop that puts the last
+ * row's end exactly at the viewport bottom — the position the
+ * streaming follow eases toward each frame.
+ *
+ * Same geometry as isLastRowCutOff: the last row's end in
+ * scroll-container coordinates is the list's top padding plus the
+ * virtualizer's total size minus the bottom spacer. Clamped at 0:
+ * a short reply that fits entirely in the viewport needs no scroll
+ * at all, so following it must not move the view.
  */
+export function followScrollTarget(args: {
+  /** rowVirtualizer.getTotalSize() — rows + bottom spacer. */
+  totalSizePx: number;
+  /** The bottom spacer fed to the virtualizer as paddingEnd. */
+  paddingEndPx: number;
+  /** The list's top padding (48px from sm, 40px below). */
+  topPadPx: number;
+  clientHeightPx: number;
+}): number {
+  const lastRowEndPx =
+    args.topPadPx + args.totalSizePx - args.paddingEndPx;
+  return Math.max(0, lastRowEndPx - args.clientHeightPx);
+}
+
+/**
+ * How much of the remaining distance the streaming follow covers
+ * per animation frame. At 60 fps, 0.35 closes ~92% of a jump in
+ * 100 ms — the view glides down as the reply grows instead of
+ * teleporting to the bottom on every 100 ms snapshot flush, and it
+ * still keeps up with a Groq burst (a whole paragraph per flush).
+ */
+export const STREAM_FOLLOW_EASE = 0.35;
+
+/** Snap to the target inside this distance so the loop settles. */
+export const STREAM_FOLLOW_SNAP_PX = 1;
+
+/**
+ * One easing step of the streaming follow: move a fraction of the
+ * remaining distance toward the target, snapping when close so the
+ * loop settles exactly on the target instead of easing forever.
+ * Never overshoots in either direction.
+ */
+export function easeScrollToward(args: {
+  currentPx: number;
+  targetPx: number;
+  factor?: number;
+}): number {
+  const factor = args.factor ?? STREAM_FOLLOW_EASE;
+  const next = args.currentPx + (args.targetPx - args.currentPx) * factor;
+  return Math.abs(args.targetPx - next) <= STREAM_FOLLOW_SNAP_PX
+    ? args.targetPx
+    : next;
+}
+
+/**
+ * How far the scroll position must move UP between two scroll events
+ * to count as the reader scrolling away, rather than rounding in
+ * the browser's scroll offsets. Programmatic scrolls in this list
+ * only ever move the view down, so an up-move past this tolerance
+ * — while the reader is not near the bottom — is always the reader.
+ */
+export const SCROLL_GESTURE_TOLERANCE_PX = 2;
+
+/**
+ * How long the streaming follow loop keeps running after a stream
+ * ends, so the view settles back on the answer's end. At stream end
+ * the bubble swaps plain text for full markdown; the markdown chunk
+ * loads lazily, so its loading skeleton flashes first and the row
+ * collapses for ~300 ms — the view clamps to the top, and nothing
+ * would scroll it back. The settle window keeps the loop watching
+ * through that flash: it idles while the row is short, then eases
+ * the view back down the moment the markdown lands and the row is
+ * cut off again. Long enough to cover a cold chunk load, short
+ * enough that the loop is gone well before the reader's next send.
+ */
+export const STREAM_SETTLE_MS = 3000;
+
+/**
+ * Whether the post-stream settle window is still open: a stream
+ * ended at `streamEndAtMs` and fewer than `windowMs` have passed.
+ * Never true before any stream has ended (streamEndAtMs 0).
+ */
+export function isWithinSettleWindow(args: {
+  streamEndAtMs: number;
+  nowMs: number;
+  windowMs?: number;
+}): boolean {
+  const windowMs = args.windowMs ?? STREAM_SETTLE_MS;
+  return (
+    args.streamEndAtMs > 0 && args.nowMs - args.streamEndAtMs < windowMs
+  );
+}
 export function isTopAnchorReachable(args: {
   clientHeightPx: number;
   spacerPx: number;
