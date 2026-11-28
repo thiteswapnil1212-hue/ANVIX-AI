@@ -4,8 +4,11 @@ import assert from "node:assert/strict";
 import {
   addedMessageScrollTarget,
   bottomSpacerPx,
+  easeScrollToward,
+  followScrollTarget,
   isLastRowCutOff,
   isTopAnchorReachable,
+  isWithinSettleWindow,
 } from "./scroll-anchor.ts";
 
 test("a just-sent user message anchors to the top on send", () => {
@@ -32,9 +35,12 @@ test("a lone user message anchors to the top", () => {
   );
 });
 
-test("an appended assistant reply still pins to the bottom", () => {
-  // The streaming pin is unchanged: a reply starting (or a
-  // regenerated reply) scrolls its last row to the bottom.
+test("an appended assistant reply still targets the bottom", () => {
+  // The layout effect's target for a lone appended assistant
+  // message is unchanged: the last row goes to the bottom. What
+  // changed in the ChatGPT-style pass is HOW the view gets there
+  // while streaming — an eased follow loop, not an instant jump
+  // per flush (see followScrollTarget / easeScrollToward below).
   assert.deepEqual(
     addedMessageScrollTarget({
       addedRoles: ["assistant"],
@@ -222,6 +228,117 @@ test("a last row exactly at the viewport bottom does not pin", () => {
       scrollTopPx: 3036,
       clientHeightPx: 792,
     }),
+    false
+  );
+});
+
+// The streaming follow (ChatGPT-style pass): the loop eases toward
+// followScrollTarget instead of jumping to the bottom per flush.
+
+test("a short reply needs no follow movement at all", () => {
+  // Fresh short conversation: the whole list is 600px tall in a
+  // 792px viewport, so the last row's end sits inside the viewport
+  // and the follow target is 0 — following must not move the view.
+  assert.equal(
+    followScrollTarget({
+      totalSizePx: 600,
+      paddingEndPx: 552,
+      topPadPx: 48,
+      clientHeightPx: 792,
+    }),
+    0
+  );
+});
+
+test("a long reply's follow target puts its end at the viewport bottom", () => {
+  // Same live desktop geometry as the cut-off test above: the
+  // assistant row is ~1200px tall, so its end is at
+  // 48 + 4812 - 552 = 4308 and the target is 4308 - 792 = 3516.
+  assert.equal(
+    followScrollTarget({
+      totalSizePx: 3000 + 60 + 1200 + 552,
+      paddingEndPx: 552,
+      topPadPx: 48,
+      clientHeightPx: 792,
+    }),
+    3516
+  );
+});
+
+test("easeScrollToward moves a fraction toward the target, never past it", () => {
+  // Default factor 0.35: a 1000px gap closes by 350px per frame.
+  assert.equal(easeScrollToward({ currentPx: 0, targetPx: 1000 }), 350);
+  // Scrolling up eases the same way.
+  assert.equal(easeScrollToward({ currentPx: 1000, targetPx: 0 }), 650);
+  // An explicit factor is honoured.
+  assert.equal(
+    easeScrollToward({ currentPx: 0, targetPx: 100, factor: 0.9 }),
+    90
+  );
+  // Within 1px it snaps, so the loop settles exactly on the target.
+  assert.equal(
+    easeScrollToward({ currentPx: 999.5, targetPx: 1000 }),
+    1000
+  );
+  assert.equal(easeScrollToward({ currentPx: 0.5, targetPx: 0 }), 0);
+});
+
+test("easeScrollToward converges on the target over frames", () => {
+  // A Groq burst moves the target ~200px per 100 ms flush; the
+  // loop runs at ~60 fps, so the view must catch up within a few
+  // frames and then sit exactly on the target.
+  let position = 0;
+  for (let frame = 0; frame < 30; frame++) {
+    position = easeScrollToward({ currentPx: position, targetPx: 1000 });
+  }
+  assert.equal(position, 1000);
+});
+
+// The post-stream settle window: the follow loop keeps running
+// briefly after the stream ends so the view glides back down once
+// the markdown swap lands (see STREAM_SETTLE_MS).
+
+test("the settle window is open just after a stream ends", () => {
+  assert.equal(
+    isWithinSettleWindow({
+      streamEndAtMs: 10000,
+      nowMs: 10001,
+      windowMs: 3000,
+    }),
+    true
+  );
+  assert.equal(
+    isWithinSettleWindow({
+      streamEndAtMs: 10000,
+      nowMs: 12999,
+      windowMs: 3000,
+    }),
+    true
+  );
+});
+
+test("the settle window closes after its length", () => {
+  assert.equal(
+    isWithinSettleWindow({
+      streamEndAtMs: 10000,
+      nowMs: 13000,
+      windowMs: 3000,
+    }),
+    false
+  );
+  assert.equal(
+    isWithinSettleWindow({
+      streamEndAtMs: 10000,
+      nowMs: 20000,
+      windowMs: 3000,
+    }),
+    false
+  );
+});
+
+test("no settle window before any stream has ended", () => {
+  assert.equal(
+    isWithinSettleWindow({ streamEndAtMs: 0, nowMs: 10000 }),
     false
   );
 });
