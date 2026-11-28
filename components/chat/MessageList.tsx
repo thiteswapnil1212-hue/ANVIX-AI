@@ -15,7 +15,16 @@ import type { GroundingSource } from "@/lib/gemini/grounding";
 import type { GeneratedImage } from "@/lib/image-client";
 import type { ChatArtifact } from "@/lib/artifacts";
 import { newMessagesLabel } from "@/lib/chat/format-count";
-import { addedMessageScrollTarget, bottomSpacerPx, isLastRowCutOff } from "@/lib/chat/scroll-anchor";
+import {
+  addedMessageScrollTarget,
+  bottomSpacerPx,
+  easeScrollToward,
+  followScrollTarget,
+  isLastRowCutOff,
+  isWithinSettleWindow,
+  SCROLL_GESTURE_TOLERANCE_PX,
+  STREAM_SETTLE_MS,
+} from "@/lib/chat/scroll-anchor";
 import ChatMessageBubble from "./ChatMessageBubble";
 
 interface Message {
@@ -147,7 +156,6 @@ export default function MessageList({
   const previousLastIdRef = useRef(
     messages[messages.length - 1]?.id ?? ""
   );
-  const previousTypingRef = useRef(isTyping);
   const previousFirstIdRef = useRef(messages[0]?.id ?? "");
   // Scroll anchor recorded when "load earlier messages" is clicked:
   // the layout effect restores the viewport after the prepend so
@@ -158,10 +166,37 @@ export default function MessageList({
   } | null>(null);
   const firstRenderRef = useRef(true);
   // Set when the layout effect top-anchors a just-sent prompt: the
-  // streaming pin effect skips exactly one run (the send commit) so
-  // it cannot yank the view to the bottom before the anchor scroll
-  // runs. Pinning resumes on the next streamed chunk.
+  // streaming follow effect skips exactly one run (the send commit)
+  // so it cannot yank the view to the bottom before the anchor scroll
+  // runs. Following resumes on the next streamed chunk.
   const skipStreamingPinOnceRef = useRef(false);
+  // Mirror of isTyping for the streaming follow loop, whose
+  // requestAnimationFrame closure cannot see the prop otherwise.
+  const isTypingRef = useRef(isTyping);
+  // When the last stream ended: the follow loop keeps running for
+  // STREAM_SETTLE_MS after that so the view settles back on the
+  // answer's end (see the settle note on the follow effect).
+  const streamEndAtRef = useRef(0);
+  // The follow loop's pending frame, so it can be stopped and
+  // cleaned up instead of running after unmount.
+  const followRafRef = useRef<number | null>(null);
+  // True while the follow loop is actively easing the view toward
+  // the growing last row. handleScroll ignores position bookkeeping
+  // while this is set: the loop's own steps arrive as scroll events
+  // at intermediate positions that are not the reader scrolling away.
+  const followingRef = useRef(false);
+  // Last scrollTop the follow loop itself set. A scroll event that
+  // finds the position moved UP from it (past rounding, while the
+  // reader is not near the bottom) is a real user scroll — a
+  // scrollbar drag or an arrow key — not one of our own steps.
+  const lastFollowScrollTopRef = useRef(0);
+  // ScrollTop of the last processed scroll event: programmatic
+  // scrolls in this list only ever move the view down, so an
+  // up-move past the tolerance is the reader scrolling away, even
+  // inside a programmatic-scroll guard window.
+  const lastScrollTopRef = useRef(0);
+  // Last touch Y, for telling a touch drag's direction apart.
+  const lastTouchYRef = useRef<number | null>(null);
 
   const [showScrollButton, setShowScrollButton] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -344,7 +379,170 @@ export default function MessageList({
     onLoadEarlierMessages?.();
   }, [onLoadEarlierMessages]);
 
+  // A real user scroll gesture takes effect immediately, even
+  // inside a programmatic-scroll guard window or while the
+  // streaming follow loop is running: following stops, the jump
+  // pill appears, and the guard is cleared so the scroll event the
+  // gesture produces is read as the reader's own position. Only an
+  // upward gesture stops following — scrolling down is the reader
+  // rejoining the bottom, which handleScroll re-enables on arrival.
+  // Runs synchronously in the gesture event, before any scroll
+  // event: the follow loop's next frame would otherwise overwrite
+  // the reader's scrollTop before handleScroll ever saw it.
+  const handleUserScrollUp = useCallback(() => {
+    programmaticScrollUntilRef.current = 0;
+    autoScrollRef.current = false;
+    updateScrollButton(true);
+  }, [updateScrollButton]);
+
+  const handleWheel = useCallback(
+    (event: React.WheelEvent<HTMLDivElement>) => {
+      if (event.deltaY < 0) {
+        handleUserScrollUp();
+      }
+    },
+    [handleUserScrollUp]
+  );
+
+  const handleTouchStart = useCallback(
+    (event: React.TouchEvent<HTMLDivElement>) => {
+      lastTouchYRef.current = event.touches[0]?.clientY ?? null;
+    },
+    []
+  );
+
+  const handleTouchMove = useCallback(
+    (event: React.TouchEvent<HTMLDivElement>) => {
+      const previousY = lastTouchYRef.current;
+      const currentY = event.touches[0]?.clientY ?? null;
+      if (previousY === null || currentY === null) return;
+      // Finger moving down drags the content up.
+      if (currentY > previousY) {
+        handleUserScrollUp();
+      }
+      lastTouchYRef.current = currentY;
+    },
+    [handleUserScrollUp]
+  );
+
+  // Start the streaming follow loop unless it is already running.
+  // Safe to call from any scroll path: it no-ops unless following
+  // is appropriate right now (streaming, or inside the post-stream
+  // settle window) and the reader has not scrolled away.
+  const ensureFollowLoop = useCallback(() => {
+    if (followRafRef.current !== null) return;
+    if (!autoScrollRef.current) return;
+    if (
+      !isTypingRef.current &&
+      !isWithinSettleWindow({
+        streamEndAtMs: streamEndAtRef.current,
+        nowMs: Date.now(),
+        windowMs: STREAM_SETTLE_MS,
+      })
+    ) {
+      return;
+    }
+
+    const step = () => {
+      const container = scrollRef.current;
+      if (
+        !container ||
+        !autoScrollRef.current ||
+        (!isTypingRef.current &&
+          !isWithinSettleWindow({
+            streamEndAtMs: streamEndAtRef.current,
+            nowMs: Date.now(),
+            windowMs: STREAM_SETTLE_MS,
+          }))
+      ) {
+        followRafRef.current = null;
+        followingRef.current = false;
+        return;
+      }
+
+      // The list's top padding: 48px from sm up, 40px below.
+      const topPadPx = window.matchMedia("(min-width: 640px)").matches
+        ? 48
+        : 40;
+
+      if (
+        isLastRowCutOff({
+          totalSizePx: rowVirtualizer.getTotalSize(),
+          paddingEndPx: bottomSpacerPxRef.current,
+          topPadPx,
+          scrollTopPx: container.scrollTop,
+          clientHeightPx: container.clientHeight,
+        })
+      ) {
+        followingRef.current = true;
+        const next = easeScrollToward({
+          currentPx: container.scrollTop,
+          targetPx: followScrollTarget({
+            totalSizePx: rowVirtualizer.getTotalSize(),
+            paddingEndPx: bottomSpacerPxRef.current,
+            topPadPx,
+            clientHeightPx: container.clientHeight,
+          }),
+        });
+        container.scrollTop = next;
+        lastFollowScrollTopRef.current = next;
+      } else {
+        followingRef.current = false;
+      }
+
+      followRafRef.current = requestAnimationFrame(step);
+    };
+
+    followRafRef.current = requestAnimationFrame(step);
+  }, [rowVirtualizer]);
+
   const handleScroll = useCallback(() => {
+    const container = scrollRef.current;
+    if (!container) return;
+    const scrollTop = container.scrollTop;
+
+    // While the streaming follow loop is easing the view, its own
+    // steps arrive as scroll events. A step only ever moves the
+    // view toward the growing last row; a position that moved UP
+    // from the last step the loop set — while the reader is not
+    // near the bottom — is a real user scroll (scrollbar drag,
+    // arrow key), so stop following at once instead of yanking the
+    // reader back down.
+    if (followingRef.current) {
+      if (
+        scrollTop <
+          lastFollowScrollTopRef.current -
+            SCROLL_GESTURE_TOLERANCE_PX &&
+        !isNearBottom()
+      ) {
+        followingRef.current = false;
+        autoScrollRef.current = false;
+        updateScrollButton(true);
+      }
+      lastScrollTopRef.current = scrollTop;
+      return;
+    }
+
+    // A scroll event that moved UP since the last one is the reader
+    // scrolling away — even inside a programmatic-scroll guard
+    // window (the jump pill / anchor animations). Programmatic
+    // scrolls in this list only ever move the view down, so an
+    // up-move while the reader is not near the bottom is always
+    // the reader. A clamped scrollTop after a conversation switch
+    // or a resize lands at the bottom, so nearBottom() keeps it
+    // from being mistaken for a gesture.
+    if (
+      scrollTop < lastScrollTopRef.current - SCROLL_GESTURE_TOLERANCE_PX &&
+      !isNearBottom()
+    ) {
+      programmaticScrollUntilRef.current = 0;
+      autoScrollRef.current = false;
+      updateScrollButton(true);
+      lastScrollTopRef.current = scrollTop;
+      return;
+    }
+    lastScrollTopRef.current = scrollTop;
+
     // Ignore scroll events fired by our own programmatic scrolls
     // while they settle: mid-animation positions are not the reader
     // scrolling away from the bottom.
@@ -362,21 +560,27 @@ export default function MessageList({
 
     if (nearBottom) {
       setUnreadCount(0);
+      // The reader is back at the bottom: resume following if a
+      // stream is running or the post-stream settle window is open.
+      // This is what repairs the view after the stream-end markdown
+      // swap collapses it to the top (the collapse itself reads as
+      // "near the bottom" while the row is short, so it flips
+      // auto-scroll back on — the loop must then actually run, or
+      // the view would sit at the top with auto-scroll on).
+      ensureFollowLoop();
     }
-  }, [isNearBottom, updateScrollButton]);
+  }, [isNearBottom, updateScrollButton, ensureFollowLoop]);
 
-  // Follow new messages and typing state, unless the reader
-  // has intentionally scrolled away from the bottom.
+  // Follow new messages, unless the reader has intentionally
+  // scrolled away from the bottom.
   useLayoutEffect(() => {
     const previousCount = previousCountRef.current;
     const previousLastId = previousLastIdRef.current;
-    const wasTyping = previousTypingRef.current;
     const previousFirstId = previousFirstIdRef.current;
 
     const newMessageAdded = messages.length > previousCount;
     const latestMessageChanged =
       (latestMessage?.id ?? "") !== previousLastId;
-    const typingStarted = isTyping && !wasTyping;
 
     // Older messages prepended by "load earlier": keep the viewport
     // steady (scrollHeight grows by the prepended content) and do
@@ -395,7 +599,6 @@ export default function MessageList({
     previousCountRef.current = messages.length;
     previousLastIdRef.current = latestMessage?.id ?? "";
     previousFirstIdRef.current = firstMessageId;
-    previousTypingRef.current = isTyping;
 
     if (prepended && anchor) {
       const container = scrollRef.current;
@@ -445,12 +648,15 @@ export default function MessageList({
       return;
     }
 
-    if (typingStarted && autoScrollRef.current) {
-      scheduleScroll("smooth");
-    }
+    // Response start deliberately scrolls nowhere: the send batch
+    // already top-anchored the prompt (above), and the streaming
+    // follow below takes over the moment the reply grows past the
+    // viewport. The old typing-started smooth scroll to the bottom
+    // yanked the anchored prompt away before the first word
+    // streamed in.
     // The deps are intentionally narrow (length + ids, not the
     // messages array): this effect must not re-run on every streamed
-    // chunk — per-chunk following is the streaming pin effect's job.
+    // chunk — per-chunk following is the streaming follow effect's job.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     messages.length,
@@ -471,65 +677,64 @@ export default function MessageList({
     }
   }, [hasEarlierMessages]);
 
-  // Pin to the streaming row on each flush while the reader is at
-  // the bottom: the virtualizer re-measures the growing row, so the
-  // total size changes and the viewport would otherwise drift up.
-  // (Replaces the ResizeObserver that used to follow streamed
-  // growth; the observer could feed back through the virtualizer's
-  // own re-measurement.)
+  // Streaming follow (ChatGPT-style): while the reply streams, a
+  // requestAnimationFrame loop eases the view toward the growing
+  // last row instead of jumping to the bottom on every 100 ms
+  // snapshot flush.
   //
-  // The pin fires ONLY when the last row is actually cut off below
-  // the viewport (isLastRowCutOff). It must not fire
-  // unconditionally: the streaming snapshot flushes every 100 ms —
-  // even while the reply is still thinking and nothing changed —
-  // and each flush re-runs this effect because the `messages`
-  // array identity changes. An unconditional pin yanks a
-  // just-anchored prompt back to the bottom ~100 ms after it lands
-  // and keeps it pinned through the whole thinking phase (round-6
-  // live failure: prompt at y≈515–575 instead of ~y129). A short
-  // reply stays put under its top-anchored prompt; the pin takes
-  // over the moment the reply grows past the viewport bottom.
+  // The old pin did `scrollToIndex(last, { align: "end", behavior:
+  // "auto" })` on every flush while the last row was cut off. With
+  // slow Gemini streams (10–90 s) the jumps were spread out and
+  // felt gradual; with Groq bursting a whole answer in 1–2 s the
+  // same code fires ~10–20 instant jumps and the view bolts
+  // straight to the bottom the moment the response arrives. Easing
+  // a fraction of the remaining distance per frame makes the view
+  // glide down as the answer forms, and the newest line stays
+  // readable at the viewport bottom while it grows.
+  //
+  // The loop fires ONLY when the last row is actually cut off below
+  // the viewport (isLastRowCutOff) — a short reply stays put under
+  // its top-anchored prompt — and it stops the moment the reader
+  // scrolls up (autoScroll off, via the wheel/touch handlers or the
+  // drag check in handleScroll) or the stream ends. It never sets
+  // the programmatic-scroll guard: its own steps are recognised by
+  // followingRef / lastFollowScrollTopRef, so the guard cannot be
+  // refreshed per chunk and swallow the reader's scroll-up.
+  //
+  // Settle: the loop keeps running for STREAM_SETTLE_MS after the
+  // stream ends. At stream end the bubble swaps plain text for full
+  // markdown and the markdown chunk's loading skeleton flashes
+  // first — the row collapses for ~300 ms, the view clamps to the
+  // top, and nothing would scroll it back. The loop idles through
+  // that flash (the short row is not cut off) and eases the view
+  // back down the moment the markdown lands and the row is cut off
+  // again, so a finished answer ends presented at its end, not at
+  // the top of the conversation.
   useEffect(() => {
-    if (isTyping && autoScrollRef.current && totalCount > 0) {
-      // A just-anchored prompt owns this commit: the layout effect
-      // already scheduled its scroll to the top. Skip one pin run
-      // so the view is not yanked to the bottom before the anchor
-      // scroll runs; pinning resumes on the next streamed chunk.
-      if (skipStreamingPinOnceRef.current) {
-        skipStreamingPinOnceRef.current = false;
-        return;
-      }
-
-      const container = scrollRef.current;
-      if (!container) return;
-
-      // The list's top padding: 48px from sm up, 40px below.
-      const topPadPx = window.matchMedia("(min-width: 640px)").matches
-        ? 48
-        : 40;
-
-      if (
-        isLastRowCutOff({
-          totalSizePx: rowVirtualizer.getTotalSize(),
-          paddingEndPx: bottomSpacerPxRef.current,
-          topPadPx,
-          scrollTopPx: container.scrollTop,
-          clientHeightPx: container.clientHeight,
-        })
-      ) {
-        programmaticScrollUntilRef.current = Date.now() + 800;
-        rowVirtualizer.scrollToIndex(totalCount - 1, {
-          align: "end",
-          behavior: "auto",
-        });
-      }
+    const wasTyping = isTypingRef.current;
+    isTypingRef.current = isTyping;
+    if (!isTyping && wasTyping) {
+      streamEndAtRef.current = Date.now();
     }
-  }, [messages, isTyping, rowVirtualizer, totalCount]);
 
-  // Reposition when the viewport changes.
+    // A just-anchored prompt owns this commit: the layout effect
+    // already scheduled its scroll to the top. Skip one follow run
+    // so the view is not moved before the anchor scroll runs;
+    // following resumes on the next streamed chunk.
+    if (skipStreamingPinOnceRef.current) {
+      skipStreamingPinOnceRef.current = false;
+      return;
+    }
+
+    ensureFollowLoop();
+  }, [messages, isTyping, rowVirtualizer, totalCount, ensureFollowLoop]);
+
+  // Reposition when the viewport changes. While a reply streams,
+  // the follow loop owns the position — it re-reads clientHeight
+  // every frame — so a resize must not jump the view to the bottom.
   useEffect(() => {
     const handleResize = () => {
-      if (autoScrollRef.current) {
+      if (autoScrollRef.current && !isTypingRef.current) {
         scheduleScroll("auto");
       }
     };
@@ -546,6 +751,10 @@ export default function MessageList({
     return () => {
       if (frameRef.current !== null) {
         cancelAnimationFrame(frameRef.current);
+      }
+      if (followRafRef.current !== null) {
+        cancelAnimationFrame(followRafRef.current);
+        followRafRef.current = null;
       }
     };
   }, []);
@@ -596,6 +805,9 @@ export default function MessageList({
       <div
         ref={scrollRef}
         onScroll={handleScroll}
+        onWheel={handleWheel}
+        onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
         className="
           h-full min-h-0 overflow-y-auto overscroll-contain
           scroll-pt-12
