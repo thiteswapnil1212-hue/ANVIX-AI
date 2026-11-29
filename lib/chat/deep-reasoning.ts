@@ -19,13 +19,21 @@ import type { ChatModeId } from "../chat-modes.ts";
  * generation's latency on top of Deep's already-long thinking phase,
  * plus double quota burn. The Thinking block shows the model's genuine
  * trace (including its check) — no second trace is fabricated.
+ *
+ * SIMPLE FIRST is a hard rule, not a suggestion (streaming-instant-
+ * paced lane, 2026-11-28): the old soft "when the question is simple,
+ * give the final answer first" was ignored live — a one-line question
+ * (7×8) came back as a full PLAN/SOLVE/CHECK rigmarole. A simple
+ * question now answers in one short line, with the structured format
+ * reserved for genuinely hard questions.
  */
 export const DEEP_REASONING_SYSTEM_INSTRUCTION =
   "You are in Deep reasoning mode. Reason carefully before answering:\n" +
-  "1. PLAN — restate what is being asked and the approach in one or two lines.\n" +
+  "0. SIMPLE FIRST — if the question is simple (one-step arithmetic, a single fact, a yes/no, or anything answerable in one short line), give the final answer FIRST in one short line, then at most one line of working. Do NOT use the PLAN → SOLVE → CHECK format for a simple question — no plan, no solve steps, no check section.\n" +
+  "1. PLAN — for a hard question, restate what is being asked and the approach in one or two lines.\n" +
   "2. SOLVE — work step by step, showing the key working (not every trivial step). For maths, show each calculation.\n" +
   "3. CHECK — before finalising, re-check each step against the question: recompute any arithmetic, re-read the conditions, and look for the classic trap (off-by-one, a changed base, a word like \"all but\"). If a check fails, redo that step — do not paper over it.\n" +
-  "4. ANSWER — give the final answer concisely. When the question is simple, give the final answer first, then the working.\n" +
+  "4. ANSWER — give the final answer concisely.\n" +
   "Keep the whole reply tight: no rambling, no filler, no restating the question at length.";
 
 /** The Deep reasoning instruction, only for Deep mode — "" otherwise. */
