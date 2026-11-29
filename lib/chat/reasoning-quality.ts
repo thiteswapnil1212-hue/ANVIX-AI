@@ -237,6 +237,33 @@ export function numbersAgree(a: string, b: string): boolean {
   return Math.abs(numA - numB) <= 0.01;
 }
 
+// --- Verify-model order (months-verify-fix, 2026-11-29) --------------
+
+/**
+ * The order the verify should try the chain in, given the model
+ * that produced the candidate. The verify must NOT prefer the
+ * candidate's own model: a model verifying its own answer shares
+ * the candidate's failure mode — months-28-days live passed only
+ * 1 time in 3 (2 in 6 after three more probes), with GPT-OSS 120B
+ * verifying GPT-OSS 120B and agreeing with 28. The order starts
+ * with the first chain model DIFFERENT from the candidate, then
+ * the rest in chain order; the candidate's own model stays last
+ * as a fallback if the different model fails to answer at all.
+ * A candidate outside the chain (or a one-model chain) returns
+ * the chain unchanged. Pure and unit-tested; the route passes the
+ * first entry as the verify's preferred model. Trap only — the
+ * compute path keeps its existing order (out of scope).
+ */
+export function verifyModelOrder<T>(
+  candidateModel: T,
+  chain: readonly T[]
+): T[] {
+  return [
+    ...chain.filter((model) => model !== candidateModel),
+    ...chain.filter((model) => model === candidateModel),
+  ];
+}
+
 // --- Independent verify prompt (option 1) ---------------------------------
 
 const TRAP_TAXONOMY_REMINDER =
@@ -248,26 +275,54 @@ const TRAP_TAXONOMY_REMINDER =
   "on the ark (that was Noah); survivors are not buried.";
 
 /**
+ * Trap verify: restate + enumerate BEFORE counting. The old prompt
+ * ("at most one line of working") let the verifier pattern-complete
+ * to the instinctive answer even though the taxonomy named the rule
+ * — months-28-days passed only 1 time in 3 live (2 in 6 after three
+ * more probes). Forcing the enumeration (list the twelve months with
+ * their day counts, name each child, list what remains) makes the
+ * count come from the cases, not from the first instinct. The final
+ * number is still LAST, on its own line, so extractFinalNumberText
+ * and the guard-unhealthy emit path keep working.
+ */
+const TRAP_VERIFY_STEPS =
+  "First, restate the question's key condition in your own words — " +
+  "watch for words like 'at least', 'exactly', 'all but', 'each', " +
+  "'how many'.\n\n" +
+  "Then ENUMERATE the cases one by one before counting: for a " +
+  "months question, list all twelve months and how many days each " +
+  "has; for a shared-sibling question, name each child; for an " +
+  "'all but' question, list what remains. Count from your " +
+  "enumeration — do not jump straight to a number.";
+
+/**
  * The independent re-derivation prompt. It is a FRESH solve: the
  * previous answer is never shown, so a model that fell for the trap
  * cannot anchor on it. The reply must end with the final number —
  * the route compares it with the candidate's final number, and when
  * the two disagree with an unhealthy guard the verify text itself
  * is emitted as the answer, so it must read as a short answer, not
- * a bare digit.
+ * a bare digit. The trap branch forces a restatement + enumeration
+ * before the number (see TRAP_VERIFY_STEPS); the compute branch
+ * keeps the one-line working (unchanged — out of scope).
  */
 export function buildVerifyPrompt(
   prompt: string,
   kind: "compute" | "trap"
 ): string {
-  const kindLine =
-    kind === "trap"
-      ? TRAP_TAXONOMY_REMINDER
-      : "Recompute the arithmetic carefully from scratch, step by step — do not trust a remembered result.";
+  if (kind === "trap") {
+    return (
+      "Solve this question from scratch, independently. Do not look at " +
+      "any previous answer — solve it fresh.\n\n" +
+      `Question: ${prompt}\n\n${TRAP_VERIFY_STEPS}\n\n${TRAP_TAXONOMY_REMINDER}\n\n` +
+      "Give a short answer: your restatement, then the enumeration, " +
+      "then the final number LAST, on its own line."
+    );
+  }
   return (
     "Solve this question from scratch, independently. Do not look at " +
     "any previous answer — solve it fresh.\n\n" +
-    `Question: ${prompt}\n\n${kindLine}\n\n` +
+    `Question: ${prompt}\n\nRecompute the arithmetic carefully from scratch, step by step — do not trust a remembered result.\n\n` +
     "Give a short answer: at most one line of working, then the final " +
     "number LAST, on its own line."
   );
