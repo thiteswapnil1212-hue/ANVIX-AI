@@ -38,6 +38,7 @@ import {
   type GroqDeepModelId,
 } from "./config.ts";
 import { createThinkSplitter } from "./think-tags.ts";
+import type { ChatHistoryTurn } from "../chat/conversation-history.ts";
 
 export class GroqError extends Error {
   readonly status?: number;
@@ -64,6 +65,13 @@ export type GroqStreamOptions = GroqStreamCallbacks & {
   systemInstruction: string;
   prompt: string;
   /**
+   * Prior turns of this conversation (already validated + capped by
+   * the route's parseChatHistory). They ride between the system
+   * instruction and the current prompt so the model remembers what
+   * was just said. Empty = the old single-turn request.
+   */
+  history?: ChatHistoryTurn[];
+  /**
    * Reasoning effort for this call. Verified against Groq's own
    * reasoning docs: `low` / `medium` / `high` are supported by
    * GPT-OSS 120B and Qwen 3.8 27B alike. Omitted = Groq's default.
@@ -88,6 +96,7 @@ export async function streamGroqChatCompletion({
   model,
   systemInstruction,
   prompt,
+  history = [],
   reasoningEffort,
   signal,
   fetchImpl = fetch,
@@ -114,6 +123,10 @@ export async function streamGroqChatCompletion({
         max_completion_tokens: GROQ_MAX_COMPLETION_TOKENS,
         messages: [
           { role: "system", content: systemInstruction },
+          ...history.map((turn) => ({
+            role: turn.role,
+            content: turn.content,
+          })),
           { role: "user", content: prompt },
         ],
         stream: true,
