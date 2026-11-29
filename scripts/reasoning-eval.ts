@@ -1,16 +1,39 @@
 /**
- * Live reasoning-eval harness (reasoning-deep lane, 2026-11-27).
+ * Live reasoning-eval harness (reasoning-deep lane, 2026-11-27;
+ * per-provider scoreboard + --force-gemini in the reasoning-quality
+ * lane, 2026-11-29).
  *
- * Runs the 12-question eval set against a LIVE /api/chat endpoint
+ * Runs the 24-question eval set against a LIVE /api/chat endpoint
  * as a guest — no account, no API key, no secret of any kind.
  *
- *   node --experimental-strip-types scripts/reasoning-eval.ts [--list] [--base-url URL] [--mode deep] [--only <id>]
+ *   node --experimental-strip-types scripts/reasoning-eval.ts [--list] [--base-url URL] [--mode deep] [--only <id>] [--force-gemini]
  *
  * Flags / env:
  *   --list              Print the questions and exit (no network).
  *   --base-url URL      Base URL (default ANVIX_EVAL_BASE_URL or https://anvix-ai.vercel.app).
  *   --mode MODE         Chat mode to test (default ANVIX_EVAL_MODE or "deep").
  *   --only <id>         Run a single question by id.
+ *   --force-gemini      Label this run as the Gemini path in the
+ *                       scoreboard (see the provider note below).
+ *
+ * PROVIDER — read this before trusting a scoreboard row. This
+ * harness sends NO provider switch to the server: there is no
+ * client-controlled provider selection in production (that would
+ * be a quota-burn vector — anyone could force the 20/day
+ * gemini-3.8-flash budget). The provider is determined ENTIRELY by
+ * the server's own environment:
+ *   - Groq leg (default label "groq"): server started WITH
+ *     GROQ_API_KEY — the live site, or a local dev server with the
+ *     key in env.
+ *   - Gemini path (label "gemini", --force-gemini): server started
+ *     WITHOUT a Groq key, or with ANVIX_DISABLE_GROQ=1 (local dev
+ *     only — the route's env-gated test seam). If you pass
+ *     --force-gemini against a server that still has a Groq key,
+ *     the label LIES: the run was Groq-served. The harness prints
+ *     this reminder at the start of every --force-gemini run.
+ * QUOTA: a full Gemini-path run costs up to 24 x gemini-3.8-flash
+ * calls — MORE than the 20/day free quota, so a full Gemini eval
+ * cannot run in one day; split it across days (or --only subsets).
  *
  * Each request posts { prompt, mode, web: false, events: false } and
  * reads the plain-text stream to completion (150 s per-question
@@ -30,12 +53,14 @@ function parseArgs(argv: string[]): {
   baseUrl: string;
   mode: string;
   only: string | null;
+  forceGemini: boolean;
 } {
   let list = false;
   let baseUrl =
     process.env.ANVIX_EVAL_BASE_URL ?? DEFAULT_BASE_URL;
   let mode = process.env.ANVIX_EVAL_MODE ?? "deep";
   let only: string | null = null;
+  let forceGemini = false;
 
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
@@ -43,9 +68,10 @@ function parseArgs(argv: string[]): {
     else if (arg === "--base-url") baseUrl = argv[++i] ?? baseUrl;
     else if (arg === "--mode") mode = argv[++i] ?? mode;
     else if (arg === "--only") only = argv[++i] ?? null;
+    else if (arg === "--force-gemini") forceGemini = true;
   }
 
-  return { list, baseUrl, mode, only };
+  return { list, baseUrl, mode, only, forceGemini };
 }
 
 async function askOnce(
@@ -66,9 +92,14 @@ async function askOnce(
 }
 
 async function main(): Promise<number> {
-  const { list, baseUrl, mode, only } = parseArgs(
+  const { list, baseUrl, mode, only, forceGemini } = parseArgs(
     process.argv.slice(2)
   );
+  // The provider label is an OPERATOR claim about the server, not a
+  // measured fact: the harness sends no provider switch (see the
+  // header comment). --force-gemini only labels the run "gemini";
+  // the server must actually be Groq-less for the label to be true.
+  const provider = forceGemini ? "gemini" : "groq";
 
   const questions = only
     ? REASONING_EVAL_QUESTIONS.filter((q) => q.id === only)
@@ -89,8 +120,16 @@ async function main(): Promise<number> {
   }
 
   console.log(
-    `Reasoning eval: ${questions.length} question(s), mode=${mode}, base=${baseUrl}`
+    `Reasoning eval: ${questions.length} question(s), mode=${mode}, base=${baseUrl}, provider=${provider}`
   );
+  if (forceGemini) {
+    console.log(
+      "NOTE: provider=gemini is a LABEL, not a switch — this run only " +
+        "measures the Gemini path if the server was started WITHOUT a " +
+        "Groq key (or with ANVIX_DISABLE_GROQ=1 locally). Against a " +
+        "Groq-keyed server these results are Groq-served."
+    );
+  }
 
   let passed = 0;
   for (const question of questions) {
@@ -110,6 +149,10 @@ async function main(): Promise<number> {
   }
 
   console.log(`Score: ${passed}/${questions.length} (mode=${mode})`);
+  console.log(
+    `Scoreboard: provider=${provider} score=${passed}/${questions.length} mode=${mode} base=${baseUrl} ` +
+      `(provider determined by server env — see header comment)`
+  );
   return passed === questions.length ? 0 : 1;
 }
 
