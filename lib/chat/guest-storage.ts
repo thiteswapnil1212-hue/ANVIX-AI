@@ -82,6 +82,15 @@ export interface StreamingOverlay {
   content: string;
   thinking: string;
   sources: GroundingSource[];
+  /**
+   * Paced visible text (streaming-instant-paced lane): the answer
+   * as currently RENDERED — `content` is the arrived truth and only
+   * ever grows, while `displayedContent` eases toward it at the
+   * paced-reveal rate. Interim persists and the commit still use
+   * `content`, so crash recovery and the finished message always
+   * carry the full text; the display is a view concern only.
+   */
+  displayedContent: string;
 }
 
 export const STORAGE_LEGACY_KEY = "anvix-guest-chats";
