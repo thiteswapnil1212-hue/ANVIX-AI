@@ -55,6 +55,7 @@ import {
   isCodeExecutionOk,
   type CodeExecutionExtract,
 } from "../gemini/code-execution.ts";
+import { trapShape } from "./reasoning-quality.ts";
 
 export const AGENTIC_LOOP_MAX_STEPS = 5;
 export const AGENTIC_LOOP_BUDGET_MS = 40_000;
@@ -172,6 +173,85 @@ export function buildComputeStepPrompt(step: LoopStep, prompt: string): string {
     "Use Python code execution to work this out and return the result with the key numbers in a few short lines.\n\n" +
     `Task: ${step.query}\nOriginal question: ${prompt}`
   );
+}
+
+/**
+ * Forced loop step for a trap question (months-verify-v2).
+ *
+ * DIAGNOSIS — why the Gemini+loop fallback returned 28 for
+ * months-28-days (live 2026-11-29, runs of 21.6 s / 12.3 s, i.e.
+ * the verify disagreed and the request fell through to the loop):
+ * the loop's PLAN prompt has NO trap trigger. "How many months
+ * have 28 days?" matches none of its triggers — no 4+ digit
+ * operand, no powers, no "exact", no date word ("months" is not
+ * in the search list) — so a compliant planner returns `direct`
+ * and the loop contributes NO verified brief at all. The final
+ * answer then comes from the plain Deep chain, whose only trap
+ * defence is step 3b of the system prompt — and the
+ * reasoning-deep lane's own note says that prompt lever alone is
+ * weak evidence. And even if the planner had planned a compute
+ * step, the step model would write code from the same trapped
+ * reading (`== 28` → 1) and verifyComputeFinding could not catch
+ * it: it checks only that code ran, printed a number, and used
+ * the question's numbers — not the "at least" semantics.
+ *
+ * FIX: the route — which already knows the question is a trap —
+ * hands the loop a pre-made compute step whose query spells out
+ * the METHOD (enumerate the cases, apply the question's condition
+ * literally) instead of letting the planner or the step model
+ * re-derive the reading. Python then settles the answer
+ * deterministically, verifyComputeFinding accepts the executed
+ * code, and the brief carries the enumeration + count into the
+ * final answer (which is told to prefer verified facts). Only
+ * shapes a deterministic enumeration can settle get a step;
+ * reading traps (all-but, Moses, rooster, survivors, apples-take)
+ * return null — Python cannot settle those, and a wrong code
+ * answer (e.g. 3 - 2 = 1 for apples-take) would be worse than no
+ * step. The queries never hardcode the question's condition or
+ * numbers ("EXACTLY as worded", "the two equations from the
+ * question") so variants like "exactly 30 days" (expected 4) are
+ * not broken by a months step written for "at least 28 days".
+ */
+export function buildTrapLoopStep(prompt: string): LoopStep | null {
+  switch (trapShape(prompt)) {
+    case "months":
+      return {
+        kind: "compute",
+        query:
+          "Use Python: list all twelve months with their day counts, then count how many satisfy the question's condition EXACTLY as worded — 'at least 28 days' means 28 or more days, 'exactly 30 days' means 30 days and no more. Print the list and the count.",
+        label: "Count the months that match the condition",
+      };
+    case "siblings":
+      return {
+        kind: "compute",
+        query:
+          "Use Python: list each child — the daughters and their brother — and count the total number of children. The daughters share the SAME one brother: count him once, not once per daughter. Print the list and the count.",
+        label: "Count the children",
+      };
+    case "bat-ball":
+      return {
+        kind: "compute",
+        query:
+          "Use Python: set up the two equations from the question (the total, and how much more one item costs than the other) and solve for the asked price. Print the price.",
+        label: "Solve for the price",
+      };
+    case "rate":
+      return {
+        kind: "compute",
+        query:
+          "Use Python: compute the rate per unit first (output per item per minute), then scale it to the question's numbers. Print the rate and the final count.",
+        label: "Scale the rate",
+      };
+    case "more-than-together":
+      return {
+        kind: "compute",
+        query:
+          "Use Python: set up the two equations from the question (the difference, and the total together) and solve for the asked value. Print the value.",
+        label: "Solve the two equations",
+      };
+    default:
+      return null;
+  }
 }
 
 /**
