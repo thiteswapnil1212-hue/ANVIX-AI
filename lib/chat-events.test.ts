@@ -13,6 +13,10 @@ test("encodeChatEvent writes one JSON object per line", () => {
     '{"t":"text","text":"hi"}\n'
   );
   assert.equal(encodeChatEvent({ t: "done" }), '{"t":"done"}\n');
+  assert.equal(
+    encodeChatEvent({ t: "thinking-clear" }),
+    '{"t":"thinking-clear"}\n'
+  );
 });
 
 test("parseChatEventLine accepts every event type", () => {
@@ -38,6 +42,9 @@ test("parseChatEventLine accepts every event type", () => {
     message: "boom",
   });
   assert.deepEqual(parseChatEventLine('{"t":"done"}'), { t: "done" });
+  assert.deepEqual(parseChatEventLine('{"t":"thinking-clear"}'), {
+    t: "thinking-clear",
+  });
 });
 
 test("parseChatEventLine rejects blank, malformed and unknown lines", () => {
