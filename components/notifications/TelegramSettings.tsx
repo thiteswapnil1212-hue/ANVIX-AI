@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { MessageCircle, Send, Unlink } from "lucide-react";
+import { useAuth } from "@/components/auth/AuthProvider";
 import { getAuthHeaders } from "@/lib/api/auth-headers";
 
 /**
@@ -14,6 +15,7 @@ import { getAuthHeaders } from "@/lib/api/auth-headers";
  * text instructions instead of a one-tap link.
  */
 export default function TelegramSettings() {
+  const { user, loading: authLoading } = useAuth();
   const [loading, setLoading] = useState(true);
   const [configured, setConfigured] = useState(false);
   const [linked, setLinked] = useState(false);
@@ -24,7 +26,13 @@ export default function TelegramSettings() {
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
 
+  // Signed-in only: the status route 401s without a session, so a
+  // guest visit used to fire a doomed request (and a console 401)
+  // on every settings load. Same shape as ApiKeysPanel /
+  // PastResearchRuns — the effect no-ops while signed out, and the
+  // render below shows the sign-in state instead.
   useEffect(() => {
+    if (!user) return;
     let cancelled = false;
 
     void (async () => {
@@ -54,7 +62,7 @@ export default function TelegramSettings() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [user]);
 
   const getCode = async () => {
     setBusy(true);
@@ -151,7 +159,13 @@ export default function TelegramSettings() {
       </div>
 
       <div className="mt-4">
-        {loading ? (
+        {authLoading ? (
+          <p className="text-xs text-zinc-500">Checking your account…</p>
+        ) : !user ? (
+          <p className="text-xs leading-5 text-zinc-500">
+            Sign in to manage Telegram notifications.
+          </p>
+        ) : loading ? (
           <p className="text-xs text-zinc-500">Checking Telegram status…</p>
         ) : !configured ? (
           <p className="text-xs leading-5 text-zinc-500">
