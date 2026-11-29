@@ -19,6 +19,7 @@ import {
   addedMessageScrollTarget,
   bottomSpacerPx,
   easeScrollToward,
+  firstRenderScrollTarget,
   followScrollTarget,
   isLastRowCutOff,
   SCROLL_GESTURE_TOLERANCE_PX,
@@ -635,9 +636,30 @@ export default function MessageList({
     if (firstRenderRef.current) {
       firstRenderRef.current = false;
 
-      if (messages.length > 0 || isTyping) {
+      // First-message fix (2026-11-29): a mount that already has
+      // messages AND a live stream is the first send in a fresh
+      // chat — ChatLayout only mounts this list once messages
+      // exist, so the send batch is already here. Anchor its
+      // prompt like a send and stay up; the old scroll-to-bottom
+      // here opted following in and the view chased the whole
+      // first stream. A mount with history and no stream (opening
+      // a saved conversation) keeps landing at the bottom.
+      const firstRenderTarget = firstRenderScrollTarget({
+        roles: messages.map((message) => message.role),
+        isStreaming: isTyping,
+      });
+
+      if (firstRenderTarget === "bottom") {
         scheduleScroll("auto");
+      } else if (firstRenderTarget !== null) {
+        skipStreamingPinOnceRef.current = true;
+        scheduleScrollToRow(
+          firstRenderTarget.index,
+          firstRenderTarget.align
+        );
       }
+      // null: scroll nowhere — the pill watcher shows the way down
+      // once the reply outgrows the viewport.
 
       return;
     }
