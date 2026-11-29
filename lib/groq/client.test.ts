@@ -244,3 +244,57 @@ test("client skips malformed SSE lines and stops at [DONE]", async () => {
 
   assert.deepEqual(text, ["kept"]);
 });
+
+test("client inserts history turns between system and current prompt", async () => {
+  let seenInit: RequestInit | undefined;
+  const fetchImpl = (async (_url: string, init?: RequestInit) => {
+    seenInit = init;
+    return sseResponse([sseData({ content: "teal" }), "data: [DONE]\n"]);
+  }) as typeof fetch;
+
+  const { callbacks } = collect();
+  await streamGroqChatCompletion({
+    apiKey: "gsk-test",
+    model: GROQ_DEEP_MODEL_CHAIN[0],
+    systemInstruction: "Behave.",
+    prompt: "What is my favourite colour?",
+    history: [
+      { role: "user", content: "My favourite colour is teal." },
+      { role: "assistant", content: "Noted, teal it is." },
+    ],
+    fetchImpl,
+    ...callbacks,
+  });
+
+  const body = JSON.parse(String(seenInit?.body)) as Record<string, unknown>;
+  assert.deepEqual(body.messages, [
+    { role: "system", content: "Behave." },
+    { role: "user", content: "My favourite colour is teal." },
+    { role: "assistant", content: "Noted, teal it is." },
+    { role: "user", content: "What is my favourite colour?" },
+  ]);
+});
+
+test("client without history sends the old single-turn messages", async () => {
+  let seenInit: RequestInit | undefined;
+  const fetchImpl = (async (_url: string, init?: RequestInit) => {
+    seenInit = init;
+    return sseResponse([sseData({ content: "hi" }), "data: [DONE]\n"]);
+  }) as typeof fetch;
+
+  const { callbacks } = collect();
+  await streamGroqChatCompletion({
+    apiKey: "gsk-test",
+    model: GROQ_DEEP_MODEL_CHAIN[0],
+    systemInstruction: "Behave.",
+    prompt: "Hello",
+    fetchImpl,
+    ...callbacks,
+  });
+
+  const body = JSON.parse(String(seenInit?.body)) as Record<string, unknown>;
+  assert.deepEqual(body.messages, [
+    { role: "system", content: "Behave." },
+    { role: "user", content: "Hello" },
+  ]);
+});
