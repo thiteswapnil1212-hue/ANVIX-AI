@@ -170,6 +170,36 @@ test("client never leaks a think tag split across SSE chunks", async () => {
   assert.ok(!text.join("").includes("<think"));
 });
 
+test("client resolves with reasoning only and no answer text (the no-answer failure case)", async () => {
+  // The live no-answer failure (2026-11-28, both chain models on a
+  // hard question): the model reasoned, then the stream ended with
+  // no answer text. The client must surface the reasoning through
+  // onThinking and resolve cleanly with empty text — it is the
+  // ROUTE that decides this attempt failed (retracting the shown
+  // reasoning with thinking-clear and trying the next model), not
+  // the client. A resolve (not a throw) is what lets the route
+  // take the clean-finish path instead of the error path.
+  const fetchImpl = (async () =>
+    sseResponse([
+      sseData({ reasoning_content: "Step one: multiply." }),
+      sseData({ reasoning_content: "Step two: check." }),
+      "data: [DONE]\n",
+    ])) as typeof fetch;
+
+  const { thinking, text, callbacks } = collect();
+  await streamGroqChatCompletion({
+    apiKey: "gsk-test",
+    model: GROQ_DEEP_MODEL_CHAIN[0],
+    systemInstruction: "",
+    prompt: "x",
+    fetchImpl,
+    ...callbacks,
+  });
+
+  assert.deepEqual(thinking, ["Step one: multiply.", "Step two: check."]);
+  assert.deepEqual(text, []);
+});
+
 test("client throws GroqError with the status on a non-OK response", async () => {
   const fetchImpl = (async () =>
     new Response("rate limited", { status: 429 })) as typeof fetch;
