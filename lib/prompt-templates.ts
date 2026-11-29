@@ -71,7 +71,7 @@ export const PROMPT_TEMPLATES: PromptTemplate[] = [
     id: "dsa-practice",
     title: "Practise a DSA topic",
     category: "interview",
-    description: "Get a graded practice question on any DSA topic.",
+    description: "Get a practice question on any DSA topic, then work through it with hints.",
     prompt:
       "Give me one {{topic}} practice question at {{difficulty}} difficulty, like the ones asked in coding interviews. First give only the problem statement and constraints, then wait for my solution before giving hints.",
     placeholders: ["topic", "difficulty"],
