@@ -21,9 +21,9 @@ import {
   easeScrollToward,
   followScrollTarget,
   isLastRowCutOff,
-  isWithinSettleWindow,
   SCROLL_GESTURE_TOLERANCE_PX,
-  STREAM_SETTLE_MS,
+  shouldShowJumpPill,
+  shouldStreamFollow,
 } from "@/lib/chat/scroll-anchor";
 import ChatMessageBubble from "./ChatMessageBubble";
 
@@ -66,6 +66,13 @@ const BOTTOM_THRESHOLD = 120;
 // needed to clear the toolbar with a gap. Below md there is no
 // overlaid toolbar, so no clearance is applied.
 const TOP_ANCHOR_CLEARANCE_PX = 12;
+
+// The list's top padding: 48px from sm up, 40px below. Shared by
+// the streaming follow loop and the stay-up pill watcher, which
+// both measure the last row's end against the viewport.
+function listTopPadPx(): number {
+  return window.matchMedia("(min-width: 640px)").matches ? 48 : 40;
+}
 
 const MessageRow = memo(function MessageRow({
   message,
@@ -145,6 +152,14 @@ export default function MessageList({
 }: MessageListProps) {
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
+  // Whether the view follows the growing last row. Opt-in ONLY:
+  // the "Jump to latest" pill (scrollToBottom) or a manual scroll
+  // back to the bottom turns it on. Stay-up (2026-11-29): the send
+  // anchor, the programmatic-scroll guard, and the streaming loop
+  // itself never turn it on, so during a plain stream the view
+  // stays put while the answer streams in below it. The layout
+  // effect still reads it at send time as "the reader is at/near
+  // the bottom" — the send anchor runs only then.
   const autoScrollRef = useRef(true);
   const frameRef = useRef<number | null>(null);
   // A programmatic scroll (auto-scroll / streaming pin) fires scroll
@@ -174,8 +189,10 @@ export default function MessageList({
   // requestAnimationFrame closure cannot see the prop otherwise.
   const isTypingRef = useRef(isTyping);
   // When the last stream ended: the follow loop keeps running for
-  // STREAM_SETTLE_MS after that so the view settles back on the
-  // answer's end (see the settle note on the follow effect).
+  // STREAM_SETTLE_MS after that — but only when following was
+  // opted into during that stream (see shouldStreamFollow). A
+  // plain stay-up stream has no settle loop: after it ends the
+  // view stays where the reader left it.
   const streamEndAtRef = useRef(0);
   // The follow loop's pending frame, so it can be stopped and
   // cleaned up instead of running after unmount.
@@ -298,6 +315,9 @@ export default function MessageList({
         behavior,
       });
 
+      // Opt-in: jumping to the latest re-enables following for the
+      // rest of the stream (stay-up). The pill tap and a manual
+      // scroll to the bottom are the only paths that set this.
       autoScrollRef.current = true;
       updateScrollButton(false);
       setUnreadCount(0);
@@ -320,10 +340,11 @@ export default function MessageList({
   );
 
   // Scroll a specific row into place (the top anchor). A "start"
-  // anchor is instant, not smooth: the streaming pin takes over
-  // within a chunk or two, so a smooth animation would be
+  // anchor is instant, not smooth: a smooth animation would be
   // interrupted mid-flight. The desktop toolbar overlays the top of
   // the message area, so an anchored row is nudged down past it.
+  // Stay-up: the anchor is the ONLY move a send makes — after it
+  // the view stays put while the reply streams in below.
   const scrollToRow = useCallback(
     (
       index: number,
@@ -347,7 +368,11 @@ export default function MessageList({
         }
       }
 
-      autoScrollRef.current = true;
+      // Stay-up: the anchor is a one-off move, not an opt-in to
+      // following. The view stays anchored at the prompt while the
+      // answer streams in below; only the pill or a manual scroll
+      // to the bottom re-enables following.
+      autoScrollRef.current = false;
       updateScrollButton(false);
       setUnreadCount(0);
     },
@@ -427,17 +452,18 @@ export default function MessageList({
 
   // Start the streaming follow loop unless it is already running.
   // Safe to call from any scroll path: it no-ops unless following
-  // is appropriate right now (streaming, or inside the post-stream
-  // settle window) and the reader has not scrolled away.
+  // was opted into (pill tap or manual scroll to the bottom — see
+  // shouldStreamFollow) and a stream is running or inside the
+  // post-stream settle window. A plain stream never starts it:
+  // stay-up means the view stays put while the answer grows.
   const ensureFollowLoop = useCallback(() => {
     if (followRafRef.current !== null) return;
-    if (!autoScrollRef.current) return;
     if (
-      !isTypingRef.current &&
-      !isWithinSettleWindow({
+      !shouldStreamFollow({
+        followingEnabled: autoScrollRef.current,
+        isStreaming: isTypingRef.current,
         streamEndAtMs: streamEndAtRef.current,
         nowMs: Date.now(),
-        windowMs: STREAM_SETTLE_MS,
       })
     ) {
       return;
@@ -447,29 +473,23 @@ export default function MessageList({
       const container = scrollRef.current;
       if (
         !container ||
-        !autoScrollRef.current ||
-        (!isTypingRef.current &&
-          !isWithinSettleWindow({
-            streamEndAtMs: streamEndAtRef.current,
-            nowMs: Date.now(),
-            windowMs: STREAM_SETTLE_MS,
-          }))
+        !shouldStreamFollow({
+          followingEnabled: autoScrollRef.current,
+          isStreaming: isTypingRef.current,
+          streamEndAtMs: streamEndAtRef.current,
+          nowMs: Date.now(),
+        })
       ) {
         followRafRef.current = null;
         followingRef.current = false;
         return;
       }
 
-      // The list's top padding: 48px from sm up, 40px below.
-      const topPadPx = window.matchMedia("(min-width: 640px)").matches
-        ? 48
-        : 40;
-
       if (
         isLastRowCutOff({
           totalSizePx: rowVirtualizer.getTotalSize(),
           paddingEndPx: bottomSpacerPxRef.current,
-          topPadPx,
+          topPadPx: listTopPadPx(),
           scrollTopPx: container.scrollTop,
           clientHeightPx: container.clientHeight,
         })
@@ -480,7 +500,7 @@ export default function MessageList({
           targetPx: followScrollTarget({
             totalSizePx: rowVirtualizer.getTotalSize(),
             paddingEndPx: bottomSpacerPxRef.current,
-            topPadPx,
+            topPadPx: listTopPadPx(),
             clientHeightPx: container.clientHeight,
           }),
         });
@@ -545,9 +565,11 @@ export default function MessageList({
 
     // Ignore scroll events fired by our own programmatic scrolls
     // while they settle: mid-animation positions are not the reader
-    // scrolling away from the bottom.
+    // scrolling away from the bottom. Stay-up: settling a
+    // programmatic scroll must NOT re-enable following — the send
+    // anchor settles here, and it leaves following off, so the
+    // view stays anchored while the answer streams in.
     if (Date.now() < programmaticScrollUntilRef.current) {
-      autoScrollRef.current = true;
       updateScrollButton(false);
       setUnreadCount(0);
       return;
@@ -677,39 +699,39 @@ export default function MessageList({
     }
   }, [hasEarlierMessages]);
 
-  // Streaming follow (ChatGPT-style): while the reply streams, a
-  // requestAnimationFrame loop eases the view toward the growing
-  // last row instead of jumping to the bottom on every 100 ms
-  // snapshot flush.
+  // Streaming stay-up (2026-11-29 — this REVERSES the ChatGPT-style
+  // follow built in the v24 lane): while the reply streams, the
+  // viewport NEVER moves on its own. The answer streams in below
+  // while the view stays anchored at the prompt.
   //
-  // The old pin did `scrollToIndex(last, { align: "end", behavior:
-  // "auto" })` on every flush while the last row was cut off. With
-  // slow Gemini streams (10–90 s) the jumps were spread out and
-  // felt gradual; with Groq bursting a whole answer in 1–2 s the
-  // same code fires ~10–20 instant jumps and the view bolts
-  // straight to the bottom the moment the response arrives. Easing
-  // a fraction of the remaining distance per frame makes the view
-  // glide down as the answer forms, and the newest line stays
-  // readable at the viewport bottom while it grows.
+  // The old behaviour eased the view toward the growing last row
+  // on every 100 ms snapshot flush (an eased follow loop instead
+  // of the original instant jump per flush). The user now says the
+  // view going down as output arrives is itself the problem —
+  // "output niche aye but chat upar hi rahe" — so the loop only
+  // runs when the reader explicitly opted back into following for
+  // this stream: tapping "Jump to latest", or scrolling back to
+  // the bottom by hand (see shouldStreamFollow). The send anchor,
+  // the programmatic-scroll guard, and the loop itself never opt
+  // the view in.
   //
-  // The loop fires ONLY when the last row is actually cut off below
-  // the viewport (isLastRowCutOff) — a short reply stays put under
-  // its top-anchored prompt — and it stops the moment the reader
-  // scrolls up (autoScroll off, via the wheel/touch handlers or the
-  // drag check in handleScroll) or the stream ends. It never sets
-  // the programmatic-scroll guard: its own steps are recognised by
-  // followingRef / lastFollowScrollTopRef, so the guard cannot be
-  // refreshed per chunk and swallow the reader's scroll-up.
+  // What this effect does on every streamed chunk instead: it
+  // watches whether the growing reply extends below the viewport
+  // (isLastRowCutOff) and, when it does and following is off,
+  // shows the "Jump to latest" pill — the reader's way back down.
+  // A short reply stays put under its top-anchored prompt with no
+  // pill and no movement.
   //
   // Settle: the loop keeps running for STREAM_SETTLE_MS after the
-  // stream ends. At stream end the bubble swaps plain text for full
-  // markdown and the markdown chunk's loading skeleton flashes
-  // first — the row collapses for ~300 ms, the view clamps to the
-  // top, and nothing would scroll it back. The loop idles through
-  // that flash (the short row is not cut off) and eases the view
-  // back down the moment the markdown lands and the row is cut off
-  // again, so a finished answer ends presented at its end, not at
-  // the top of the conversation.
+  // stream ends — but ONLY when following was opted into. At
+  // stream end the bubble swaps plain text for full markdown and
+  // the markdown chunk's loading skeleton flashes first — the row
+  // collapses for ~300 ms, the view clamps to the top, and nothing
+  // would scroll it back. An opted-in loop idles through that
+  // flash (the short row is not cut off) and eases the view back
+  // down the moment the markdown lands and the row is cut off
+  // again. A plain stay-up stream has no settle loop: after it
+  // ends the view stays where the reader left it.
   useEffect(() => {
     const wasTyping = isTypingRef.current;
     isTypingRef.current = isTyping;
@@ -718,20 +740,51 @@ export default function MessageList({
     }
 
     // A just-anchored prompt owns this commit: the layout effect
-    // already scheduled its scroll to the top. Skip one follow run
-    // so the view is not moved before the anchor scroll runs;
-    // following resumes on the next streamed chunk.
+    // already scheduled its scroll to the top. Skip one run so the
+    // view is not moved before the anchor scroll runs; the pill
+    // watcher and (opted-in) following resume on the next
+    // streamed chunk.
     if (skipStreamingPinOnceRef.current) {
       skipStreamingPinOnceRef.current = false;
       return;
     }
 
+    // The reply outgrew the viewport while the view stayed put:
+    // show the jump pill so the reader can go to the latest when
+    // they choose to. While following, the view already tracks
+    // the end, so no pill.
+    const container = scrollRef.current;
+    if (
+      container &&
+      shouldShowJumpPill({
+        followingEnabled: autoScrollRef.current,
+        lastRowCutOff: isLastRowCutOff({
+          totalSizePx: rowVirtualizer.getTotalSize(),
+          paddingEndPx: bottomSpacerPxRef.current,
+          topPadPx: listTopPadPx(),
+          scrollTopPx: container.scrollTop,
+          clientHeightPx: container.clientHeight,
+        }),
+      })
+    ) {
+      updateScrollButton(true);
+    }
+
     ensureFollowLoop();
-  }, [messages, isTyping, rowVirtualizer, totalCount, ensureFollowLoop]);
+  }, [
+    messages,
+    isTyping,
+    rowVirtualizer,
+    totalCount,
+    ensureFollowLoop,
+    updateScrollButton,
+  ]);
 
   // Reposition when the viewport changes. While a reply streams,
-  // the follow loop owns the position — it re-reads clientHeight
-  // every frame — so a resize must not jump the view to the bottom.
+  // the (opted-in) follow loop owns the position — it re-reads
+  // clientHeight every frame — so a resize must not jump the view
+  // to the bottom. Stay-up: a plain stream has no loop, so a
+  // resize during it moves nothing either.
   useEffect(() => {
     const handleResize = () => {
       if (autoScrollRef.current && !isTypingRef.current) {
