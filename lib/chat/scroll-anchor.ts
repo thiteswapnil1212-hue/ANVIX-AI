@@ -270,6 +270,49 @@ export function shouldShowJumpPill(args: {
 }): boolean {
   return !args.followingEnabled && args.lastRowCutOff;
 }
+/**
+ * What the list should do on its very first render — the
+ * first-message fix (2026-11-29).
+ *
+ * ChatLayout renders the empty state instead of this list while
+ * `messages.length === 0 && !isTyping`, so on the first send in a
+ * fresh chat the list mounts for the first time WITH messages
+ * already present (the user prompt + the empty assistant
+ * placeholder). The old first-render branch scrolled to the
+ * bottom then, which opted following IN — the anchor path never
+ * ran and the view chased the whole first stream (live: 0 →
+ * 1,399px, pill never appeared). A mount that already has a live
+ * stream is a send in progress: treat the mounted messages as
+ * the send batch and anchor the prompt (start-align) exactly
+ * like a send, leaving following off. A mount with history and
+ * no stream (opening a saved conversation, or a page load
+ * restoring one) keeps landing at the bottom.
+ *
+ * Returns the anchor target ({ align: "start", index }),
+ * "bottom" for the old scroll-to-bottom, or null for scroll
+ * nowhere — a mount starting with an assistant message has no
+ * prompt to anchor, so the pill watcher shows the way down once
+ * the reply outgrows the viewport.
+ */
+export function firstRenderScrollTarget(args: {
+  /** Roles of the messages present when the list mounts. */
+  roles: Array<"assistant" | "user">;
+  /** A stream is running at mount time. */
+  isStreaming: boolean;
+}): AddedMessageScrollTarget | "bottom" | null {
+  if (args.isStreaming && args.roles.length > 0) {
+    const target = addedMessageScrollTarget({
+      addedRoles: args.roles,
+      addedStartIndex: 0,
+      autoScroll: true,
+    });
+    return target?.align === "start" ? target : null;
+  }
+  if (args.roles.length > 0 || args.isStreaming) {
+    return "bottom";
+  }
+  return null;
+}
 export function isTopAnchorReachable(args: {
   clientHeightPx: number;
   spacerPx: number;
