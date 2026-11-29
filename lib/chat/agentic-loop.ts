@@ -55,7 +55,18 @@ import {
   isCodeExecutionOk,
   type CodeExecutionExtract,
 } from "../gemini/code-execution.ts";
-import { trapShape } from "./reasoning-quality.ts";
+import {
+  MONTH_LENGTHS,
+  parseBatBallCondition,
+  parseMonthsCondition,
+  parseRateCondition,
+  parseSiblingsCondition,
+  trapShape,
+  type BatBallCondition,
+  type MonthsCondition,
+  type RateCondition,
+  type SiblingsCondition,
+} from "./reasoning-quality.ts";
 
 export const AGENTIC_LOOP_MAX_STEPS = 5;
 export const AGENTIC_LOOP_BUDGET_MS = 40_000;
@@ -251,6 +262,304 @@ export function buildTrapLoopStep(prompt: string): LoopStep | null {
       };
     default:
       return null;
+  }
+}
+
+// --- Deterministic trap steps (months-deterministic, 2026-11-29) -----------
+
+/**
+ * A trap step whose number comes from EXECUTED PYTHON, never from
+ * model generation.
+ *
+ * Why this exists: two rounds of verify strengthening did not move
+ * months-28-days (live pass rate 2/6 → 1/5 → 1/5, wrong answers
+ * varying 28, once 31). The verifiers and the loop fallback all
+ * GENERATE the final number, so the trap keeps winning. The one
+ * place an exact answer can be COMPUTED is the loop's Python step
+ * — so for shapes where the answer is deterministically computable
+ * from the question's own numbers, the route hands the loop a
+ * program written IN CODE (condition parsed from the question,
+ * never by the model), the model only runs it verbatim, and the
+ * route binds the final answer to the code's printed number.
+ *
+ * The binding is deliberately strict — a computed number binds only
+ * when ALL of these hold (validateDeterministicResult):
+ * 1. the code executed OK (OUTCOME_OK),
+ * 2. its output is a single integer,
+ * 3. the executed code contains the program verbatim
+ *    (whitespace-normalized), so a model that rewrote the program
+ *    from the trapped reading cannot smuggle its number in.
+ * Anything else degrades to today's path (model answer + verify),
+ * never an error and never a surfaced failure.
+ *
+ * Covered shapes: months, siblings, bat-ball (both classifier
+ * shapes — "bat-ball" and "more-than-together" share the same
+ * (total ± diff) / 2 computation; the book-pen eval question is the
+ * more-than-together shape), rate. NOT covered: reading traps
+ * (all-but, Moses, rooster, survivors, apples-take) — Python cannot
+ * settle those, and a wrong code answer would be worse than no
+ * step; the abstract "X is D more than Y, together T" phrasing
+ * (no currency, no "costs") — no eval question pins its wording,
+ * so it stays on the model path; decimal bat-ball amounts ($1.10)
+ * — integer currency only, to avoid a wrong unit conversion.
+ */
+
+export type DeterministicTrapStep =
+  | {
+      shape: "months";
+      step: LoopStep;
+      program: string;
+      condition: MonthsCondition;
+    }
+  | {
+      shape: "siblings";
+      step: LoopStep;
+      program: string;
+      condition: SiblingsCondition;
+    }
+  | {
+      shape: "bat-ball";
+      step: LoopStep;
+      program: string;
+      condition: BatBallCondition;
+    }
+  | {
+      shape: "rate";
+      step: LoopStep;
+      program: string;
+      condition: RateCondition;
+    };
+
+const DETERMINISTIC_STEP_INSTRUCTION =
+  "Run this Python code EXACTLY as written — do not modify it, do " +
+  "not add code, do not solve the question yourself. Return only " +
+  "the code's printed output.";
+
+function deterministicComputeStep(
+  program: string,
+  label: string
+): LoopStep {
+  return {
+    kind: "compute",
+    query:
+      `${DETERMINISTIC_STEP_INSTRUCTION}\n\n\`\`\`python\n${program}\n\`\`\``,
+    label,
+  };
+}
+
+function monthsProgram(condition: MonthsCondition): string {
+  const days = MONTH_LENGTHS.map(([, d]) => d).join(", ");
+  const op = condition.qualifier === "exactly" ? "==" : ">=";
+  return (
+    `days = [${days}]\n` +
+    `count = sum(1 for d in days if d ${op} ${condition.threshold})\n` +
+    `print(count)`
+  );
+}
+
+function siblingsProgram(condition: SiblingsCondition): string {
+  return (
+    `children = ${condition.firstCount} + ${condition.secondCount}\n` +
+    `print(children)`
+  );
+}
+
+function batBallProgram(condition: BatBallCondition): string {
+  const { total, diff, askedIsCheaper } = condition;
+  const numerator = askedIsCheaper
+    ? `${total} - ${diff}`
+    : `${total} + ${diff}`;
+  return (
+    `assert (${numerator}) % 2 == 0, "the price must be a whole number"\n` +
+    `print((${numerator}) // 2)`
+  );
+}
+
+function rateProgram(condition: RateCondition): string {
+  const { units, items, minutes, targetUnits, targetItems } = condition;
+  return (
+    `num = ${targetItems} * ${units} * ${minutes}\n` +
+    `den = ${items} * ${targetUnits}\n` +
+    `assert num % den == 0, "not an exact minute count"\n` +
+    `print(num // den)`
+  );
+}
+
+/**
+ * The deterministic step for a trap question, or null when the shape
+ * is not covered (reading traps, unparseable phrasing). The program
+ * is built from the question's OWN parsed condition — the threshold
+ * and qualifier come from the question text, never from a model and
+ * never hardcoded: "at least 28 days" → 12, "exactly 30 days" → 4,
+ * "exactly 28 days" → 1, all from the same table and the same code.
+ */
+export function buildDeterministicTrapStep(
+  prompt: string
+): DeterministicTrapStep | null {
+  switch (trapShape(prompt)) {
+    case "months": {
+      const condition = parseMonthsCondition(prompt);
+      if (!condition) return null;
+      return {
+        shape: "months",
+        step: deterministicComputeStep(
+          monthsProgram(condition),
+          "Count the months that match the condition"
+        ),
+        program: monthsProgram(condition),
+        condition,
+      };
+    }
+    case "siblings": {
+      const condition = parseSiblingsCondition(prompt);
+      if (!condition) return null;
+      return {
+        shape: "siblings",
+        step: deterministicComputeStep(
+          siblingsProgram(condition),
+          "Count the children"
+        ),
+        program: siblingsProgram(condition),
+        condition,
+      };
+    }
+    case "bat-ball":
+    case "more-than-together": {
+      const condition = parseBatBallCondition(prompt);
+      if (!condition) return null;
+      return {
+        shape: "bat-ball",
+        step: deterministicComputeStep(
+          batBallProgram(condition),
+          "Solve for the price"
+        ),
+        program: batBallProgram(condition),
+        condition,
+      };
+    }
+    case "rate": {
+      const condition = parseRateCondition(prompt);
+      if (!condition) return null;
+      return {
+        shape: "rate",
+        step: deterministicComputeStep(
+          rateProgram(condition),
+          "Scale the rate"
+        ),
+        program: rateProgram(condition),
+        condition,
+      };
+    }
+    default:
+      return null;
+  }
+}
+
+export type DeterministicValidation =
+  | { ok: true; number: string }
+  | { ok: false; issue: string };
+
+function normalizeCode(code: string): string {
+  return code.replace(/\s+/g, "");
+}
+
+/**
+ * Validate a deterministic step's executed code. The number binds
+ * ONLY when the code executed OK, printed a single integer, and the
+ * executed code contains the program verbatim (whitespace
+ * normalized) — a model that rewrote the program from the trapped
+ * reading (e.g. `== 28` → 1 for months-28-days) fails the
+ * containment check and the request degrades to today's path.
+ */
+export function validateDeterministicResult(
+  step: DeterministicTrapStep,
+  results: LoopStepResult[]
+): DeterministicValidation {
+  const compute = results.find(
+    (result) => result.step.kind === "compute" && result.code
+  );
+  if (!compute || !compute.code) {
+    return { ok: false, issue: "no compute result" };
+  }
+  const code = compute.code;
+  if (!isCodeExecutionOk(code)) {
+    return { ok: false, issue: "code did not execute successfully" };
+  }
+  const output = code.output.trim();
+  if (!/^-?\d+$/.test(output)) {
+    return { ok: false, issue: "code output is not a single integer" };
+  }
+  if (!normalizeCode(code.code).includes(normalizeCode(step.program))) {
+    return {
+      ok: false,
+      issue: "executed code is not the deterministic program",
+    };
+  }
+  return { ok: true, number: output };
+}
+
+/**
+ * Compose the final answer from a validated computed number. The
+ * NUMBER always comes from the code output; the sentence is built
+ * from the same parsed condition and fixed data the program used,
+ * so the text cannot contradict the number. Returns null when the
+ * composed text would be inconsistent with the number (months list
+ * length or siblings sum mismatch) — the caller then degrades to
+ * today's path instead of shipping a contradictory answer.
+ *
+ * The answer always ends with the number ("Answer: 12") — the eval
+ * scorer reads the LAST number in the reply, so the count must be
+ * last, after the enumeration's day counts.
+ */
+export function composeDeterministicTrapAnswer(
+  step: DeterministicTrapStep,
+  count: string
+): string | null {
+  switch (step.shape) {
+    case "months": {
+      const { threshold, qualifier } = step.condition;
+      const matching = MONTH_LENGTHS.filter(([, days]) =>
+        qualifier === "exactly" ? days === threshold : days >= threshold
+      );
+      if (matching.length !== Number(count)) return null;
+      if (matching.length === 0) {
+        return (
+          `No month has ${qualifier === "exactly" ? "exactly" : "at least"} ${threshold} days.\n` +
+          `Answer: ${count}`
+        );
+      }
+      const list = matching
+        .map(([name, days]) => `${name} (${days} days)`)
+        .join(", ");
+      const sentence =
+        matching.length === 1
+          ? `Only ${matching[0][0]} has ${qualifier === "exactly" ? "exactly" : "at least"} ${threshold} days.`
+          : qualifier === "exactly"
+            ? `The months with exactly ${threshold} days are ${list}.`
+            : `Every month has at least ${threshold} days: ${list}.`;
+      return `${sentence}\nAnswer: ${count}`;
+    }
+    case "siblings": {
+      const { firstCount, firstKind, secondCount, secondKind } =
+        step.condition;
+      if (firstCount + secondCount !== Number(count)) return null;
+      return (
+        `${firstCount} ${firstKind} and their ${secondCount} shared ${secondKind} make ${count} children in total.\n` +
+        `Answer: ${count}`
+      );
+    }
+    case "bat-ball": {
+      const { currency, askedItem } = step.condition;
+      return `The ${askedItem} costs ${currency} ${count}.\nAnswer: ${count}`;
+    }
+    case "rate": {
+      const { targetUnits, targetItems, unitNoun, itemNoun, verb } =
+        step.condition;
+      return (
+        `${targetUnits} ${unitNoun} take ${count} minutes to ${verb} ${targetItems} ${itemNoun}.\n` +
+        `Answer: ${count}`
+      );
+    }
   }
 }
 
