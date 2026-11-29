@@ -59,6 +59,39 @@ test("classifier: shirt-discount is compute (percentage chain), algebra-reciproc
   }
 });
 
+test("classifier: the 8 new trap questions are traps", () => {
+  for (const id of [
+    "sheep-all-but-12",
+    "months-30-days-exact",
+    "apples-take",
+    "rooster-week",
+    "moses-ark",
+    "survivors-buried",
+    "sons-daughters-shared",
+    "book-pen",
+  ]) {
+    const q = REASONING_EVAL_QUESTIONS.find((x) => x.id === id);
+    assert.equal(classifyReasoningQuestion(q!.prompt), "trap", id);
+  }
+});
+
+test("classifier: the 4 new arithmetic questions split compute/none", () => {
+  // big-multiply (long operands), discount-chain-2 (percentage
+  // chain) and compound-interest (10000 is a 5-digit operand) are
+  // compute; work-rate (different numbers, no long operand) stays
+  // on the fast path.
+  const expected: Record<string, "compute" | "none"> = {
+    "big-multiply": "compute",
+    "discount-chain-2": "compute",
+    "compound-interest": "compute",
+    "work-rate": "none",
+  };
+  for (const [id, kind] of Object.entries(expected)) {
+    const q = REASONING_EVAL_QUESTIONS.find((x) => x.id === id);
+    assert.equal(classifyReasoningQuestion(q!.prompt), kind, id);
+  }
+});
+
 test("classifier: trap wins over compute when both match", () => {
   // Bat-and-ball has numbers and "more than" — it must never reach
   // the vote, where the modal answer IS the trap answer.
