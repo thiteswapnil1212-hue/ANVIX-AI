@@ -1,11 +1,13 @@
 /**
  * Where the message list should scroll when messages are appended.
  *
- * ChatGPT-style: when the reader sends a prompt, the prompt jumps to
- * the top of the viewport and the reply streams below it — the view
- * does not stay pinned to the bottom while the reply is short. When
- * the reply grows past the viewport the streaming pin (last row to
- * the bottom) takes over, exactly as before.
+ * Stay-up (2026-11-29): when the reader sends a prompt, the prompt
+ * jumps to the top of the viewport and the reply streams below it —
+ * the view then STAYS PUT while the reply grows. It never follows
+ * the stream down on its own: following is opt-in only (the "Jump
+ * to latest" pill, or a manual scroll back to the bottom). The
+ * streaming follow loop below still exists, but it only runs while
+ * following was opted into (see shouldStreamFollow).
  *
  * The caller passes the roles of the messages appended since the
  * last render, in order, starting at `addedStartIndex`. A send
@@ -86,12 +88,17 @@ export function bottomSpacerPx(clientHeightPx: number): number {
  * phase. The round-5 skip-once flag only guards the single send
  * commit, so it never sees the flushes coming.
  *
- * The pin's real job is keeping the newest text visible, which only
- * needs a scroll when the last row's end sits below the viewport
- * bottom. While thinking — or while a short reply streams below its
- * top-anchored prompt — the last row is fully visible and the pin
- * stays out of the way; the moment the reply grows past the
- * viewport bottom, the pin takes over exactly as before.
+ * The pin's real job used to be keeping the newest text visible,
+ * which only needs a scroll when the last row's end sits below the
+ * viewport bottom. Stay-up (2026-11-29) reverses the default: the
+ * view never moves on its own while streaming, and this gate now
+ * decides when the "Jump to latest" pill appears instead — while
+ * thinking, or while a short reply streams below its top-anchored
+ * prompt, the last row is fully visible and no pill shows; the
+ * moment the reply grows past the viewport bottom, the pill
+ * appears (and, only if the reader opted into following via the
+ * pill or a manual scroll to the bottom, the follow loop takes
+ * over exactly as before).
  *
  * The last row's end in scroll-container coordinates is the list's
  * top padding plus the virtualizer's total size minus the bottom
@@ -115,7 +122,9 @@ export function isLastRowCutOff(args: {
 /**
  * Follow target while streaming: the scrollTop that puts the last
  * row's end exactly at the viewport bottom — the position the
- * streaming follow eases toward each frame.
+ * streaming follow eases toward each frame. Only used while
+ * following was opted into (see shouldStreamFollow); on its own it
+ * never moves the view.
  *
  * Same geometry as isLastRowCutOff: the last row's end in
  * scroll-container coordinates is the list's top padding plus the
@@ -178,15 +187,21 @@ export const SCROLL_GESTURE_TOLERANCE_PX = 2;
 
 /**
  * How long the streaming follow loop keeps running after a stream
- * ends, so the view settles back on the answer's end. At stream end
- * the bubble swaps plain text for full markdown; the markdown chunk
- * loads lazily, so its loading skeleton flashes first and the row
- * collapses for ~300 ms — the view clamps to the top, and nothing
- * would scroll it back. The settle window keeps the loop watching
- * through that flash: it idles while the row is short, then eases
- * the view back down the moment the markdown lands and the row is
- * cut off again. Long enough to cover a cold chunk load, short
- * enough that the loop is gone well before the reader's next send.
+ * ends, so the view settles back on the answer's end — but ONLY
+ * when following was opted into during that stream (pill tap or
+ * manual scroll to the bottom). With stay-up the default stream
+ * never follows, so there is no settle loop to run: after the
+ * stream ends the view stays where the reader left it. When the
+ * reader did opt in, the window covers the same ~300 ms markdown
+ * collapse as before: at stream end the bubble swaps plain text
+ * for full markdown; the markdown chunk loads lazily, so its
+ * loading skeleton flashes first and the row collapses — the view
+ * clamps to the top, and nothing would scroll it back. The loop
+ * idles through that flash (the short row is not cut off) and
+ * eases the view back down the moment the markdown lands and the
+ * row is cut off again. Long enough to cover a cold chunk load,
+ * short enough that the loop is gone well before the reader's
+ * next send.
  */
 export const STREAM_SETTLE_MS = 3000;
 
@@ -204,6 +219,56 @@ export function isWithinSettleWindow(args: {
   return (
     args.streamEndAtMs > 0 && args.nowMs - args.streamEndAtMs < windowMs
   );
+}
+
+/**
+ * Whether the streaming follow loop may run right now — the
+ * stay-up policy in one place.
+ *
+ * Following is opt-in ONLY: the reader tapped "Jump to latest" or
+ * scrolled back to the bottom by hand. The send anchor, the
+ * programmatic-scroll guard, and the streaming loop itself never
+ * opt the view in, so a plain stream never follows: the view
+ * stays put while the answer grows below it. Once opted in, the
+ * loop runs for the rest of that stream, plus the post-stream
+ * settle window (so an opted-in view still glides back down
+ * after the stream-end markdown swap); after the window closes
+ * it stops by itself.
+ */
+export function shouldStreamFollow(args: {
+  /** Opted in via the pill or a manual scroll to the bottom. */
+  followingEnabled: boolean;
+  /** A stream is currently running. */
+  isStreaming: boolean;
+  /** When the last stream ended (0 = none yet). */
+  streamEndAtMs: number;
+  nowMs: number;
+  windowMs?: number;
+}): boolean {
+  if (!args.followingEnabled) return false;
+  if (args.isStreaming) return true;
+  return isWithinSettleWindow({
+    streamEndAtMs: args.streamEndAtMs,
+    nowMs: args.nowMs,
+    windowMs: args.windowMs,
+  });
+}
+
+/**
+ * Whether the "Jump to latest" pill should be shown because the
+ * growing reply extends below the viewport. The pill is the
+ * stay-up escape hatch: the view never moves on its own, so when
+ * the reply outgrows the viewport and the reader has NOT opted
+ * into following, the pill appears and tapping it jumps to the
+ * latest and opts following back in. While following, the view
+ * already tracks the end, so no pill. A short reply that fits
+ * entirely in the viewport needs no pill either.
+ */
+export function shouldShowJumpPill(args: {
+  followingEnabled: boolean;
+  lastRowCutOff: boolean;
+}): boolean {
+  return !args.followingEnabled && args.lastRowCutOff;
 }
 export function isTopAnchorReachable(args: {
   clientHeightPx: number;
