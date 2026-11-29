@@ -30,6 +30,7 @@ import {
   writeNudgeDismissed,
 } from "@/lib/chat/guest-nudge";
 import { cleanPreviewText } from "@/lib/chat/preview-text";
+import { buildHistoryForRequest } from "@/lib/chat/conversation-history";
 import { recordSessionUsage } from "@/lib/usage/session-usage";
 import {
   conversationMessagesKey,
@@ -1410,6 +1411,15 @@ export default function ChatLayout() {
       comparePrompt: trimmedPrompt,
     };
 
+    // History for the model: this conversation's prior turns, snapshotted
+    // BEFORE the new messages are appended so the current turn is not
+    // duplicated. Without this the model saw only the latest prompt and
+    // remembered nothing — not even the previous turn (memory-fix lane).
+    // Thinking, sources and attachments never ride along, only text.
+    const historyForRequest = buildHistoryForRequest(
+      messagesByIdRef.current[targetConversationId] ?? []
+    );
+
     setMessagesById((prev) => ({
       ...prev,
       [targetConversationId]: [
@@ -1546,6 +1556,7 @@ export default function ChatLayout() {
         },
         body: JSON.stringify({
           prompt: trimmedPrompt,
+          history: historyForRequest,
           mode: options.mode,
           thinking: options.thinking,
           web: options.web,
