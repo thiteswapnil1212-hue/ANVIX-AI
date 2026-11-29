@@ -48,6 +48,17 @@ import {
 } from "@/lib/chat/conversation-history";
 import { buildLoopContext } from "@/lib/chat/agentic-loop";
 import { runAgenticLoop } from "@/lib/chat/agentic-loop-runner";
+import { extractFinalNumberText } from "@/lib/chat/reasoning-eval";
+import {
+  buildVerifyPrompt,
+  classifyReasoningQuestion,
+  isDeepQuotaHealthy,
+  isGroqDisabledForEval,
+  isQuotaUnhealthyForced,
+  majorityVoteFinalNumber,
+  numbersAgree,
+  REASONING_CHECK_NARRATION,
+} from "@/lib/chat/reasoning-quality";
 import {
   CHAT_MODEL_ID,
   thinkingConfig,
@@ -62,6 +73,7 @@ import {
   groqReasoningEffortForThinking,
   isGroqConfigured,
   shouldTryGroqDeep,
+  type GroqDeepModelId,
 } from "@/lib/groq/config";
 import { streamGroqChatCompletion } from "@/lib/groq/client";
 
@@ -989,27 +1001,225 @@ export async function POST(request: Request) {
         return false;
       };
 
-      if (
-        shouldTryGroqDeep({
-          modeId: resolved.mode.id,
-          hasGroqKey: isGroqConfigured(process.env.GROQ_API_KEY),
-          hasAttachments: attachments.length > 0,
-        })
-      ) {
-        for (const modelId of GROQ_DEEP_MODEL_CHAIN) {
-          if (await runGroqAttempt(modelId)) return;
-        }
-      }
+      // --- Reasoning-quality layering (2026-11-29, options 1/4/5) --
+      // One classifier first (see lib/chat/reasoning-quality.ts):
+      // compute → loop-first when the quota guard is healthy, Groq
+      // vote + verify when it is not; trap → Groq single attempt,
+      // buffered, with an independent verify; none → the current
+      // fast path untouched. See BUILD_LOG.md, reasoning-quality
+      // section, for the full layering decision.
 
-      // Agentic loop (Deep mode, Gemini path only — the Groq phase
-      // above already answered when it could, and Groq stays
-      // one-shot). PLAN → ACT (grounded search / Python execution,
-      // max 5 steps) → VERIFY → final streamed answer. Any loop
-      // failure returns "fallback" and the plain Deep chain below
-      // answers exactly as before — the loop never costs the user
-      // their answer. Skipped with attachments: the loop's calls are
-      // text-only and cannot see them, so the brief could mislead the
-      // final answer about an image/PDF question.
+      // Quota guard (#4's mechanism, governs EVERY Gemini
+      // fall-through): the Deep primary (resolved.modelId) is
+      // healthy when it has not 429'd recently (last429AtByModel is
+      // populated by handleResult). The env seam forces it unhealthy
+      // on a LOCAL server only — never a request body field.
+      const quotaHealthy = (): boolean =>
+        !isQuotaUnhealthyForced() &&
+        isDeepQuotaHealthy(
+          last429AtByModel.get(resolved.modelId),
+          Date.now()
+        );
+
+      // One buffered Groq call: collects the full text instead of
+      // streaming it (vote samples, verify calls, trap candidates).
+      // Same 8 s first-token deadline as runGroqAttempt — reasoning
+      // counts as output — and null on any failure or empty text.
+      // `onThinkingLive` forwards reasoning live (trap candidates
+      // only); without it the call is fully silent.
+      const collectGroqText = async (
+        modelId: GroqDeepModelId,
+        userPrompt: string,
+        onThinkingLive?: (text: string) => void
+      ): Promise<{ text: string; thinking: string } | null> => {
+        const ac = new AbortController();
+        request.signal.addEventListener("abort", () => ac.abort(), {
+          once: true,
+        });
+        if (request.signal.aborted || cancelled) ac.abort();
+
+        let text = "";
+        let thinking = "";
+        let outputted = false;
+        let done = false;
+        let failed = false;
+
+        const collected = streamGroqChatCompletion({
+          apiKey: process.env.GROQ_API_KEY as string,
+          model: modelId,
+          reasoningEffort: groqReasoningEffortForThinking(
+            resolved.thinking
+          ),
+          systemInstruction,
+          prompt: userPrompt,
+          history,
+          signal: ac.signal,
+          onThinking: (chunk) => {
+            outputted = true;
+            thinking += chunk;
+            onThinkingLive?.(chunk);
+          },
+          onText: (chunk) => {
+            outputted = true;
+            text += chunk;
+          },
+        }).then(
+          () => {
+            done = true;
+          },
+          () => {
+            failed = true;
+          }
+        );
+
+        const settled = await Promise.race([
+          collected.then(() => true),
+          new Promise<boolean>((resolve) =>
+            setTimeout(
+              () => resolve(false),
+              GROQ_FIRST_TOKEN_DEADLINE_MS
+            )
+          ),
+        ]);
+        if (!settled && !outputted) {
+          ac.abort();
+          await collected;
+          return null;
+        }
+        await collected;
+
+        if (cancelled || request.signal.aborted || failed) return null;
+        if (done && text.trim()) return { text, thinking };
+        return null;
+      };
+
+      // The verify call: tries the preferred model first, then the
+      // rest of the chain — a verify that fails on one model still
+      // gets its second opinion from the next.
+      const collectGroqVerify = async (
+        userPrompt: string,
+        preferredModel: GroqDeepModelId
+      ): Promise<{ text: string; thinking: string } | null> => {
+        const order = [
+          preferredModel,
+          ...GROQ_DEEP_MODEL_CHAIN.filter(
+            (modelId) => modelId !== preferredModel
+          ),
+        ];
+        for (const modelId of order) {
+          const result = await collectGroqText(modelId, userPrompt);
+          if (result) return result;
+        }
+        return null;
+      };
+
+      // Emit a complete answer at once (a verified buffered answer)
+      // and finish the stream, mirroring runGroqAttempt's done path.
+      const finishWithText = (text: string) => {
+        emitText(text);
+        if (eventsEnabled) {
+          controller.enqueue(
+            encoder.encode(encodeChatEvent({ t: "done" }))
+          );
+        }
+        controller.close();
+      };
+
+      // Independent verify (#1): re-derive from scratch, compare
+      // final numbers. A verify that produces no usable number
+      // (failed call, or a reply with no number) is NOT a
+      // disagreement — it found no contradiction, so the candidate
+      // stands. Only a number-to-number mismatch is a disagreement.
+      // The caller narrates the check (REASONING_CHECK_NARRATION)
+      // before calling this, so the Thinking block never goes silent
+      // while the answer is buffered.
+      const verifyCandidate = async (
+        candidateText: string,
+        kind: "compute" | "trap",
+        preferredModel: GroqDeepModelId
+      ): Promise<
+        | { outcome: "agree" }
+        | { outcome: "disagree"; verifyText: string }
+      > => {
+        const verify = await collectGroqVerify(
+          buildVerifyPrompt(prompt, kind),
+          preferredModel
+        );
+        if (!verify) {
+          console.warn(
+            "[ANVIX CHAT] Reasoning verify call failed, keeping candidate",
+            { kind }
+          );
+          return { outcome: "agree" };
+        }
+        const candidateNumber = extractFinalNumberText(candidateText);
+        const verifyNumber = extractFinalNumberText(verify.text);
+        if (candidateNumber === null || verifyNumber === null) {
+          console.warn(
+            "[ANVIX CHAT] Reasoning verify produced no number, keeping candidate",
+            { kind, candidateNumber, verifyNumber }
+          );
+          return { outcome: "agree" };
+        }
+        if (numbersAgree(candidateNumber, verifyNumber)) {
+          return { outcome: "agree" };
+        }
+        console.info("[ANVIX CHAT] Reasoning verify disagreed", {
+          kind,
+          candidateNumber,
+          verifyNumber,
+        });
+        return { outcome: "disagree", verifyText: verify.text };
+      };
+
+      // A verify disagreement re-checks the guard: healthy →
+      // Gemini+loop ("gemini": the caller skips the Groq phase and
+      // the loop + Gemini chain below answer); unhealthy → the
+      // verify re-derivation is the answer. `clearThinking` retracts
+      // thinking shown for a discarded buffered candidate (trap
+      // path only — the vote path never forwards thinking live).
+      const handleDisagreement = (
+        verifyText: string,
+        clearThinking: boolean
+      ): "finished" | "gemini" => {
+        if (quotaHealthy()) {
+          if (clearThinking) emitThinkingClear();
+          return "gemini";
+        }
+        finishWithText(verifyText);
+        return "finished";
+      };
+
+      // Trap candidate (#1): one Groq attempt, thinking forwarded
+      // live, answer text HELD until verified. Tries the chain in
+      // order; thinking shown for a failed model is retracted before
+      // the next model runs.
+      const collectBufferedAttempt = async (): Promise<{
+        text: string;
+        model: GroqDeepModelId;
+      } | null> => {
+        for (const modelId of GROQ_DEEP_MODEL_CHAIN) {
+          let thinkingEmitted = false;
+          const result = await collectGroqText(modelId, prompt, (chunk) => {
+            thinkingEmitted = true;
+            emitThinking(chunk);
+          });
+          if (result) return { text: result.text, model: modelId };
+          if (thinkingEmitted) emitThinkingClear();
+        }
+        return null;
+      };
+
+      // Agentic loop phase, extracted so the loop-first path can run
+      // it BEFORE Groq and the normal path after. Runs at most once
+      // per request (`loopRan`). Returns true when the caller must
+      // stop (cancelled mid-loop). The body is the pre-existing loop
+      // block, unchanged: Deep mode, Gemini path only, skipped with
+      // attachments (the loop's calls are text-only and cannot see
+      // them, so the brief could mislead the final answer about an
+      // image/PDF question). Any loop failure returns "fallback" and
+      // the plain Deep chain below answers exactly as before — the
+      // loop never costs the user their answer.
       //
       // Internal calls run on Flash-Lite + `low` thinking with
       // capped outputs (the loop is scaffolding; the Deep model
@@ -1017,12 +1227,18 @@ export async function POST(request: Request) {
       // emitLoopThinking, which never sets emittedAnything, so a
       // loop that narrated and then fell back still gets the plain
       // chain's normal fallback instead of an "interrupted" error.
-      if (
-        resolved.mode.id === "deep" &&
-        attachments.length === 0 &&
-        !cancelled &&
-        !request.signal.aborted
-      ) {
+      let loopRan = false;
+      const runLoopPhase = async (): Promise<boolean> => {
+        if (loopRan) return false;
+        loopRan = true;
+        if (
+          resolved.mode.id !== "deep" ||
+          attachments.length > 0 ||
+          cancelled ||
+          request.signal.aborted
+        ) {
+          return false;
+        }
         const loopResult = await runAgenticLoop({
           prompt,
           webAvailable: webEnabled && !isGroundingCoolingDown(),
@@ -1082,8 +1298,121 @@ export async function POST(request: Request) {
 
         if (cancelled || request.signal.aborted) {
           closeQuietly();
-          return;
+          return true;
         }
+        return false;
+      };
+
+      // The layered trigger flow. Returns "finished" when the stream
+      // is done (verified answer emitted), "gemini" when the caller
+      // must skip the Groq phase and let the loop + Gemini chain
+      // answer, and "groq" for the standard Groq phase (non-trigger
+      // questions, or every Groq leg failed and the normal fallback
+      // chain should have its chance).
+      const runReasoningQualityPhase = async (): Promise<
+        "finished" | "gemini" | "groq"
+      > => {
+        const kind = classifyReasoningQuestion(prompt);
+        if (kind === "none") return "groq";
+
+        if (kind === "compute" && quotaHealthy()) {
+          // Loop-first (#4): Gemini+loop runs BEFORE Groq; Python
+          // is authoritative; Groq never runs for this question.
+          if (await runLoopPhase()) return "finished";
+          return "gemini";
+        }
+
+        if (kind === "compute") {
+          // Guard tripped: Groq vote (#5) + verify (#1). Three
+          // parallel primary samples; the majority final number is
+          // the candidate. No majority → single-attempt + verify on
+          // the first sample that produced text.
+          emitLoopThinking(REASONING_CHECK_NARRATION);
+          const samples = await Promise.all([
+            collectGroqText(GROQ_DEEP_MODEL_CHAIN[0], prompt),
+            collectGroqText(GROQ_DEEP_MODEL_CHAIN[0], prompt),
+            collectGroqText(GROQ_DEEP_MODEL_CHAIN[0], prompt),
+          ]);
+          const sampleTexts = samples.map((sample) =>
+            sample === null ? null : sample.text
+          );
+          const vote = majorityVoteFinalNumber(sampleTexts);
+          let candidate: string | null = null;
+          if (vote.value !== null) {
+            candidate =
+              sampleTexts.find(
+                (text) =>
+                  text !== null &&
+                  extractFinalNumberText(text) === vote.value
+              ) ?? null;
+          } else {
+            candidate =
+              sampleTexts.find((text) => text !== null) ?? null;
+          }
+          if (candidate === null) return "groq";
+          const check = await verifyCandidate(
+            candidate,
+            "compute",
+            GROQ_DEEP_MODEL_CHAIN[0]
+          );
+          if (check.outcome === "agree") {
+            finishWithText(candidate);
+            return "finished";
+          }
+          return handleDisagreement(check.verifyText, false);
+        }
+
+        // Trap: Groq single attempt, buffered (#1) — NO vote (the
+        // modal answer IS the trap answer, so voting would entrench
+        // it) and NO loop-first (Python cannot help; the loop's
+        // value for traps is its verify pass, which the Groq verify
+        // already does cheaper).
+        const buffered = await collectBufferedAttempt();
+        if (buffered === null) return "groq";
+        emitLoopThinking(REASONING_CHECK_NARRATION);
+        const check = await verifyCandidate(
+          buffered.text,
+          "trap",
+          buffered.model
+        );
+        if (check.outcome === "agree") {
+          finishWithText(buffered.text);
+          return "finished";
+        }
+        return handleDisagreement(check.verifyText, true);
+      };
+
+      // Groq eligibility, once: Deep + key + text-only. The env seam
+      // (ANVIX_DISABLE_GROQ=1, local dev only) forces the Gemini path
+      // for the --force-gemini eval runs — no client-controlled
+      // provider switch exists in production.
+      const groqEligible =
+        shouldTryGroqDeep({
+          modeId: resolved.mode.id,
+          hasGroqKey: isGroqConfigured(process.env.GROQ_API_KEY),
+          hasAttachments: attachments.length > 0,
+        }) && !isGroqDisabledForEval();
+
+      let skipGroqPhase = false;
+      if (groqEligible) {
+        const phase = await runReasoningQualityPhase();
+        if (phase === "finished") return;
+        if (phase === "gemini") skipGroqPhase = true;
+        // "groq" → the standard Groq phase below (fast path, or
+        // every Groq leg failed and the normal fallback chain should
+        // have its chance).
+      }
+
+      if (!skipGroqPhase && groqEligible) {
+        for (const modelId of GROQ_DEEP_MODEL_CHAIN) {
+          if (await runGroqAttempt(modelId)) return;
+        }
+      }
+
+      // Agentic loop, in its normal position (after the Groq phase)
+      // unless the quality phase already ran it loop-first above.
+      if (!loopRan) {
+        if (await runLoopPhase()) return;
       }
 
       const first = startAttempt(orderedChain[0]);
