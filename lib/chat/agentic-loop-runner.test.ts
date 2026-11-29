@@ -463,3 +463,40 @@ test("forced steps are capped at 5", async () => {
   }
   assert.equal(calls, 5);
 });
+
+// --- months-deterministic: results surfaced for the binding ----------------
+
+test("a done loop surfaces its step results, including the code extract", async () => {
+  const generate: LoopGenerate = async () => ({
+    text: "12 months have at least 28 days.",
+    sources: [],
+    code: {
+      code: "days = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]\ncount = sum(1 for d in days if d >= 28)\nprint(count)",
+      language: "PYTHON",
+      output: "12\n",
+      outcome: "OUTCOME_OK",
+    },
+  });
+  const result = await runAgenticLoop({
+    prompt: "How many months have 28 days?",
+    webAvailable: true,
+    generate,
+    signal: fakeSignal(),
+    forcedSteps: [
+      {
+        kind: "compute",
+        query: "Count the months that match the condition",
+        label: "Count the months",
+      },
+    ],
+  });
+  assert.equal(result.outcome, "done");
+  if (result.outcome === "done") {
+    // The route binds the deterministic answer from this extract —
+    // the number must come from the code output, never the brief.
+    assert.equal(result.results.length, 1);
+    assert.equal(result.results[0].step.kind, "compute");
+    assert.equal(result.results[0].code?.output, "12\n");
+    assert.equal(result.results[0].code?.outcome, "OUTCOME_OK");
+  }
+});
