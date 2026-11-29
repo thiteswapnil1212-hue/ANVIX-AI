@@ -73,10 +73,10 @@ test("contains matching requires every phrase", () => {
   );
 });
 
-test("the eval set has 12 questions with unique ids", () => {
-  assert.equal(REASONING_EVAL_QUESTIONS.length, 12);
+test("the eval set has 24 questions with unique ids", () => {
+  assert.equal(REASONING_EVAL_QUESTIONS.length, 24);
   const ids = new Set(REASONING_EVAL_QUESTIONS.map((q) => q.id));
-  assert.equal(ids.size, 12);
+  assert.equal(ids.size, 24);
   // The three live-baseline seeds are in the set.
   for (const seed of ["train-avg-speed", "sheep-left", "shirt-discount"]) {
     assert.ok(ids.has(seed), `missing seed question ${seed}`);
