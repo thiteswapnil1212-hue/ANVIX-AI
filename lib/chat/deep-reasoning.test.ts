@@ -49,6 +49,21 @@ test("simple questions get a hard answer-first rule, not a suggestion", () => {
   assert.match(instruction, /for a hard question, restate/);
 });
 
+test("the Deep instruction names the classic traps (option 2)", () => {
+  const instruction = DEEP_REASONING_SYSTEM_INSTRUCTION;
+  // Trap taxonomy, step 3b: re-read literally, all-but, months,
+  // shared siblings, bat-and-ball. The model already has this
+  // knowledge — the taxonomy triggers the re-read before the
+  // instinctive answer.
+  assert.match(instruction, /CLASSIC TRAPS/);
+  assert.match(instruction, /re-read literally/);
+  assert.match(instruction, /"all but X" means X remain/);
+  assert.match(instruction, /AT LEAST 28 days/);
+  assert.match(instruction, /exactly 30 days/);
+  assert.match(instruction, /siblings are shared/);
+  assert.match(instruction, /not the naive subtraction/);
+});
+
 test("Fast and Smart modes get no reasoning instruction", () => {
   assert.equal(deepReasoningInstructionForMode("fast"), "");
   assert.equal(deepReasoningInstructionForMode("smart"), "");
