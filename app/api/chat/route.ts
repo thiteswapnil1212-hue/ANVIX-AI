@@ -42,6 +42,10 @@ import {
   type MemoryRecord,
 } from "@/lib/memory";
 import { deepReasoningInstructionForMode } from "@/lib/chat/deep-reasoning";
+import {
+  buildGeminiContents,
+  parseChatHistory,
+} from "@/lib/chat/conversation-history";
 import { buildLoopContext } from "@/lib/chat/agentic-loop";
 import { runAgenticLoop } from "@/lib/chat/agentic-loop-runner";
 import {
@@ -126,6 +130,13 @@ type ChatRequestBody = {
    * A saved assistant loaded by `assistantId` always wins over this.
    */
   assistant?: unknown;
+  /**
+   * Prior turns of this conversation ({ role, content }[]), sent by
+   * the client so the model sees more than the latest prompt.
+   * Validated and capped by parseChatHistory — a missing or
+   * malformed history just means no context this turn.
+   */
+  history?: unknown;
 };
 
 /** Best-effort helper: a failed context query yields null, never a 500. */
@@ -155,6 +166,11 @@ export async function POST(request: Request) {
   }
 
   const prompt = typeof body.prompt === "string" ? body.prompt.trim() : "";
+
+  // Conversation history: the current chat's prior turns, so the
+  // model remembers what was just said instead of seeing one prompt
+  // per request. Fail-open ([]) when absent or malformed.
+  const history = parseChatHistory(body.history);
 
   if (!prompt) {
     return NextResponse.json(
@@ -606,19 +622,26 @@ export async function POST(request: Request) {
         });
 
         try {
-          const result =
+          // History rides in `contents` (prior turns + this prompt):
+          // the model sees the conversation, not one bare prompt.
+          // With no history the call is byte-identical to before
+          // (single prompt string, or the attachments contents).
+          const currentUserParts =
             attachments.length > 0
+              ? [
+                  ...attachmentsToInlineDataParts(attachments),
+                  { text: prompt },
+                ]
+              : [{ text: prompt }];
+          const result =
+            attachments.length > 0 || history.length > 0
               ? await model.generateContentStream(
                   {
-                    contents: [
-                      {
-                        role: "user",
-                        parts: [
-                          ...attachmentsToInlineDataParts(attachments),
-                          { text: prompt },
-                        ],
-                      },
-                    ],
+                    contents: buildGeminiContents(
+                      history,
+                      currentUserParts,
+                      (text) => ({ text })
+                    ),
                   },
                   { signal } as never
                 )
@@ -876,6 +899,7 @@ export async function POST(request: Request) {
           ),
           systemInstruction,
           prompt,
+          history,
           signal: ac.signal,
           onThinking: (text) => {
             // Live, not buffered: the user sees work start the
