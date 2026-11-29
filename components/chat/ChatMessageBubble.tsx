@@ -690,8 +690,18 @@ function ChatMessageBubble({
               height — a one-word message rendered ~110px tall. The
               wrapper collapses that space on desktop until the
               message is hovered or focused; on touch screens the row
-              stays visible. */}
-          <div className="max-h-12 overflow-hidden transition-all duration-200 sm:max-h-0 sm:group-hover/message:max-h-12 sm:group-focus-within/message:max-h-12">
+              stays visible.
+              Collapse trap (fixed 2026-11-29): collapsed, the
+              buttons overflow this 0-height box and their centers
+              land OUTSIDE the article, in the virtualizer row
+              wrapper's bottom padding — so a pointer arriving
+              directly at a button never hovers the article, the
+              row never expands, the button stays clipped by
+              overflow-hidden, and elementFromPoint returns the
+              wrapper instead of the button. The row therefore also
+              expands on group-hover/row (the wrapper itself), whose
+              padding zone is exactly where the buttons sit. */}
+          <div className="max-h-12 overflow-hidden transition-all duration-200 sm:max-h-0 sm:group-hover/message:max-h-12 sm:group-hover/row:max-h-12 sm:group-focus-within/message:max-h-12 sm:group-focus-within/row:max-h-12">
             <div
               className={`
                 mt-3 flex gap-2
@@ -714,7 +724,9 @@ function ChatMessageBubble({
                   focus-visible:ring-[#D4AF37]/60
                   opacity-100 sm:opacity-0
                   sm:group-hover/message:opacity-100
+                  sm:group-hover/row:opacity-100
                   sm:group-focus-within/message:opacity-100
+                  sm:group-focus-within/row:opacity-100
                 "
               >
                 <GitFork className="h-3.5 w-3.5" aria-hidden="true" />
@@ -751,7 +763,9 @@ function ChatMessageBubble({
               className="
                 opacity-100 sm:opacity-0
                 sm:group-hover/message:opacity-100
+                sm:group-hover/row:opacity-100
                 sm:group-focus-within/message:opacity-100
+                sm:group-focus-within/row:opacity-100
               "
             />
             </div>
