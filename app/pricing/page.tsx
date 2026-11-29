@@ -29,7 +29,6 @@ const tiers = [
       "AI chat",
       "AI-generated projects",
       "Core AI models",
-      "Community support",
     ],
     button: "Start Building",
     popular: false,
@@ -51,16 +50,16 @@ const tiers = [
       "Project export (ZIP)",
     ],
     button: "Start Building",
-    popular: true,
-    accent: "Most popular",
-    usage: "Best value for active builders",
+    popular: false,
+    accent: "Build",
+    usage: "For active builders",
   },
   {
     name: "Enterprise",
     price: "Free",
     period: "",
     description:
-      "For organizations ready to deploy AI with enterprise-grade power and control.",
+      "For organizations getting started with AI — the same product, free during early access.",
     icon: Crown,
     eyebrow: "For organizations",
     features: [
@@ -70,7 +69,7 @@ const tiers = [
     button: "Start Building",
     popular: false,
     accent: "Scale",
-    usage: "Built for larger teams",
+    usage: "Same product, free for now",
   },
 ];
 
@@ -238,8 +237,8 @@ export default function PricingPage() {
                 sm:text-base
               "
             >
-              Start small, build without friction, and unlock
-              more intelligence when your ideas demand it.
+              Start small, build without friction, and grow
+              with ANVIX as new plans and features arrive.
             </p>
 
             {/* Trust */}
@@ -464,37 +463,6 @@ export default function PricingPage() {
                     }
                   `}
                 />
-
-                {/* =================================================
-                    POPULAR BADGE
-                ================================================= */}
-
-                {tier.popular && (
-                  <div
-                    className="
-                      absolute
-                      right-5
-                      top-5
-                      z-10
-                      inline-flex
-                      items-center
-                      gap-1.5
-                      rounded-full
-                      bg-[#D4AF37]
-                      px-3
-                      py-1.5
-                      text-[9px]
-                      font-bold
-                      uppercase
-                      tracking-[0.08em]
-                      text-black
-                      shadow-[0_0_20px_rgba(212,175,55,0.18)]
-                    "
-                  >
-                    <Sparkles className="h-3 w-3" />
-                    Most Popular
-                  </div>
-                )}
 
                 {/* =================================================
                     CARD CONTENT
@@ -830,7 +798,7 @@ export default function PricingPage() {
                 "
               >
                 <Lock className="h-3 w-3" />
-                Secure workspace
+                Guest mode available
               </span>
             </div>
           </div>
