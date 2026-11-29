@@ -10,6 +10,12 @@ import type { GroundingSource } from "./gemini/grounding.ts";
  *
  * Events:
  *   {"t":"thinking","text": "..."}   — thought-summary chunk
+ *   {"t":"thinking-clear"}           — retract the thinking shown so
+ *                                       far (a model attempt emitted
+ *                                       reasoning, then failed before
+ *                                       any answer text — the next
+ *                                       attempt starts with a clean
+ *                                       Thinking block)
  *   {"t":"text","text": "..."}       — answer chunk
  *   {"t":"sources","sources": [...]} — grounded sources (sent once,
  *                                       when the stream ends)
@@ -19,6 +25,7 @@ import type { GroundingSource } from "./gemini/grounding.ts";
 
 export type ChatEvent =
   | { t: "thinking"; text: string }
+  | { t: "thinking-clear" }
   | { t: "text"; text: string }
   | { t: "sources"; sources: GroundingSource[] }
   | { t: "error"; message: string }
@@ -35,6 +42,8 @@ function isChatEvent(value: unknown): value is ChatEvent {
     case "thinking":
     case "text":
       return typeof record.text === "string";
+    case "thinking-clear":
+      return true;
     case "sources":
       return Array.isArray(record.sources);
     case "error":
