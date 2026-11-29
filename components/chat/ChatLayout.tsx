@@ -55,6 +55,7 @@ import ResearchPanel from "./ResearchPanel";
 import VoiceChatButton from "@/components/voice/VoiceChatButton";
 import AppShell from "@/components/layout/AppShell";
 import { parseChatEvents, type ChatEvent } from "@/lib/chat-events";
+import { advanceDisplayedContent } from "@/lib/chat/paced-reveal";
 import { getPromptTemplate } from "@/lib/prompt-templates";
 import {
   forkConversation,
@@ -468,7 +469,9 @@ export default function ChatLayout() {
   // Displayed messages: during a stream, the in-flight assistant
   // message comes from the throttled snapshot, so only that row
   // re-renders; every other row keeps its object identity and stays
-  // memo-skipped by MessageRow.
+  // memo-skipped by MessageRow. The visible text is the PACED
+  // `displayedContent` (it eases toward the arrived `content` at
+  // the paced-reveal rate); thinking and sources are unpaced.
   const messages = useMemo(() => {
     const base = activeConversation?.messages ?? [];
     if (
@@ -481,7 +484,7 @@ export default function ChatLayout() {
       message.id === streamingSnapshot.messageId
         ? {
             ...message,
-            content: streamingSnapshot.content,
+            content: streamingSnapshot.displayedContent,
             thinking: streamingSnapshot.thinking,
             sources: streamingSnapshot.sources,
           }
@@ -1450,11 +1453,21 @@ export default function ChatLayout() {
       content: "",
       thinking: "",
       sources: [],
+      displayedContent: "",
     };
     setStreamingSnapshot({ ...streamingRef.current });
     streamingFlushTimerRef.current = setInterval(() => {
-      if (streamingRef.current) {
-        setStreamingSnapshot({ ...streamingRef.current });
+      const current = streamingRef.current;
+      if (current) {
+        // Paced reveal: the visible text eases toward the arrived
+        // text at a steady rate instead of dumping each flush whole
+        // (a Groq Deep burst is thousands of chars per flush).
+        // Thinking is unpaced — it streams live by design.
+        current.displayedContent = advanceDisplayedContent({
+          arrived: current.content,
+          displayed: current.displayedContent,
+        });
+        setStreamingSnapshot({ ...current });
       }
     }, 100);
 
@@ -1588,6 +1601,13 @@ export default function ChatLayout() {
         switch (event.t) {
           case "thinking":
             current.thinking += event.text;
+            break;
+          case "thinking-clear":
+            // A model attempt emitted reasoning, then failed before
+            // any answer text: retract it so the next attempt's
+            // Thinking block starts clean instead of showing
+            // reasoning for an answer that never came.
+            current.thinking = "";
             break;
           case "text":
             current.content += event.text;
