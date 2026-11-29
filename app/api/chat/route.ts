@@ -47,8 +47,12 @@ import {
   parseChatHistory,
 } from "@/lib/chat/conversation-history";
 import {
+  buildDeterministicTrapStep,
   buildLoopContext,
   buildTrapLoopStep,
+  composeDeterministicTrapAnswer,
+  validateDeterministicResult,
+  type DeterministicTrapStep,
   type LoopStep,
 } from "@/lib/chat/agentic-loop";
 import { runAgenticLoop } from "@/lib/chat/agentic-loop-runner";
@@ -1223,6 +1227,21 @@ export async function POST(request: Request) {
       // and the compute-disagreement path run the loop unforced).
       let pendingTrapLoopSteps: LoopStep[] | undefined;
 
+      // Deterministic trap step (months-deterministic): set by the
+      // trap branch alongside pendingTrapLoopSteps when the shape
+      // is covered — the loop then runs a program written in code,
+      // and runLoopPhase binds the final answer to its printed
+      // number (deterministicTrapAnswer below). Undefined when the
+      // shape is not covered or the loop never ran with it.
+      let pendingDeterministicTrap: DeterministicTrapStep | undefined;
+
+      // Deterministic answer, set by runLoopPhase when the loop ran
+      // a deterministic step and its code validated. The main flow
+      // finishes with this instead of running the Gemini final
+      // chain — the number is computed, so no model generation runs
+      // for it (which also saves one 3.8-flash call on this path).
+      let deterministicTrapAnswer: string | undefined;
+
       // Agentic loop phase, extracted so the loop-first path can run
       // it BEFORE Groq and the normal path after. Runs at most once
       // per request (`loopRan`). Returns true when the caller must
@@ -1242,7 +1261,8 @@ export async function POST(request: Request) {
       // chain's normal fallback instead of an "interrupted" error.
       let loopRan = false;
       const runLoopPhase = async (
-        forcedSteps?: LoopStep[]
+        forcedSteps?: LoopStep[],
+        deterministicStep?: DeterministicTrapStep
       ): Promise<boolean> => {
         if (loopRan) return false;
         loopRan = true;
@@ -1304,6 +1324,37 @@ export async function POST(request: Request) {
             steps: loopResult.stepsUsed,
             sources: loopResult.sources.length,
           });
+          // Deterministic binding (months-deterministic): when the
+          // loop ran a deterministic trap step, the printed number
+          // binds the final answer — the model may not regenerate
+          // it. Validation is strict (executed code must contain
+          // the program verbatim, output a single integer); any
+          // failure degrades to today's path below (brief as
+          // context, Gemini chain answers) — never an error.
+          if (deterministicStep) {
+            const checked = validateDeterministicResult(
+              deterministicStep,
+              loopResult.results
+            );
+            if (checked.ok) {
+              const answer = composeDeterministicTrapAnswer(
+                deterministicStep,
+                checked.number
+              );
+              if (answer !== null) {
+                deterministicTrapAnswer = answer;
+                console.info(
+                  "[ANVIX CHAT] Deterministic trap answer bound",
+                  { shape: deterministicStep.shape, number: checked.number }
+                );
+              }
+            } else {
+              console.warn(
+                "[ANVIX CHAT] Deterministic trap result invalid, degrading to model answer",
+                { issue: checked.issue }
+              );
+            }
+          }
         } else if (loopResult.outcome === "fallback") {
           console.warn(
             "[ANVIX CHAT] Agentic loop fell back to plain Deep",
@@ -1432,15 +1483,27 @@ export async function POST(request: Request) {
           finishWithText(buffered.text);
           return "finished";
         }
-        // The loop fallback gets a forced trap step
-        // (buildTrapLoopStep) so it settles the trap
-        // deterministically instead of answering from instinct —
-        // the plain loop returned 28 for months-28-days because
-        // its plan prompt has no trap trigger. Null when Python
-        // cannot settle the shape; the loop then plans as before.
-        const trapLoopStep = buildTrapLoopStep(prompt);
-        pendingTrapLoopSteps =
-          trapLoopStep === null ? undefined : [trapLoopStep];
+        // The loop fallback gets a forced trap step so it settles
+        // the trap deterministically instead of answering from
+        // instinct — the plain loop returned 28 for
+        // months-28-days because its plan prompt has no trap
+        // trigger. Months-deterministic: prefer the deterministic
+        // step (its program is written in code from the question's
+        // own parsed condition, and the route binds the final
+        // answer to its printed number); fall back to the
+        // model-written forced step when the shape is not covered
+        // (reading traps — buildDeterministicTrapStep returns null
+        // — and the loop then plans as before).
+        const deterministicStep = buildDeterministicTrapStep(prompt);
+        if (deterministicStep !== null) {
+          pendingTrapLoopSteps = [deterministicStep.step];
+          pendingDeterministicTrap = deterministicStep;
+        } else {
+          const trapLoopStep = buildTrapLoopStep(prompt);
+          pendingTrapLoopSteps =
+            trapLoopStep === null ? undefined : [trapLoopStep];
+          pendingDeterministicTrap = undefined;
+        }
         return handleDisagreement(disagreeVerify.text, true);
       };
 
@@ -1475,9 +1538,23 @@ export async function POST(request: Request) {
       // unless the quality phase already ran it loop-first above.
       // A trap disagreement hands it the forced step recorded by
       // the trap branch (months-verify-v2); everywhere else the
-      // loop plans as before.
+      // loop plans as before. When the loop ran a deterministic
+      // trap step and its code validated, the computed answer is
+      // already bound — finish with it instead of running the
+      // Gemini final chain, so no model generation touches the
+      // number.
       if (!loopRan) {
-        if (await runLoopPhase(pendingTrapLoopSteps)) return;
+        if (
+          await runLoopPhase(
+            pendingTrapLoopSteps,
+            pendingDeterministicTrap
+          )
+        )
+          return;
+      }
+      if (deterministicTrapAnswer !== undefined) {
+        finishWithText(deterministicTrapAnswer);
+        return;
       }
 
       const first = startAttempt(orderedChain[0]);
