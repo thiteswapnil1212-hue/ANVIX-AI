@@ -99,25 +99,50 @@ function isRepeatedNumberRateTrap(prompt: string): boolean {
   return match[1] === match[2] && match[2] === match[3];
 }
 
-function isTrapQuestion(prompt: string): boolean {
-  if (ALL_BUT_PATTERN.test(prompt)) return true;
-  if (HOW_MANY_MONTHS_PATTERN.test(prompt)) return true;
+/**
+ * Which classic trap shape a question matches, or null. The order
+ * mirrors the classifier's checks (first match wins) — a question
+ * matching two shapes is classified by the first. The loop's forced
+ * trap step (months-verify-v2) switches on this: only shapes a
+ * deterministic enumeration can settle get a step. Single source
+ * of truth for the trap shapes — the classifier and the loop step
+ * builder both read it, so they cannot drift apart.
+ */
+export type TrapShape =
+  | "all-but"
+  | "months"
+  | "siblings"
+  | "bat-ball"
+  | "more-than-together"
+  | "moses"
+  | "rooster"
+  | "survivors"
+  | "apples"
+  | "rate";
+
+export function trapShape(prompt: string): TrapShape | null {
+  if (ALL_BUT_PATTERN.test(prompt)) return "all-but";
+  if (HOW_MANY_MONTHS_PATTERN.test(prompt)) return "months";
   if (EACH_HAS_PATTERN.test(prompt) && SIBLING_PATTERN.test(prompt)) {
-    return true;
+    return "siblings";
   }
-  if (BAT_BALL_PATTERN.test(prompt)) return true;
+  if (BAT_BALL_PATTERN.test(prompt)) return "bat-ball";
   if (
     MORE_THAN_TOGETHER_PATTERN.test(prompt) &&
     /\bmore than\b/i.test(prompt)
   ) {
-    return true;
+    return "more-than-together";
   }
-  if (MOSES_PATTERN.test(prompt)) return true;
-  if (ROOSTER_PATTERN.test(prompt)) return true;
-  if (SURVIVORS_BURIED_PATTERN.test(prompt)) return true;
-  if (APPLES_TAKE_PATTERN.test(prompt)) return true;
-  if (isRepeatedNumberRateTrap(prompt)) return true;
-  return false;
+  if (MOSES_PATTERN.test(prompt)) return "moses";
+  if (ROOSTER_PATTERN.test(prompt)) return "rooster";
+  if (SURVIVORS_BURIED_PATTERN.test(prompt)) return "survivors";
+  if (APPLES_TAKE_PATTERN.test(prompt)) return "apples";
+  if (isRepeatedNumberRateTrap(prompt)) return "rate";
+  return null;
+}
+
+function isTrapQuestion(prompt: string): boolean {
+  return trapShape(prompt) !== null;
 }
 
 /**
@@ -262,6 +287,48 @@ export function verifyModelOrder<T>(
     ...chain.filter((model) => model !== candidateModel),
     ...chain.filter((model) => model === candidateModel),
   ];
+}
+
+/**
+ * The two models the trap verify should use (months-verify-v2):
+ * the first two entries of verifyModelOrder — both different from
+ * the candidate while the chain allows it. A one-model chain
+ * returns the same model twice (the second call is then a repeat,
+ * not an independent check) — documented, not hidden. The route
+ * runs both in parallel and applies the strict rule below.
+ */
+export function verifyModelPair<T>(
+  candidateModel: T,
+  chain: readonly T[]
+): [T, T] {
+  const order = verifyModelOrder(candidateModel, chain);
+  return [order[0], order[1] ?? order[0]];
+}
+
+/**
+ * First verifier that number-disagrees with the candidate, or null
+ * when none does. A verifier that produced no number (failed call,
+ * or a reply with no number) ABSTAINS — it found no contradiction,
+ * so it never counts as a disagreement (same rule as the single
+ * verify). A null candidate number also means agreement: with no
+ * candidate number there is nothing to contradict. The route uses
+ * the index to pick the disagreeing verifier's text for the
+ * guard-unhealthy emit path. Strict rule, recorded in BUILD_LOG:
+ * EITHER verifier disagreeing falls through to the loop — with
+ * the loop now settling computable traps deterministically, a
+ * false disagreement costs a loop run, not a wrong answer.
+ */
+export function firstDisagreeingVerifyIndex(
+  candidateNumber: string | null,
+  verifierNumbers: (string | null)[]
+): number | null {
+  if (candidateNumber === null) return null;
+  for (let index = 0; index < verifierNumbers.length; index++) {
+    const verifyNumber = verifierNumbers[index];
+    if (verifyNumber === null) continue;
+    if (!numbersAgree(candidateNumber, verifyNumber)) return index;
+  }
+  return null;
 }
 
 // --- Independent verify prompt (option 1) ---------------------------------
