@@ -501,3 +501,53 @@ test("first-message fix: a lone typing indicator still lands at the bottom", () 
     "bottom"
   );
 });
+
+// First-message PILL fix (2026-11-29): the pill watcher must be
+// re-run with the total AFTER the stream-end markdown swap lands,
+// not only with the total at the stream-end commit. Diagnosed
+// live (Deep, first message) and reproduced in the harness
+// (probe-diagnose.js — pill never appears pre-fix): at the
+// commit, the assistant bubble shows the MarkdownContent loading
+// skeleton (~166px), so the virtualizer total is 923 and the last
+// row is NOT cut off; when the markdown lands the row grows to
+// ~1,039px and the total becomes 1,796 — cut off by 284px — but
+// messages / isTyping / totalCount are all unchanged by then, so
+// the old watcher (deps: messages, isTyping, totalCount) never
+// re-ran and the pill never appeared. These numbers pin the
+// boundary the fix turns on: the watcher must judge the row with
+// the 1,796 total. The behavioural regression proof is the
+// browser probe (fresh + deep shape), which fails pre-fix and
+// passes post-fix; this suite has no component-test infra
+// (node --test, no jsdom), so the dep change itself is covered
+// there, not here.
+test("first-message pill fix: the skeleton total is not cut off, the markdown total is", () => {
+  // Harness geometry: 900px list, 48px top padding, 660px bottom
+  // spacer (900 - 240 reserve), view at the top.
+  const geometry = {
+    paddingEndPx: 660,
+    topPadPx: 48,
+    scrollTopPx: 0,
+    clientHeightPx: 900,
+  };
+  // Stream-end commit: skeleton row, total 923 — last row ends at
+  // 48 + 923 - 660 = 311, inside the viewport. No pill, correctly.
+  assert.equal(
+    isLastRowCutOff({ totalSizePx: 923, ...geometry }),
+    false
+  );
+  assert.equal(
+    shouldShowJumpPill({ followingEnabled: false, lastRowCutOff: false }),
+    false
+  );
+  // Markdown landed: row ~1,039px, total 1,796 — last row ends at
+  // 48 + 1,796 - 660 = 1,184, 284px past the viewport bottom.
+  // The pill must appear (following still off).
+  assert.equal(
+    isLastRowCutOff({ totalSizePx: 1796, ...geometry }),
+    true
+  );
+  assert.equal(
+    shouldShowJumpPill({ followingEnabled: false, lastRowCutOff: true }),
+    true
+  );
+});
