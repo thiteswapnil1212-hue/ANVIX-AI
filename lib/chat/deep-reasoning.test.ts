@@ -30,8 +30,23 @@ test("the Deep instruction says to keep the reply tight", () => {
   // Simple questions: final answer first, then the working.
   assert.match(
     DEEP_REASONING_SYSTEM_INSTRUCTION,
-    /final answer first/
+    /final answer FIRST/
   );
+});
+
+test("simple questions get a hard answer-first rule, not a suggestion", () => {
+  const instruction = DEEP_REASONING_SYSTEM_INSTRUCTION;
+  // SIMPLE FIRST is step 0 and a prohibition, not a "when simple"
+  // aside: the soft version was ignored live (7×8 came back as a
+  // full PLAN/SOLVE/CHECK rigmarole).
+  assert.match(instruction, /SIMPLE FIRST/);
+  assert.match(
+    instruction,
+    /Do NOT use the PLAN → SOLVE → CHECK format for a simple question/
+  );
+  assert.match(instruction, /at most one line of working/);
+  // The structured format is still there for hard questions.
+  assert.match(instruction, /for a hard question, restate/);
 });
 
 test("Fast and Smart modes get no reasoning instruction", () => {
