@@ -1,26 +1,32 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 
 import {
   AGENTIC_LOOP_BUDGET_MS,
   AGENTIC_LOOP_MAX_STEPS,
   buildComputeBrief,
+  buildDeterministicTrapStep,
   buildLoopContext,
   buildPlanPrompt,
   buildSearchStepPrompt,
   buildComputeStepPrompt,
   buildTrapLoopStep,
   buildVerifyPrompt,
+  composeDeterministicTrapAnswer,
   parseLoopPlan,
   parseVerifyResult,
   planThinkingText,
   remainingLoopBudgetMs,
   stepThinkingText,
+  validateDeterministicResult,
   verifyComputeFinding,
   verifyThinkingText,
   type LoopPlan,
   type LoopStepResult,
 } from "./agentic-loop.ts";
+import { extractFinalNumberText } from "./reasoning-eval.ts";
+import { REASONING_EVAL_QUESTIONS } from "./reasoning-eval-questions.ts";
 
 const SAMPLE_PLAN: LoopPlan = {
   direct: false,
@@ -395,4 +401,237 @@ test("buildTrapLoopStep: reading traps get no step (Python cannot settle them)",
   );
   assert.equal(buildTrapLoopStep("What is 7 times 8?"), null);
   assert.equal(buildTrapLoopStep("What is the capital of France?"), null);
+});
+
+// --- months-deterministic: computed, never generated -----------------------
+
+const MONTHS_Q =
+  REASONING_EVAL_QUESTIONS.find((x) => x.id === "months-28-days")!.prompt;
+const MONTHS_30_Q =
+  REASONING_EVAL_QUESTIONS.find((x) => x.id === "months-30-days-exact")!
+    .prompt;
+const DAUGHTERS_Q =
+  REASONING_EVAL_QUESTIONS.find((x) => x.id === "daughters-brother")!.prompt;
+const SONS_Q =
+  REASONING_EVAL_QUESTIONS.find((x) => x.id === "sons-daughters-shared")!
+    .prompt;
+const BAT_BALL_Q =
+  REASONING_EVAL_QUESTIONS.find((x) => x.id === "bat-ball")!.prompt;
+const BOOK_PEN_Q =
+  REASONING_EVAL_QUESTIONS.find((x) => x.id === "book-pen")!.prompt;
+const MACHINES_Q =
+  REASONING_EVAL_QUESTIONS.find((x) => x.id === "machines-widgets")!.prompt;
+const CATS_Q =
+  REASONING_EVAL_QUESTIONS.find((x) => x.id === "cats-mice")!.prompt;
+
+test("buildDeterministicTrapStep: months program counts from the table, condition from the question", () => {
+  const step = buildDeterministicTrapStep(MONTHS_Q);
+  assert.notEqual(step, null);
+  assert.equal(step?.shape, "months");
+  assert.equal(step?.step.kind, "compute");
+  // The program carries the fixed table and the parsed condition —
+  // the threshold/qualifier come from the question, never hardcoded.
+  assert.match(step?.program ?? "", /days = \[31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31\]/);
+  assert.match(step?.program ?? "", /d >= 28/);
+  assert.match(step?.step.query ?? "", /EXACTLY as written/);
+  assert.doesNotMatch(step?.program ?? "", /print\(12\)/);
+
+  const exact30 = buildDeterministicTrapStep(MONTHS_30_Q);
+  assert.notEqual(exact30, null);
+  assert.match(exact30?.program ?? "", /d == 30/);
+  assert.doesNotMatch(exact30?.program ?? "", /print\(4\)/);
+
+  const exact28 = buildDeterministicTrapStep(
+    "How many months have exactly 28 days?"
+  );
+  assert.notEqual(exact28, null);
+  assert.match(exact28?.program ?? "", /d == 28/);
+});
+
+test("buildDeterministicTrapStep: siblings, bat-ball, rate get programs; reading traps get null", () => {
+  const siblings = buildDeterministicTrapStep(DAUGHTERS_Q);
+  assert.notEqual(siblings, null);
+  assert.equal(siblings?.shape, "siblings");
+  assert.match(siblings?.program ?? "", /3 \+ 1/);
+
+  const sons = buildDeterministicTrapStep(SONS_Q);
+  assert.notEqual(sons, null);
+  assert.match(sons?.program ?? "", /5 \+ 1/);
+
+  const batBall = buildDeterministicTrapStep(BAT_BALL_Q);
+  assert.notEqual(batBall, null);
+  assert.equal(batBall?.shape, "bat-ball");
+  assert.match(batBall?.program ?? "", /\(110 - 100\) \/\/ 2/);
+
+  // book-pen classifies as more-than-together but shares the
+  // bat-ball computation (the pen is the cheaper item).
+  const bookPen = buildDeterministicTrapStep(BOOK_PEN_Q);
+  assert.notEqual(bookPen, null);
+  assert.equal(bookPen?.shape, "bat-ball");
+  assert.match(bookPen?.program ?? "", /\(110 - 100\) \/\/ 2/);
+
+  const rate = buildDeterministicTrapStep(MACHINES_Q);
+  assert.notEqual(rate, null);
+  assert.equal(rate?.shape, "rate");
+  assert.match(rate?.program ?? "", /100 \* 5 \* 5/);
+  assert.match(rate?.program ?? "", /assert num % den == 0/);
+
+  const cats = buildDeterministicTrapStep(CATS_Q);
+  assert.notEqual(cats, null);
+  assert.match(cats?.program ?? "", /100 \* 3 \* 3/);
+
+  assert.equal(
+    buildDeterministicTrapStep(
+      "How many animals of each kind did Moses take on the ark?"
+    ),
+    null
+  );
+  assert.equal(
+    buildDeterministicTrapStep(
+      "If you have 3 apples and take 2, how many do you have?"
+    ),
+    null
+  );
+  assert.equal(buildDeterministicTrapStep("What is 7 times 8?"), null);
+});
+
+/**
+ * The generated programs, actually executed: python3 runs each
+ * program and the printed number must be the expected answer.
+ * This is the proof the variants compute correctly — the program
+ * text alone would only prove the model is TOLD the right method.
+ * Skipped when python3 is unavailable (the live --only runs are
+ * the second proof).
+ */
+test("deterministic programs compute the right answers in Python", (t) => {
+  const hasPython =
+    spawnSync("which", ["python3"], { encoding: "utf8" }).status === 0;
+  if (!hasPython) {
+    t.skip("python3 unavailable — live --only runs are the proof");
+    return;
+  }
+  const cases: [string, string][] = [
+    [MONTHS_Q, "12"],
+    [MONTHS_30_Q, "4"],
+    ["How many months have exactly 28 days?", "1"],
+    [DAUGHTERS_Q, "4"],
+    [SONS_Q, "6"],
+    [BAT_BALL_Q, "5"],
+    [BOOK_PEN_Q, "5"],
+    [MACHINES_Q, "5"],
+    [CATS_Q, "3"],
+  ];
+  for (const [question, expected] of cases) {
+    const step = buildDeterministicTrapStep(question);
+    assert.notEqual(step, null, question);
+    const run = spawnSync("python3", ["-c", step!.program], {
+      encoding: "utf8",
+      timeout: 10_000,
+    });
+    assert.equal(run.status, 0, `${question}: ${run.stderr}`);
+    assert.equal(run.stdout.trim(), expected, question);
+  }
+});
+
+function fakeComputeResult(
+  program: string,
+  output: string,
+  outcome = "OUTCOME_OK"
+): LoopStepResult {
+  return {
+    step: { kind: "compute", query: "run the program", label: "test" },
+    finding: "test finding",
+    code: { code: program, language: "PYTHON", output, outcome },
+  };
+}
+
+test("validateDeterministicResult: binds only the program's own single-integer output", () => {
+  const step = buildDeterministicTrapStep(MONTHS_Q)!;
+  const good = validateDeterministicResult(step, [
+    fakeComputeResult(step.program, "12\n"),
+  ]);
+  assert.deepEqual(good, { ok: true, number: "12" });
+
+  // A model that rewrote the program from the trapped reading
+  // (== 28 → 1) fails the containment check — its number never binds.
+  const rewritten = validateDeterministicResult(step, [
+    fakeComputeResult(
+      "days = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]\ncount = sum(1 for d in days if d == 28)\nprint(count)",
+      "1\n"
+    ),
+  ]);
+  assert.equal(rewritten.ok, false);
+
+  // Non-integer output, empty output, failed execution: no bind.
+  assert.equal(
+    validateDeterministicResult(step, [
+      fakeComputeResult(step.program, "12 months\n"),
+    ]).ok,
+    false
+  );
+  assert.equal(
+    validateDeterministicResult(step, [fakeComputeResult(step.program, "")])
+      .ok,
+    false
+  );
+  assert.equal(
+    validateDeterministicResult(step, [
+      fakeComputeResult(step.program, "12\n", "OUTCOME_FAILED"),
+    ]).ok,
+    false
+  );
+  // No compute result at all: no bind.
+  assert.equal(validateDeterministicResult(step, []).ok, false);
+});
+
+test("composeDeterministicTrapAnswer: ends with the computed number, lists the cases", () => {
+  const months = buildDeterministicTrapStep(MONTHS_Q)!;
+  const answer12 = composeDeterministicTrapAnswer(months, "12");
+  assert.notEqual(answer12, null);
+  assert.equal(extractFinalNumberText(answer12!), "12");
+  assert.match(answer12!, /Every month has at least 28 days/);
+  assert.match(answer12!, /January \(31 days\)/);
+  assert.match(answer12!, /December \(31 days\)/);
+
+  const exact30 = buildDeterministicTrapStep(MONTHS_30_Q)!;
+  const answer4 = composeDeterministicTrapAnswer(exact30, "4");
+  assert.notEqual(answer4, null);
+  assert.equal(extractFinalNumberText(answer4!), "4");
+  assert.match(answer4!, /April \(30 days\)/);
+  assert.match(answer4!, /November \(30 days\)/);
+
+  const exact28 = buildDeterministicTrapStep(
+    "How many months have exactly 28 days?"
+  )!;
+  const answer1 = composeDeterministicTrapAnswer(exact28, "1");
+  assert.notEqual(answer1, null);
+  assert.equal(extractFinalNumberText(answer1!), "1");
+  assert.match(answer1!, /Only February has exactly 28 days/);
+
+  const siblings = buildDeterministicTrapStep(DAUGHTERS_Q)!;
+  const answer4b = composeDeterministicTrapAnswer(siblings, "4");
+  assert.notEqual(answer4b, null);
+  assert.equal(extractFinalNumberText(answer4b!), "4");
+  assert.match(answer4b!, /3 daughters and their 1 shared brother/);
+
+  const batBall = buildDeterministicTrapStep(BAT_BALL_Q)!;
+  const answer5 = composeDeterministicTrapAnswer(batBall, "5");
+  assert.notEqual(answer5, null);
+  assert.equal(extractFinalNumberText(answer5!), "5");
+  assert.match(answer5!, /The ball costs Rs 5/);
+
+  const rate = buildDeterministicTrapStep(MACHINES_Q)!;
+  const answer5b = composeDeterministicTrapAnswer(rate, "5");
+  assert.notEqual(answer5b, null);
+  assert.equal(extractFinalNumberText(answer5b!), "5");
+  assert.match(answer5b!, /100 machines take 5 minutes to make 100 widgets/);
+});
+
+test("composeDeterministicTrapAnswer: inconsistent numbers refuse to compose", () => {
+  const months = buildDeterministicTrapStep(MONTHS_Q)!;
+  // The code printed 28 but the table + condition list 12 months —
+  // composing that would ship a contradictory answer, so refuse.
+  assert.equal(composeDeterministicTrapAnswer(months, "28"), null);
+  const siblings = buildDeterministicTrapStep(DAUGHTERS_Q)!;
+  assert.equal(composeDeterministicTrapAnswer(siblings, "5"), null);
 });
