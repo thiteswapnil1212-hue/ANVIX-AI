@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Mail } from "lucide-react";
+import { useAuth } from "@/components/auth/AuthProvider";
 import { getAuthHeaders } from "@/lib/api/auth-headers";
 
 /**
@@ -13,6 +14,7 @@ import { getAuthHeaders } from "@/lib/api/auth-headers";
  * test buttons send a welcome / digest sample to the user's own address.
  */
 export default function EmailSettings() {
+  const { user, loading: authLoading } = useAuth();
   const [loading, setLoading] = useState(true);
   const [configured, setConfigured] = useState(false);
   const [from, setFrom] = useState<string | null>(null);
@@ -21,7 +23,13 @@ export default function EmailSettings() {
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
 
+  // Signed-in only: the status route 401s without a session, so a
+  // guest visit used to fire a doomed request (and a console 401)
+  // on every settings load. Same shape as ApiKeysPanel /
+  // PastResearchRuns — the effect no-ops while signed out, and the
+  // render below shows the sign-in state instead.
   useEffect(() => {
+    if (!user) return;
     let cancelled = false;
 
     void (async () => {
@@ -51,7 +59,7 @@ export default function EmailSettings() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [user]);
 
   const sendSample = async (kind: "welcome" | "digest") => {
     setBusy(true);
@@ -97,7 +105,13 @@ export default function EmailSettings() {
       </div>
 
       <div className="mt-4">
-        {loading ? (
+        {authLoading ? (
+          <p className="text-xs text-zinc-500">Checking your account…</p>
+        ) : !user ? (
+          <p className="text-xs leading-5 text-zinc-500">
+            Sign in to manage email notifications.
+          </p>
+        ) : loading ? (
           <p className="text-xs text-zinc-500">Checking email status…</p>
         ) : !configured ? (
           <p className="text-xs leading-5 text-zinc-500">
