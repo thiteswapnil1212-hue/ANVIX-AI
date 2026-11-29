@@ -11,6 +11,7 @@ import {
   majorityVoteFinalNumber,
   numbersAgree,
   REASONING_CHECK_NARRATION,
+  verifyModelOrder,
 } from "./reasoning-quality.ts";
 import { REASONING_EVAL_QUESTIONS } from "./reasoning-eval-questions.ts";
 
@@ -241,6 +242,77 @@ test("verify prompt: compute kind re-derives the arithmetic", () => {
   );
   assert.match(prompt, /Recompute the arithmetic/);
   assert.match(prompt, /final number LAST/);
+});
+
+// --- Months-verify-fix: trap verify must restate + enumerate ----------
+
+test("trap verify prompt: forces restatement + enumeration before the number", () => {
+  const prompt = buildVerifyPrompt(
+    "How many months in a year have 28 days?",
+    "trap"
+  );
+  assert.match(prompt, /restate the question's key condition/i);
+  assert.match(prompt, /ENUMERATE the cases/i);
+  assert.match(prompt, /list all twelve months/i);
+  assert.match(prompt, /Count from your enumeration/i);
+  // The old shortcut instruction is gone for traps: one line of
+  // working let the verifier pattern-complete to the instinctive 28.
+  assert.doesNotMatch(prompt, /at most one line of working/i);
+  // Taxonomy and final-number-last still hold.
+  assert.match(prompt, /AT LEAST 28 days/);
+  assert.match(prompt, /final number LAST, on its own line/);
+});
+
+test("trap verify prompt: compute kind keeps the one-line working (out of scope)", () => {
+  const prompt = buildVerifyPrompt(
+    "What is 987654321 multiplied by 123456789?",
+    "compute"
+  );
+  assert.match(prompt, /at most one line of working/);
+  assert.doesNotMatch(prompt, /ENUMERATE the cases/i);
+});
+
+// --- Months-verify-fix: verify must not prefer the candidate's model --
+
+test("verifyModelOrder: first entry is a different model, candidate stays as fallback", () => {
+  const chain = [
+    "openai/gpt-oss-120b",
+    "qwen/qwen3.8-27b",
+    "openai/gpt-oss-20b",
+  ] as const;
+  // Candidate 120B → Qwen verifies first (different family), 120B last.
+  assert.deepEqual(verifyModelOrder(chain[0], chain), [
+    "qwen/qwen3.8-27b",
+    "openai/gpt-oss-20b",
+    "openai/gpt-oss-120b",
+  ]);
+  // Candidate Qwen → 120B verifies first, Qwen last.
+  assert.deepEqual(verifyModelOrder(chain[1], chain), [
+    "openai/gpt-oss-120b",
+    "openai/gpt-oss-20b",
+    "qwen/qwen3.8-27b",
+  ]);
+  // Candidate 20B → 120B verifies first, 20B last.
+  assert.deepEqual(verifyModelOrder(chain[2], chain), [
+    "openai/gpt-oss-120b",
+    "qwen/qwen3.8-27b",
+    "openai/gpt-oss-20b",
+  ]);
+  // Every entry still present exactly once — no model dropped.
+  for (const candidate of chain) {
+    assert.deepEqual(
+      [...verifyModelOrder(candidate, chain)].sort(),
+      [...chain].sort()
+    );
+  }
+});
+
+test("verifyModelOrder: unknown candidate or one-model chain returns the chain unchanged", () => {
+  assert.deepEqual(
+    verifyModelOrder("other-model", ["a", "b"] as const),
+    ["a", "b"]
+  );
+  assert.deepEqual(verifyModelOrder("only", ["only"] as const), ["only"]);
 });
 
 test("check narration text is the probed string", () => {
