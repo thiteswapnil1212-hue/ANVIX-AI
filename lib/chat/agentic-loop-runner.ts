@@ -95,6 +95,13 @@ export type LoopRunResult =
       brief: string;
       sources: GroundingSource[];
       stepsUsed: number;
+      /**
+       * Step results (findings + code extracts). The route uses
+       * these to bind a deterministic trap answer: the computed
+       * number comes from the code extract, never from the brief
+       * text the model generated.
+       */
+      results: LoopStepResult[];
     }
   | { outcome: "direct" }
   | { outcome: "fallback"; reason: string };
@@ -316,5 +323,6 @@ export async function runAgenticLoop(
     brief,
     sources: allSources,
     stepsUsed: results.length,
+    results,
   };
 }
