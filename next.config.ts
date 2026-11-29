@@ -12,7 +12,9 @@ const securityHeaders = [
       "img-src 'self' data: blob:",
       "media-src 'self'",
       "font-src 'self' data:",
-      "connect-src 'self'",
+      // Auth calls go to Supabase from the browser — allow only our
+      // Supabase project origin (nothing else widened).
+      "connect-src 'self' https://blhmsgqggprlujkjkyke.supabase.co",
       "worker-src 'self' blob:",
       "frame-ancestors 'none'",
       "base-uri 'self'",
