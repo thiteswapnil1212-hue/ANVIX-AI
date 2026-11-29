@@ -403,6 +403,11 @@ export async function POST(request: Request) {
     async start(controller) {
       const encoder = new TextEncoder();
       let emittedAnything = false;
+      // Answer text only (thinking excluded): the grounding-degrade
+      // and fallback gates key off visible answer output. Thinking
+      // can be retracted (thinking-clear) when its attempt fails,
+      // so it must never block a retry — see emitThinkingClear.
+      let emittedText = false;
       let lastError: unknown = null;
       // Grounding sources gathered by the agentic loop (Deep only);
       // merged into the final `sources` event so the "Grounded" badge
@@ -412,6 +417,7 @@ export async function POST(request: Request) {
       const emitText = (text: string) => {
         if (!text) return;
         emittedAnything = true;
+        emittedText = true;
         controller.enqueue(
           encoder.encode(
             eventsEnabled
@@ -431,6 +437,25 @@ export async function POST(request: Request) {
         }
         // Plain-text mode never receives thought parts: thinking is
         // only requested when the client will display it.
+      };
+
+      // Retract thinking shown so far: a model attempt emitted
+      // reasoning, then failed before any answer text, so the next
+      // attempt must start with a clean Thinking block instead of
+      // showing reasoning for an answer that never came. `text` is
+      // never retracted, so a partial answer still counts as output
+      // for the fallback/degrade gates — `emittedAnything` resets
+      // only when no answer text was ever emitted.
+      const emitThinkingClear = () => {
+        if (!eventsEnabled) return;
+        try {
+          controller.enqueue(
+            encoder.encode(encodeChatEvent({ t: "thinking-clear" }))
+          );
+        } catch {
+          // Client may have disconnected.
+        }
+        if (!emittedText) emittedAnything = false;
       };
 
       // Loop narration (plan / step / verify) for the Thinking block.
@@ -811,12 +836,18 @@ export async function POST(request: Request) {
       // reasoning docs) and still controls the Gemini fallback path
       // and the Deep reasoning prompt.
       //
-      // Provenance: Groq's think deltas are BUFFERED until the first
-      // answer text arrives. If a Groq attempt fails before any text,
-      // the buffered reasoning is dropped and the next attempt stays
-      // clean (emittedAnything stays false, so the Gemini leg's
-      // grounding-degrade still works) — the client never sees
-      // reasoning for an answer it did not get.
+      // Provenance: Groq's think deltas stream LIVE into the
+      // Thinking block (streaming-instant-paced lane, 2026-11-28).
+      // They used to be buffered until the first answer text, so a
+      // hard question meant seconds of silent "thinking" and then a
+      // whole-answer dump. Live reasoning changes two contracts,
+      // both handled here: (1) the first-token deadline counts
+      // reasoning as output, so a working reasoning attempt is
+      // never aborted at 8 s; (2) a thinking-only failure retracts
+      // the shown reasoning (thinking-clear) before the next
+      // attempt, and `emittedAnything` resets with it — the client
+      // never keeps reasoning for an answer it did not get, and the
+      // Gemini leg's grounding-degrade still works.
       const runGroqAttempt = async (
         modelId: (typeof GROQ_DEEP_MODEL_CHAIN)[number]
       ): Promise<boolean> => {
@@ -829,7 +860,13 @@ export async function POST(request: Request) {
         let groqEmitted = false;
         let groqDone = false;
         let groqError: unknown = null;
-        let bufferedThinking = "";
+        // Any output at all (reasoning OR answer text): the
+        // first-token deadline must not abort a reasoning attempt
+        // that is visibly working. Whether this attempt showed
+        // reasoning: on a thinking-only failure it is retracted
+        // (thinking-clear) before the next attempt runs.
+        let groqOutputted = false;
+        let groqThinkingEmitted = false;
 
         const groqPromise = streamGroqChatCompletion({
           apiKey: process.env.GROQ_API_KEY as string,
@@ -841,15 +878,15 @@ export async function POST(request: Request) {
           prompt,
           signal: ac.signal,
           onThinking: (text) => {
-            bufferedThinking += text;
+            // Live, not buffered: the user sees work start the
+            // moment reasoning flows instead of staring at a silent
+            // "thinking" wait until the first answer token.
+            groqOutputted = true;
+            groqThinkingEmitted = true;
+            emitThinking(text);
           },
           onText: (text) => {
-            // Commit point: flush the buffered reasoning first, so
-            // the Thinking block precedes the answer it produced.
-            if (bufferedThinking) {
-              emitThinking(bufferedThinking);
-              bufferedThinking = "";
-            }
+            groqOutputted = true;
             groqEmitted = true;
             emitText(text);
           },
@@ -865,8 +902,8 @@ export async function POST(request: Request) {
         // First-token deadline: Groq is fast (sub-second TTFT
         // normally); a hung Groq attempt must not stall the next
         // model or the Gemini fallback. The deadline only bites when
-        // nothing has been emitted yet — a streaming Groq answer
-        // runs to completion.
+        // nothing has been emitted yet — reasoning counts as output,
+        // so a streaming reasoning attempt runs to completion.
         const settled = await Promise.race([
           groqPromise.then(() => true),
           new Promise<boolean>((resolve) =>
@@ -876,9 +913,10 @@ export async function POST(request: Request) {
             )
           ),
         ]);
-        if (!settled && !groqEmitted) {
+        if (!settled && !groqOutputted) {
           ac.abort();
           await groqPromise;
+          if (groqThinkingEmitted) emitThinkingClear();
           console.warn(
             "[ANVIX CHAT] Groq Deep attempt timed out before first token, trying next model",
             { model: modelId }
@@ -904,9 +942,10 @@ export async function POST(request: Request) {
         }
 
         // Clean finish with no answer text: treat as a failure and
-        // let the next model answer (the buffered reasoning is
-        // dropped).
+        // let the next model answer (the reasoning shown so far is
+        // retracted — it produced no answer).
         if (groqDone) {
+          if (groqThinkingEmitted) emitThinkingClear();
           console.warn(
             "[ANVIX CHAT] Groq Deep attempt finished with no answer text, trying next model",
             { model: modelId }
@@ -922,6 +961,7 @@ export async function POST(request: Request) {
           emitInterrupted();
           return true;
         }
+        if (groqThinkingEmitted) emitThinkingClear();
         return false;
       };
 
