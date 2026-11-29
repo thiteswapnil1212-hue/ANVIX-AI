@@ -1,0 +1,274 @@
+/**
+ * Reasoning-quality layering (2026-11-29, options 1/4/5) — pure logic.
+ *
+ * One classifier runs first for every Deep text-only request with a
+ * Groq key: `compute` | `trap` | `none`. The route layers the three
+ * options onto it (see BUILD_LOG.md, reasoning-quality section):
+ * compute → loop-first when the quota guard is healthy, Groq vote +
+ * verify when it is not; trap → Groq single attempt, buffered, with
+ * an independent verify; none → the current fast path untouched.
+ *
+ * The classifier is DELIBERATELY narrower than the loop planner's
+ * trigger list in `agentic-loop.ts`: the planner asks "does this
+ * need tool help", this asks "is a check clearly warranted". A
+ * borderline word problem (train-avg-speed: two small legs, one
+ * average) stays on the fast path — it must still answer in ~2 s
+ * with no check narration. Only hard arithmetic (long operands,
+ * powers, percentage chains, explicit exactness) is `compute`, and
+ * only recognised trap shapes are `trap`.
+ *
+ * No network, no secrets, no model calls here — the route owns all
+ * of that. Everything in this module is unit-testable.
+ */
+
+import { extractFinalNumberText } from "./reasoning-eval.ts";
+
+export type ReasoningQuestionClass = "compute" | "trap" | "none";
+
+/** Thinking-block narration for a trigger-question check. */
+export const REASONING_CHECK_NARRATION = "Double-checking the answer…";
+
+/**
+ * Quota-guard window: the Deep primary is "healthy" when it has not
+ * 429'd within this window. Mirrors the route's model-health
+ * cooldown (`MODEL_429_COOLDOWN_MS`, 60 s) — the same 429-learning
+ * pattern, consulted at loop-first entry and at every
+ * verify-disagreement fallback. A 429 means the 20/day 3.8-flash
+ * budget is spent until ~08:00 UTC, so any recent 429 is treated
+ * as "unhealthy" even though the window is short: the guard only
+ * ever needs to catch a 429 that already happened.
+ */
+export const DEEP_QUOTA_COOLDOWN_MS = 60_000;
+
+/** True when the Deep primary has not 429'd recently. */
+export function isDeepQuotaHealthy(
+  last429AtMs: number | undefined,
+  nowMs: number
+): boolean {
+  if (last429AtMs === undefined) return true;
+  return nowMs - last429AtMs > DEEP_QUOTA_COOLDOWN_MS;
+}
+
+// --- Local-only test seams (env vars, never a request body field) -----
+// These exist so the quota-unhealthy branch and the Gemini path can
+// be exercised against a LOCAL dev server. They are read from the
+// server's own environment, so a deployed server (which never sets
+// them) cannot be switched by any client request.
+
+/** Local dev only: `ANVIX_DISABLE_GROQ=1` skips the Groq phase. */
+export function isGroqDisabledForEval(): boolean {
+  return process.env.ANVIX_DISABLE_GROQ === "1";
+}
+
+/** Local dev only: `ANVIX_FORCE_QUOTA_UNHEALTHY=1` trips the guard. */
+export function isQuotaUnhealthyForced(): boolean {
+  return process.env.ANVIX_FORCE_QUOTA_UNHEALTHY === "1";
+}
+
+// --- Classifier ----------------------------------------------------------
+
+const ALL_BUT_PATTERN = /\ball but\b/i;
+const HOW_MANY_MONTHS_PATTERN = /\bhow many months\b/i;
+const EACH_HAS_PATTERN = /\beach\b[^.?!]{0,40}\bhas\b/i;
+const SIBLING_PATTERN =
+  /\b(brother|sister)\b/i;
+const BAT_BALL_PATTERN =
+  /\bbat and (a )?ball\b/i;
+const MORE_THAN_TOGETHER_PATTERN =
+  /\btogether\b/i;
+const MOSES_PATTERN = /\bmoses\b/i;
+const ROOSTER_PATTERN = /\brooster\b/i;
+const SURVIVORS_BURIED_PATTERN =
+  /\bsurvivors?\b[^.?!]{0,20}\bburied\b/i;
+const APPLES_TAKE_PATTERN =
+  /\bif you have \d+ \w+ and (you )?take \d+/i;
+
+/**
+ * The classic rate trap: "If 5 machines make 5 widgets in 5
+ * minutes" / "If 3 cats catch 3 mice in 3 minutes". The shape is
+ * three EQUAL numbers (N do N in N) — that is what makes the naive
+ * scaling wrong. A work-rate question with different numbers
+ * (12 workers, 10 days → 15 workers) is NOT this shape and stays
+ * `none`.
+ */
+function isRepeatedNumberRateTrap(prompt: string): boolean {
+  const match = prompt.match(
+    /\bif\s+(\d+)\s+\w+\s+(?:make|catch|take|produce|build|do)\s+(\d+)\s+\w+\s+in\s+(\d+)\b/i
+  );
+  if (!match) return false;
+  return match[1] === match[2] && match[2] === match[3];
+}
+
+function isTrapQuestion(prompt: string): boolean {
+  if (ALL_BUT_PATTERN.test(prompt)) return true;
+  if (HOW_MANY_MONTHS_PATTERN.test(prompt)) return true;
+  if (EACH_HAS_PATTERN.test(prompt) && SIBLING_PATTERN.test(prompt)) {
+    return true;
+  }
+  if (BAT_BALL_PATTERN.test(prompt)) return true;
+  if (
+    MORE_THAN_TOGETHER_PATTERN.test(prompt) &&
+    /\bmore than\b/i.test(prompt)
+  ) {
+    return true;
+  }
+  if (MOSES_PATTERN.test(prompt)) return true;
+  if (ROOSTER_PATTERN.test(prompt)) return true;
+  if (SURVIVORS_BURIED_PATTERN.test(prompt)) return true;
+  if (APPLES_TAKE_PATTERN.test(prompt)) return true;
+  if (isRepeatedNumberRateTrap(prompt)) return true;
+  return false;
+}
+
+/**
+ * Digit runs of 4+ digits, years (1900–2099) excluded — a year is
+ * not an operand. Separators stripped ("987,654,321" -> 9 digits).
+ */
+function hasLongOperand(prompt: string): boolean {
+  const runs = prompt.match(/[0-9][0-9_.,]*[0-9]|[0-9]/g) ?? [];
+  for (const run of runs) {
+    const digits = run.replace(/[^0-9]/g, "");
+    if (digits.length < 4) continue;
+    if (digits.length === 4) {
+      const year = Number(digits);
+      if (year >= 1900 && year <= 2099) continue;
+    }
+    return true;
+  }
+  return false;
+}
+
+const POWER_PATTERN =
+  /\b(power|factorial|combination|permutation|squared|cubed)\b|\^|\*\*/i;
+const BIG_MULTIPLY_PATTERN =
+  /\d{3,}\s*(?:x|×|\*|times|multiplied by|divided by)\s*\d{3,}/i;
+const EXACTNESS_PATTERN =
+  /\bexact\b/i;
+const VERIFY_CALCULATION_PATTERN =
+  /\b(verify|check)\b[^.?!]{0,30}\b(calculation|answer|result)\b/i;
+
+function isComputeQuestion(prompt: string): boolean {
+  if (hasLongOperand(prompt)) return true;
+  if (POWER_PATTERN.test(prompt)) return true;
+  if (BIG_MULTIPLY_PATTERN.test(prompt)) return true;
+  // Two percentage operations = a chain (20% off, then 10% off).
+  // One "%" (a profit percentage, a single rate) is not a chain.
+  const percentCount = (prompt.match(/%/g) ?? []).length;
+  if (percentCount >= 2) return true;
+  if (EXACTNESS_PATTERN.test(prompt) && /\d/.test(prompt)) return true;
+  if (VERIFY_CALCULATION_PATTERN.test(prompt)) return true;
+  return false;
+}
+
+/**
+ * `trap` is checked FIRST: a question matching both (bat-and-ball
+ * has numbers) is a trap, never a vote — the plan's own evidence
+ * says the modal answer IS the trap answer, so voting would
+ * entrench it.
+ */
+export function classifyReasoningQuestion(
+  prompt: string
+): ReasoningQuestionClass {
+  if (isTrapQuestion(prompt)) return "trap";
+  if (isComputeQuestion(prompt)) return "compute";
+  return "none";
+}
+
+// --- Self-consistency vote (option 5, compute only) -----------------------
+
+export type VoteResult = {
+  /** Majority final number (raw digits, commas stripped), or null. */
+  value: string | null;
+  /** Votes for the winning value (0 when no majority). */
+  votes: number;
+  /** Samples that produced a number at all. */
+  total: number;
+};
+
+/**
+ * Majority over the samples' final numbers. With n=3 a majority is
+ * a value appearing at least twice; all-different (or a 1–1 split
+ * with one failed sample) is NO majority — the caller falls back to
+ * single-attempt + verify. Comparison is on the raw digit strings:
+ * big integers (987654321 x 123456789 ≈ 1.2e17) exceed float
+ * precision, so Number equality would be meaningless.
+ */
+export function majorityVoteFinalNumber(
+  sampleTexts: (string | null)[]
+): VoteResult {
+  const counts = new Map<string, number>();
+  let total = 0;
+  for (const text of sampleTexts) {
+    if (text === null) continue;
+    const value = extractFinalNumberText(text);
+    if (value === null) continue;
+    total += 1;
+    counts.set(value, (counts.get(value) ?? 0) + 1);
+  }
+  let best: string | null = null;
+  let bestCount = 0;
+  for (const [value, count] of counts) {
+    if (count > bestCount) {
+      best = value;
+      bestCount = count;
+    }
+  }
+  if (best !== null && bestCount >= 2 && bestCount > total / 2) {
+    return { value: best, votes: bestCount, total };
+  }
+  return { value: null, votes: 0, total };
+}
+
+/**
+ * Do two final-number strings agree? Integer strings compare
+ * exactly; decimals compare within the eval scorer's tolerance
+ * (0.01) — a re-derivation that rounds differently is still an
+ * agreement.
+ */
+export function numbersAgree(a: string, b: string): boolean {
+  const cleanA = a.replace(/,/g, "").trim();
+  const cleanB = b.replace(/,/g, "").trim();
+  if (/^-?\d+$/.test(cleanA) && /^-?\d+$/.test(cleanB)) {
+    return cleanA === cleanB;
+  }
+  const numA = Number(cleanA);
+  const numB = Number(cleanB);
+  if (!Number.isFinite(numA) || !Number.isFinite(numB)) return false;
+  return Math.abs(numA - numB) <= 0.01;
+}
+
+// --- Independent verify prompt (option 1) ---------------------------------
+
+const TRAP_TAXONOMY_REMINDER =
+  "Re-read the question literally before solving — classic traps: " +
+  '"all but X" means X remain; "how many months have 28 days" counts ' +
+  "months with AT LEAST 28 days; siblings are shared (one brother " +
+  "belongs to all sisters); a bat-and-ball style question is NOT the " +
+  "naive subtraction; a rooster lays no eggs; Moses took no animals " +
+  "on the ark (that was Noah); survivors are not buried.";
+
+/**
+ * The independent re-derivation prompt. It is a FRESH solve: the
+ * previous answer is never shown, so a model that fell for the trap
+ * cannot anchor on it. The reply must end with the final number —
+ * the route compares it with the candidate's final number, and when
+ * the two disagree with an unhealthy guard the verify text itself
+ * is emitted as the answer, so it must read as a short answer, not
+ * a bare digit.
+ */
+export function buildVerifyPrompt(
+  prompt: string,
+  kind: "compute" | "trap"
+): string {
+  const kindLine =
+    kind === "trap"
+      ? TRAP_TAXONOMY_REMINDER
+      : "Recompute the arithmetic carefully from scratch, step by step — do not trust a remembered result.";
+  return (
+    "Solve this question from scratch, independently. Do not look at " +
+    "any previous answer — solve it fresh.\n\n" +
+    `Question: ${prompt}\n\n${kindLine}\n\n` +
+    "Give a short answer: at most one line of working, then the final " +
+    "number LAST, on its own line."
+  );
+}
