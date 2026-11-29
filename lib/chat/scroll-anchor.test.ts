@@ -9,6 +9,8 @@ import {
   isLastRowCutOff,
   isTopAnchorReachable,
   isWithinSettleWindow,
+  shouldShowJumpPill,
+  shouldStreamFollow,
 } from "./scroll-anchor.ts";
 
 test("a just-sent user message anchors to the top on send", () => {
@@ -38,9 +40,10 @@ test("a lone user message anchors to the top", () => {
 test("an appended assistant reply still targets the bottom", () => {
   // The layout effect's target for a lone appended assistant
   // message is unchanged: the last row goes to the bottom. What
-  // changed in the ChatGPT-style pass is HOW the view gets there
-  // while streaming — an eased follow loop, not an instant jump
-  // per flush (see followScrollTarget / easeScrollToward below).
+  // changed in the stay-up pass is WHEN the view gets there while
+  // streaming — never on its own, only after the reader opts into
+  // following via the pill or a manual scroll to the bottom (see
+  // shouldStreamFollow below).
   assert.deepEqual(
     addedMessageScrollTarget({
       addedRoles: ["assistant"],
@@ -339,6 +342,109 @@ test("the settle window closes after its length", () => {
 test("no settle window before any stream has ended", () => {
   assert.equal(
     isWithinSettleWindow({ streamEndAtMs: 0, nowMs: 10000 }),
+    false
+  );
+});
+
+// The stay-up policy (2026-11-29): the view NEVER follows a
+// stream unless the reader opted into following for that stream
+// (pill tap or manual scroll to the bottom). The send anchor, the
+// programmatic-scroll guard, and the loop itself never opt in.
+
+test("stay-up: a plain stream never follows", () => {
+  // Streaming, but the reader never opted in — no follow.
+  assert.equal(
+    shouldStreamFollow({
+      followingEnabled: false,
+      isStreaming: true,
+      streamEndAtMs: 0,
+      nowMs: 10000,
+    }),
+    false
+  );
+  // Not streaming either (fresh page, no stream yet) — no follow.
+  assert.equal(
+    shouldStreamFollow({
+      followingEnabled: false,
+      isStreaming: false,
+      streamEndAtMs: 0,
+      nowMs: 10000,
+    }),
+    false
+  );
+});
+
+test("stay-up: no settle loop after a plain stream ends", () => {
+  // The stream ended 1 s ago — inside the settle window — but
+  // following was never opted into, so nothing glides the view
+  // down after the stream-end markdown swap. The view stays
+  // where the reader left it.
+  assert.equal(
+    shouldStreamFollow({
+      followingEnabled: false,
+      isStreaming: false,
+      streamEndAtMs: 10000,
+      nowMs: 11000,
+    }),
+    false
+  );
+});
+
+test("stay-up: an opted-in stream follows for the rest of it", () => {
+  assert.equal(
+    shouldStreamFollow({
+      followingEnabled: true,
+      isStreaming: true,
+      streamEndAtMs: 0,
+      nowMs: 10000,
+    }),
+    true
+  );
+});
+
+test("stay-up: an opted-in view still settles after the stream ends", () => {
+  // Pill tapped mid-stream, stream ended 1 s ago: the settle
+  // window is open, so the loop runs and glides the view back
+  // down once the markdown lands.
+  assert.equal(
+    shouldStreamFollow({
+      followingEnabled: true,
+      isStreaming: false,
+      streamEndAtMs: 10000,
+      nowMs: 11000,
+    }),
+    true
+  );
+  // After the window closes the loop stops by itself.
+  assert.equal(
+    shouldStreamFollow({
+      followingEnabled: true,
+      isStreaming: false,
+      streamEndAtMs: 10000,
+      nowMs: 13000,
+    }),
+    false
+  );
+});
+
+test("stay-up: the pill appears exactly when the reply overflows and following is off", () => {
+  // Long reply, view staying put — the pill is the way down.
+  assert.equal(
+    shouldShowJumpPill({ followingEnabled: false, lastRowCutOff: true }),
+    true
+  );
+  // While following, the view already tracks the end — no pill.
+  assert.equal(
+    shouldShowJumpPill({ followingEnabled: true, lastRowCutOff: true }),
+    false
+  );
+  // Short reply, fully visible — no pill and no movement.
+  assert.equal(
+    shouldShowJumpPill({ followingEnabled: false, lastRowCutOff: false }),
+    false
+  );
+  assert.equal(
+    shouldShowJumpPill({ followingEnabled: true, lastRowCutOff: false }),
     false
   );
 });
