@@ -36,10 +36,22 @@ const ENDPOINT_ERROR_MARKERS = [
  * answer last ("= 75 km/h"), so the last number is the verdict —
  * the first number would score the working, not the answer.
  */
-export function extractFinalNumber(reply: string): number | null {
+/**
+ * The model's final answer number as raw text: the LAST number in
+ * the reply, commas stripped. Returned as a string (not a Number)
+ * because big integers (987654321 x 123456789 ≈ 1.2e17) exceed float
+ * precision — the vote in reasoning-quality.ts tallies these
+ * strings, and `extractFinalNumber` below parses one for scoring.
+ */
+export function extractFinalNumberText(reply: string): string | null {
   const matches = reply.match(/-?\d[\d,]*(?:\.\d+)?/g);
   if (!matches || matches.length === 0) return null;
-  const last = matches[matches.length - 1].replace(/,/g, "");
+  return matches[matches.length - 1].replace(/,/g, "");
+}
+
+export function extractFinalNumber(reply: string): number | null {
+  const last = extractFinalNumberText(reply);
+  if (last === null) return null;
   const value = Number(last);
   return Number.isFinite(value) ? value : null;
 }
