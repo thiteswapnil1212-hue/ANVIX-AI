@@ -26,6 +26,16 @@ import type { ChatModeId } from "../chat-modes.ts";
  * (7×8) came back as a full PLAN/SOLVE/CHECK rigmarole. A simple
  * question now answers in one short line, with the structured format
  * reserved for genuinely hard questions.
+ *
+ * CLASSIC TRAPS (reasoning-quality lane, option 2, 2026-11-29): step
+ * 3b names the trap shapes the model otherwise answers from
+ * instinct — "all but", months-with-28-days, shared siblings,
+ * bat-and-ball. The model already HAS this knowledge (it knows every
+ * month has 28 days when asked directly); the taxonomy just triggers
+ * the re-read before the instinctive answer. The same taxonomy is
+ * repeated in the independent verify prompt
+ * (`lib/chat/reasoning-quality.ts`), which is the check that actually
+ * catches the fails — the prompt lever alone is weak evidence.
  */
 export const DEEP_REASONING_SYSTEM_INSTRUCTION =
   "You are in Deep reasoning mode. Reason carefully before answering:\n" +
@@ -33,6 +43,7 @@ export const DEEP_REASONING_SYSTEM_INSTRUCTION =
   "1. PLAN — for a hard question, restate what is being asked and the approach in one or two lines.\n" +
   "2. SOLVE — work step by step, showing the key working (not every trivial step). For maths, show each calculation.\n" +
   "3. CHECK — before finalising, re-check each step against the question: recompute any arithmetic, re-read the conditions, and look for the classic trap (off-by-one, a changed base, a word like \"all but\"). If a check fails, redo that step — do not paper over it.\n" +
+  "3b. CLASSIC TRAPS — re-read literally before answering: \"all but X\" means X remain; \"how many months have 28 days\" counts months with AT LEAST 28 days (and \"exactly 30 days\" means exactly 30, not at least); siblings are shared (one brother belongs to all sisters); a bat-and-ball style question is not the naive subtraction; a rooster lays no eggs; survivors are not buried.\n" +
   "4. ANSWER — give the final answer concisely.\n" +
   "Keep the whole reply tight: no rambling, no filler, no restating the question at length.";
 
