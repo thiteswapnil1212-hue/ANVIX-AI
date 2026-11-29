@@ -4,8 +4,11 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
+// Logo via public URL, not a static import: the file used to be
+// imported from app/favicon.png, which moved to public/favicon.png
+// (see that commit) so /favicon.png serves. public/logo.png is
+// byte-identical to it, so the rendered logo is unchanged.
 import Link from "next/link";
-import logo from "../favicon.png";
 import {
   ArrowLeft,
   ArrowRight,
@@ -38,7 +41,6 @@ export default function AuthPage() {
   const { user, loading: authLoading, isPasswordRecovery } = useAuth();
   const [mode, setMode] = useState<AuthMode>("signin");
   const [submitting, setSubmitting] = useState(false);
-  const [googleBusy, setGoogleBusy] = useState(false);
   const [resetBusy, setResetBusy] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [name, setName] = useState("");
@@ -174,36 +176,11 @@ export default function AuthPage() {
     router.push("/chat");
   }
 
-  async function handleGoogleSignIn() {
-    // Guard against double-clicks: the OAuth call redirects away on
-    // success, so the busy flag only clears on failure.
-    if (googleBusy) return;
-    setMessage("");
-
-    if (!supabase) {
-      setMessage(NOT_CONFIGURED_MESSAGE);
-      return;
-    }
-
-    setGoogleBusy(true);
-
-    try {
-      const { error } = await supabase.auth.signInWithOAuth({
-        provider: "google",
-        options: { redirectTo: `${window.location.origin}/chat` },
-      });
-
-      if (error) {
-        setMessage(friendlyAuthError(error));
-        setGoogleBusy(false);
-      }
-    } catch {
-      setMessage(
-        "Something went wrong while contacting the auth service. Please try again."
-      );
-      setGoogleBusy(false);
-    }
-  }
+  // NOTE: "Continue with Google" is hidden while the Google provider is
+  // disabled in Supabase (signInWithOAuth returns 400 "Unsupported
+  // provider"). To bring it back once the provider is enabled in the
+  // Supabase dashboard (needs the Google Cloud Console OAuth client),
+  // re-add the handleGoogleSignIn handler and the button below.
 
   async function handleForgotPassword() {
     // No busy guard here meant a double-click sent two reset emails.
@@ -264,7 +241,7 @@ export default function AuthPage() {
         >
           <span className="relative flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#c9a44c]/30 bg-[#c9a44c]/10">
             <Image
-              src={logo}
+              src="/logo.png"
               alt="ANVIX AI logo"
               fill
               priority
@@ -433,7 +410,7 @@ export default function AuthPage() {
               <div className="mb-8 flex items-center gap-3 lg:hidden">
                 <span className="relative h-9 w-9 shrink-0 overflow-hidden rounded-lg">
                   <Image
-                    src={logo}
+                    src="/logo.png"
                     alt="ANVIX AI logo"
                     fill
                     priority
@@ -608,26 +585,8 @@ export default function AuthPage() {
                 </button>
               </div>
 
-              <button
-                type="button"
-                onClick={handleGoogleSignIn}
-                disabled={googleBusy}
-                className="flex h-12 w-full items-center justify-center gap-3 rounded-xl border border-white/[0.1] bg-white/[0.03] text-sm font-medium text-white transition hover:border-white/[0.2] hover:bg-white/[0.06] active:scale-[0.99] disabled:cursor-wait disabled:opacity-70"
-              >
-                <svg className="h-4.5 w-4.5" viewBox="0 0 24 24" aria-hidden="true">
-                  <path fill="#4285F4" d="M23.5 12.27c0-.85-.08-1.66-.22-2.45H12v4.64h6.45a5.52 5.52 0 0 1-2.39 3.58v2.97h3.87c2.26-2.09 3.57-5.16 3.57-8.74z" />
-                  <path fill="#34A853" d="M12 24c3.24 0 5.96-1.07 7.94-2.91l-3.87-2.97c-1.07.72-2.44 1.15-4.07 1.15-3.13 0-5.78-2.11-6.73-4.96H1.29v3.06A11.99 11.99 0 0 0 12 24z" />
-                  <path fill="#FBBC05" d="M5.27 14.31A7.2 7.2 0 0 1 4.89 12c0-.8.14-1.58.38-2.31V6.63H1.29a12 12 0 0 0 0 10.74l3.98-3.06z" />
-                  <path fill="#EA4335" d="M12 4.74c1.76 0 3.34.61 4.58 1.8l3.44-3.44A11.98 11.98 0 0 0 12 0 12 12 0 0 0 1.29 6.63l3.98 3.06C6.22 6.85 8.87 4.74 12 4.74z" />
-                </svg>
-                {googleBusy ? "Connecting to Google…" : "Continue with Google"}
-              </button>
-
-              <div className="my-6 flex items-center gap-3">
-                <div className="h-px flex-1 bg-white/[0.08]" />
-                <span className="text-xs text-white/25">OR</span>
-                <div className="h-px flex-1 bg-white/[0.08]" />
-              </div>
+              {/* Google sign-in hidden: provider disabled in Supabase —
+                  see the note above handleForgotPassword. */}
 
               {/* Form */}
               <form onSubmit={handleSubmit} className="space-y-5">
