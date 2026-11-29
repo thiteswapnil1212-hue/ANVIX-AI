@@ -9,6 +9,7 @@ import {
   buildPlanPrompt,
   buildSearchStepPrompt,
   buildComputeStepPrompt,
+  buildTrapLoopStep,
   buildVerifyPrompt,
   parseLoopPlan,
   parseVerifyResult,
@@ -334,4 +335,64 @@ test("remainingLoopBudgetMs counts down from the 40 s budget", () => {
   assert.equal(remainingLoopBudgetMs(1000, 1000), AGENTIC_LOOP_BUDGET_MS);
   assert.equal(remainingLoopBudgetMs(1000, 21000), 20000);
   assert.ok(remainingLoopBudgetMs(1000, 1000 + AGENTIC_LOOP_BUDGET_MS) <= 0);
+});
+
+// --- months-verify-v2: forced trap step -------------------------------------
+
+test("buildTrapLoopStep: computable trap shapes get a compute step", () => {
+  const months = buildTrapLoopStep("How many months have 28 days?");
+  assert.notEqual(months, null);
+  assert.equal(months?.kind, "compute");
+  // The query forces the METHOD (enumerate + literal condition) but
+  // never hardcodes the condition — the same step must be right for
+  // "exactly 30 days" too.
+  assert.match(months?.query ?? "", /list all twelve months/i);
+  assert.match(months?.query ?? "", /EXACTLY as worded/i);
+  assert.match(months?.query ?? "", /at least 28 days/i);
+  assert.match(months?.query ?? "", /exactly 30 days/i);
+  assert.doesNotMatch(months?.query ?? "", /count how many have 28 days/i);
+
+  const siblings = buildTrapLoopStep(
+    "Sara has 3 daughters. Each daughter has 1 brother. How many children does Sara have?"
+  );
+  assert.notEqual(siblings, null);
+  assert.equal(siblings?.kind, "compute");
+  assert.match(siblings?.query ?? "", /SAME one brother/i);
+
+  const batBall = buildTrapLoopStep(
+    "A bat and a ball cost $1.10 together. The bat costs $1.00 more than the ball. How much does the ball cost?"
+  );
+  assert.notEqual(batBall, null);
+  assert.match(batBall?.query ?? "", /two equations from the question/i);
+
+  const rate = buildTrapLoopStep(
+    "If 5 machines make 5 widgets in 5 minutes, how many widgets do 100 machines make in 5 minutes?"
+  );
+  assert.notEqual(rate, null);
+  assert.match(rate?.query ?? "", /rate per unit first/i);
+});
+
+test("buildTrapLoopStep: reading traps get no step (Python cannot settle them)", () => {
+  assert.equal(
+    buildTrapLoopStep("There are 20 sheep. All but 8 run away. How many are left?"),
+    null
+  );
+  assert.equal(
+    buildTrapLoopStep("How many animals of each kind did Moses take on the ark?"),
+    null
+  );
+  assert.equal(
+    buildTrapLoopStep("A rooster lays an egg on a roof. Which side does it roll down?"),
+    null
+  );
+  assert.equal(
+    buildTrapLoopStep("A plane crashes on the border. Where are the survivors buried?"),
+    null
+  );
+  assert.equal(
+    buildTrapLoopStep("If you have 3 apples and take 2, how many do you have?"),
+    null
+  );
+  assert.equal(buildTrapLoopStep("What is 7 times 8?"), null);
+  assert.equal(buildTrapLoopStep("What is the capital of France?"), null);
 });
