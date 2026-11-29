@@ -22,7 +22,7 @@ const sections: { heading: string; body: string[] }[] = [
   {
     heading: "3. Prompts sent to AI providers",
     body: [
-      "When you send a chat message or ask ANVIX to generate or build something, your prompt is sent through ANVIX's server API routes to Google's Gemini API, which generates the response. Do not include passwords, API keys, personal data, or confidential code in prompts. Google's handling of API data is governed by Google's own terms and privacy policies for the Gemini API.",
+      "When you send a chat message or ask ANVIX to generate or build something, your prompt is sent through ANVIX's server API routes to an AI provider, which generates the response. Most requests go to Google's Gemini API. In Deep mode, your prompt can also go to Groq (GPT-OSS 120B) when Groq is configured, and the compare panel can send prompts to OpenRouter using your own OpenRouter key. Do not include passwords, API keys, personal data, or confidential code in prompts. Each provider's handling of API data is governed by its own terms and privacy policies.",
     ],
   },
   {
