@@ -58,6 +58,7 @@ import {
   majorityVoteFinalNumber,
   numbersAgree,
   REASONING_CHECK_NARRATION,
+  verifyModelOrder,
 } from "@/lib/chat/reasoning-quality";
 import {
   CHAT_MODEL_ID,
@@ -1370,10 +1371,19 @@ export async function POST(request: Request) {
         const buffered = await collectBufferedAttempt();
         if (buffered === null) return "groq";
         emitLoopThinking(REASONING_CHECK_NARRATION);
+        // Months-verify-fix: the verify must not prefer the model
+        // that produced the candidate — same-model verify shares
+        // the candidate's failure mode (months-28-days agreed with
+        // 28 two times in three). The candidate's model stays in
+        // the order as a fallback if the different model fails.
+        const verifyModel = verifyModelOrder(
+          buffered.model,
+          GROQ_DEEP_MODEL_CHAIN
+        )[0];
         const check = await verifyCandidate(
           buffered.text,
           "trap",
-          buffered.model
+          verifyModel
         );
         if (check.outcome === "agree") {
           finishWithText(buffered.text);
