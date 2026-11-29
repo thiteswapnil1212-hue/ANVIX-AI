@@ -148,7 +148,11 @@ export default function SettingsPage() {
 
   const refreshByokAndUsage = async () => {
     const [status, usageStatus] = await Promise.all([
-      fetchByokStatus(),
+      // Guests have no stored key to read: /api/byok 401s without a
+      // session, so skip it — fetchByokStatus would only swallow the
+      // 401 into null after logging a console error. The usage fetch
+      // below is guest-capable and still runs.
+      user ? fetchByokStatus() : Promise.resolve(null),
       fetchUsage(),
     ]);
     setByokStatus(status);
@@ -171,10 +175,12 @@ export default function SettingsPage() {
 
   useEffect(() => {
     // Runs for guests too: the usage meter falls back to the
-    // rate-limiter windows for guests (the API supports them), and
-    // the BYOK fetch just returns null when signed out. Gating this
-    // on a user used to leave guests with "Usage is not available
-    // right now" even though the meter could have shown their counts.
+    // rate-limiter windows for guests (the API supports them). The
+    // BYOK fetch is skipped while signed out — /api/byok 401s
+    // without a session, so refreshByokAndUsage only calls it when
+    // there is a user. Gating the whole effect on a user used to
+    // leave guests with "Usage is not available right now" even
+    // though the meter could have shown their counts.
     let cancelled = false;
     void (async () => {
       await refreshByokAndUsage();
