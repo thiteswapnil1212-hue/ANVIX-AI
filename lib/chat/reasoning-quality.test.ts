@@ -5,13 +5,16 @@ import {
   buildVerifyPrompt,
   classifyReasoningQuestion,
   DEEP_QUOTA_COOLDOWN_MS,
+  firstDisagreeingVerifyIndex,
   isDeepQuotaHealthy,
   isGroqDisabledForEval,
   isQuotaUnhealthyForced,
   majorityVoteFinalNumber,
   numbersAgree,
   REASONING_CHECK_NARRATION,
+  trapShape,
   verifyModelOrder,
+  verifyModelPair,
 } from "./reasoning-quality.ts";
 import { REASONING_EVAL_QUESTIONS } from "./reasoning-eval-questions.ts";
 
@@ -313,6 +316,124 @@ test("verifyModelOrder: unknown candidate or one-model chain returns the chain u
     ["a", "b"]
   );
   assert.deepEqual(verifyModelOrder("only", ["only"] as const), ["only"]);
+});
+
+// --- months-verify-v2: trap shape ------------------------------------------
+
+test("trapShape: every trap shape is named, non-traps are null", () => {
+  assert.equal(trapShape("How many months have 28 days?"), "months");
+  assert.equal(
+    trapShape("How many months have exactly 30 days?"),
+    "months"
+  );
+  assert.equal(
+    trapShape("Sara has 3 daughters. Each daughter has 1 brother. How many children does Sara have?"),
+    "siblings"
+  );
+  assert.equal(
+    trapShape("A bat and a ball cost $1.10 together. The bat costs $1.00 more than the ball. How much does the ball cost?"),
+    "bat-ball"
+  );
+  assert.equal(
+    trapShape("If 5 machines make 5 widgets in 5 minutes, how many widgets do 100 machines make in 5 minutes?"),
+    "rate"
+  );
+  assert.equal(
+    trapShape("There are 20 sheep. All but 8 run away. How many are left?"),
+    "all-but"
+  );
+  assert.equal(
+    trapShape("How many animals of each kind did Moses take on the ark?"),
+    "moses"
+  );
+  assert.equal(
+    trapShape("A rooster lays an egg on a roof. Which side does it roll down?"),
+    "rooster"
+  );
+  assert.equal(
+    trapShape("A plane crashes on the border. Where are the survivors buried?"),
+    "survivors"
+  );
+  assert.equal(
+    trapShape("If you have 3 apples and take 2, how many do you have?"),
+    "apples"
+  );
+  assert.equal(
+    trapShape("Ravi has 5 more than Sita. Together they have 25. How many does Ravi have?"),
+    "more-than-together"
+  );
+  assert.equal(trapShape("What is 7 times 8?"), null);
+  assert.equal(trapShape("What is the capital of France?"), null);
+});
+
+test("trapShape: first match wins, same order as the classifier", () => {
+  // Bat-and-ball also matches "more than + together" — the shape is
+  // bat-ball, and the classifier still calls it a trap either way.
+  assert.equal(
+    trapShape("A bat and a ball cost $1.10 together. The bat costs $1.00 more than the ball. How much does the ball cost?"),
+    "bat-ball"
+  );
+  for (const question of REASONING_EVAL_QUESTIONS) {
+    assert.equal(
+      trapShape(question.prompt) !== null,
+      classifyReasoningQuestion(question.prompt) === "trap",
+      question.id
+    );
+  }
+});
+
+test("verifyModelPair: both entries differ from the candidate on a 3-model chain", () => {
+  const chain = ["m120", "mQwen", "m20"] as const;
+  assert.deepEqual(verifyModelPair("m120", chain), ["mQwen", "m20"]);
+  assert.deepEqual(verifyModelPair("mQwen", chain), ["m120", "m20"]);
+  assert.deepEqual(verifyModelPair("m20", chain), ["m120", "mQwen"]);
+  // Degenerate one-model chain: the pair repeats the only model —
+  // documented, not hidden; the second call is a repeat.
+  assert.deepEqual(verifyModelPair("only", ["only"] as const), [
+    "only",
+    "only",
+  ]);
+});
+
+test("firstDisagreeingVerifyIndex: strict rule — either verifier disagreeing falls through", () => {
+  // Months case: candidate 28, first verifier 12 → index 0.
+  assert.equal(
+    firstDisagreeingVerifyIndex("28", ["12", "28"]),
+    0
+  );
+  // Second verifier is the one that disagrees.
+  assert.equal(
+    firstDisagreeingVerifyIndex("28", ["28", "12"]),
+    1
+  );
+  // Both agree → no disagreement.
+  assert.equal(
+    firstDisagreeingVerifyIndex("12", ["12", "12"]),
+    null
+  );
+  // An abstaining verifier (null) never counts as a disagreement.
+  assert.equal(
+    firstDisagreeingVerifyIndex("28", [null, "28"]),
+    null
+  );
+  assert.equal(
+    firstDisagreeingVerifyIndex("28", [null, null]),
+    null
+  );
+  // No candidate number → nothing to contradict.
+  assert.equal(
+    firstDisagreeingVerifyIndex(null, ["12", "28"]),
+    null
+  );
+  // Decimals use the same 0.01 tolerance as numbersAgree.
+  assert.equal(
+    firstDisagreeingVerifyIndex("0.05", ["0.051", "0.05"]),
+    null
+  );
+  assert.equal(
+    firstDisagreeingVerifyIndex("0.05", ["0.05", "0.10"]),
+    1
+  );
 });
 
 test("check narration text is the probed string", () => {
