@@ -46,19 +46,24 @@ import {
   buildGeminiContents,
   parseChatHistory,
 } from "@/lib/chat/conversation-history";
-import { buildLoopContext } from "@/lib/chat/agentic-loop";
+import {
+  buildLoopContext,
+  buildTrapLoopStep,
+  type LoopStep,
+} from "@/lib/chat/agentic-loop";
 import { runAgenticLoop } from "@/lib/chat/agentic-loop-runner";
 import { extractFinalNumberText } from "@/lib/chat/reasoning-eval";
 import {
   buildVerifyPrompt,
   classifyReasoningQuestion,
+  firstDisagreeingVerifyIndex,
   isDeepQuotaHealthy,
   isGroqDisabledForEval,
   isQuotaUnhealthyForced,
   majorityVoteFinalNumber,
   numbersAgree,
   REASONING_CHECK_NARRATION,
-  verifyModelOrder,
+  verifyModelPair,
 } from "@/lib/chat/reasoning-quality";
 import {
   CHAT_MODEL_ID,
@@ -1211,6 +1216,13 @@ export async function POST(request: Request) {
         return null;
       };
 
+      // Forced loop steps for the trap fallback (months-verify-v2):
+      // set by the trap branch when a verify disagreement falls
+      // through to Gemini, consumed by the loop's normal-position
+      // run below. Undefined everywhere else (compute loop-first
+      // and the compute-disagreement path run the loop unforced).
+      let pendingTrapLoopSteps: LoopStep[] | undefined;
+
       // Agentic loop phase, extracted so the loop-first path can run
       // it BEFORE Groq and the normal path after. Runs at most once
       // per request (`loopRan`). Returns true when the caller must
@@ -1229,7 +1241,9 @@ export async function POST(request: Request) {
       // loop that narrated and then fell back still gets the plain
       // chain's normal fallback instead of an "interrupted" error.
       let loopRan = false;
-      const runLoopPhase = async (): Promise<boolean> => {
+      const runLoopPhase = async (
+        forcedSteps?: LoopStep[]
+      ): Promise<boolean> => {
         if (loopRan) return false;
         loopRan = true;
         if (
@@ -1275,6 +1289,7 @@ export async function POST(request: Request) {
           },
           signal: request.signal,
           onThinking: emitLoopThinking,
+          forcedSteps,
         });
 
         if (loopResult.outcome === "done") {
@@ -1365,31 +1380,68 @@ export async function POST(request: Request) {
 
         // Trap: Groq single attempt, buffered (#1) — NO vote (the
         // modal answer IS the trap answer, so voting would entrench
-        // it) and NO loop-first (Python cannot help; the loop's
-        // value for traps is its verify pass, which the Groq verify
-        // already does cheaper).
+        // it) and NO loop-first (the loop's value for traps is its
+        // verify pass, which the Groq verify already does cheaper —
+        // and the loop only settles a trap when it runs with a
+        // forced step, see below).
         const buffered = await collectBufferedAttempt();
         if (buffered === null) return "groq";
         emitLoopThinking(REASONING_CHECK_NARRATION);
-        // Months-verify-fix: the verify must not prefer the model
-        // that produced the candidate — same-model verify shares
-        // the candidate's failure mode (months-28-days agreed with
-        // 28 two times in three). The candidate's model stays in
-        // the order as a fallback if the different model fails.
-        const verifyModel = verifyModelOrder(
+        // Months-verify-v2: TWO independent verifiers, neither the
+        // candidate's model while the chain allows it (see
+        // verifyModelPair) — one different-model verify still fell
+        // for the same trap most of the time (months-28-days passed
+        // only 1 of 5 live). The calls run in parallel: one extra
+        // Groq call, ~1–2 s on trap questions only. Strict rule
+        // (firstDisagreeingVerifyIndex): EITHER verifier disagreeing
+        // with the candidate falls through; both agreeing (or
+        // abstaining — a verify with no usable number found no
+        // contradiction) emits the candidate.
+        const [firstVerifyModel, secondVerifyModel] = verifyModelPair(
           buffered.model,
           GROQ_DEEP_MODEL_CHAIN
-        )[0];
-        const check = await verifyCandidate(
-          buffered.text,
-          "trap",
-          verifyModel
         );
-        if (check.outcome === "agree") {
+        const verifyPromptText = buildVerifyPrompt(prompt, "trap");
+        const [firstVerify, secondVerify] = await Promise.all([
+          collectGroqText(firstVerifyModel, verifyPromptText),
+          collectGroqText(secondVerifyModel, verifyPromptText),
+        ]);
+        const verifyTexts = [firstVerify, secondVerify];
+        const verifyNumbers = verifyTexts.map((verify) =>
+          verify === null ? null : extractFinalNumberText(verify.text)
+        );
+        const candidateNumber = extractFinalNumberText(buffered.text);
+        const disagreeIndex = firstDisagreeingVerifyIndex(
+          candidateNumber,
+          verifyNumbers
+        );
+        if (disagreeIndex === null) {
           finishWithText(buffered.text);
           return "finished";
         }
-        return handleDisagreement(check.verifyText, true);
+        console.info("[ANVIX CHAT] Reasoning verify disagreed", {
+          kind: "trap",
+          candidateNumber,
+          verifyNumbers,
+        });
+        const disagreeVerify = verifyTexts[disagreeIndex];
+        if (disagreeVerify === null) {
+          // Unreachable by construction (the index points at a
+          // verifier that produced a number) — keep the candidate
+          // rather than emitting an empty answer.
+          finishWithText(buffered.text);
+          return "finished";
+        }
+        // The loop fallback gets a forced trap step
+        // (buildTrapLoopStep) so it settles the trap
+        // deterministically instead of answering from instinct —
+        // the plain loop returned 28 for months-28-days because
+        // its plan prompt has no trap trigger. Null when Python
+        // cannot settle the shape; the loop then plans as before.
+        const trapLoopStep = buildTrapLoopStep(prompt);
+        pendingTrapLoopSteps =
+          trapLoopStep === null ? undefined : [trapLoopStep];
+        return handleDisagreement(disagreeVerify.text, true);
       };
 
       // Groq eligibility, once: Deep + key + text-only. The env seam
@@ -1421,8 +1473,11 @@ export async function POST(request: Request) {
 
       // Agentic loop, in its normal position (after the Groq phase)
       // unless the quality phase already ran it loop-first above.
+      // A trap disagreement hands it the forced step recorded by
+      // the trap branch (months-verify-v2); everywhere else the
+      // loop plans as before.
       if (!loopRan) {
-        if (await runLoopPhase()) return;
+        if (await runLoopPhase(pendingTrapLoopSteps)) return;
       }
 
       const first = startAttempt(orderedChain[0]);
