@@ -11,6 +11,10 @@ import {
   isQuotaUnhealthyForced,
   majorityVoteFinalNumber,
   numbersAgree,
+  parseBatBallCondition,
+  parseMonthsCondition,
+  parseRateCondition,
+  parseSiblingsCondition,
   REASONING_CHECK_NARRATION,
   trapShape,
   verifyModelOrder,
@@ -461,4 +465,148 @@ test("env seams: off by default, on only with the exact env value", () => {
       delete process.env.ANVIX_FORCE_QUOTA_UNHEALTHY;
     } else process.env.ANVIX_FORCE_QUOTA_UNHEALTHY = prevForce;
   }
+});
+
+// --- Deterministic trap conditions (months-deterministic) ------------------
+
+test("months condition: bare 'have 28 days' reads as at-least", () => {
+  const q = REASONING_EVAL_QUESTIONS.find((x) => x.id === "months-28-days");
+  assert.deepEqual(parseMonthsCondition(q!.prompt), {
+    threshold: 28,
+    qualifier: "at-least",
+  });
+});
+
+test("months condition: 'exactly 30 days' reads as exactly", () => {
+  const q = REASONING_EVAL_QUESTIONS.find(
+    (x) => x.id === "months-30-days-exact"
+  );
+  assert.deepEqual(parseMonthsCondition(q!.prompt), {
+    threshold: 30,
+    qualifier: "exactly",
+  });
+});
+
+test("months condition: 'at least' and 'exactly 28' variants parse", () => {
+  assert.deepEqual(
+    parseMonthsCondition("How many months have at least 28 days?"),
+    { threshold: 28, qualifier: "at-least" }
+  );
+  assert.deepEqual(
+    parseMonthsCondition("How many months have exactly 28 days?"),
+    { threshold: 28, qualifier: "exactly" }
+  );
+  assert.equal(
+    parseMonthsCondition("How many days are there in February?"),
+    null
+  );
+  assert.equal(
+    parseMonthsCondition("What is the average speed?"),
+    null
+  );
+});
+
+test("siblings condition: daughters-brother and sons-daughters parse", () => {
+  const daughters = REASONING_EVAL_QUESTIONS.find(
+    (x) => x.id === "daughters-brother"
+  );
+  assert.deepEqual(parseSiblingsCondition(daughters!.prompt), {
+    firstCount: 3,
+    firstKind: "daughters",
+    secondCount: 1,
+    secondKind: "brother",
+  });
+  const sons = REASONING_EVAL_QUESTIONS.find(
+    (x) => x.id === "sons-daughters-shared"
+  );
+  assert.deepEqual(parseSiblingsCondition(sons!.prompt), {
+    firstCount: 5,
+    firstKind: "sons",
+    secondCount: 1,
+    secondKind: "sister",
+  });
+  assert.equal(
+    parseSiblingsCondition("How many siblings do you have?"),
+    null
+  );
+});
+
+test("bat-ball condition: bat-ball and book-pen parse to the cheaper item", () => {
+  const batBall = REASONING_EVAL_QUESTIONS.find((x) => x.id === "bat-ball");
+  assert.deepEqual(parseBatBallCondition(batBall!.prompt), {
+    total: 110,
+    diff: 100,
+    currency: "Rs",
+    askedItem: "ball",
+    askedIsCheaper: true,
+  });
+  const bookPen = REASONING_EVAL_QUESTIONS.find((x) => x.id === "book-pen");
+  assert.deepEqual(parseBatBallCondition(bookPen!.prompt), {
+    total: 110,
+    diff: 100,
+    currency: "Rs",
+    askedItem: "pen",
+    askedIsCheaper: true,
+  });
+});
+
+test("bat-ball condition: odd difference and decimal amounts stay uncovered", () => {
+  // (110 - 99) is odd → the price would be fractional, not covered.
+  assert.equal(
+    parseBatBallCondition(
+      "A bat and a ball cost Rs 110 together. The bat costs Rs 99 more than the ball. How much does the ball cost in rupees?"
+    ),
+    null
+  );
+  // Decimal currency ($1.10) is not parsed — stays on the model path.
+  assert.equal(
+    parseBatBallCondition(
+      "A bat and a ball cost $1.10 together. The bat costs $1.00 more than the ball. How much does the ball cost?"
+    ),
+    null
+  );
+  assert.equal(
+    parseBatBallCondition("A bat costs Rs 50."),
+    null
+  );
+});
+
+test("rate condition: machines-widgets and cats-mice parse", () => {
+  const machines = REASONING_EVAL_QUESTIONS.find(
+    (x) => x.id === "machines-widgets"
+  );
+  assert.deepEqual(parseRateCondition(machines!.prompt), {
+    units: 5,
+    items: 5,
+    minutes: 5,
+    targetUnits: 100,
+    targetItems: 100,
+    unitNoun: "machines",
+    itemNoun: "widgets",
+    verb: "make",
+  });
+  const cats = REASONING_EVAL_QUESTIONS.find((x) => x.id === "cats-mice");
+  assert.deepEqual(parseRateCondition(cats!.prompt), {
+    units: 3,
+    items: 3,
+    minutes: 3,
+    targetUnits: 100,
+    targetItems: 100,
+    unitNoun: "cats",
+    itemNoun: "mice",
+    verb: "catch",
+  });
+});
+
+test("rate condition: a count-asking or mismatched question stays uncovered", () => {
+  assert.equal(
+    parseRateCondition(
+      "If 5 machines make 5 widgets in 5 minutes, how many widgets do 100 machines make in 100 minutes?"
+    ),
+    null
+  );
+  const workRate = REASONING_EVAL_QUESTIONS.find(
+    (x) => x.id === "work-rate"
+  );
+  assert.equal(parseRateCondition(workRate!.prompt), null);
 });
