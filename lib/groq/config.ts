@@ -37,6 +37,21 @@
  * `model_decommissioned`), then the Gemini chain — so one future
  * decommission can never silently kill the leg again.
  *
+ * THIRD MEMBER (reasoning-quality lane, option 6, 2026-11-29):
+ * `openai/gpt-oss-20b`, after Qwen. Re-checked against Groq's OWN
+ * models page (console.groq.com/docs/models, crawled 2026-11-29):
+ * production table (not preview), 1000 tok/s, 65,536 max completion
+ * tokens — exactly as the plan stated, so the option proceeded.
+ * The reasoning docs (same crawl) list it as a reasoning model with
+ * `reasoning_effort` low/medium/high, same as the 120B. It is
+ * weaker (20B vs 120B) — its role is a fallback, not a primary.
+ * It matters because Qwen is a PREVIEW model ("intended for
+ * evaluation purposes only and should not be used in production
+ * environments as they may be discontinued at short notice"): if
+ * Qwen disappears without notice, the chain keeps a second
+ * fallback instead of dropping to one model. It is also the fastest
+ * model on the page, so as a last resort it still answers quickly.
+ *
  * The Groq leg is Deep-mode only and opt-in by key: without
  * `GROQ_API_KEY` Deep behaves exactly as before (Gemini 3.8 Flash +
  * reasoning prompt). Every Groq failure falls back to the Gemini
@@ -55,6 +70,7 @@ export const GROQ_API_URL = "https://api.groq.com/openai/v1";
 export const GROQ_DEEP_MODEL_CHAIN = [
   "openai/gpt-oss-120b",
   "qwen/qwen3.8-27b",
+  "openai/gpt-oss-20b",
 ] as const;
 
 export type GroqDeepModelId = (typeof GROQ_DEEP_MODEL_CHAIN)[number];
@@ -104,12 +120,15 @@ export const GROQ_STREAM_TIMEOUT_MS = 110_000;
  * logs show the no-text branch, not the timeout branch, and 1024
  * tokens stream in ~2 s at Groq speed.
  *
- * 16,384 is the lower of the two chain models' maxima on Groq's
- * models page (GPT-OSS 120B: 65,536; Qwen 3.8 27B: 16,384), 16x the
- * default — one shared value valid for both models. If a question
- * still starves at 16k, the per-model maxima are the next step, not
- * a guess. Truncation still degrades safely: no answer text means
- * the route tries the next chain model, then Gemini.
+ * 16,384 is the lower of the three chain models' maxima on Groq's
+ * models page (GPT-OSS 120B: 65,536; Qwen 3.8 27B: 16,384; GPT-OSS
+ * 20B: 65,536 — re-checked 2026-11-29, option 6), 16x the
+ * default — one shared value valid for all three models. Qwen's
+ * 16,384 is still the binding limit, so adding the 20B changed
+ * nothing here. If a question still starves at 16k, the per-model
+ * maxima are the next step, not a guess. Truncation still degrades
+ * safely: no answer text means the route tries the next chain model,
+ * then Gemini.
  */
 export const GROQ_MAX_COMPLETION_TOKENS = 16_384;
 
@@ -124,11 +143,12 @@ export const GROQ_FIRST_TOKEN_DEADLINE_MS = 8_000;
 /**
  * Maps the thinking toggle onto Groq's `reasoning_effort` parameter.
  * Verified against Groq's own reasoning docs (console.groq.com/docs/
- * reasoning, crawled 2026-11-28): `low` / `medium` / `high` are
- * supported by GPT-OSS 120B and Qwen 3.8 27B alike, so one mapping
- * serves the whole chain. Off is `low`, not `none`: `none` disables
- * reasoning entirely (and is only supported by Qwen), while Deep mode
- * must always reason — Off just reasons lightly.
+ * reasoning, crawled 2026-11-28; re-checked 2026-11-29 for the 20B):
+ * `low` / `medium` / `high` are supported by GPT-OSS 120B, Qwen 3.8
+ * 27B and GPT-OSS 20B alike, so one mapping serves the whole chain.
+ * Off is `low`, not `none`: `none` disables reasoning entirely (and
+ * is only supported by Qwen), while Deep mode must always reason —
+ * Off just reasons lightly.
  */
 export function groqReasoningEffortForThinking(
   choice: ThinkingChoice
