@@ -6,6 +6,7 @@ import {
 } from "../gemini/code-execution.ts";
 import {
   AGENTIC_LOOP_BUDGET_MS,
+  AGENTIC_LOOP_MAX_STEPS,
   AGENTIC_LOOP_STEP_TIMEOUT_MS,
   LOOP_FINDING_CAP,
   buildComputeBrief,
@@ -19,6 +20,7 @@ import {
   stepThinkingText,
   verifyComputeFinding,
   verifyThinkingText,
+  type LoopPlan,
   type LoopStep,
   type LoopStepResult,
 } from "./agentic-loop.ts";
@@ -70,6 +72,17 @@ export type LoopRunnerInput = {
   signal: AbortSignal;
   /** Thinking-block narration (the route's loop emitter). */
   onThinking?: (text: string) => void;
+  /**
+   * Pre-made steps (months-verify-v2, trap fallback only): when
+   * present and non-empty, the plan call is skipped and these steps
+   * run directly. The route builds them from the question's trap
+   * shape (`buildTrapLoopStep`), so the loop settles the trap
+   * deterministically instead of the planner (Flash-Lite, low
+   * thinking) deciding from the same trapped reading — the plan
+   * prompt has no trap trigger, so a compliant planner returns
+   * `direct` for months-28-days and the loop contributes nothing.
+   */
+  forcedSteps?: LoopStep[];
   /** Test seams — production always uses the constants. */
   now?: () => number;
   budgetMs?: number;
@@ -131,21 +144,34 @@ export async function runAgenticLoop(
   };
 
   // --- PLAN ---------------------------------------------------------------
-  let planText: string;
-  try {
-    planText = (
-      await callWithTimeout({
-        prompt: buildPlanPrompt(input.prompt, input.webAvailable),
-        tools: "none",
-      })
-    ).text;
-  } catch {
-    return { outcome: "fallback", reason: "plan-call-failed" };
-  }
+  // Forced steps skip the plan call entirely: the route already
+  // decided what the loop must do (trap fallback). The plan
+  // narration still runs so the Thinking block shows the work.
+  let plan: LoopPlan;
+  if (input.forcedSteps && input.forcedSteps.length > 0) {
+    plan = {
+      direct: false,
+      summary: "Targeted check for a trap question",
+      steps: input.forcedSteps.slice(0, AGENTIC_LOOP_MAX_STEPS),
+    };
+  } else {
+    let planText: string;
+    try {
+      planText = (
+        await callWithTimeout({
+          prompt: buildPlanPrompt(input.prompt, input.webAvailable),
+          tools: "none",
+        })
+      ).text;
+    } catch {
+      return { outcome: "fallback", reason: "plan-call-failed" };
+    }
 
-  const plan = parseLoopPlan(planText);
-  if (!plan) {
-    return { outcome: "fallback", reason: "plan-unparseable" };
+    const parsedPlan = parseLoopPlan(planText);
+    if (!parsedPlan) {
+      return { outcome: "fallback", reason: "plan-unparseable" };
+    }
+    plan = parsedPlan;
   }
   if (plan.direct) {
     return { outcome: "direct" };
