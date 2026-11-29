@@ -199,6 +199,206 @@ export function classifyReasoningQuestion(
   return "none";
 }
 
+// --- Deterministic trap conditions (months-deterministic, 2026-11-29) ------
+
+/**
+ * Fixed month lengths — data, not a model answer. The deterministic
+ * Python program counts from this table, and the answer composer
+ * lists from it too, so the program and the answer cannot drift
+ * apart. Standard (non-leap) year — the reading the questions use:
+ * February has 28 days, so "exactly 28 days" is 1 and "at least 28
+ * days" is 12.
+ */
+export const MONTH_LENGTHS: readonly (readonly [string, number])[] = [
+  ["January", 31],
+  ["February", 28],
+  ["March", 31],
+  ["April", 30],
+  ["May", 31],
+  ["June", 30],
+  ["July", 31],
+  ["August", 31],
+  ["September", 30],
+  ["October", 31],
+  ["November", 30],
+  ["December", 31],
+];
+
+export type MonthsCondition = {
+  /** Day count in the question (28, 30, ...). */
+  threshold: number;
+  /** "at-least" counts months with >= threshold; "exactly" == threshold. */
+  qualifier: "at-least" | "exactly";
+};
+
+/**
+ * The months condition, parsed from the question's own words — never
+ * from a model. "exactly 30 days" → exactly 30; "at least 28 days"
+ * → at-least 28; bare "have 28 days" → at-least 28 (the taxonomy
+ * rule: every month has a 28th day, so "have 28 days" means at
+ * least). Returns null when the question is not a how-many-months
+ * question or no day count is found.
+ */
+export function parseMonthsCondition(prompt: string): MonthsCondition | null {
+  if (!HOW_MANY_MONTHS_PATTERN.test(prompt)) return null;
+  const qualified = prompt.match(/\b(at least|exactly)\s+(\d+)\s+days?\b/i);
+  if (qualified) {
+    return {
+      threshold: Number(qualified[2]),
+      qualifier:
+        qualified[1].toLowerCase() === "exactly" ? "exactly" : "at-least",
+    };
+  }
+  const bare = prompt.match(/\b(\d+)\s+days?\b/i);
+  if (!bare) return null;
+  return { threshold: Number(bare[1]), qualifier: "at-least" };
+}
+
+export type SiblingsCondition = {
+  /** Children named first ("3 daughters" / "5 sons"). */
+  firstCount: number;
+  firstKind: "daughters" | "sons";
+  /** Shared siblings each of the first group has ("1 brother"). */
+  secondCount: number;
+  secondKind: "brother" | "sister";
+};
+
+/**
+ * The shared-sibling condition, parsed from the question's own
+ * words: "A man has 3 daughters. Each daughter has 1 brother." →
+ * 3 daughters + 1 shared brother. The brother is counted ONCE, not
+ * once per daughter — that is the trap, and the deterministic
+ * program encodes it. Returns null when the sentence structure does
+ * not match.
+ */
+export function parseSiblingsCondition(
+  prompt: string
+): SiblingsCondition | null {
+  const first = prompt.match(/\b(\d+)\s+(daughters|sons)\b/i);
+  const second = prompt.match(
+    /\beach\s+(?:daughter|son)\s+has\s+(\d+)\s+(brother|sister)\b/i
+  );
+  if (!first || !second) return null;
+  return {
+    firstCount: Number(first[1]),
+    firstKind: first[2].toLowerCase() as "daughters" | "sons",
+    secondCount: Number(second[1]),
+    secondKind: second[2].toLowerCase() as "brother" | "sister",
+  };
+}
+
+export type BatBallCondition = {
+  /** Combined price ("Rs 110 together"). */
+  total: number;
+  /** How much more one item costs ("Rs 100 more"). */
+  diff: number;
+  /** Currency marker as written ("Rs"). */
+  currency: string;
+  /** The item the question asks the price of ("ball" / "pen"). */
+  askedItem: string;
+  /** True when the asked item is the cheaper one (named after "more than"). */
+  askedIsCheaper: boolean;
+};
+
+/**
+ * The bat-and-ball condition, parsed from the question's own words:
+ * "A bat and a ball cost Rs 110 together. The bat costs Rs 100
+ * more than the ball. How much does the ball cost?" → total 110,
+ * diff 100, asked item "ball" (the cheaper one). Integer currency
+ * amounts only — a decimal amount ($1.10) is NOT parsed, so it
+ * stays on the model path instead of risking a wrong unit
+ * conversion. Returns null unless the structure matches exactly and
+ * the price divides evenly (an odd (total ± diff) would be a
+ * fractional price, which this shape does not cover).
+ */
+export function parseBatBallCondition(
+  prompt: string
+): BatBallCondition | null {
+  const totalMatch = prompt.match(/\b(Rs|\$)\s*([\d,]+)\s+together\b/i);
+  const diffMatch = prompt.match(
+    /\b(\w+)\s+costs?\s+(Rs|\$)\s*([\d,]+)\s+more than the\s+(\w+)\b/i
+  );
+  const askedMatch = prompt.match(/\bhow much does the\s+(\w+)\s+cost\b/i);
+  if (!totalMatch || !diffMatch || !askedMatch) return null;
+  const currency = totalMatch[1];
+  if (diffMatch[2] !== currency) return null;
+  const total = Number(totalMatch[2].replace(/,/g, ""));
+  const diff = Number(diffMatch[3].replace(/,/g, ""));
+  const cheaperItem = diffMatch[4].toLowerCase();
+  const expensiveItem = diffMatch[1].toLowerCase();
+  const askedItem = askedMatch[1].toLowerCase();
+  if (total <= 0 || diff <= 0 || total <= diff) return null;
+  if (askedItem !== cheaperItem && askedItem !== expensiveItem) {
+    return null;
+  }
+  const askedIsCheaper = askedItem === cheaperItem;
+  const numerator = askedIsCheaper ? total - diff : total + diff;
+  if (numerator % 2 !== 0) return null;
+  return { total, diff, currency, askedItem, askedIsCheaper };
+}
+
+export type RateCondition = {
+  units: number;
+  items: number;
+  minutes: number;
+  targetUnits: number;
+  targetItems: number;
+  unitNoun: string;
+  itemNoun: string;
+  /** Verb shared by setup and question ("make" / "catch"). */
+  verb: string;
+};
+
+/**
+ * The repeated-number rate condition, parsed from the question's own
+ * words: "If 5 machines make 5 widgets in 5 minutes, how many
+ * minutes do 100 machines take to make 100 widgets?" Only the
+ * "how many minutes" asking form is covered — a question asking for
+ * a count instead ("how many widgets...") is a different computation
+ * and stays on the model path. Nouns and verb must match between
+ * the setup and the question, or it is not this shape.
+ */
+export function parseRateCondition(prompt: string): RateCondition | null {
+  const setup = prompt.match(
+    /\bif\s+(\d+)\s+(\w+)\s+(make|catch|take|produce|build)\s+(\d+)\s+(\w+)\s+in\s+(\d+)\s+minutes?\b/i
+  );
+  const target = prompt.match(
+    /\bhow many minutes do\s+(\d+)\s+(\w+)\s+take to\s+(make|catch|take|produce|build)\s+(\d+)\s+(\w+)\b/i
+  );
+  if (!setup || !target) return null;
+  if (
+    setup[2].toLowerCase() !== target[2].toLowerCase() ||
+    setup[5].toLowerCase() !== target[5].toLowerCase() ||
+    setup[3].toLowerCase() !== target[3].toLowerCase()
+  ) {
+    return null;
+  }
+  const units = Number(setup[1]);
+  const items = Number(setup[4]);
+  const minutes = Number(setup[6]);
+  const targetUnits = Number(target[1]);
+  const targetItems = Number(target[4]);
+  if (
+    units <= 0 ||
+    items <= 0 ||
+    minutes <= 0 ||
+    targetUnits <= 0 ||
+    targetItems <= 0
+  ) {
+    return null;
+  }
+  return {
+    units,
+    items,
+    minutes,
+    targetUnits,
+    targetItems,
+    unitNoun: setup[2].toLowerCase(),
+    itemNoun: setup[5].toLowerCase(),
+    verb: setup[3].toLowerCase(),
+  };
+}
+
 // --- Self-consistency vote (option 5, compute only) -----------------------
 
 export type VoteResult = {
