@@ -325,6 +325,9 @@ test("persistGuestState always writes the overlay conversation's key", () => {
     content: "streamed so far",
     thinking: "",
     sources: [],
+    // Interim persist carries the ARRIVED text (content), not the
+    // paced display — displayedContent is a view concern only.
+    displayedContent: "",
   };
 
   // The overlay's conversation is NOT in onlyIds — it must still be
