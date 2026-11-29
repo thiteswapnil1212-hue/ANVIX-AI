@@ -721,6 +721,25 @@ export default function MessageList({
     }
   }, [hasEarlierMessages]);
 
+  // The virtualizer's total size, read once per render and used
+  // as a dependency of the streaming effect below — the pill
+  // watcher MUST re-run when it changes. First-message pill fix
+  // (2026-11-29): at the stream-end commit the assistant bubble
+  // swaps plain text for lazily-loaded MarkdownContent, whose
+  // loading skeleton is short (~166px), so the effect run at that
+  // commit correctly sees the last row as NOT cut off. When the
+  // markdown chunk lands a moment later the row grows to its full
+  // height — but messages / isTyping / totalCount are all
+  // unchanged by then, so without this dep nothing re-runs the
+  // watcher and the pill never appears on a first message (live:
+  // 4,758-char reply, row cut off by 284px, pill never shown).
+  // The virtualizer re-renders this component when a measurement
+  // lands (its scrollHeight grows), so this value changes then
+  // and the watcher re-evaluates with the fresh total. The
+  // opted-in follow loop is unaffected: it reads a fresh total
+  // every animation frame already.
+  const virtualTotalSize = rowVirtualizer.getTotalSize();
+
   // Streaming stay-up (2026-11-29 — this REVERSES the ChatGPT-style
   // follow built in the v24 lane): while the reply streams, the
   // viewport NEVER moves on its own. The answer streams in below
@@ -781,7 +800,10 @@ export default function MessageList({
       shouldShowJumpPill({
         followingEnabled: autoScrollRef.current,
         lastRowCutOff: isLastRowCutOff({
-          totalSizePx: rowVirtualizer.getTotalSize(),
+          // The render-time total (see virtualTotalSize above):
+          // the watcher must judge the row with the total it was
+          // re-run for, not a possibly-stale re-read.
+          totalSizePx: virtualTotalSize,
           paddingEndPx: bottomSpacerPxRef.current,
           topPadPx: listTopPadPx(),
           scrollTopPx: container.scrollTop,
@@ -798,6 +820,7 @@ export default function MessageList({
     isTyping,
     rowVirtualizer,
     totalCount,
+    virtualTotalSize,
     ensureFollowLoop,
     updateScrollButton,
   ]);
