@@ -5,6 +5,7 @@ import {
   addedMessageScrollTarget,
   bottomSpacerPx,
   easeScrollToward,
+  firstRenderScrollTarget,
   followScrollTarget,
   isLastRowCutOff,
   isTopAnchorReachable,
@@ -446,5 +447,57 @@ test("stay-up: the pill appears exactly when the reply overflows and following i
   assert.equal(
     shouldShowJumpPill({ followingEnabled: true, lastRowCutOff: false }),
     false
+  );
+});
+
+test("first-message fix: a mount mid-send anchors the prompt, never scrolls to the bottom", () => {
+  // The first send in a fresh chat: ChatLayout mounts the list
+  // only once messages exist, so the send batch (prompt + empty
+  // assistant placeholder) is already here with a live stream.
+  // The old branch scrolled to the bottom, which opted following
+  // in — the view chased the whole first stream (live 0 → 1,399px).
+  assert.deepEqual(
+    firstRenderScrollTarget({
+      roles: ["user", "assistant"],
+      isStreaming: true,
+    }),
+    { align: "start", index: 0 }
+  );
+  assert.deepEqual(
+    firstRenderScrollTarget({ roles: ["user"], isStreaming: true }),
+    { align: "start", index: 0 }
+  );
+});
+
+test("first-message fix: a mount mid-stream starting with an assistant message scrolls nowhere", () => {
+  // No prompt to anchor — the pill watcher shows the way down
+  // once the reply outgrows the viewport.
+  assert.equal(
+    firstRenderScrollTarget({ roles: ["assistant"], isStreaming: true }),
+    null
+  );
+});
+
+test("first-message fix: opening history still lands at the bottom", () => {
+  assert.equal(
+    firstRenderScrollTarget({
+      roles: ["user", "assistant", "user", "assistant"],
+      isStreaming: false,
+    }),
+    "bottom"
+  );
+});
+
+test("first-message fix: no messages and no stream scrolls nowhere", () => {
+  assert.equal(
+    firstRenderScrollTarget({ roles: [], isStreaming: false }),
+    null
+  );
+});
+
+test("first-message fix: a lone typing indicator still lands at the bottom", () => {
+  assert.equal(
+    firstRenderScrollTarget({ roles: [], isStreaming: true }),
+    "bottom"
   );
 });
