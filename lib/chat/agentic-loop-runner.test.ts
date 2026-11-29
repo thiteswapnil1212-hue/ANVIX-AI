@@ -386,3 +386,80 @@ test("a hung generation times out and falls back", async () => {
     assert.equal(result.reason, "plan-call-failed");
   }
 });
+
+// --- months-verify-v2: forced steps ----------------------------------------
+
+test("forced steps skip the plan call and run the given step", async () => {
+  const seen: string[] = [];
+  const thinking: string[] = [];
+  const generate: LoopGenerate = async (input) => {
+    seen.push(input.tools);
+    assert.equal(input.tools, "code");
+    return {
+      text: "January (31), February (28), March (31), April (30), May (31), June (30), July (31), August (31), September (30), October (31), November (30), December (31) — 12 months have at least 28 days.",
+      sources: [],
+      code: {
+        code: "months = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]\nprint(len([m for m in months if m >= 28]))",
+        language: "PYTHON",
+        output: "12\n",
+        outcome: "OUTCOME_OK",
+      },
+    };
+  };
+  const result = await runAgenticLoop({
+    prompt: "How many months have 28 days?",
+    webAvailable: true,
+    generate,
+    signal: fakeSignal(),
+    onThinking: (text) => thinking.push(text),
+    forcedSteps: [
+      {
+        kind: "compute",
+        query: "Count the months that match the condition",
+        label: "Count the months",
+      },
+    ],
+  });
+  assert.equal(result.outcome, "done");
+  if (result.outcome === "done") {
+    assert.match(result.brief, /12 months have at least 28 days/);
+    assert.equal(result.stepsUsed, 1);
+  }
+  // No plan call ("none" tools) happened at all — the step ran directly.
+  assert.deepEqual(seen, ["code"]);
+  assert.match(thinking[0], /Plan \(1 step\)/);
+  assert.match(thinking[1], /Step 1\/1: Running Python/);
+});
+
+test("forced steps are capped at 5", async () => {
+  let calls = 0;
+  const generate: LoopGenerate = async () => {
+    calls++;
+    return {
+      text: "ok",
+      sources: [],
+      code: {
+        code: "print(1)",
+        language: "PYTHON",
+        output: "1\n",
+        outcome: "OUTCOME_OK",
+      },
+    };
+  };
+  const result = await runAgenticLoop({
+    prompt: "q",
+    webAvailable: true,
+    generate,
+    signal: fakeSignal(),
+    forcedSteps: Array.from({ length: 6 }, (_, i) => ({
+      kind: "compute" as const,
+      query: `step ${i}`,
+      label: `step ${i}`,
+    })),
+  });
+  assert.equal(result.outcome, "done");
+  if (result.outcome === "done") {
+    assert.equal(result.stepsUsed, 5);
+  }
+  assert.equal(calls, 5);
+});
