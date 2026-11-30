@@ -6,11 +6,11 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
  * Follows the same pattern as `lib/rate-limit.ts`: the client sends its
  * Supabase access token as `Authorization: Bearer <token>` (see
  * `lib/api/auth-headers.ts`); the server verifies it against Supabase
- * with a 2 s timeout. Notification routes are stricter than the AI
- * routes — there is no guest/IP fallback, because sending a notification
- * to someone else's subscriptions would be a real abuse vector. No
- * token, an invalid token, or an unconfigured Supabase project all mean
- * 401, and the route says so.
+ * with a 2 s timeout. Notification routes follow the same fail-closed
+ * rule as the AI routes — there is no unauthenticated fallback,
+ * because sending a notification to someone else's subscriptions
+ * would be a real abuse vector. No token, an invalid token, or an
+ * unconfigured Supabase project all mean 401, and the route says so.
  */
 
 const VERIFY_TIMEOUT_MS = 2000;
