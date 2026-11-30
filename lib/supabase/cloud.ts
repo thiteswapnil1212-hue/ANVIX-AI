@@ -24,7 +24,8 @@ export type { CloudMessage, CloudProfile } from "./cloud-mapping";
  * timestamps are ISO strings and ids are UUIDs end to end.
  *
  * Every function no-ops safely (returns null / false) when Supabase is
- * not configured on the deployment, so guest mode never breaks.
+ * not configured on the deployment, so an unconfigured deployment
+ * never breaks.
  *
  * New `messages` / `profiles` columns (migration 0002: thinking,
  * sources, attachments, mode, custom_instructions, default_chat_mode,
@@ -448,10 +449,12 @@ export async function fetchProfile(
   if (!supabase) return null;
 
   // Migration-0002 columns first; retry without them on an older schema.
+  // provider + created_at come from the 20261130 provider migration;
+  // a deployment without it hits the same missing-column retry below.
   const { data, error } = await supabase
     .from("profiles")
     .select(
-      "email, display_name, custom_instructions, default_chat_mode, default_thinking"
+      "email, display_name, provider, created_at, custom_instructions, default_chat_mode, default_thinking"
     )
     .eq("id", userId)
     .maybeSingle();
