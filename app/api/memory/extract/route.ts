@@ -25,8 +25,8 @@ export const dynamic = "force-dynamic";
  * the chat already happened, and a missing memory is never an error
  * the user should see.
  *
- * Guests cannot store memories (there is no user to attach them to),
- * so this route requires a signed-in caller.
+ * Memories attach to a user id, so this route requires a signed-in
+ * caller.
  */
 
 type ExtractMessage = { role: string; content: string };
