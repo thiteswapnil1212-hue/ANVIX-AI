@@ -11,8 +11,8 @@ export const dynamic = "force-dynamic";
  * `{ configured, connected, scope }` for the signed-in caller.
  * `configured` = the deployment has Google OAuth env vars at all;
  * `connected` = this user has a stored, decryptable Google connection.
- * Guests get `connected: false` (never a 401 — the UI needs this state
- * to render the "sign in first" hint).
+ * Callers without a session get `connected: false` (never a 401 —
+ * the UI reads this state to render the connection panel).
  */
 export async function GET(request: Request) {
   const configured = isGoogleOAuthConfigured();
