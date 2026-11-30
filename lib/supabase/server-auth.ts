@@ -8,10 +8,11 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
  * it and returns a Supabase client that carries the token, so Row
  * Level Security sees the real user (auth.uid()) instead of anon.
  *
- * Fail-open by design, exactly like the rate limiter: any failure
- * (no token, bad token, Supabase unreachable, timeout) returns null
- * and the route proceeds as a guest — it never throws, and it never
- * blocks a chat on auth.
+ * `getAuthedServerContext` returns null on any failure (no token,
+ * bad token, Supabase unreachable, timeout) — it never throws, and
+ * the caller decides what null means. First-party routes must NOT
+ * treat null as "guest": they use `requireAuthedServerContext`,
+ * which answers 401 instead. There is no guest caller anymore.
  */
 
 const VERIFY_TIMEOUT_MS = 2000;
@@ -39,7 +40,7 @@ function getServerSupabase(
   }
 }
 
-/** Verify the request's Bearer token; null when guest / unverifiable. */
+/** Verify the request's Bearer token; null when unverifiable. */
 export async function getAuthedServerContext(
   request: Request
 ): Promise<AuthedServerContext | null> {
@@ -65,4 +66,21 @@ export async function getAuthedServerContext(
   } catch {
     return null;
   }
+}
+
+/**
+ * Fail-closed gate for first-party API routes: returns the verified
+ * caller, or a 401 JSON Response when there is no valid session.
+ * Callers return the Response as-is (`if (authed instanceof Response)
+ * return authed;`) and never proceed without a user.
+ */
+export async function requireAuthedServerContext(
+  request: Request
+): Promise<AuthedServerContext | Response> {
+  const authed = await getAuthedServerContext(request).catch(() => null);
+  if (authed) return authed;
+  return new Response(JSON.stringify({ error: "Sign in required." }), {
+    status: 401,
+    headers: { "content-type": "application/json" },
+  });
 }
