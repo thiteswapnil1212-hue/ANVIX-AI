@@ -134,15 +134,6 @@ export default function PastResearchRuns() {
     return <p className="text-sm leading-6 text-zinc-400">Checking your account…</p>;
   }
 
-  if (!user) {
-    return (
-      <p className="text-sm leading-6 text-zinc-400">
-        Sign in to see your past deep research runs. Guests cannot run
-        deep research.
-      </p>
-    );
-  }
-
   if (runs === null) {
     return <p className="text-sm leading-6 text-zinc-400">Loading your runs…</p>;
   }
