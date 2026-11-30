@@ -478,7 +478,6 @@ function ChatInput({
     thinking,
     webEnabled,
     researchEnabled,
-    user,
     attachments,
     assistantSelection,
   ]);
