@@ -233,8 +233,8 @@ export interface StarterAssistant {
 
 /**
  * Example starters, shipped in-app so a new user can try assistants
- * without writing instructions from scratch. Guests use them inline
- * (no account needed); signed-in users can save a copy to edit.
+ * without writing instructions from scratch. They are used inline;
+ * users can save a copy to edit.
  */
 export const STARTER_ASSISTANTS: StarterAssistant[] = [
   {
