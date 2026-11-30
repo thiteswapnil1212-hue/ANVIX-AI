@@ -1,15 +1,16 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import AppShell from "@/components/layout/AppShell";
+import AuthGate from "@/components/auth/AuthGate";
 import InstallPrompt from "@/components/pwa/InstallPrompt";
 import PushSettings from "@/components/notifications/PushSettings";
 import TelegramSettings from "@/components/notifications/TelegramSettings";
 import EmailSettings from "@/components/notifications/EmailSettings";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { fetchProfile, upsertProfile } from "@/lib/supabase/cloud";
+import type { CloudProfile } from "@/lib/supabase/cloud";
 import GitHubPanel from "@/components/github/GitHubPanel";
 import ApiKeysPanel from "@/components/settings/ApiKeysPanel";
 import PastResearchRuns from "@/components/settings/PastResearchRuns";
@@ -31,10 +32,6 @@ import {
   updateMemory,
 } from "@/lib/supabase/assistants-memory";
 import type { MemoryRecord } from "@/lib/memory";
-import {
-  mergeSessionUsage,
-  readSessionUsage,
-} from "@/lib/usage/session-usage";
 import {
   User,
   KeyRound,
@@ -116,13 +113,34 @@ const scopeLabels: Record<string, string> = {
   generate: "Generate",
 };
 
+/**
+ * Stored provider value ("email", "google") → display label. Email
+ * is the only sign-in method today, so a missing or unknown value
+ * reads as Email rather than a blank.
+ */
+function formatProvider(provider: string | null | undefined): string {
+  if (provider === "google") return "Google";
+  return "Email";
+}
+
+/** Stored created_at (ISO) → "12 Nov 2026". Never throws. */
+function formatMemberSince(createdAt: string): string {
+  const date = new Date(createdAt);
+  if (Number.isNaN(date.getTime())) return createdAt;
+  return date.toLocaleDateString("en-IN", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+}
+
 const shortcuts = [
   { keys: ["Ctrl", "Enter"], label: "Send message" },
   { keys: ["Shift", "Enter"], label: "New line" },
   { keys: ["Esc"], label: "Close dialog" },
 ];
 
-export default function SettingsPage() {
+function SettingsPageContent() {
   const router = useRouter();
   const { configured, user, loading, signOut } = useAuth();
   const [displayName, setDisplayName] = useState("");
@@ -144,43 +162,24 @@ export default function SettingsPage() {
   const [byokSaving, setByokSaving] = useState(false);
   const [useOwnKey, setUseOwnKeyState] = useState(() => shouldUseOwnKey());
   const [usage, setUsage] = useState<UsageStatus | null>(null);
-  const [usageSessionIncluded, setUsageSessionIncluded] = useState(false);
+  // The stored profile row (email, display name, sign-in method,
+  // member-since) — shown read-only in the Account section below.
+  const [storedProfile, setStoredProfile] =
+    useState<CloudProfile | null>(null);
 
   const refreshByokAndUsage = async () => {
     const [status, usageStatus] = await Promise.all([
-      // Guests have no stored key to read: /api/byok 401s without a
-      // session, so skip it — fetchByokStatus would only swallow the
-      // 401 into null after logging a console error. The usage fetch
-      // below is guest-capable and still runs.
-      user ? fetchByokStatus() : Promise.resolve(null),
+      fetchByokStatus(),
       fetchUsage(),
     ]);
     setByokStatus(status);
-    if (usageStatus) {
-      // The server meter reads a per-instance in-memory limiter, so
-      // it usually shows 0 for guests — merge in this browser's own
-      // session counts (max per scope, never a sum), so the meter
-      // reflects the guest's actual usage in this session.
-      const merged = mergeSessionUsage(
-        usageStatus.meters,
-        readSessionUsage()
-      );
-      setUsage({ ...usageStatus, meters: merged.meters });
-      setUsageSessionIncluded(merged.sessionIncluded);
-    } else {
-      setUsage(null);
-      setUsageSessionIncluded(false);
-    }
+    setUsage(usageStatus);
   };
 
   useEffect(() => {
-    // Runs for guests too: the usage meter falls back to the
-    // rate-limiter windows for guests (the API supports them). The
-    // BYOK fetch is skipped while signed out — /api/byok 401s
-    // without a session, so refreshByokAndUsage only calls it when
-    // there is a user. Gating the whole effect on a user used to
-    // leave guests with "Usage is not available right now" even
-    // though the meter could have shown their counts.
+    // Signed-in-only page (AuthGate): the BYOK and usage fetches
+    // both need a session, so they run together once the user is
+    // known.
     let cancelled = false;
     void (async () => {
       await refreshByokAndUsage();
@@ -235,8 +234,11 @@ export default function SettingsPage() {
 
     void (async () => {
       const profile = await fetchProfile(user.id);
-      if (!cancelled && profile?.displayName) {
-        setDisplayName(profile.displayName);
+      if (!cancelled && profile) {
+        setStoredProfile(profile);
+        if (profile.displayName) {
+          setDisplayName(profile.displayName);
+        }
       }
     })();
 
@@ -245,8 +247,7 @@ export default function SettingsPage() {
     };
   }, [user]);
 
-  // Custom instructions + memories load with the account (signed-in
-  // only — guests have no stored profile to read from).
+  // Custom instructions + memories load with the account.
   useEffect(() => {
     if (!user) return;
     let cancelled = false;
@@ -492,31 +493,37 @@ export default function SettingsPage() {
             ) : !configured ? (
               <p className="text-sm leading-6 text-zinc-400">
                 Accounts are not connected on this deployment yet — the
-                Supabase environment variables are missing. You are browsing
-                in guest mode; chats and projects stay in this browser.
+                Supabase environment variables are missing. Sign-in is
+                unavailable here.
               </p>
-            ) : !user ? (
-              <div className="flex flex-wrap items-center justify-between gap-4">
-                <p className="text-sm leading-6 text-zinc-400">
-                  You are in guest mode. Sign in to sync chats and projects
-                  to your account across devices.
-                </p>
-
-                <Link
-                  href="/auth"
-                  className="inline-flex items-center gap-2 rounded-lg bg-[#D4AF37] px-3.5 py-2 text-xs font-semibold text-black transition hover:bg-[#E2C259]"
-                >
-                  Sign in
-                </Link>
-              </div>
             ) : (
               <div className="space-y-4">
                 <div>
                   <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-zinc-500">
                     Email
                   </p>
-                  <p className="mt-1 text-sm text-zinc-200">{user.email}</p>
+                  <p className="mt-1 text-sm text-zinc-200">{user?.email}</p>
                 </div>
+
+                <div>
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-zinc-500">
+                    Sign-in method
+                  </p>
+                  <p className="mt-1 text-sm text-zinc-200">
+                    {formatProvider(storedProfile?.provider)}
+                  </p>
+                </div>
+
+                {storedProfile?.createdAt && (
+                  <div>
+                    <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-zinc-500">
+                      Member since
+                    </p>
+                    <p className="mt-1 text-sm text-zinc-200">
+                      {formatMemberSince(storedProfile.createdAt)}
+                    </p>
+                  </div>
+                )}
 
                 <div>
                   <label
@@ -621,12 +628,7 @@ export default function SettingsPage() {
                   </div>
                 ))}
                 <p className="text-[11px] leading-5 text-zinc-600">
-                  {usage.source === "db"
-                    ? "Counts from today's hourly totals (UTC day)."
-                    : "Counts from this server instance's rate limiter (last 24 hours) — the database totals aren't available on this deployment."}
-                  {usageSessionIncluded
-                    ? " Includes usage counted in this browser today."
-                    : ""}
+                  Counts from today&apos;s hourly totals (UTC day).
                 </p>
               </div>
             )}
@@ -656,11 +658,6 @@ export default function SettingsPage() {
             {loading ? (
               <p className="text-sm leading-6 text-zinc-400">
                 Checking your account…
-              </p>
-            ) : !user ? (
-              <p className="text-sm leading-6 text-zinc-400">
-                Sign in to add your own key. Guests always use the shared
-                key.
               </p>
             ) : !byokLoaded ? (
               <p className="text-sm leading-6 text-zinc-400">
@@ -832,42 +829,34 @@ export default function SettingsPage() {
           </div>
 
           <div className="rounded-2xl border border-white/[0.07] bg-[#111113] p-5">
-            {!user ? (
-              <p className="text-sm leading-6 text-zinc-400">
-                Sign in to set custom instructions. Guests can still use
-                assistants in chat — pick one from the menu above the
-                message box.
-              </p>
-            ) : (
-              <div className="space-y-3">
-                <textarea
-                  id="custom-instructions-input"
-                  value={customInstructions}
-                  onChange={(event) =>
-                    setCustomInstructions(event.target.value)
-                  }
-                  placeholder="e.g. Always reply in Hinglish. Prefer short answers with code examples. I am a second-year AI & DS student."
-                  rows={4}
-                  maxLength={4000}
-                  className="w-full rounded-lg border border-white/[0.08] bg-[#0D0D0D] px-3 py-2 text-sm leading-6 text-zinc-100 outline-none placeholder:text-zinc-600 focus:border-[#D4AF37]/40"
-                />
-                <div className="flex flex-wrap items-center gap-3">
-                  <button
-                    type="button"
-                    onClick={() => void saveCustomInstructionsForm()}
-                    className="inline-flex h-10 items-center rounded-lg bg-[#D4AF37] px-4 text-xs font-semibold text-black transition hover:bg-[#E2C259]"
-                  >
-                    Save instructions
-                  </button>
-                  <span className="text-[11px] text-zinc-600">
-                    {customInstructions.length}/4000 characters
-                  </span>
-                </div>
-                {customStatus && (
-                  <p className="text-xs text-zinc-500">{customStatus}</p>
-                )}
+            <div className="space-y-3">
+              <textarea
+                id="custom-instructions-input"
+                value={customInstructions}
+                onChange={(event) =>
+                  setCustomInstructions(event.target.value)
+                }
+                placeholder="e.g. Always reply in Hinglish. Prefer short answers with code examples. I am a second-year AI & DS student."
+                rows={4}
+                maxLength={4000}
+                className="w-full rounded-lg border border-white/[0.08] bg-[#0D0D0D] px-3 py-2 text-sm leading-6 text-zinc-100 outline-none placeholder:text-zinc-600 focus:border-[#D4AF37]/40"
+              />
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => void saveCustomInstructionsForm()}
+                  className="inline-flex h-10 items-center rounded-lg bg-[#D4AF37] px-4 text-xs font-semibold text-black transition hover:bg-[#E2C259]"
+                >
+                  Save instructions
+                </button>
+                <span className="text-[11px] text-zinc-600">
+                  {customInstructions.length}/4000 characters
+                </span>
               </div>
-            )}
+              {customStatus && (
+                <p className="text-xs text-zinc-500">{customStatus}</p>
+              )}
+            </div>
           </div>
         </section>
 
@@ -893,14 +882,11 @@ export default function SettingsPage() {
             <p className="text-xs leading-5 text-zinc-500">
               Memories are stored per user, only you can see them, and
               every one can be edited or deleted here. Deleting is
-              permanent. Nothing is extracted from guest chats.
+              permanent. Facts are only ever extracted from your own
+              chats.
             </p>
 
-            {!user ? (
-              <p className="mt-4 text-sm leading-6 text-zinc-400">
-                Sign in to see your memories.
-              </p>
-            ) : memories === null ? (
+            {memories === null ? (
               <p className="mt-4 text-sm leading-6 text-zinc-400">
                 Could not load memories. The memories table may not be
                 applied on this deployment yet.
@@ -1071,5 +1057,13 @@ export default function SettingsPage() {
         </section>
       </div>
     </AppShell>
+  );
+}
+
+export default function SettingsPage() {
+  return (
+    <AuthGate>
+      <SettingsPageContent />
+    </AuthGate>
   );
 }
