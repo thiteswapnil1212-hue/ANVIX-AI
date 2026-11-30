@@ -73,7 +73,7 @@ export type ChatSendOptions = {
   attachments: ChatAttachmentInput[];
   /** Saved assistant id, or null for a starter / inline assistant. */
   assistantId: string | null;
-  /** Inline assistant (starters, guests) — a saved assistant loaded
+  /** Inline assistant (starters) — a saved assistant loaded
    *  by id on the server always wins over this. */
   assistant: {
     name: string;
@@ -169,7 +169,7 @@ function ChatInput({
   );
   const [webEnabled, setWebEnabled] = useState<boolean>(readStoredWeb);
   // Custom assistant picked for this chat (skills pattern). Starters
-  // work for guests; saved assistants load once the user signs in.
+  // work inline; saved assistants load from the account.
   const [assistantSelection, setAssistantSelection] =
     useState<StoredAssistantSelection | null>(readStoredAssistantSelection);
   const [savedAssistants, setSavedAssistants] = useState<AssistantRecord[]>(
@@ -433,11 +433,7 @@ function ChatInput({
         mode: selectedMode,
         thinking,
         web: webEnabled,
-        // Guests cannot use deep research: the choice is also
-        // restored from localStorage, so a stale "on" from a
-        // signed-in session must never reach the server for a
-        // guest — it would fail as an in-chat error.
-        research: researchEnabled && !!user,
+        research: researchEnabled,
         attachments: sentAttachments,
         assistantId: assistantSelection?.id ?? null,
         assistant: assistantSelection
@@ -1368,12 +1364,7 @@ function ChatInput({
                           type="button"
                           role="switch"
                           aria-checked={researchEnabled}
-                          // Guests cannot use deep research (the API
-                          // rejects them): keep the switch off for
-                          // them instead of letting it promise a run
-                          // that fails as an in-chat error. The label
-                          // already says "sign-in required".
-                          disabled={!user || isSubmitting || isGenerating}
+                          disabled={isSubmitting || isGenerating}
                           onClick={() => {
                             setResearchEnabled((value) => {
                               if (!value) setAttachments([]);
@@ -1399,8 +1390,7 @@ function ChatInput({
                                 Deep research
                               </span>
                               <span className="mt-0.5 block text-[11px] leading-4 text-zinc-600">
-                                Cited report · {RESEARCH_DAILY_LIMIT}/day ·
-                                sign-in required.
+                                Cited report · {RESEARCH_DAILY_LIMIT}/day.
                               </span>
                             </span>
                           </span>
