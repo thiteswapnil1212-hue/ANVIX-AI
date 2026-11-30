@@ -123,9 +123,10 @@ test("resolveCallerApiKey reuses a pre-verified user id without verifying again"
   });
   assert.equal(verifyCalls, 0);
 
-  // Pre-verified guest (null): no verify, no stored-key fetch, shared.
+  // Pre-verified unverified caller (null): no verify, no stored-key
+  // fetch, shared.
   let fetchCalls = 0;
-  const guest = await resolveCallerApiKey(requestWithAuth("tok-9"), {
+  const unverified = await resolveCallerApiKey(requestWithAuth("tok-9"), {
     useOwnKey: true,
     sharedKey: SHARED_KEY,
     secret: SECRET,
@@ -136,7 +137,7 @@ test("resolveCallerApiKey reuses a pre-verified user id without verifying again"
       return null;
     },
   });
-  assert.deepEqual(guest, {
+  assert.deepEqual(unverified, {
     key: SHARED_KEY,
     source: "shared",
     userId: null,
@@ -145,7 +146,7 @@ test("resolveCallerApiKey reuses a pre-verified user id without verifying again"
   assert.equal(fetchCalls, 0);
 });
 
-test("resolveCallerApiKey falls back to shared for guests and for users without a key", async () => {
+test("resolveCallerApiKey falls back to shared for unverified callers and for users without a key", async () => {
   const deps = {
     sharedKey: SHARED_KEY,
     secret: SECRET,
@@ -153,12 +154,12 @@ test("resolveCallerApiKey falls back to shared for guests and for users without 
     fetchStoredKey: async () => null,
   };
 
-  // Guest (no token at all): shared, no fetch attempted.
-  const guest = await resolveCallerApiKey(requestWithAuth(), {
+  // Unverified caller (no token at all): shared, no fetch attempted.
+  const unverified = await resolveCallerApiKey(requestWithAuth(), {
     ...deps,
     useOwnKey: true,
   });
-  assert.deepEqual(guest, {
+  assert.deepEqual(unverified, {
     key: SHARED_KEY,
     source: "shared",
     userId: null,
