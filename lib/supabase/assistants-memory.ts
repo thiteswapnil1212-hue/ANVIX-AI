@@ -16,7 +16,7 @@ import { MAX_FACT_CHARS, type MemoryRecord } from "@/lib/memory";
  * Every function no-ops safely when Supabase is not configured OR
  * when the SQL from supabase/schema.sql has not been applied yet
  * (missing table/column): it logs a warning and returns null/false,
- * so guest mode and pre-migration deployments never break. Callers
+ * so unconfigured and pre-migration deployments never break. Callers
  * treat null as "feature unavailable on this deployment", never as
  * an empty list the user can be misled by.
  */
