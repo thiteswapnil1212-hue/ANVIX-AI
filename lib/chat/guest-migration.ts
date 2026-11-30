@@ -25,6 +25,7 @@ import {
   normalizeConversation,
   normalizeMessage,
   sortConversations,
+  toMeta,
   type ChatConversation,
   type ChatMessage,
   type ChatMeta,
@@ -116,8 +117,10 @@ export function parseIndex(raw: string | null): {
     const conversations = record.conversations
       .map((value) => normalizeConversation(value))
       .filter(
-        (meta): meta is ChatMeta => meta !== null
-      );
+        (conversation): conversation is ChatConversation =>
+          conversation !== null
+      )
+      .map((conversation) => toMeta(conversation));
     const sorted = sortConversations(conversations);
     const savedActiveId =
       typeof record.activeConversationId === "string"
