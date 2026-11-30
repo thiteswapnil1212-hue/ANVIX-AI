@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { enforceRateLimit } from "@/lib/rate-limit";
+import { requireAuthedServerContext } from "@/lib/supabase/server-auth";
 
 import { SandboxManager } from "@/lib/sandbox/manager";
 import type { GeneratedProject } from "@/lib/project/project-schema";
@@ -23,6 +24,10 @@ function jsonError(error: string, status: number) {
 export async function POST(req: Request) {
   const limited = await enforceRateLimit(req, "sandbox", 10, 60_000);
   if (limited) return limited;
+
+  // Fail-closed auth wall: no valid session, no sandbox.
+  const authed = await requireAuthedServerContext(req);
+  if (authed instanceof Response) return authed;
 
   try {
     const body = (await req.json()) as Record<string, unknown>;
