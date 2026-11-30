@@ -3,16 +3,16 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 /**
  * Browser Supabase client.
  *
- * ANVIX is guest-first: when the Supabase env vars are not set on a
- * deployment, `supabase` is null and the app runs exactly as before —
- * chats and projects live only in the browser. When the vars are set,
- * auth and cloud sync switch on automatically. No code path may assume
- * the client exists; always check `isSupabaseConfigured` (or null) first.
+ * ANVIX is sign-in-first: when the Supabase env vars are not set on a
+ * deployment, `supabase` is null and the auth page shows NOT_CONFIGURED
+ * — nothing silently runs as a guest. When the vars are set, auth and
+ * cloud sync switch on. No code path may assume the client exists;
+ * always check `isSupabaseConfigured` (or null) first.
  *
  * A malformed URL (e.g. a typo'd env var) makes `createClient` throw —
  * the factory catches that and returns null instead, so bad config
- * degrades to guest mode instead of crashing every page that imports
- * this module.
+ * surfaces as NOT_CONFIGURED instead of crashing every page that
+ * imports this module.
  */
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
