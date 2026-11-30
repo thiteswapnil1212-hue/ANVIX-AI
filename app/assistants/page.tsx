@@ -4,6 +4,7 @@ import { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import AppShell from "@/components/layout/AppShell";
+import AuthGate from "@/components/auth/AuthGate";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { getAuthHeaders } from "@/lib/api/auth-headers";
 import {
@@ -26,9 +27,9 @@ import {
  *
  * A named assistant = saved instructions + a tool set, reusable
  * across chats. NOT Custom GPTs / Gems (both deleted Dec 2026).
- * Signed-in users save their own; guests can still try the starters
- * inline in chat. A public assistant has a share link; opening it
- * offers a one-tap copy into your own account.
+ * Signed-in users save their own and can try the starters inline
+ * in chat. A public assistant has a share link; opening it offers a
+ * one-tap copy into your own account.
  *
  * Reference files: the table reserves file_ids, but no stored-file
  * plumbing exists in this base — the form says so plainly instead of
@@ -251,23 +252,13 @@ function AssistantsPageContent() {
                 <p className="text-sm leading-6 text-zinc-400">
                   {shared.description || "No description."}
                 </p>
-                {!user ? (
-                  <p className="text-sm text-zinc-400">
-                    <Link href="/auth" className="text-[#D4AF37] underline">
-                      Sign in
-                    </Link>{" "}
-                    to copy this assistant into your account, or try it
-                    below in chat as a guest.
-                  </p>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => void copyShared()}
-                    className="inline-flex h-10 items-center rounded-lg bg-[#D4AF37] px-4 text-xs font-semibold text-black transition hover:bg-[#E2C259]"
-                  >
-                    Copy to my assistants
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={() => void copyShared()}
+                  className="inline-flex h-10 items-center rounded-lg bg-[#D4AF37] px-4 text-xs font-semibold text-black transition hover:bg-[#E2C259]"
+                >
+                  Copy to my assistants
+                </button>
                 {sharedStatus && (
                   <p className="text-xs text-zinc-500">{sharedStatus}</p>
                 )}
@@ -356,14 +347,10 @@ function AssistantsPageContent() {
 
           {loading ? (
             <p className="mt-4 text-sm text-zinc-400">Checking your account…</p>
-          ) : !configured || !user ? (
+          ) : !configured ? (
             <p className="mt-4 rounded-2xl border border-white/[0.07] bg-[#111113] p-5 text-sm leading-6 text-zinc-400">
-              You are in guest mode.{" "}
-              <Link href="/auth" className="text-[#D4AF37] underline">
-                Sign in
-              </Link>{" "}
-              to save your own assistants — starters above still work in
-              chat without an account.
+              Accounts are not connected on this deployment yet — the
+              Supabase environment variables are missing.
             </p>
           ) : loadError ? (
             <p className="mt-4 rounded-2xl border border-white/[0.07] bg-[#111113] p-5 text-sm leading-6 text-zinc-400">
@@ -601,19 +588,21 @@ function AssistantsPageContent() {
 // reads the query string.
 export default function AssistantsPage() {
   return (
-    <Suspense
-      fallback={
-        <AppShell
-          title="Assistants"
-          description="Reusable AI assistants with their own instructions — the skills pattern."
-        >
-          <p className="mx-auto w-full max-w-6xl pb-10 text-sm text-zinc-400">
-            Loading assistants…
-          </p>
-        </AppShell>
-      }
-    >
-      <AssistantsPageContent />
-    </Suspense>
+    <AuthGate>
+      <Suspense
+        fallback={
+          <AppShell
+            title="Assistants"
+            description="Reusable AI assistants with their own instructions — the skills pattern."
+          >
+            <p className="mx-auto w-full max-w-6xl pb-10 text-sm text-zinc-400">
+              Loading assistants…
+            </p>
+          </AppShell>
+        }
+      >
+        <AssistantsPageContent />
+      </Suspense>
+    </AuthGate>
   );
 }
