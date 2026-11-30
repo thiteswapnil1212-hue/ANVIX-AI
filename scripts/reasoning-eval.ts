@@ -3,18 +3,30 @@
  * per-provider scoreboard + --force-gemini in the reasoning-quality
  * lane, 2026-11-29).
  *
- * Runs the 24-question eval set against a LIVE /api/chat endpoint
- * as a guest — no account, no API key, no secret of any kind.
+ * Runs the 24-question eval set against a LIVE /api/chat endpoint.
+ * The auth wall 401s without a session, so the harness signs in
+ * first as a TEST user (never the operator's main account) using
+ * env vars — see below. It sends no API key of its own.
  *
  *   node --experimental-strip-types scripts/reasoning-eval.ts [--list] [--base-url URL] [--mode deep] [--only <id>] [--force-gemini]
  *
  * Flags / env:
- *   --list              Print the questions and exit (no network).
+ *   --list              Print the questions and exit (no network,
+ *                       no sign-in).
  *   --base-url URL      Base URL (default ANVIX_EVAL_BASE_URL or https://anvix-ai.vercel.app).
  *   --mode MODE         Chat mode to test (default ANVIX_EVAL_MODE or "deep").
  *   --only <id>         Run a single question by id.
  *   --force-gemini      Label this run as the Gemini path in the
  *                       scoreboard (see the provider note below).
+ *   ANVIX_EVAL_EMAIL / ANVIX_EVAL_PASSWORD
+ *                       Test-account credentials. REQUIRED — the run
+ *                       fails closed (exit 2, no questions asked)
+ *                       when any of the four vars is missing or the
+ *                       sign-in fails. Create a dedicated test
+ *                       account for this; NEVER your main account.
+ *   ANVIX_EVAL_SUPABASE_URL / ANVIX_EVAL_SUPABASE_ANON_KEY
+ *                       The Supabase project the test account lives
+ *                       on (public URL + publishable anon key).
  *
  * PROVIDER — read this before trusting a scoreboard row. This
  * harness sends NO provider switch to the server: there is no
@@ -74,14 +86,69 @@ function parseArgs(argv: string[]): {
   return { list, baseUrl, mode, only, forceGemini };
 }
 
+async function signInAsTestUser(): Promise<string | null> {
+  const email = process.env.ANVIX_EVAL_EMAIL;
+  const password = process.env.ANVIX_EVAL_PASSWORD;
+  const supabaseUrl = process.env.ANVIX_EVAL_SUPABASE_URL;
+  const anonKey = process.env.ANVIX_EVAL_SUPABASE_ANON_KEY;
+  const missing = [
+    ["ANVIX_EVAL_EMAIL", email],
+    ["ANVIX_EVAL_PASSWORD", password],
+    ["ANVIX_EVAL_SUPABASE_URL", supabaseUrl],
+    ["ANVIX_EVAL_SUPABASE_ANON_KEY", anonKey],
+  ]
+    .filter(([, value]) => !value)
+    .map(([name]) => name);
+  if (missing.length > 0) {
+    console.error(
+      "Reasoning eval needs a TEST account sign-in (the /api/chat " +
+        `wall 401s without one). Missing env: ${missing.join(", ")}. ` +
+        "Create a dedicated test account — never your main account — " +
+        "and set all four ANVIX_EVAL_* vars."
+    );
+    return null;
+  }
+
+  const response = await fetch(
+    `${supabaseUrl}/auth/v1/token?grant_type=password`,
+    {
+      method: "POST",
+      headers: {
+        apikey: anonKey as string,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ email, password }),
+    }
+  ).catch(() => null);
+  if (!response || !response.ok) {
+    console.error(
+      "Test-account sign-in failed — check ANVIX_EVAL_EMAIL / " +
+        "ANVIX_EVAL_PASSWORD and that the test account exists. " +
+        "The eval will not run without a session."
+    );
+    return null;
+  }
+  const data = (await response.json()) as { access_token?: unknown };
+  if (typeof data.access_token !== "string" || !data.access_token) {
+    console.error("Test-account sign-in returned no access token.");
+    return null;
+  }
+  console.log(`Signed in as test account: ${email}`);
+  return data.access_token;
+}
+
 async function askOnce(
   baseUrl: string,
+  accessToken: string,
   mode: string,
   prompt: string
 ): Promise<string> {
   const response = await fetch(`${baseUrl}/api/chat`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${accessToken}`,
+    },
     body: JSON.stringify({ prompt, mode, web: false, events: false }),
     signal: AbortSignal.timeout(PER_QUESTION_TIMEOUT_MS),
   });
@@ -119,6 +186,11 @@ async function main(): Promise<number> {
     return 0;
   }
 
+  // Fail closed: no test-account session, no eval. (The --list path
+  // above already returned, so this never blocks a no-network run.)
+  const accessToken = await signInAsTestUser();
+  if (!accessToken) return 2;
+
   console.log(
     `Reasoning eval: ${questions.length} question(s), mode=${mode}, base=${baseUrl}, provider=${provider}`
   );
@@ -136,7 +208,7 @@ async function main(): Promise<number> {
     const startedAt = Date.now();
     let reply: string;
     try {
-      reply = await askOnce(baseUrl, mode, question.prompt);
+      reply = await askOnce(baseUrl, accessToken, mode, question.prompt);
     } catch (error) {
       reply = `[An error occurred while generating the response.] (${error instanceof Error ? error.message : "request failed"})`;
     }
