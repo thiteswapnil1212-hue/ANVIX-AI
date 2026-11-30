@@ -1,5 +1,6 @@
 
 import { enforceRateLimit, resolveRateLimitKey } from "@/lib/rate-limit";
+import { requireAuthedServerContext } from "@/lib/supabase/server-auth";
 import { callerIdentity, recordUsage } from "@/lib/usage/meter";
 import { flushUsageInBackground } from "@/lib/usage/server-flush";
 import { NextResponse } from "next/server";
@@ -100,6 +101,10 @@ function isRetryableProviderError(error: unknown): boolean {
 export async function POST(req: Request) {
   const limited = await enforceRateLimit(req, "generate", 15, 60_000);
   if (limited) return limited;
+
+  // Fail-closed auth wall: no valid session, no generation.
+  const authed = await requireAuthedServerContext(req);
+  if (authed instanceof Response) return authed;
 
   let body: ChatRequestBody;
 
