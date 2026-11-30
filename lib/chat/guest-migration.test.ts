@@ -15,6 +15,7 @@ import {
   type GuestStorage,
 } from "./guest-migration.ts";
 import type { ChatConversation } from "./chat-state.ts";
+import { toMeta } from "./chat-state.ts";
 
 /** Minimal in-memory Storage stand-in. */
 const createMemoryStorage = (): {
@@ -90,8 +91,8 @@ test("readGuestConversations reads the index + per-conversation keys", () => {
     STORAGE_INDEX_KEY,
     JSON.stringify({
       activeConversationId: "a",
-      conversations: conversations.map(
-        ({ messages, ...meta }) => meta
+      conversations: conversations.map((conversation) =>
+        toMeta(conversation)
       ),
     })
   );
