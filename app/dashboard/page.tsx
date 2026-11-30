@@ -17,7 +17,7 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { useAuth } from "@/components/auth/AuthProvider";
+import AuthGate from "@/components/auth/AuthGate";
 import { fetchProjects, type CloudProject } from "@/lib/supabase/cloud";
 
 const slugifyProjectName = (name: string) =>
@@ -39,7 +39,7 @@ type StoredProject = {
   }>;
 };
 
-export default function DashboardPage() {
+function DashboardPageContent() {
   const router = useRouter();
   const { user } = useAuth();
   const [project, setProject] = useState<StoredProject | null>(null);
@@ -135,7 +135,7 @@ export default function DashboardPage() {
             </div>
 
             <h1 className="text-3xl font-semibold tracking-tight text-white">
-              {user ? "Welcome back" : "Your workspace"}
+              {"Welcome back"}
             </h1>
 
             <p className="mt-2 max-w-2xl text-sm leading-6 text-zinc-400">
@@ -371,5 +371,12 @@ export default function DashboardPage() {
         </div>
       </main>
     </AppShell>
+  );
+}
+export default function DashboardPage() {
+  return (
+    <AuthGate>
+      <DashboardPageContent />
+    </AuthGate>
   );
 }
