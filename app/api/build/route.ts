@@ -1,4 +1,5 @@
 import { enforceRateLimit, resolveRateLimitKey } from "@/lib/rate-limit";
+import { requireAuthedServerContext } from "@/lib/supabase/server-auth";
 import { callerIdentity, recordUsage } from "@/lib/usage/meter";
 import { flushUsageInBackground } from "@/lib/usage/server-flush";
 
@@ -41,6 +42,10 @@ function jsonError(error: string, status: number) {
 export async function POST(req: Request) {
   const limited = await enforceRateLimit(req, "build", 6, 60_000);
   if (limited) return limited;
+
+  // Fail-closed auth wall: no valid session, no build.
+  const authed = await requireAuthedServerContext(req);
+  if (authed instanceof Response) return authed;
 
   let body: BuildRequestBody;
 
