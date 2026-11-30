@@ -19,23 +19,24 @@ before the next. Every file is idempotent — safe to re-run.
 
 | # | File | Creates | Live status (2026-11-30) |
 |---|---|---|---|
-| 0001 | `0001_base.sql` | profiles, conversations, messages, projects, shares, share_comments, share_reports, assistants, memories, research_runs, google_connections, api_keys; `handle_new_user()` + trigger; `verify_api_key()`, `touch_api_key()`; RLS everywhere | Believed applied 2026-11-22 — but the old `schema.sql` was a rolling accumulator, so WHICH sections are live is unpinned. Verify with the checklist below. |
+| 0001 | `0001_base.sql` | profiles, conversations, messages, projects, shares, share_comments, share_reports, assistants, memories, research_runs, google_connections, api_keys; `handle_new_user()` + trigger; `verify_api_key()`, `touch_api_key()`; RLS everywhere | PARTIAL live (Step 1 Q1/Q4, 2026-11-30): assistants, memories, google_connections, api_keys, `verify_api_key()`, `touch_api_key()` are MISSING live — covered by 0018. shares + share_reports also missing live — covered by 0014. |
 | 0002 | `0002_profiles_messages_extend.sql` | profiles + messages columns (custom_instructions, avatar_url, defaults, thinking, sources, attachments, mode) | Applied 2026-11-22 (setup record). |
 | 0003 | `0003_spaces.sql` | spaces, space_conversations, projects.space_id | Applied 2026-11-22. PARKED — zero code refs (Spaces never built). |
 | 0004 | `0004_assistants.sql` | custom_assistants, assistant_files | Applied 2026-11-22. PARKED — zero code refs (code uses `assistants`). |
 | 0005 | `0005_byok_keys.sql` | user_api_keys (gemini/groq/openrouter, key_hint, is_valid, column REVOKE on encrypted_key) | Applied 2026-11-22. CANONICAL BYOK definition — matches the code. |
 | 0006 | `0006_push_subscriptions.sql` | push_subscriptions (endpoint-unique shape) | Applied 2026-11-22. Shape superseded by 0015. |
-| 0007 | `0007_share_links.sql` | share_links, share_comments (share_link_id/author_id shape), `get_shared_resource()`, `get_share_comments()` | ALMOST CERTAINLY PARTIAL live: the table already existed from 0001 with a different shape, so the policies (and probably the functions) failed to apply. PARKED — zero code refs; do not "fix" without a reason. |
+| 0007 | `0007_share_links.sql` | share_links, share_comments (share_link_id/author_id shape), `get_shared_resource()`, `get_share_comments()` | Applied 2026-11-22 (Step 1 Q4, 2026-11-30): `get_shared_resource()` + `get_share_comments()` exist live — the partial-failure suspicion was wrong. PARKED — zero code refs; do not "fix" without a reason. |
 | 0008 | `0008_usage_ledger.sql` | usage_ledger, usage_monthly view | Applied 2026-11-22. PARKED — zero code refs (code uses usage_events). |
 | 0009 | `0009_rag.sql` | vector extension, rag_documents, rag_chunks, `match_rag_chunks()` | Applied 2026-11-22. PARKED — zero code refs (RAG never built). |
 | 0010 | `0010_telegram_scheduled.sql` | telegram_links (telegram_chat_id shape), scheduled_tasks | Applied 2026-11-22. telegram_links shape superseded by 0015; scheduled_tasks PARKED. |
 | 0011 | `0011_storage.sql` | `user-files` bucket (private) + 4 storage policies | Applied 2026-11-22. Bucket exists; zero code refs. |
 | 0012 | `0012_chat_organization.sql` | conversations.folder/tags + 4 indexes (incl. FTS) | UNKNOWN — no live-apply record. Code tolerates the columns missing. |
-| 0013 | `0013_research_runs.sql` | research_runs table + RLS (mirror of the 0001 section) | UNKNOWN — no live-apply record. `/api/research` 503s if missing. |
-| 0014 | `0014_shares_github.sql` | shares, share_comments, share_reports + RLS (mirror of the 0001 section) | UNKNOWN — no live-apply record. |
+| 0013 | `0013_research_runs.sql` | research_runs table + RLS (mirror of the 0001 section) | MISSING live (Step 1 Q1, 2026-11-30). `/api/research` 503s until applied. |
+| 0014 | `0014_shares_github.sql` | shares, share_comments, share_reports + RLS (mirror of the 0001 section) | shares + share_reports MISSING live (Step 1 Q1, 2026-11-30). |
 | 0015 | `0015_notifications_reconciliation.sql` | Reconciles push_subscriptions + telegram_links to the shapes the code uses; creates telegram_link_codes + link/unlink RPCs | NOT applied yet. Apply after the live-state check. |
-| 0016 | `0016_profiles_provider.sql` | profiles.provider column + backfill + `handle_new_user()` rewrite (uses live column `raw_app_meta_data`) | PARTIAL live: column added 2026-11-30; backfill + trigger NOT applied (first attempt failed on the wrong column name `app_metadata`). Re-run this file from the start. |
+| 0016 | `0016_profiles_provider.sql` | profiles.provider column + backfill + `handle_new_user()` rewrite (uses live column `raw_app_meta_data`) | NOT live (Step 1 Q2, 2026-11-30): the provider column does NOT exist — the earlier partial-apply assumption was wrong; the ALTER TABLE from the failed 2026-11-30 attempt did not persist. Full fresh apply: run this file from the start. |
 | 0017 | `0017_usage_meter.sql` | usage_events + `increment_usage()` (usage-only) | APPLIED live 2026-11-30 (as the old byok-usage.sql). Re-running is a no-op. |
+| 0018 | `0018_missing_schema_sections.sql` | assistants, memories, google_connections, api_keys + `verify_api_key()`, `touch_api_key()` (verbatim extracts from 0001) | NOT applied yet — all six objects missing live until applied (Step 1 Q1/Q4, 2026-11-30). |
 
 `supabase/schema.sql` is a pointer to `0001_base.sql` — it runs nothing.
 Old comments that say "schema.sql" mean the base, i.e. 0001.
@@ -65,7 +66,7 @@ Old comments that say "schema.sql" mean the base, i.e. 0001.
 
 ## How to apply from scratch (fresh project)
 
-Run 0001 → 0017 in order. On a fresh database every file applies
+Run 0001 → 0018 in order. On a fresh database every file applies
 cleanly (0015's reconciliation steps are no-ops-or-correct by
 construction: the 0010 shapes are what a fresh chain produces, and the
 backfills move them to the code's shapes).
@@ -80,7 +81,7 @@ RLS on every table; unique constraints on push_subscriptions /
 telegram_links; the `user-files` bucket; `auth.users` metadata
 columns; the `vector` / `pgcrypto` extensions. Record present vs
 missing per item before deciding which files live still needs
-(typically 0012–0014 if missing, 0015, 0016).
+(typically 0012–0014 if missing, 0015, 0016, 0018).
 
 ## Parked / orphaned — keep, do not drop without its own go-ahead
 
