@@ -45,11 +45,10 @@ export default function Navbar() {
   }, []);
 
   // Sign out through AuthProvider (it reports failure instead of
-  // pretending). Guest chats live in localStorage, which sign-out
-  // never touches, so they survive; the full reload re-reads them so
-  // the user lands on /chat as a guest with their guest history
-  // visible (client-side navigation would leave the cloud list in
-  // memory).
+  // pretending). There is no guest mode anymore: after sign-out the
+  // user lands on /auth, and the gate sends them back to sign in.
+  // The full reload clears the in-memory cloud list, so no signed-in
+  // state lingers after the session ends.
   const handleSignOut = useCallback(async () => {
     if (signingOut) return;
     setSignOutFailed(false);
@@ -62,7 +61,7 @@ export default function Navbar() {
     }
     setAccountMenuOpen(false);
     setMobileOpen(false);
-    window.location.assign("/chat");
+    window.location.assign("/auth");
   }, [signOut, signingOut]);
 
   const isActive = useCallback(
@@ -194,8 +193,9 @@ export default function Navbar() {
         </nav>
 
         {/* Desktop account action — account menu for a signed-in user,
-            "Sign In" for a guest. Showing "Sign In" while signed in
-            just bounced /auth back to /chat. */}
+            "Sign In" for a signed-out visitor on the public pages.
+            Showing "Sign In" while signed in just bounced /auth back
+            to /chat. */}
         {authLoading ? (
           <span
             aria-hidden="true"
