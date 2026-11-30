@@ -7,7 +7,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
  * routes bypass RLS — so routes run as the *caller*: the anon-key client
  * carries the caller's Bearer token, Supabase verifies it, and RLS
  * (`auth.uid() = user_id`) limits every query to that user's own rows.
- * Guests (no token) get null and the route answers 401 / honest
+ * Callers without a token get null and the route answers 401 / honest
  * "sign in required" instead of touching the database.
  *
  * Follows the same fail-open-to-null pattern as the token verification in
