@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 
 import { createBrowserClient } from "./client.ts";
 
-test("missing url or key returns null (guest mode)", () => {
+test("missing url or key returns null (not configured)", () => {
   assert.equal(createBrowserClient(undefined, undefined), null);
   assert.equal(
     createBrowserClient("https://example.supabase.co", undefined),
