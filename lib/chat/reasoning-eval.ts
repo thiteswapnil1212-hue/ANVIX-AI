@@ -2,8 +2,9 @@
  * Reasoning eval scoring (reasoning-deep lane, 2026-11-27).
  *
  * Pure functions only — no network, no secrets. The live harness
- * (`scripts/reasoning-eval.ts`) calls the public /api/chat endpoint
- * as a guest and scores each reply with `scoreAnswer`.
+ * (`scripts/reasoning-eval.ts`) signs in as a test user first and
+ * then calls the public /api/chat endpoint, scoring each reply with
+ * `scoreAnswer`.
  */
 
 export type EvalMatch =
