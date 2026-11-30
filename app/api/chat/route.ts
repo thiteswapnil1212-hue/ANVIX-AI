@@ -1,4 +1,4 @@
-import { enforceRateLimit, getClientIp } from "@/lib/rate-limit";
+import { enforceRateLimit } from "@/lib/rate-limit";
 import { resolveCallerApiKey } from "@/lib/byok/key-resolution";
 import { recordUsage } from "@/lib/usage/meter";
 import { flushUsageInBackground } from "@/lib/usage/server-flush";
@@ -31,7 +31,7 @@ import {
   type ChatAttachmentInput,
 } from "@/lib/chat-attachments";
 import { encodeChatEvent } from "@/lib/chat-events";
-import { getAuthedServerContext } from "@/lib/supabase/server-auth";
+import { requireAuthedServerContext } from "@/lib/supabase/server-auth";
 import {
   buildSystemPrompt,
   MAX_ASSISTANT_INSTRUCTIONS_CHARS,
@@ -148,7 +148,7 @@ type ChatRequestBody = {
   /** Id of a saved assistant (owned by the caller, or public). */
   assistantId?: unknown;
   /**
-   * Inline assistant (guest path: starters, or a not-yet-saved draft).
+   * Inline assistant (starters, or a not-yet-saved draft).
    * A saved assistant loaded by `assistantId` always wins over this.
    */
   assistant?: unknown;
@@ -175,6 +175,13 @@ async function quietly<T>(
 export async function POST(request: Request) {
   const limited = await enforceRateLimit(request, "chat", 30, 60_000);
   if (limited) return limited;
+
+  // Fail-closed auth wall: no valid session, no chat. The verified
+  // context is resolved ONCE here — key resolution below reuses its
+  // verdict instead of paying a second getUser round-trip for the
+  // same token.
+  const authed = await requireAuthedServerContext(request);
+  if (authed instanceof Response) return authed;
 
   let body: ChatRequestBody;
 
@@ -240,41 +247,24 @@ export async function POST(request: Request) {
   }
   const attachments: ChatAttachmentInput[] = validatedAttachments.attachments;
 
-  // Verify the caller ONCE: getAuthedServerContext is this route's
-  // identity check (assistants / profile / memories below all use
-  // it), and key resolution reuses its verdict instead of paying a
-  // second getUser round-trip for the same token. Both checks are the
-  // same call — client.auth.getUser(token), 2 s timeout, fail-open
-  // null — so reusing the verdict changes no auth decision. Guests
-  // (no token) skip verification entirely in both places; the rate
-  // limiter above already does the same. A signed-in request used to
-  // pay getUser three times on a cold instance (rate limit + key
-  // resolution + this context); the rate limit's 60 s cache covers
-  // warm instances, and this dedupe removes one of the two uncached
-  // calls. The remaining pre-Gemini work for a guest is all in-memory
-  // (rate-limit map, usage staging) — the cold path's real cost is
-  // the function bootstrap + Gemini's time to first token, neither of
-  // which this route can cut.
-  const authed = await getAuthedServerContext(request).catch(() => null);
-
   // BYOK: the caller's own key when they asked for it and one is stored,
   // else the shared server key. The client only ever sends the boolean
   // flag — the key itself never leaves this route.
   const resolvedKey = await resolveCallerApiKey(request, {
     useOwnKey: body.useOwnKey === true,
     sharedKey: process.env.GEMINI_API_KEY,
-    verifiedUserId: authed?.userId ?? null,
+    verifiedUserId: authed.userId,
   });
 
   // --- Custom assistants + custom instructions + memory v2 ----------
-  // Best-effort context for the system prompt. Guests skip it entirely;
-  // signed-in users get: their global custom instructions (v1 base
-  // layer), the selected assistant's instructions (+ its preferred
-  // mode, which wins over the mode picker), and memories relevant to
-  // this prompt (recency + keyword match — no pgvector store exists
-  // in this base, see lib/memory.ts). Every query tolerates the
-  // tables/column being absent (SQL not applied yet): a failure just
-  // means that layer is empty for this turn, never a failed chat.
+  // Context for the system prompt: the user's global custom
+  // instructions (v1 base layer), the selected assistant's
+  // instructions (+ its preferred mode, which wins over the mode
+  // picker), and memories relevant to this prompt (recency + keyword
+  // match — no pgvector store exists in this base, see lib/memory.ts).
+  // Every query tolerates the tables/column being absent (SQL not
+  // applied yet): a failure just means that layer is empty for this
+  // turn, never a failed chat.
   let assistantInstructions = "";
   let assistantName = "";
   let assistantMode = parseAssistantMode(null);
@@ -363,7 +353,7 @@ export async function POST(request: Request) {
     }
   }
 
-  // Guest / starter path: inline assistant instructions sent by the
+  // Starter path: inline assistant instructions sent by the
   // client (capped — an unbounded system prompt is a quota hole).
   // A DB-loaded assistant above always wins over this.
   if (!assistantInstructions) {
@@ -410,10 +400,9 @@ export async function POST(request: Request) {
   }
 
   // Quota meter: count this request (hourly-aggregated, never per-request
-  // rows) and flush the staging buckets in the background.
-  const callerIdentity = resolvedKey.userId
-    ? `user:${resolvedKey.userId}`
-    : `ip:${getClientIp(request)}`;
+  // rows) and flush the staging buckets in the background. The caller
+  // is always a signed-in user past the gate above — never an IP.
+  const callerIdentity = `user:${authed.userId}`;
   recordUsage("chat", callerIdentity);
   flushUsageInBackground(request);
 
