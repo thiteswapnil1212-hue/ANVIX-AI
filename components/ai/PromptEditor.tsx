@@ -2,6 +2,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 import {
   Sparkles,
@@ -29,6 +30,7 @@ const GenerationResultCard = dynamic(
   { ssr: false, loading: () => null }
 );
 import ThinkingPanel from "@/components/ai/ThinkingPanel";
+import { useAuth } from "@/components/auth/AuthProvider";
 import {
   generateProject,
   type GenerateProjectResponse,
@@ -60,6 +62,8 @@ const examples = [
 ];
 
 export default function PromptEditor() {
+  const { user, loading: authLoading } = useAuth();
+  const router = useRouter();
   const [prompt, setPrompt] = useState("");
   const [loading, setLoading] = useState(false);
   const [status, setStatus] = useState<Status>("idle");
@@ -101,7 +105,16 @@ export default function PromptEditor() {
   }
 
   async function handleGenerate() {
-    if (loading) return;
+    if (loading || authLoading) return;
+
+    // No guest generation: a signed-out visitor goes to sign in
+    // instead of burning shared quota anonymously. The typed prompt
+    // stays in the box for when they come back; carrying it through
+    // sign-in (pre-fill) is a follow-up, not this lane.
+    if (!user) {
+      router.push("/auth?next=/");
+      return;
+    }
 
     if (!trimmedPrompt) {
       setStatus("error");
@@ -456,7 +469,7 @@ Describe your product, who it's for, the features you need, and any preferred te
           <GenerateButton
             onClick={handleGenerate}
             loading={loading}
-            disabled={!trimmedPrompt || loading}
+            disabled={!trimmedPrompt || loading || authLoading}
           />
         </div>
 
