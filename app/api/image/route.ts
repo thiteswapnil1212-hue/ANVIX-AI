@@ -1,4 +1,5 @@
 import { enforceRateLimit, resolveRateLimitKey } from "@/lib/rate-limit";
+import { requireAuthedServerContext } from "@/lib/supabase/server-auth";
 import { callerIdentity, recordUsage } from "@/lib/usage/meter";
 import { flushUsageInBackground } from "@/lib/usage/server-flush";
 import {
@@ -57,6 +58,11 @@ async function handleImageRequest(request: Request) {
   // then the real guard: 10 images/day per caller.
   const limited = await enforceRateLimit(request, "image", 5, 60_000);
   if (limited) return limited;
+  // Fail-closed auth wall: no valid session, no image. The gate runs
+  // before the daily cap so an unauthenticated caller never consumes
+  // (or blocks) a real user's daily allowance.
+  const authed = await requireAuthedServerContext(request);
+  if (authed instanceof Response) return authed;
   const capped = await enforceDailyCap(request, "image", IMAGE_DAILY_CAP);
   if (capped) return capped;
 
