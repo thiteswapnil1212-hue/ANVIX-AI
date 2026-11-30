@@ -98,7 +98,7 @@ test("resolveRateLimitKey falls back to IP when the token does not verify", asyn
   assert.equal(key, "chat:ip:203.0.113.1");
 });
 
-test("resolveRateLimitKey falls back to IP for guests with no token", async () => {
+test("resolveRateLimitKey falls back to IP for callers with no token (public paths)", async () => {
   const key = await resolveRateLimitKey(
     requestWith({ "x-forwarded-for": "203.0.113.1" }),
     "chat"
@@ -145,15 +145,15 @@ test("resolveRateLimitKey caches a verified token (verify called once)", async (
 
 test("enforceRateLimit returns null under the limit and JSON 429 with Retry-After over it", async () => {
   const scope = "t8";
-  const guest = () =>
+  const caller = () =>
     requestWith({ "x-forwarded-for": "203.0.113.7" });
 
   assert.equal(
-    await enforceRateLimit(guest(), scope, 1, 1_000),
+    await enforceRateLimit(caller(), scope, 1, 1_000),
     null
   );
 
-  const limited = await enforceRateLimit(guest(), scope, 1, 1_000);
+  const limited = await enforceRateLimit(caller(), scope, 1, 1_000);
   assert.ok(limited, "second request must be limited");
   assert.equal(limited?.status, 429);
   assert.equal(limited?.headers.get("Retry-After"), "1");
