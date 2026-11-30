@@ -1,5 +1,6 @@
 
 import { notFound } from "next/navigation";
+import AuthGate from "@/components/auth/AuthGate";
 import Workspace from "@/components/workspace/Workspace";
 
 interface WorkspacePageProps {
@@ -27,5 +28,9 @@ export default async function WorkspacePage({
 
   const projectName = formatProjectName(projectId);
 
-  return <Workspace projectName={projectName} />;
+  return (
+    <AuthGate>
+      <Workspace projectName={projectName} />
+    </AuthGate>
+  );
 }
