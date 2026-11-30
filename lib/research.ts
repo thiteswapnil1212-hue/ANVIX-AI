@@ -30,7 +30,7 @@ import { CHAT_MODEL_ID } from "./gemini/model-config.ts";
  * - Flash-Lite only (`RESEARCH_MODEL_ID`).
  * - Max ~15 sources, max 8 Gemini calls per run (1 plan + 5 search
  *   + 1 synthesize + 1 spare).
- * - Sign-in required (no guest runs).
+ * - Sign-in required.
  *
  * What this is NOT: there is no autonomous agent loop, no tool use,
  * no browsing beyond grounded search + URL context, no mid-run
