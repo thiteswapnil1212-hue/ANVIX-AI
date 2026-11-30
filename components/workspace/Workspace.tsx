@@ -31,7 +31,6 @@ import {
 } from "@/lib/agent/history";
 import { downloadProjectZip } from "@/lib/project/export-zip";
 import { getAuthHeaders } from "@/lib/api/auth-headers";
-import { recordSessionUsage } from "@/lib/usage/session-usage";
 import { shouldUseOwnKey } from "@/lib/byok/client";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { supabase } from "@/lib/supabase/client";
@@ -378,12 +377,7 @@ export default function Workspace({
         }
       }
 
-      // Session usage: the server meter reads a per-instance
-      // in-memory limiter, so it usually shows 0 for guests — this
-      // browser's own count is what the Settings meter merges in
-      // (display only). Reached only when the stream finished
-      // without throwing.
-      recordSessionUsage("agent");
+      // Reached only when the stream finished without throwing.
     } catch (error) {
       if (!controller.signal.aborted) {
         addAgentActivity(
@@ -471,8 +465,8 @@ export default function Workspace({
   /**
    * Cloud id for the Share button: the share link points at the
    * cloud row, so a local-only project is saved to the cloud first
-   * (insert once, update after that). Returns null for guests or
-   * when the cloud write fails.
+   * (insert once, update after that). Returns null when there is no
+   * signed-in user or when the cloud write fails.
    */
   async function ensureCloudProject(): Promise<string | null> {
     if (!supabase || !user || !project) return null;
