@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 
 import { supabase } from "@/lib/supabase/client";
+import { resolveAuthNext } from "@/lib/auth/next-target";
 import { friendlyAuthError } from "@/lib/supabase/auth-errors";
 import {
   updatePassword,
@@ -34,7 +35,7 @@ import { useAuth } from "@/components/auth/AuthProvider";
 type AuthMode = "signin" | "signup";
 
 const NOT_CONFIGURED_MESSAGE =
-  "Authentication is not connected on this deployment yet — the Supabase environment variables are missing, so accounts are unavailable. Guest mode still works everywhere else.";
+  "Authentication is not connected on this deployment yet — the Supabase environment variables are missing, so accounts are unavailable and ANVIX cannot be used here.";
 
 export default function AuthPage() {
   const router = useRouter();
@@ -56,6 +57,18 @@ export default function AuthPage() {
   const [recoveryMessage, setRecoveryMessage] = useState("");
 
   const isSignup = mode === "signup";
+  // Where to return after sign-in: AuthGate sends signed-out
+  // visitors here as /auth?next=<path>. Read the query string
+  // directly (instead of useSearchParams) so this page needs no
+  // Suspense boundary to prerender — the calendar page does the
+  // same for its query-string reads. resolveAuthNext only ever
+  // honours a same-origin path; anything else falls back to /chat.
+  const [nextTarget] = useState(() => {
+    if (typeof window === "undefined") return "/chat";
+    return resolveAuthNext(
+      new URLSearchParams(window.location.search).get("next")
+    );
+  });
   // True when this session came from a password-reset link: show the
   // set-a-new-password form instead of the sign-in form.
   const isRecovery = isPasswordRecovery && !!user;
@@ -64,9 +77,9 @@ export default function AuthPage() {
     // A recovery session must stay on this page until the new password
     // is set — otherwise the reset link silently bounces to chat.
     if (!authLoading && user && !isPasswordRecovery) {
-      router.replace("/chat");
+      router.replace(nextTarget);
     }
-  }, [authLoading, user, isPasswordRecovery, router]);
+  }, [authLoading, user, isPasswordRecovery, nextTarget, router]);
 
   function switchMode(nextMode: AuthMode) {
     setMode(nextMode);
@@ -105,7 +118,13 @@ export default function AuthPage() {
         const { data, error } = await supabase.auth.signUp({
           email: email.trim(),
           password,
-          options: { data: { display_name: name.trim() } },
+          options: {
+            data: { display_name: name.trim() },
+            // Explicit confirm/reset landing page — do not rely on
+            // the Supabase Site URL alone. The allowlist must include
+            // this origin's /auth (dashboard → URL Configuration).
+            emailRedirectTo: `${window.location.origin}/auth`,
+          },
         });
 
         if (error) {
@@ -122,7 +141,7 @@ export default function AuthPage() {
           return;
         }
 
-        router.push("/chat");
+        router.push(nextTarget);
         return;
       }
 
@@ -136,7 +155,7 @@ export default function AuthPage() {
         return;
       }
 
-      router.push("/chat");
+      router.push(nextTarget);
     } catch {
       setMessage("Something went wrong while contacting the auth service. Please try again.");
     } finally {
@@ -320,7 +339,7 @@ export default function AuthPage() {
                   Explore our AI models
                 </p>
 
-                {/* Guest model */}
+                {/* Default model — available after sign-in */}
                 <div className="rounded-xl border border-[#d4b35e]/20 bg-[#d4b35e]/[0.06] p-4">
                   <div className="flex items-center justify-between gap-3">
                     <div className="flex items-center gap-2">
@@ -331,12 +350,13 @@ export default function AuthPage() {
                     </div>
 
                     <span className="shrink-0 rounded-full bg-emerald-400/10 px-2 py-1 text-[10px] font-medium text-emerald-300">
-                      Guest access
+                      Included
                     </span>
                   </div>
 
                   <p className="mt-2 text-xs leading-5 text-white/45">
-                    Start chatting without creating an account.
+                    Sign in to start chatting — your chats sync to your
+                    account.
                   </p>
                 </div>
 
