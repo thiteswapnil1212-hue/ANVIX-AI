@@ -1,0 +1,223 @@
+/**
+ * Chat state shapes — the conversation + message types ChatLayout
+ * keeps in memory and syncs to the cloud.
+ *
+ * These used to live in lib/chat/guest-storage.ts under Guest*
+ * names (the chat history lived in localStorage for signed-out
+ * visitors). Guest mode is gone: the types are the same shapes —
+ * the cloud layer already mirrored them — but the localStorage
+ * persistence is deleted with it. The one-time reader for browsers
+ * that still hold old guest keys lives in lib/chat/guest-migration.ts.
+ *
+ * Pure functions over plain data, unit-testable without a browser
+ * (see chat-state.test.ts).
+ */
+
+import type { GroundingSource } from "../gemini/grounding.ts";
+import type { GeneratedImage } from "../image-client.ts";
+import {
+  normalizeFolderName,
+  normalizeTags,
+} from "../chat-organization.ts";
+
+export interface ChatMessage {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+  createdAt?: string;
+  /** Thought-summary text (assistant only; local display data). */
+  thinking?: string;
+  /** Grounded web sources (assistant only; local display data). */
+  sources?: GroundingSource[];
+  /** Files attached to this message (user only; name + type, no data). */
+  attachments?: { name: string; mimeType: string }[];
+  /** A Pollinations image generated for this message (assistant only). */
+  generatedImage?: GeneratedImage;
+  /** The user prompt this answer replies to (assistant only). */
+  comparePrompt?: string;
+}
+
+export interface ChatMeta {
+  id: string;
+  title: string;
+  preview: string;
+  updatedAt: string;
+  createdAt: string;
+  pinned?: boolean;
+  /** Organization folder (null = no folder). */
+  folder?: string | null;
+  /** Lowercase tags. */
+  tags?: string[];
+  /** Id of the chat this one was branched from, if any. */
+  forkedFrom?: string;
+}
+
+export interface ChatConversation extends ChatMeta {
+  messages: ChatMessage[];
+}
+
+/** In-flight streamed answer, for interim state during a stream. */
+export interface StreamingOverlay {
+  conversationId: string;
+  messageId: string;
+  content: string;
+  thinking: string;
+  sources: GroundingSource[];
+  /**
+   * Paced visible text (streaming-instant-paced lane): the answer
+   * as currently RENDERED — `content` is the arrived truth and only
+   * ever grows, while `displayedContent` eases toward it at the
+   * paced-reveal rate. The commit still uses `content`, so the
+   * finished message always carries the full text; the display is a
+   * view concern only.
+   */
+  displayedContent: string;
+}
+
+export const createTimestamp = (): string => new Date().toISOString();
+
+export function sortConversations<T extends { updatedAt: string }>(
+  conversations: T[]
+): T[] {
+  return [...conversations].sort(
+    (a, b) =>
+      new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
+  );
+}
+
+const isMessage = (value: unknown): value is ChatMessage => {
+  if (!value || typeof value !== "object") {
+    return false;
+  }
+
+  const message = value as Record<string, unknown>;
+
+  return (
+    typeof message.id === "string" &&
+    (message.role === "user" || message.role === "assistant") &&
+    typeof message.content === "string"
+  );
+};
+
+export function normalizeMessage(
+  value: unknown,
+  fallbackCreatedAt: string
+): ChatMessage | null {
+  if (!isMessage(value)) {
+    return null;
+  }
+
+  const message: ChatMessage = {
+    ...value,
+    createdAt:
+      typeof value.createdAt === "string"
+        ? value.createdAt
+        : fallbackCreatedAt,
+  };
+
+  // A blob URL dies on reload — saved messages keep the Pollinations
+  // URL so the image still loads (same rule as toPersistableImage in
+  // image-client; inlined here so this module stays dependency-free
+  // for the node test runner).
+  if (
+    message.generatedImage &&
+    message.generatedImage.url.startsWith("blob:") &&
+    message.generatedImage.sourceUrl
+  ) {
+    message.generatedImage = {
+      ...message.generatedImage,
+      url: message.generatedImage.sourceUrl,
+    };
+  }
+
+  return message;
+}
+
+const normalizeMeta = (value: unknown): ChatMeta | null => {
+  if (!value || typeof value !== "object") {
+    return null;
+  }
+
+  const conversation = value as Record<string, unknown>;
+
+  if (typeof conversation.id !== "string") {
+    return null;
+  }
+
+  const now = createTimestamp();
+  const updatedAt =
+    typeof conversation.updatedAt === "string"
+      ? conversation.updatedAt
+      : now;
+
+  return {
+    id: conversation.id,
+    title:
+      typeof conversation.title === "string" &&
+      conversation.title.trim()
+        ? conversation.title
+        : "New chat",
+    preview:
+      typeof conversation.preview === "string"
+        ? conversation.preview
+        : "",
+    updatedAt,
+    createdAt:
+      typeof conversation.createdAt === "string"
+        ? conversation.createdAt
+        : updatedAt,
+    pinned: Boolean(conversation.pinned),
+    folder: normalizeFolderName(conversation.folder),
+    tags: normalizeTags(conversation.tags),
+    forkedFrom:
+      typeof conversation.forkedFrom === "string"
+        ? conversation.forkedFrom
+        : undefined,
+  };
+};
+
+export function normalizeConversation(
+  value: unknown
+): ChatConversation | null {
+  if (!value || typeof value !== "object") {
+    return null;
+  }
+
+  const meta = normalizeMeta(value);
+  if (!meta) {
+    return null;
+  }
+
+  const conversation = value as Record<string, unknown>;
+  const now = createTimestamp();
+  const messages = Array.isArray(conversation.messages)
+    ? conversation.messages
+        .map((message) => normalizeMessage(message, now))
+        .filter(
+          (message): message is ChatMessage => message !== null
+        )
+    : [];
+
+  return {
+    ...meta,
+    preview:
+      meta.preview ||
+      messages[messages.length - 1]?.content ||
+      "",
+    messages,
+  };
+}
+
+export function toMeta(conversation: ChatConversation): ChatMeta {
+  return {
+    id: conversation.id,
+    title: conversation.title,
+    preview: conversation.preview,
+    updatedAt: conversation.updatedAt,
+    createdAt: conversation.createdAt,
+    pinned: conversation.pinned,
+    folder: conversation.folder ?? null,
+    tags: conversation.tags ?? [],
+    forkedFrom: conversation.forkedFrom,
+  };
+}
