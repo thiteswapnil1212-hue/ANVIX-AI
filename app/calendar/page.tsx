@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
 import AppShell from "@/components/layout/AppShell";
 import AuthGate from "@/components/auth/AuthGate";
 import { useAuth } from "@/components/auth/AuthProvider";
@@ -58,7 +57,7 @@ function formatEventLine(event: CalendarEventView): string {
 }
 
 function CalendarPageContent() {
-  const { configured, user, loading } = useAuth();
+  const { configured, loading } = useAuth();
   const [status, setStatus] = useState<StatusResponse | null>(null);
   const [statusError, setStatusError] = useState("");
   const [events, setEvents] = useState<CalendarEventView[]>([]);
