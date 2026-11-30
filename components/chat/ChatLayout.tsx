@@ -9,7 +9,6 @@ import {
   useState,
 } from "react";
 import Image from "next/image";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Menu, X } from "lucide-react";
 
@@ -25,27 +24,21 @@ import {
   type CloudConversation as CloudConversationShape,
 } from "@/lib/supabase/cloud";
 import {
-  readNudgeDismissed,
-  shouldShowSignInNudge,
-  writeNudgeDismissed,
-} from "@/lib/chat/guest-nudge";
+  clearGuestKeys,
+  readGuestConversations,
+  selectMissingConversations,
+} from "@/lib/chat/guest-migration";
 import { cleanPreviewText } from "@/lib/chat/preview-text";
 import { buildHistoryForRequest } from "@/lib/chat/conversation-history";
-import { recordSessionUsage } from "@/lib/usage/session-usage";
 import {
-  conversationMessagesKey,
   createTimestamp,
-  persistGuestState,
-  readConversationMessages,
-  readGuestState,
   sortConversations,
   toMeta,
-  type GuestChatConversation,
-  type GuestChatMessage,
-  type GuestChatMeta,
-  type GuestChatState,
+  type ChatConversation,
+  type ChatMessage,
+  type ChatMeta,
   type StreamingOverlay,
-} from "@/lib/chat/guest-storage";
+} from "@/lib/chat/chat-state";
 
 import ChatSidebar from "./ChatSidebar";
 import MessageList from "./MessageList";
@@ -74,7 +67,7 @@ import {
   type ResearchRun,
 } from "@/lib/research";
 
-type Message = GuestChatMessage;
+type Message = ChatMessage;
 
 type ChatApiError = {
   error?: string;
@@ -102,32 +95,25 @@ const generateChatTitle = (value: string) => {
 };
 
 export default function ChatLayout() {
-  const initialGuestState = useMemo<GuestChatState>(
-    () =>
-      readGuestState(
-        typeof window === "undefined" ? null : window.localStorage
-      ),
-    []
-  );
-
+  // Signed-in-only (AuthGate): the conversation list starts empty
+  // and loads from the cloud on sign-in. There is no local guest
+  // state anymore — the cloud is the only persistence.
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
   // Split state (perf): the metadata list + only the loaded messages.
-  // Mount parses the index + the active conversation only; other
-  // conversations load on demand when selected.
-  const [conversationList, setConversationList] = useState<
-    GuestChatMeta[]
-  >(initialGuestState.list);
+  // The cloud list loads metadata only; a conversation's messages
+  // load on demand when selected.
+  const [conversationList, setConversationList] = useState<ChatMeta[]>(
+    []
+  );
 
   const [messagesById, setMessagesById] = useState<
-    Record<string, GuestChatMessage[]>
-  >(initialGuestState.messagesById);
+    Record<string, ChatMessage[]>
+  >({});
 
   const [activeConversationId, setActiveConversationId] =
-    useState<string | null>(
-      initialGuestState.activeConversationId
-    );
+    useState<string | null>(null);
 
   const [isTyping, setIsTyping] = useState(false);
 
@@ -181,56 +167,12 @@ export default function ChatLayout() {
   const cloudReadyRef = useRef(false);
   const syncedSnapshotsRef = useRef(new Map<string, string>());
   const knownCloudIdsRef = useRef(new Set<string>());
-  const conversationListRef = useRef<GuestChatMeta[]>([]);
-  const messagesByIdRef = useRef<Record<string, GuestChatMessage[]>>({});
+  const conversationListRef = useRef<ChatMeta[]>([]);
+  const messagesByIdRef = useRef<Record<string, ChatMessage[]>>({});
   const cloudSyncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Per-conversation "load earlier" availability (a full 100-message
-  // page means older messages may exist). Guests always hold the
-  // whole conversation locally, so theirs is always false.
+  // page means older messages may exist).
   const earlierAvailableRef = useRef(new Map<string, boolean>());
-  // Persist bookkeeping: trailing-debounce timer + a flag for writes
-  // that must skip the debounce (stream commits), + the 1 s interim
-  // persist timer that bounds crash loss while a stream is active.
-  const persistTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const persistNowRef = useRef(false);
-  const interimPersistTimerRef = useRef<ReturnType<typeof setInterval> | null>(
-    null
-  );
-  // Dirty-keyed persist (perf): the messages array identity each
-  // conversation's key was last written with. A persist rewrites only
-  // the keys whose array changed since then — a long chat no longer
-  // pays a full re-serialize of every loaded conversation on every
-  // write. Messages are immutable in state (every update replaces the
-  // array), so identity change is exactly content change. The index
-  // is metadata-only and is always written.
-  const persistedMessagesRef = useRef(
-    new Map<string, GuestChatMessage[]>()
-  );
-
-  const dirtyConversationIds = (
-    messages: Record<string, GuestChatMessage[]>,
-    overlay?: StreamingOverlay | null
-  ): Set<string> => {
-    const dirty = new Set<string>();
-    for (const [id, list] of Object.entries(messages)) {
-      if (persistedMessagesRef.current.get(id) !== list) dirty.add(id);
-    }
-    // An in-flight overlay forces its conversation dirty even though
-    // the array identity is unchanged, so the 1 s interim persist
-    // keeps bounding crash loss to ~1 s of streamed text.
-    if (overlay) dirty.add(overlay.conversationId);
-    return dirty;
-  };
-
-  const markPersisted = (
-    messages: Record<string, GuestChatMessage[]>,
-    ids: Set<string>
-  ): void => {
-    for (const id of ids) {
-      const list = messages[id];
-      if (list !== undefined) persistedMessagesRef.current.set(id, list);
-    }
-  };
 
   useEffect(() => {
     conversationListRef.current = conversationList;
@@ -241,7 +183,7 @@ export default function ChatLayout() {
   // Cloud rows need a concrete timestamp on every message; local
   // messages may omit it, so fall back to the conversation's.
   const toCloudConversation = (
-    conversation: GuestChatConversation
+    conversation: ChatConversation
   ): CloudConversationShape => ({
     ...conversation,
     messages: conversation.messages.map((message) => ({
@@ -251,26 +193,13 @@ export default function ChatLayout() {
   });
 
 
-  // Load one conversation's messages on demand: a guest reads its
-  // per-conversation key, a signed-in user fetches the latest page
-  // from the cloud. Already-loaded conversations are a no-op.
+  // Load one conversation's messages on demand from the cloud.
+  // Already-loaded conversations are a no-op.
   const ensureMessagesLoaded = useCallback(
     async (id: string) => {
       if (messagesByIdRef.current[id] !== undefined) return;
 
-      if (!user) {
-        const messages = readConversationMessages(
-          window.localStorage,
-          id
-        );
-        setMessagesById((prev) => ({
-          ...prev,
-          [id]: messages ?? [],
-        }));
-        earlierAvailableRef.current.set(id, false);
-        setHasEarlierMessages(false);
-        return;
-      }
+      if (!user) return;
 
       const fetched = await fetchConversationMessages(user.id, id);
       if (fetched === null) {
@@ -297,8 +226,10 @@ export default function ChatLayout() {
 
   // On sign-in: load the conversation LIST first (metadata only,
   // latest 20), then the active conversation's messages on demand.
-  // If the cloud is empty but this browser holds guest chats, import
-  // them once so signing in never loses history.
+  // One-time guest migration: if this browser still holds guest
+  // chats from before the wall, every conversation whose id is NOT
+  // already in the cloud is imported (merge by id), then the old
+  // guest keys are deleted so a second sign-in never re-imports.
   useEffect(() => {
     if (!user) {
       cloudReadyRef.current = false;
@@ -312,37 +243,34 @@ export default function ChatLayout() {
       const list = await fetchConversationList(userId);
       if (cancelled || !list) return;
 
-      const sortedList = sortConversations(list);
-
-      if (list.length === 0 && conversationListRef.current.length > 0) {
-        const local = conversationListRef.current;
-        for (const meta of local) {
-          const messages =
-            readConversationMessages(window.localStorage, meta.id) ?? [];
-          await syncConversation(
-            userId,
-            toCloudConversation({ ...meta, messages })
-          );
-        }
-        syncedSnapshotsRef.current = new Map(
-          local.map((meta) => {
-            const messages =
-              messagesByIdRef.current[meta.id] ??
-              readConversationMessages(window.localStorage, meta.id) ??
-              [];
-            return [meta.id, JSON.stringify({ ...meta, messages })];
-          })
+      // Merge by id against the cloud list. Only import when the
+      // cloud fetch succeeded — if it failed, the keys stay for the
+      // next sign-in instead of being deleted unimported.
+      const local = readGuestConversations(window.localStorage);
+      const cloudIds = new Set(list.map((meta) => meta.id));
+      const missing = selectMissingConversations(local, cloudIds);
+      let importedOk = true;
+      for (const conversation of missing) {
+        const ok = await syncConversation(
+          userId,
+          toCloudConversation(conversation)
         );
-        knownCloudIdsRef.current = new Set(
-          local.map((meta) => meta.id)
+        if (!ok) importedOk = false;
+      }
+      if (cancelled) return;
+      if (importedOk) {
+        clearGuestKeys(
+          window.localStorage,
+          local.map((conversation) => conversation.id)
         );
-        setHasMoreConversations(false);
-        setHasEarlierMessages(false);
-        cloudReadyRef.current = true;
-        return;
       }
 
-      if (list.length === 0) {
+      const mergedList = sortConversations([
+        ...list,
+        ...missing.map((conversation) => toMeta(conversation)),
+      ]);
+
+      if (mergedList.length === 0) {
         syncedSnapshotsRef.current = new Map();
         knownCloudIdsRef.current = new Set();
         setHasMoreConversations(false);
@@ -351,8 +279,8 @@ export default function ChatLayout() {
         return;
       }
 
-      setConversationList(sortedList);
-      const activeId = sortedList[0]?.id ?? null;
+      setConversationList(mergedList);
+      const activeId = mergedList[0]?.id ?? null;
       setActiveConversationId(activeId);
 
       const messages =
@@ -369,7 +297,7 @@ export default function ChatLayout() {
       }
       setHasMoreConversations(list.length === 20);
       syncedSnapshotsRef.current = new Map(
-        sortedList.map((meta) => [
+        mergedList.map((meta) => [
           meta.id,
           JSON.stringify({
             ...meta,
@@ -378,7 +306,7 @@ export default function ChatLayout() {
         ])
       );
       knownCloudIdsRef.current = new Set(
-        sortedList.map((meta) => meta.id)
+        mergedList.map((meta) => meta.id)
       );
       cloudReadyRef.current = true;
     })();
@@ -389,7 +317,9 @@ export default function ChatLayout() {
   }, [user]);
 
   // Debounced cloud sync: upsert changed conversations, delete removed
-  // ones. Local persistence stays as the always-on mirror.
+  // ones. The cloud is the only persistence now — there is no local
+  // mirror anymore, so a tab closed before this flush loses at most
+  // ~900 ms of the last change.
   useEffect(() => {
     if (!user || !cloudReadyRef.current) return;
 
@@ -408,7 +338,7 @@ export default function ChatLayout() {
         for (const meta of snapshotList) {
           currentIds.add(meta.id);
           const messages = snapshotMessages[meta.id];
-          const full: GuestChatConversation = {
+          const full: ChatConversation = {
             ...meta,
             messages: messages ?? [],
           };
@@ -444,10 +374,8 @@ export default function ChatLayout() {
   const activeRequestRef = useRef<ActiveRequest | null>(null);
 
   // Streaming hot path (perf): streamed text accumulates in a ref and
-  // flushes to React state at most every 100 ms. The `conversations`
-  // store is written once per answer by commitStreaming(), never per
-  // token — per-token store updates used to re-sort all conversations
-  // and rewrite the whole history to localStorage on every chunk.
+  // flushes to React state at most every 100 ms. The state is written
+  // once per answer by commitStreaming(), never per token.
   const streamingRef = useRef<StreamingState | null>(null);
   const streamingFlushTimerRef = useRef<ReturnType<typeof setInterval> | null>(
     null
@@ -492,121 +420,6 @@ export default function ChatLayout() {
         : message
     );
   }, [activeConversation, streamingSnapshot]);
-
-  // Guest sign-in nudge: guests chat freely, but once they have sent
-  // 3 messages in this conversation a dismissible, non-blocking
-  // reminder appears above the composer to sign in so their chats are
-  // saved to their account. The banner stays until dismissed; the
-  // dismissal is remembered in localStorage. Ignoring it changes
-  // nothing — the guest keeps chatting as a guest.
-  // Read the dismissal flag lazily with the same typeof-window guard
-  // the guest-state read above uses (no effect: setting it in an
-  // effect trips the set-state-in-effect lint rule).
-  const [nudgeDismissed, setNudgeDismissed] = useState(
-    () =>
-      typeof window === "undefined"
-        ? false
-        : readNudgeDismissed(window.localStorage)
-  );
-  const guestUserMessageCount = useMemo(
-    () => messages.filter((message) => message.role === "user").length,
-    [messages]
-  );
-  const showSignInNudge = shouldShowSignInNudge({
-    isGuest: !user && !authLoading,
-    userMessageCount: guestUserMessageCount,
-    dismissed: nudgeDismissed,
-  });
-  const dismissSignInNudge = useCallback(() => {
-    writeNudgeDismissed(window.localStorage);
-    setNudgeDismissed(true);
-  }, []);
-
-  // Persist guest chat history. Trailing-debounced 500 ms so a burst
-  // of actions writes once, not per change; a stream commit sets
-  // persistNowRef and skips the debounce (it is a single write).
-  useEffect(() => {
-    if (typeof window === "undefined") {
-      return;
-    }
-
-    const write = () => {
-      try {
-        const dirty = dirtyConversationIds(messagesById);
-        persistGuestState(
-          window.localStorage,
-          conversationList,
-          activeConversationId,
-          messagesById,
-          null,
-          dirty
-        );
-        markPersisted(messagesById, dirty);
-      } catch (error) {
-        console.warn("Unable to persist guest chat history.", error);
-      }
-    };
-
-    if (persistNowRef.current) {
-      persistNowRef.current = false;
-      write();
-      return;
-    }
-
-    if (persistTimerRef.current) {
-      clearTimeout(persistTimerRef.current);
-    }
-    persistTimerRef.current = setTimeout(write, 500);
-    return () => {
-      if (persistTimerRef.current) {
-        clearTimeout(persistTimerRef.current);
-      }
-    };
-  }, [conversationList, activeConversationId, messagesById]);
-
-  // Flush any pending persist when the page is hidden or unloaded, so
-  // a crash or close never loses more than the debounce window. Reads
-  // from refs so the unmount-only effect always sees current values.
-  const activeConversationIdRef = useRef<string | null>(
-    initialGuestState.activeConversationId
-  );
-  useEffect(() => {
-    activeConversationIdRef.current = activeConversationId;
-  }, [activeConversationId]);
-  useEffect(() => {
-    const flush = () => {
-      if (persistTimerRef.current) {
-        clearTimeout(persistTimerRef.current);
-        persistTimerRef.current = null;
-      }
-      try {
-        const messages = messagesByIdRef.current;
-        const dirty = dirtyConversationIds(messages, streamingRef.current);
-        persistGuestState(
-          window.localStorage,
-          conversationListRef.current,
-          activeConversationIdRef.current,
-          messages,
-          streamingRef.current,
-          dirty
-        );
-        markPersisted(messages, dirty);
-      } catch (error) {
-        console.warn("Unable to persist guest chat history.", error);
-      }
-    };
-    const onPageHide = () => flush();
-    const onVisibility = () => {
-      if (document.hidden) flush();
-    };
-    window.addEventListener("pagehide", onPageHide);
-    document.addEventListener("visibilitychange", onVisibility);
-    return () => {
-      window.removeEventListener("pagehide", onPageHide);
-      document.removeEventListener("visibilitychange", onVisibility);
-      flush();
-    };
-  }, []);
 
   // Stop the current generation and cancel its reader.
   const handleStop = useCallback(() => {
@@ -688,7 +501,8 @@ export default function ChatLayout() {
     []
   );
 
-  // Delete a conversation (also removes its messages key).
+  // Delete a conversation. The cloud sync effect deletes the cloud
+  // row (it is in knownCloudIdsRef); state is the only other copy.
   const handleDeleteConversation = useCallback(
     (id: string) => {
       if (activeConversationId === id) {
@@ -700,10 +514,6 @@ export default function ChatLayout() {
         delete next[id];
         return next;
       });
-      persistedMessagesRef.current.delete(id);
-      if (typeof window !== "undefined") {
-        window.localStorage.removeItem(conversationMessagesKey(id));
-      }
 
       setConversationList((prev) => {
         const remaining = prev.filter(
@@ -784,7 +594,7 @@ export default function ChatLayout() {
   // MessageList "load earlier messages": fetch the next 100-message
   // page older than the oldest loaded message and prepend it.
   const handleLoadEarlierMessages = useCallback(async () => {
-    const id = activeConversationIdRef.current;
+    const id = activeConversationId;
     if (!id || !user || loadingEarlierMessages) return;
     const current = messagesByIdRef.current[id] ?? [];
     const oldest = current[0];
@@ -810,19 +620,15 @@ export default function ChatLayout() {
     } finally {
       setLoadingEarlierMessages(false);
     }
-  }, [user, loadingEarlierMessages]);
+  }, [user, loadingEarlierMessages, activeConversationId]);
 
-  // Open the account area: settings for a signed-in user (sign-out
-  // lives there, with failure messaging), /auth for a guest. This
-  // used to sign a signed-in user out on the spot, with no
-  // confirmation, from a button labelled with their email.
+  // Open the account area: settings (sign-out lives there, with
+  // failure messaging). This used to sign a signed-in user out on
+  // the spot, with no confirmation, from a button labelled with
+  // their email.
   const handleOpenAccount = useCallback(() => {
-    if (user) {
-      router.push("/settings");
-    } else {
-      router.push("/auth");
-    }
-  }, [user, router]);
+    router.push("/settings");
+  }, [router]);
 
   // Move a conversation into a folder (null = no folder).
   const handleSetFolder = useCallback(
@@ -896,7 +702,7 @@ export default function ChatLayout() {
       // forkedAtMessageId rides along as fork bookkeeping; it is not
       // part of the stored conversation shape and is dropped by the
       // cloud sync (which upserts explicit columns only).
-      const next: GuestChatConversation = forked;
+      const next: ChatConversation = forked;
       setConversationList((prev) =>
         sortConversations([toMeta(next), ...prev])
       );
@@ -923,7 +729,7 @@ export default function ChatLayout() {
         // Const capture: TS does not carry `let` narrowing into the
         // updater closure below.
         const newId = workingConversationId;
-        const newMeta: GuestChatMeta = {
+        const newMeta: ChatMeta = {
           id: workingConversationId,
           title: generateChatTitle(trimmedPrompt),
           preview: trimmedPrompt,
@@ -1005,8 +811,6 @@ export default function ChatLayout() {
       try {
         const image = await requestGeneratedImage(trimmedPrompt);
         updateAssistantMessage({ generatedImage: image });
-        // Session usage, as above: an image that actually came back.
-        recordSessionUsage("generate");
         return true;
       } catch (error) {
         const message =
@@ -1021,8 +825,7 @@ export default function ChatLayout() {
   );
 
   // Memory v2 extraction, batched: at most once per 6 user turns in a
-  // chat (never per message), fire-and-forget. Guests have no user to
-  // attach memories to, so this never runs for them. A failed call is
+  // chat (never per message), fire-and-forget. A failed call is
   // invisible — a missing memory is never an error the user sees.
   const extractedTurnsRef = useRef<Set<string>>(new Set());
   const maybeExtractMemories = useCallback(
@@ -1202,7 +1005,7 @@ export default function ChatLayout() {
       // Const capture: TS does not carry `let` narrowing into the
       // updater closure below.
       const newId = workingConversationId;
-      const newMeta: GuestChatMeta = {
+      const newMeta: ChatMeta = {
         id: workingConversationId,
         title: generateChatTitle(prompt),
         preview: prompt,
@@ -1342,11 +1145,6 @@ export default function ChatLayout() {
 
     activeRequestRef.current = request;
 
-    // Session usage: the server meter reads a per-instance in-memory
-    // limiter, so it usually shows 0 for guests — this browser's own
-    // count is what the Settings meter merges in (display only).
-    recordSessionUsage("chat");
-
     let workingConversationId = activeConversationId;
     const timestamp = createTimestamp();
 
@@ -1356,7 +1154,7 @@ export default function ChatLayout() {
       // updater closure below.
       const newId = workingConversationId;
 
-      const newMeta: GuestChatMeta = {
+      const newMeta: ChatMeta = {
         id: workingConversationId,
         title: generateChatTitle(trimmedPrompt),
         preview: trimmedPrompt,
@@ -1481,26 +1279,6 @@ export default function ChatLayout() {
       }
     }, 100);
 
-    // Interim persist (1 s) while streaming: bounds crash loss to ~1 s
-    // of streamed text, since the store is only written on commit.
-    interimPersistTimerRef.current = setInterval(() => {
-      try {
-        const messages = messagesByIdRef.current;
-        const dirty = dirtyConversationIds(messages, streamingRef.current);
-        persistGuestState(
-          window.localStorage,
-          conversationListRef.current,
-          targetConversationId,
-          messages,
-          streamingRef.current,
-          dirty
-        );
-        markPersisted(messages, dirty);
-      } catch (error) {
-        console.warn("Unable to persist guest chat history.", error);
-      }
-    }, 1000);
-
     // Write the finished answer to the store exactly once, on every
     // exit path. A second call is a no-op (the ref is cleared first).
     const commitStreaming = (finalContent: string) => {
@@ -1508,8 +1286,6 @@ export default function ChatLayout() {
       streamingRef.current = null;
       setStreamingSnapshot(null);
       if (!current) return;
-      // Skip the 500 ms persist debounce: a commit is a single write.
-      persistNowRef.current = true;
       setMessagesById((prev) => ({
         ...prev,
         [current.conversationId]: (prev[current.conversationId] ?? []).map(
@@ -1741,11 +1517,6 @@ export default function ChatLayout() {
         streamingFlushTimerRef.current = null;
       }
 
-      if (interimPersistTimerRef.current) {
-        clearInterval(interimPersistTimerRef.current);
-        interimPersistTimerRef.current = null;
-      }
-
       // Backstop: commit whatever is still streaming (covers the stop
       // path and any exit that skipped the explicit commit). The guard
       // inside commitStreaming makes a second call a no-op.
@@ -1826,8 +1597,8 @@ export default function ChatLayout() {
               onSetTags={handleSetTags}
               onOpenSettings={handleOpenSettings}
               onOpenAccount={handleOpenAccount}
-              userName={authLoading ? "Loading…" : user?.email ?? "Guest"}
-              plan={authLoading ? "Checking your account…" : user ? "Cloud sync on" : "Local workspace"}
+              userName={authLoading ? "Loading…" : user?.email ?? "Signed in"}
+              plan={authLoading ? "Checking your account…" : "Cloud sync on"}
             />
           </div>
         </aside>
@@ -1939,8 +1710,8 @@ export default function ChatLayout() {
               onSetTags={handleSetTags}
                   onOpenSettings={handleOpenSettings}
                   onOpenAccount={handleOpenAccount}
-                  userName={authLoading ? "Loading…" : user?.email ?? "Guest"}
-                  plan={authLoading ? "Checking your account…" : user ? "Cloud sync on" : "Local workspace"}
+                  userName={authLoading ? "Loading…" : user?.email ?? "Signed in"}
+                  plan={authLoading ? "Checking your account…" : "Cloud sync on"}
                 />
               </div>
             </aside>
@@ -2219,34 +1990,6 @@ export default function ChatLayout() {
               "
             >
               <div className="mx-auto w-full max-w-3xl">
-                {showSignInNudge && (
-                  <div
-                    role="status"
-                    className="mb-3 flex items-center justify-between gap-3 rounded-xl border border-[#D4AF37]/30 bg-[#D4AF37]/10 px-4 py-2.5"
-                  >
-                    <p className="text-[13px] leading-5 text-zinc-200">
-                      Sign in to save your chats — your guest history
-                      moves to your account.
-                    </p>
-                    <span className="flex shrink-0 items-center gap-2">
-                      <Link
-                        href="/auth"
-                        className="rounded-lg bg-[#D4AF37] px-3 py-1.5 text-[13px] font-semibold text-black transition-colors hover:bg-[#E5C65C] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF37]/70"
-                      >
-                        Sign in
-                      </Link>
-                      <button
-                        type="button"
-                        onClick={dismissSignInNudge}
-                        aria-label="Dismiss sign-in reminder"
-                        className="flex h-7 w-7 items-center justify-center rounded-lg text-zinc-400 transition-colors hover:bg-white/[0.07] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF37]/70"
-                      >
-                        <X className="h-4 w-4" aria-hidden="true" />
-                      </button>
-                    </span>
-                  </div>
-                )}
-
                 <ChatInput
                   onSend={handleSend}
                   isGenerating={isTyping}
