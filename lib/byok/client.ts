@@ -47,7 +47,7 @@ export type { QuotaMeter };
 
 export interface UsageStatus {
   date: string;
-  source: "db" | "rate-limit";
+  source: "db" | "rate-limit" | "unavailable";
   byokActive: boolean;
   meters: QuotaMeter[];
 }
@@ -113,7 +113,11 @@ export async function fetchUsage(): Promise<UsageStatus | null> {
       headers: await getAuthHeaders(),
     });
     if (!response.ok) return null;
-    return (await response.json()) as UsageStatus;
+    const status = (await response.json()) as UsageStatus;
+    // "unavailable" means the DB meter is down — the Settings meter
+    // shows nothing rather than a 0 that pretends no usage happened.
+    if (status.source === "unavailable") return null;
+    return status;
   } catch {
     return null;
   }
