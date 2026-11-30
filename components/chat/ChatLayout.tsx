@@ -458,8 +458,8 @@ export default function ChatLayout() {
     setSidePanel(null);
   }, [handleStop]);
 
-  // Select a conversation. Messages load on demand (guest key or
-  // cloud page) the first time it is opened. The side panel belongs
+  // Select a conversation. Messages load on demand (cloud page)
+  // the first time it is opened. The side panel belongs
   // to the previous conversation, so it closes here — otherwise an
   // artifact from the old chat stays open over the new one.
   const handleSelectConversation = useCallback(
