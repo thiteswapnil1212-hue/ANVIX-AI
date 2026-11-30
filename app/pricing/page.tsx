@@ -9,7 +9,6 @@ import {
   ChevronDown,
   Crown,
   Globe2,
-  Lock,
   Sparkles,
   ShieldCheck,
   Users,
@@ -779,27 +778,6 @@ export default function PricingPage() {
                   with how you build.
                 </p>
               </div>
-            </div>
-
-            <div className="flex flex-wrap gap-2">
-              <span
-                className="
-                  inline-flex
-                  items-center
-                  gap-2
-                  rounded-full
-                  border
-                  border-zinc-800
-                  bg-[#0D0D0F]
-                  px-3
-                  py-1.5
-                  text-[10px]
-                  text-zinc-500
-                "
-              >
-                <Lock className="h-3 w-3" />
-                Guest mode available
-              </span>
             </div>
           </div>
         </section>
