@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { enforceRateLimit, getClientIp } from "@/lib/rate-limit";
+import { enforceRateLimit } from "@/lib/rate-limit";
+import { requireAuthedServerContext } from "@/lib/supabase/server-auth";
 import { resolveCallerApiKey } from "@/lib/byok/key-resolution";
 import { recordUsage } from "@/lib/usage/meter";
 import { flushUsageInBackground } from "@/lib/usage/server-flush";
@@ -99,6 +100,10 @@ export async function POST(req: Request) {
   const limited = await enforceRateLimit(req, "agent", 15, 60_000);
   if (limited) return limited;
 
+  // Fail-closed auth wall: no valid session, no agent run.
+  const authed = await requireAuthedServerContext(req);
+  if (authed instanceof Response) return authed;
+
   try {
     const body = (await req.json()) as Record<string, unknown>;
 
@@ -126,18 +131,15 @@ export async function POST(req: Request) {
     const resolvedKey = await resolveCallerApiKey(req, {
       useOwnKey: body.useOwnKey === true,
       sharedKey: process.env.GEMINI_API_KEY,
+      verifiedUserId: authed.userId,
     });
     if (!resolvedKey.key) {
       return jsonError("Gemini API key is not configured.", 500);
     }
 
-    // Quota meter: count this request (hourly-aggregated).
-    recordUsage(
-      "agent",
-      resolvedKey.userId
-        ? `user:${resolvedKey.userId}`
-        : `ip:${getClientIp(req)}`
-    );
+    // Quota meter: count this request (hourly-aggregated). The caller
+    // is always a signed-in user past the gate above — never an IP.
+    recordUsage("agent", `user:${authed.userId}`);
     flushUsageInBackground(req);
 
     const response = await runAgentService({
