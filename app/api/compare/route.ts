@@ -1,4 +1,5 @@
 import { enforceRateLimit } from "@/lib/rate-limit";
+import { requireAuthedServerContext } from "@/lib/supabase/server-auth";
 import { enforceDailyCap, COMPARE_DAILY_CAP } from "@/lib/daily-cap";
 import { decryptUserKey } from "@/lib/crypto/user-keys";
 import {
@@ -47,6 +48,11 @@ type CompareRequestBody = {
 export async function POST(request: Request) {
   const limited = await enforceRateLimit(request, "compare", 5, 60_000);
   if (limited) return limited;
+  // Fail-closed auth wall: no valid session, no compare. Before the
+  // daily cap, as in /api/image — and before the caller's own key is
+  // even looked at.
+  const authed = await requireAuthedServerContext(request);
+  if (authed instanceof Response) return authed;
   const capped = await enforceDailyCap(
     request,
     "compare",
