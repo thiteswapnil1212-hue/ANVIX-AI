@@ -1,5 +1,10 @@
+import AuthGate from "@/components/auth/AuthGate";
 import ChatLayout from "@/components/chat/ChatLayout";
 
 export default function ChatPage() {
-  return <ChatLayout />;
+  return (
+    <AuthGate>
+      <ChatLayout />
+    </AuthGate>
+  );
 }
