@@ -11,13 +11,12 @@
  * possibly know that without you telling me?"
  *
  * The fix: the client sends the current conversation's prior turns
- * (guest and signed-in alike — the history lives in localStorage /
- * the store, the client already has it) and the server uses them as
- * the model's context. This is IN-conversation memory only. The
- * cross-conversation memory v2 (lib/memory.ts, `memories` table)
- * stays signed-in-only by design — guests have no user id to attach
- * facts to, so a guest's facts still do not carry into a NEW chat.
- * That gap is real and recorded, not papered over.
+ * (the history lives in the store, the client already has it) and
+ * the server uses them as the model's context. This is IN-conversation
+ * memory only. The cross-conversation memory v2 (lib/memory.ts,
+ * `memories` table) stays signed-in-only by design — a signed-out
+ * caller has no user id to attach facts to, and the wall means there
+ * is no signed-out caller anymore.
  *
  * Quota guardrails (an unbounded history is a quota hole):
  * - Last 10 turns (20 messages) at most.
