@@ -18,6 +18,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import AuthGate from "@/components/auth/AuthGate";
+import { useAuth } from "@/components/auth/AuthProvider";
 import { fetchProjects, type CloudProject } from "@/lib/supabase/cloud";
 
 const slugifyProjectName = (name: string) =>

@@ -6,7 +6,7 @@
  * or env. `cloud.ts` owns the IO; this module owns the shapes.
  *
  * Shapes mirror the browser-local types in
- * `lib/chat/guest-storage.ts` (`GuestChatMessage`): thinking and
+ * `lib/chat/chat-state.ts` (`ChatMessage`): thinking and
  * sources are assistant-only display data, attachments are user-only
  * name + type (never file bytes). The `messages` columns come from
  * migration 0002; the `profiles` columns from the same migration.
@@ -43,6 +43,10 @@ export interface CloudMessage {
 export interface CloudProfile {
   email: string | null;
   displayName: string | null;
+  /** Sign-in provider that created the account ("email", "google"). */
+  provider?: string | null;
+  /** When the account was created (ISO timestamp). */
+  createdAt?: string | null;
   /** Global instructions injected into every system prompt. */
   customInstructions?: string | null;
   /** Default chat mode ("fast" | "smart" | "deep"). */
@@ -68,6 +72,8 @@ export interface MessageRow {
 export interface ProfileRow {
   email: string | null;
   display_name: string | null;
+  provider?: string | null;
+  created_at?: string | null;
   custom_instructions?: string | null;
   default_chat_mode?: string | null;
   default_thinking?: string | null;
@@ -138,6 +144,12 @@ export function mapProfileRow(row: ProfileRow): CloudProfile {
     email: row.email,
     displayName: row.display_name,
   };
+  if (typeof row.provider === "string" && row.provider) {
+    profile.provider = row.provider;
+  }
+  if (typeof row.created_at === "string" && row.created_at) {
+    profile.createdAt = row.created_at;
+  }
   if (typeof row.custom_instructions === "string") {
     profile.customInstructions = row.custom_instructions;
   }
