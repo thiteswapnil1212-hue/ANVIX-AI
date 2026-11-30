@@ -1,4 +1,5 @@
 import { enforceRateLimit } from "@/lib/rate-limit";
+import { requireAuthedServerContext } from "@/lib/supabase/server-auth";
 import { enforceDailyCap, TTS_DAILY_CAP } from "@/lib/daily-cap";
 import {
   buildTtsRequestBody,
@@ -34,6 +35,10 @@ const TTS_FETCH_TIMEOUT_MS = 30_000;
 export async function POST(request: Request) {
   const limited = await enforceRateLimit(request, "tts", 10, 60_000);
   if (limited) return limited;
+  // Fail-closed auth wall: no valid session, no voice. Before the
+  // daily cap, as in /api/image.
+  const authed = await requireAuthedServerContext(request);
+  if (authed instanceof Response) return authed;
   const capped = await enforceDailyCap(request, "tts", TTS_DAILY_CAP);
   if (capped) {
     const body = (await capped.json()) as Record<string, unknown>;
