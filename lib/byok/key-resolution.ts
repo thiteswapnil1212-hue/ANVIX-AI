@@ -165,9 +165,9 @@ export async function resolveCallerApiKey(
 ): Promise<ResolvedApiKey> {
   const token = getBearerToken(request);
   const verify = options.verifyToken ?? verifyAccessToken;
-  // A pre-verified verdict (user id, or null for guest/invalid)
-  // skips the second getUser round-trip for the same token; without
-  // one, verify here — guests (no token) never verify at all.
+  // A pre-verified verdict (user id, or null for an unverified
+  // caller) skips the second getUser round-trip for the same token;
+  // without one, verify here — callers with no token never verify.
   const userId =
     options.verifiedUserId !== undefined
       ? options.verifiedUserId
