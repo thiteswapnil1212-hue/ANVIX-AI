@@ -14,8 +14,8 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
  *   share lookups, narrowed to one exact unguessable token.)
  *
  * Every helper returns null instead of throwing when Supabase is not
- * configured on the deployment, so routes degrade to guest/shared-key
- * behaviour instead of crashing.
+ * configured on the deployment, so routes answer 401 / NOT_CONFIGURED
+ * instead of silently serving a guest.
  */
 
 let serverSupabase: SupabaseClient | null | undefined;
