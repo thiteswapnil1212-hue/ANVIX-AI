@@ -161,15 +161,6 @@ export default function ApiKeysPanel() {
     return <p className="text-sm leading-6 text-zinc-400">Checking your account…</p>;
   }
 
-  if (!user) {
-    return (
-      <p className="text-sm leading-6 text-zinc-400">
-        Sign in to create API keys for the public API. Guests cannot mint
-        keys.
-      </p>
-    );
-  }
-
   return (
     <div className="space-y-4">
       {newKey && (
