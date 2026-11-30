@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import AppShell from "@/components/layout/AppShell";
+import AuthGate from "@/components/auth/AuthGate";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { getAuthHeaders } from "@/lib/api/auth-headers";
 import {
@@ -56,7 +57,7 @@ function formatEventLine(event: CalendarEventView): string {
   }`;
 }
 
-export default function CalendarPage() {
+function CalendarPageContent() {
   const { configured, user, loading } = useAuth();
   const [status, setStatus] = useState<StatusResponse | null>(null);
   const [statusError, setStatusError] = useState("");
@@ -297,18 +298,6 @@ export default function CalendarPage() {
               Supabase environment variables are missing. Calendar needs a
               signed-in account.
             </p>
-          ) : !user ? (
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
-              <p className="text-sm leading-6 text-zinc-400">
-                Sign in to connect your Google Calendar.
-              </p>
-              <Link
-                href="/auth"
-                className="inline-flex items-center gap-2 rounded-lg bg-[#D4AF37] px-3.5 py-2 text-xs font-semibold text-black transition hover:bg-[#E2C259]"
-              >
-                Sign in
-              </Link>
-            </div>
           ) : statusError ? (
             <p className="mt-4 text-sm text-zinc-400">{statusError}</p>
           ) : status && !status.configured ? (
@@ -505,5 +494,13 @@ export default function CalendarPage() {
         )}
       </div>
     </AppShell>
+  );
+}
+
+export default function CalendarPage() {
+  return (
+    <AuthGate>
+      <CalendarPageContent />
+    </AuthGate>
   );
 }
