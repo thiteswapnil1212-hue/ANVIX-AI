@@ -129,6 +129,42 @@ test("mapProfileRow maps new profile fields and tolerates legacy rows", () => {
   );
 });
 
+test("mapProfileRow maps the stored provider and created_at", () => {
+  assert.deepEqual(
+    mapProfileRow({
+      email: "a@b.c",
+      display_name: "A",
+      provider: "email",
+      created_at: "2026-11-30T08:00:00.000Z",
+    }),
+    {
+      email: "a@b.c",
+      displayName: "A",
+      provider: "email",
+      createdAt: "2026-11-30T08:00:00.000Z",
+    }
+  );
+  // Legacy rows (before the provider migration) have neither field —
+  // the profile still maps, with no provider/createdAt keys at all.
+  assert.deepEqual(mapProfileRow({ email: "a@b.c", display_name: "A" }), {
+    email: "a@b.c",
+    displayName: "A",
+  });
+  // Empty strings are absent values, not a provider.
+  assert.deepEqual(
+    mapProfileRow({
+      email: "a@b.c",
+      display_name: "A",
+      provider: "",
+      created_at: "",
+    }),
+    {
+      email: "a@b.c",
+      displayName: "A",
+    }
+  );
+});
+
 test("isMissingColumnError matches PGRST204 and column messages only", () => {
   assert.equal(isMissingColumnError({ code: "PGRST204" }), true);
   assert.equal(
