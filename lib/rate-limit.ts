@@ -10,6 +10,12 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
  * agent, ...) and per caller: a signed-in user's id when the request
  * carries a verifiable Supabase access token, otherwise the client IP.
  *
+ * The IP fallback exists for the PUBLIC paths only (share read, v1
+ * API-key routes). First-party routes run requireAuthedServerContext
+ * right after this limiter and 401 without a session, so their IP
+ * bucket only ever absorbs requests that are about to be rejected —
+ * it is abuse protection, not a guest lane.
+ *
  * Honest limits of this approach (do not pretend otherwise):
  * - Counters live in memory, per server instance. On Vercel serverless
  *   that means the effective limit is per instance, and counters reset
@@ -17,8 +23,9 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
  *   one script burning the shared key — without needing an external
  *   store. If ANVIX grows past one instance, swap the Map for
  *   Upstash/Redis behind this same interface.
- * - Signed-out users behind one shared IP (e.g. a college NAT) share
- *   one IP bucket. Signing in gives each user their own bucket.
+ * - Callers on the public paths behind one shared IP (e.g. a college
+ *   NAT) share one IP bucket. Signing in gives each user their own
+ *   bucket.
  * - Token verification used to cost one Supabase Auth round-trip per
  *   request (capped at 2s, fail-open to IP keying). A short-lived
  *   verified-token cache (below) now removes that pre-flight latency
