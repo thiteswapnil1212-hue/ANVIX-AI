@@ -61,6 +61,9 @@ export interface ChatMeta {
   tags?: string[];
   /** Id of the chat this one was branched from, if any. */
   forkedFrom?: string;
+  /** Id of the message the branch was forked at, if any (migration
+   *  0019 — persisted by the cloud sync alongside forkedFrom). */
+  forkedAtMessageId?: string;
 }
 
 export interface ChatConversation extends ChatMeta {
@@ -187,6 +190,10 @@ const normalizeMeta = (value: unknown): ChatMeta | null => {
       typeof conversation.forkedFrom === "string"
         ? conversation.forkedFrom
         : undefined,
+    forkedAtMessageId:
+      typeof conversation.forkedAtMessageId === "string"
+        ? conversation.forkedAtMessageId
+        : undefined,
   };
 };
 
@@ -233,5 +240,6 @@ export function toMeta(conversation: ChatConversation): ChatMeta {
     folder: conversation.folder ?? null,
     tags: conversation.tags ?? [],
     forkedFrom: conversation.forkedFrom,
+    forkedAtMessageId: conversation.forkedAtMessageId,
   };
 }
