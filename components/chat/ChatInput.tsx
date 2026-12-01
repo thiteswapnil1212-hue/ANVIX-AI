@@ -591,13 +591,13 @@ function ChatInput({
             className="
               relative flex w-full flex-col
               rounded-2xl border border-zinc-800/90
-              bg-[#151518] p-2.5
+              bg-[#151518] p-2
               shadow-[0_8px_30px_rgba(0,0,0,0.22)]
               transition-[border-color,box-shadow]
               duration-200
               focus-within:border-zinc-700
               focus-within:shadow-[0_10px_34px_rgba(0,0,0,0.28)]
-              sm:p-3
+              sm:p-2
             "
           >
             {/* Attachment chips */}
@@ -627,7 +627,7 @@ function ChatInput({
                 typing or while a reply streams (controls just disable
                 while generating). Scrolls horizontally on narrow
                 screens instead of wrapping. */}
-            <div className="scrollbar-hidden mb-2 flex items-center gap-1.5 overflow-x-auto px-1">
+            <div className="scrollbar-hidden mb-1.5 flex items-center gap-1.5 overflow-x-auto px-1">
               <ModeControl
                 selectedMode={selectedMode}
                 onModeSelect={handleModeSelect}
