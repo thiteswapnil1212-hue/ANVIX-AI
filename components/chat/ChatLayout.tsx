@@ -2070,30 +2070,78 @@ export default function ChatLayout() {
               )}
             </div>
 
-            {/* ARTIFACT PANEL (mobile overlay) */}
+            {/* ARTIFACT PANEL (mobile bottom sheet, 85dvh — the chat
+                stays visible behind it; backdrop tap closes it.
+                The fullscreen overlay is the fallback if the sheet
+                ever proves fiddly.) */}
             {sidePanel === "artifact" && openArtifact && (
-              <div className="fixed inset-0 z-[60] md:hidden">
-                <ArtifactViewer
-                  artifact={openArtifact}
-                  onClose={() => {
+              <div
+                className="fixed inset-0 z-[60] md:hidden"
+                role="dialog"
+                aria-modal="true"
+                aria-label={`Artifact: ${openArtifact.title}`}
+              >
+                <button
+                  type="button"
+                  aria-label="Close artifact panel"
+                  onClick={() => {
                     setOpenArtifact(null);
                     setSidePanel(null);
                   }}
+                  className="absolute inset-0 bg-black/60"
                 />
+                <div className="absolute inset-x-0 bottom-0 flex h-[85dvh] flex-col overflow-hidden rounded-t-2xl border-t border-white/[0.08] bg-[#0B0B0C]">
+                  <div
+                    className="flex shrink-0 justify-center pb-1 pt-2"
+                    aria-hidden="true"
+                  >
+                    <span className="h-1 w-10 rounded-full bg-white/20" />
+                  </div>
+                  <div className="min-h-0 flex-1">
+                    <ArtifactViewer
+                      artifact={openArtifact}
+                      onClose={() => {
+                        setOpenArtifact(null);
+                        setSidePanel(null);
+                      }}
+                    />
+                  </div>
+                </div>
               </div>
             )}
 
-            {/* RESEARCH PANEL (mobile overlay) */}
+            {/* RESEARCH PANEL (mobile bottom sheet, 85dvh) */}
             {sidePanel === "research" && researchRun && (
-              <div className="fixed inset-0 z-[60] md:hidden">
-                <ResearchPanel
-                  run={researchRun}
-                  busy={researchBusy}
-                  onAdvance={() => void advanceResearch(researchRun.id)}
-                  onCancel={() => void cancelResearch()}
-                  onSteer={(direction) => void steerResearch(direction)}
-                  onClose={() => void handleCloseResearchPanel()}
+              <div
+                className="fixed inset-0 z-[60] md:hidden"
+                role="dialog"
+                aria-modal="true"
+                aria-label="Deep research"
+              >
+                <button
+                  type="button"
+                  aria-label="Close research panel"
+                  onClick={() => void handleCloseResearchPanel()}
+                  className="absolute inset-0 bg-black/60"
                 />
+                <div className="absolute inset-x-0 bottom-0 flex h-[85dvh] flex-col overflow-hidden rounded-t-2xl border-t border-white/[0.08] bg-[#0B0B0C]">
+                  <div
+                    className="flex shrink-0 justify-center pb-1 pt-2"
+                    aria-hidden="true"
+                  >
+                    <span className="h-1 w-10 rounded-full bg-white/20" />
+                  </div>
+                  <div className="min-h-0 flex-1">
+                    <ResearchPanel
+                      run={researchRun}
+                      busy={researchBusy}
+                      onAdvance={() => void advanceResearch(researchRun.id)}
+                      onCancel={() => void cancelResearch()}
+                      onSteer={(direction) => void steerResearch(direction)}
+                      onClose={() => void handleCloseResearchPanel()}
+                    />
+                  </div>
+                </div>
               </div>
             )}
           </div>
