@@ -1995,7 +1995,7 @@ export default function ChatLayout() {
                 sm:pt-2
               "
             >
-              <div className="mx-auto w-full max-w-3xl">
+              <div className="mx-auto w-full max-w-5xl">
                 <ChatInput
                   onSend={handleSend}
                   isGenerating={isTyping}
