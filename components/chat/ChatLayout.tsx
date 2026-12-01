@@ -729,9 +729,11 @@ export default function ChatLayout() {
         createTimestamp()
       );
       if (!forked) return;
-      // forkedAtMessageId rides along as fork bookkeeping; it is not
-      // part of the stored conversation shape and is dropped by the
-      // cloud sync (which upserts explicit columns only).
+      // forkedFrom / forkedAtMessageId ride along as fork
+      // bookkeeping: part of the stored conversation shape (ChatMeta)
+      // and persisted by the cloud sync (migration 0019 columns
+      // forked_from / forked_at_message_id), so a branched thread
+      // keeps its provenance across reload.
       const next: ChatConversation = forked;
       setConversationList((prev) =>
         sortConversations([toMeta(next), ...prev])
