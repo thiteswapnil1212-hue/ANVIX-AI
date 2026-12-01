@@ -19,6 +19,10 @@ import type { GroundingSource } from "./gemini/grounding.ts";
  *   {"t":"text","text": "..."}       — answer chunk
  *   {"t":"sources","sources": [...]} — grounded sources (sent once,
  *                                       when the stream ends)
+ *   {"t":"grounding-degraded"}        — a grounded attempt failed (or
+ *                                       the grounding-quota cooldown is
+ *                                       active), so this answer is
+ *                                       ungrounded model knowledge
  *   {"t":"error","message": "..."}   — stream failed mid-response
  *   {"t":"done"}                     — stream finished cleanly
  */
@@ -28,6 +32,7 @@ export type ChatEvent =
   | { t: "thinking-clear" }
   | { t: "text"; text: string }
   | { t: "sources"; sources: GroundingSource[] }
+  | { t: "grounding-degraded" }
   | { t: "error"; message: string }
   | { t: "done" };
 
@@ -43,6 +48,7 @@ function isChatEvent(value: unknown): value is ChatEvent {
     case "text":
       return typeof record.text === "string";
     case "thinking-clear":
+    case "grounding-degraded":
       return true;
     case "sources":
       return Array.isArray(record.sources);
