@@ -10,41 +10,56 @@ import {
   isLastRowCutOff,
   isTopAnchorReachable,
   isWithinSettleWindow,
+  sendBatchScrollTarget,
   shouldShowJumpPill,
   shouldStreamFollow,
+  shouldSuppressFollowReenable,
 } from "./scroll-anchor.ts";
 
-test("a just-sent user message anchors to the top on send", () => {
+test("a just-sent user message jumps to the bottom once on send", () => {
   // A send appends the user message AND the empty assistant
-  // placeholder in one batch; the prompt still anchors to the top.
-  assert.deepEqual(
-    addedMessageScrollTarget({
-      addedRoles: ["user", "assistant"],
-      addedStartIndex: 4,
-      autoScroll: true,
-    }),
-    { align: "start", index: 4 }
+  // placeholder in one batch; the send path jumps to the bottom
+  // ONCE (spec case 1) instead of anchoring the prompt to the
+  // top — and it is a one-off move, not an opt-in to following.
+  assert.equal(
+    sendBatchScrollTarget({ addedRoles: ["user", "assistant"] }),
+    "bottom-once"
   );
 });
 
-test("a lone user message anchors to the top", () => {
-  assert.deepEqual(
-    addedMessageScrollTarget({
-      addedRoles: ["user"],
-      addedStartIndex: 2,
-      autoScroll: true,
-    }),
-    { align: "start", index: 2 }
+test("a lone user message is a send batch: jump to the bottom once", () => {
+  assert.equal(
+    sendBatchScrollTarget({ addedRoles: ["user"] }),
+    "bottom-once"
   );
 });
 
-test("an appended assistant reply still targets the bottom", () => {
+test("an appended assistant reply is not a send batch", () => {
+  // Anything that does not start with a user message is not a
+  // send: no jump-to-bottom-once. (The send path no longer calls
+  // addedMessageScrollTarget; see the test below for the
+  // non-send pin it still describes.)
+  assert.equal(
+    sendBatchScrollTarget({ addedRoles: ["assistant"] }),
+    null
+  );
+  assert.equal(
+    sendBatchScrollTarget({ addedRoles: ["assistant", "assistant"] }),
+    null
+  );
+  assert.equal(sendBatchScrollTarget({ addedRoles: [] }), null);
+});
+
+test("an appended assistant reply still targets the bottom (non-send pin)", () => {
   // The layout effect's target for a lone appended assistant
   // message is unchanged: the last row goes to the bottom. What
   // changed in the stay-up pass is WHEN the view gets there while
   // streaming — never on its own, only after the reader opts into
   // following via the pill or a manual scroll to the bottom (see
-  // shouldStreamFollow below).
+  // shouldStreamFollow below). P2 note: the SEND path no longer
+  // calls this helper (a send jumps to the bottom once via
+  // sendBatchScrollTarget); this helper stays for the non-send
+  // appends it still describes.
   assert.deepEqual(
     addedMessageScrollTarget({
       addedRoles: ["assistant"],
@@ -84,7 +99,7 @@ test("no yank when the reader scrolled away", () => {
   );
 });
 
-test("no scroll target when nothing was added", () => {
+test("no scroll target when nothing was added (send path no longer calls this helper)", () => {
   assert.equal(
     addedMessageScrollTarget({
       addedRoles: [],
@@ -347,6 +362,91 @@ test("no settle window before any stream has ended", () => {
   );
 });
 
+// The post-stream yank gate (P2, 2026-12-01 — audit #10, spec
+// case 3): the stream-end markdown swap collapses the row and the
+// view clamps to the bottom, which reads as "near the bottom".
+// That reading must NOT re-enable following unless the reader
+// actually scrolled after the stream ended.
+
+test("yank gate: inside the window with no gesture since stream end -> suppress", () => {
+  // Stream ended 1 s ago; the reader's last gesture was BEFORE
+  // the stream ended (an old scroll-up), or never — the clamp is
+  // the collapse, not the reader returning.
+  assert.equal(
+    shouldSuppressFollowReenable({
+      streamEndAtMs: 10000,
+      lastGestureAtMs: 9000,
+      nowMs: 11000,
+    }),
+    true
+  );
+  assert.equal(
+    shouldSuppressFollowReenable({
+      streamEndAtMs: 10000,
+      lastGestureAtMs: 0,
+      nowMs: 11000,
+    }),
+    true
+  );
+  // A gesture exactly at the stream-end instant counts as before
+  // it (<=), not after.
+  assert.equal(
+    shouldSuppressFollowReenable({
+      streamEndAtMs: 10000,
+      lastGestureAtMs: 10000,
+      nowMs: 11000,
+    }),
+    true
+  );
+});
+
+test("yank gate: a gesture after stream end -> do not suppress", () => {
+  // The reader scrolled (wheel, touch drag, scrollbar drag,
+  // arrow key) after the stream ended — that IS the reader
+  // returning to the bottom, so following re-enables.
+  assert.equal(
+    shouldSuppressFollowReenable({
+      streamEndAtMs: 10000,
+      lastGestureAtMs: 10500,
+      nowMs: 11000,
+    }),
+    false
+  );
+});
+
+test("yank gate: outside the window -> do not suppress", () => {
+  // 3 s after the stream ended the window is closed; the clamp
+  // is long past, so a near-bottom reading is the reader's own
+  // position again.
+  assert.equal(
+    shouldSuppressFollowReenable({
+      streamEndAtMs: 10000,
+      lastGestureAtMs: 0,
+      nowMs: 13000,
+    }),
+    false
+  );
+  assert.equal(
+    shouldSuppressFollowReenable({
+      streamEndAtMs: 10000,
+      lastGestureAtMs: 9000,
+      nowMs: 20000,
+    }),
+    false
+  );
+});
+
+test("yank gate: no stream ever ended -> do not suppress", () => {
+  assert.equal(
+    shouldSuppressFollowReenable({
+      streamEndAtMs: 0,
+      lastGestureAtMs: 0,
+      nowMs: 10000,
+    }),
+    false
+  );
+});
+
 // The stay-up policy (2026-11-29): the view NEVER follows a
 // stream unless the reader opted into following for that stream
 // (pill tap or manual scroll to the bottom). The send anchor, the
@@ -450,22 +550,25 @@ test("stay-up: the pill appears exactly when the reply overflows and following i
   );
 });
 
-test("first-message fix: a mount mid-send anchors the prompt, never scrolls to the bottom", () => {
+test("first-message fix: a mount mid-send jumps to the bottom once, never anchors the prompt", () => {
   // The first send in a fresh chat: ChatLayout mounts the list
   // only once messages exist, so the send batch (prompt + empty
   // assistant placeholder) is already here with a live stream.
-  // The old branch scrolled to the bottom, which opted following
-  // in — the view chased the whole first stream (live 0 → 1,399px).
-  assert.deepEqual(
+  // P2: the mount jumps to the bottom ONCE (spec case 6), same
+  // as a send — following stays off, so the view does not chase
+  // the first stream. The old branch anchored the prompt to the
+  // top; the layout effect splits "bottom" on isTyping (jump
+  // once while streaming, plain scroll-to-bottom for history).
+  assert.equal(
     firstRenderScrollTarget({
       roles: ["user", "assistant"],
       isStreaming: true,
     }),
-    { align: "start", index: 0 }
+    "bottom"
   );
-  assert.deepEqual(
+  assert.equal(
     firstRenderScrollTarget({ roles: ["user"], isStreaming: true }),
-    { align: "start", index: 0 }
+    "bottom"
   );
 });
 
