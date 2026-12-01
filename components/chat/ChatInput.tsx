@@ -440,8 +440,8 @@ function ChatInput({
     onSend,
     selectedMode,
     thinking,
-    web: webEnabled,
-    research: researchEnabled,
+    webEnabled,
+    researchEnabled,
     attachments,
     assistantSelection,
   ]);
