@@ -45,6 +45,10 @@ interface ChatMessageBubbleProps {
   thinking?: string;
   /** Grounded web sources for this answer (assistant only). */
   sources?: GroundingSource[];
+  /** True when a Web-ON answer degraded to ungrounded model
+   *  knowledge (assistant only). Shows a muted disclosure line
+   *  when set and no sources arrived. */
+  groundingDegraded?: boolean;
   /** Files the user attached to this message (user only). */
   attachments?: { name: string; mimeType: string }[];
   /** Branch/fork the chat at this message. Omit to hide the button. */
@@ -257,6 +261,7 @@ function ChatMessageBubble({
   content,
   thinking,
   sources,
+  groundingDegraded,
   attachments,
   onFork,
   generatedImage,
@@ -479,6 +484,21 @@ function ChatMessageBubble({
 
           {isAssistant && sources && sources.length > 0 ? (
             <SourcesRow sources={sources} />
+          ) : null}
+
+          {/* Grounding disclosure (P4): Web was ON but the answer
+              came back ungrounded — the grounded attempt failed or
+              the grounding-quota cooldown was active — so say so
+              instead of letting it pass as web-checked. Shown only
+              when no sources arrived; a grounded answer never shows
+              it. The flag is set only when the server actually
+              degraded, so Web-OFF answers never show it either. */}
+          {isAssistant &&
+          groundingDegraded &&
+          (!sources || sources.length === 0) ? (
+            <p className="mt-2 text-xs leading-5 text-zinc-500">
+              Web grounding unavailable — answered from model knowledge
+            </p>
           ) : null}
 
           {/* Action row: always visible, quiet (P3 rebuild). The old
