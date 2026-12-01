@@ -83,7 +83,8 @@ export default function ListenButton({ text }: { text: string }) {
             : "Listen to this reply"
         }
         className="
-          inline-flex min-h-8 items-center justify-center gap-1.5
+          tap-target
+          inline-flex min-h-11 items-center justify-center gap-1.5
           rounded-lg border border-white/10 bg-white/[0.04]
           px-2.5 text-xs font-medium text-zinc-400
           transition-colors hover:border-[#D4AF37]/30
