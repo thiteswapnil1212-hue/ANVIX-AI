@@ -39,9 +39,9 @@ test("P3: fetchConversationList selects folder and tags", () => {
   const body = functionBody(cloud, "fetchConversationList");
   assert.ok(
     body.includes(
-      `.select("id, title, preview, pinned, folder, tags, created_at, updated_at")`
+      `"id, title, preview, pinned, folder, tags, forked_from, forked_at_message_id, created_at, updated_at"`
     ),
-    "list select must include folder, tags"
+    "list select must include folder, tags (P4: plus fork provenance)"
   );
   assert.ok(
     body.includes("folder: row.folder,"),
@@ -56,6 +56,46 @@ test("P3: fetchConversationList selects folder and tags", () => {
   assert.ok(
     body.includes(`.order("updated_at", { ascending: false })`),
     "ordering untouched"
+  );
+});
+
+test("P4 (0019): fetchConversationList selects and maps branch provenance", () => {
+  const body = functionBody(cloud, "fetchConversationList");
+  assert.ok(
+    body.includes("forked_from, forked_at_message_id"),
+    "list select must include the fork columns"
+  );
+  assert.ok(
+    body.includes("forkedFrom: row.forked_from ?? undefined,"),
+    "list mapping must pass forkedFrom through (null → undefined)"
+  );
+  assert.ok(
+    body.includes("forkedAtMessageId: row.forked_at_message_id ?? undefined,"),
+    "list mapping must pass forkedAtMessageId through"
+  );
+});
+
+test("P4 (0019): upsertConversation writes fork provenance when known, omits it when unknown", () => {
+  const body = functionBody(cloud, "upsertConversation");
+  assert.ok(
+    body.includes("conversation.forkedFrom !== undefined"),
+    "upsert must guard forked_from on undefined"
+  );
+  assert.ok(
+    body.includes("conversation.forkedAtMessageId !== undefined"),
+    "upsert must guard forked_at_message_id on undefined"
+  );
+  assert.ok(
+    body.includes("{ forked_from: conversation.forkedFrom }"),
+    "upsert must write forked_from when known"
+  );
+  assert.ok(
+    body.includes("{ forked_at_message_id: conversation.forkedAtMessageId }"),
+    "upsert must write forked_at_message_id when known"
+  );
+  assert.ok(
+    body.includes("/folder|tags|forked|column/i"),
+    "missing-column retry must cover the fork columns"
   );
 });
 
