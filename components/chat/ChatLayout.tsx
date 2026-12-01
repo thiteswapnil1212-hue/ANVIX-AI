@@ -99,6 +99,20 @@ const generateChatTitle = (value: string) => {
 const EMPTY_COMPLETION_RETRY_TEXT =
   "The answer didn't arrive — tap to retry";
 
+// P3: cheap content fingerprint (FNV-1a) for the active
+// conversation's messages — see sidebarSignature below.
+function hashMessages(messages: ChatMessage[]): string {
+  let hash = 0x811c9dc5;
+  for (const message of messages) {
+    const text = `${message.id ?? ""}:${message.role}:${message.content};`;
+    for (let i = 0; i < text.length; i++) {
+      hash ^= text.charCodeAt(i);
+      hash = Math.imul(hash, 0x01000193);
+    }
+  }
+  return (hash >>> 0).toString(36);
+}
+
 export default function ChatLayout() {
   // Signed-in-only (AuthGate): the conversation list starts empty
   // and loads from the cloud on sign-in. There is no local guest
@@ -1099,18 +1113,32 @@ export default function ChatLayout() {
   // new array identity on every setConversations, which defeats
   // ChatSidebar's memo and re-runs its grouping useMemo per chunk.
   // The signature covers exactly the fields the sidebar renders
-  // (Thread: id/title/preview/updatedAt/pinned), so the mapped array
-  // is rebuilt only when something visible changes.
-  const sidebarSignature = useMemo(
-    () =>
+  // (Thread: id/title/preview/updatedAt/pinned, plus folder/tags for
+  // the chips and the active conversation's messages for search), so
+  // the mapped array is rebuilt only when something visible changes.
+  //
+  // Messages need a fingerprint, not the text itself: the signature
+  // must change whenever searchable message text changes (a thread
+  // is selected, a message is sent, a stream lands), but embedding
+  // the full text would duplicate the whole active thread in the key.
+  // FNV-1a over id:role:content keeps the key small and still flips
+  // on any content change. Only the ACTIVE conversation's messages
+  // are loaded, so only it carries searchable message text.
+  const sidebarSignature = useMemo(() => {
+    const activeMessages =
+      activeConversationId !== null
+        ? messagesById[activeConversationId] ?? []
+        : [];
+    return (
       conversationList
         .map(
           (conversation) =>
-            `${conversation.id}|${conversation.title}|${conversation.preview}|${conversation.pinned ? 1 : 0}|${conversation.updatedAt}`
+            `${conversation.id}|${conversation.title}|${conversation.preview}|${conversation.pinned ? 1 : 0}|${JSON.stringify(conversation.folder ?? null)}|${JSON.stringify(conversation.tags ?? [])}|${conversation.updatedAt}`
         )
-        .join(";"),
-    [conversationList]
-  );
+        .join(";") +
+      `|active:${activeConversationId ?? ""}|msgs:${hashMessages(activeMessages)}`
+    );
+  }, [conversationList, messagesById, activeConversationId]);
   const sidebarThreads = useMemo(
     () =>
       conversationList.map((conversation) => ({
@@ -1121,6 +1149,14 @@ export default function ChatLayout() {
         preview: cleanPreviewText(conversation.preview),
         updatedAt: conversation.updatedAt,
         pinned: conversation.pinned,
+        folder: conversation.folder,
+        tags: conversation.tags,
+        // Only the active conversation's messages are loaded; the
+        // signature fingerprint above rebuilds this array when they
+        // change, so search sees freshly loaded/sent text.
+        ...(conversation.id === activeConversationId
+          ? { messages: messagesById[conversation.id] ?? [] }
+          : {}),
       })),
     // The signature string is the dep: the mapped array only changes
     // when a rendered field changes.

@@ -609,7 +609,7 @@ function ChatSidebar({
                 No matching chats
               </p>
               <p className="mt-1 text-[10px] leading-4 text-zinc-500">
-                Search covers titles, folders, tags and message text.
+                Search covers titles and message previews.
                 Try another term or clear the filters.
               </p>
               <button
