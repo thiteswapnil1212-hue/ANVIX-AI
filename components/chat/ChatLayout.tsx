@@ -1549,10 +1549,11 @@ export default function ChatLayout() {
 
   return (
     <AppShell>
-      {/* Mobile: full viewport height — the global Navbar is hidden
-          on /chat (Option A), so the chat's own header is the only
-          header. Desktop: keep reserving the 68px Navbar. */}
-      <div className="flex h-[100dvh] min-h-0 w-full overflow-hidden bg-transparent md:h-[calc(100vh-68px)]">
+      {/* Full viewport height at every size — the global Navbar is
+          hidden on /chat (Option A, desktop included), so the chat
+          shell takes the whole viewport and the message area gains
+          the 68px the Navbar used to take. */}
+      <div className="flex h-[100dvh] min-h-0 w-full overflow-hidden bg-transparent">
         {/* DESKTOP SIDEBAR */}
         <aside
           className={`
@@ -1990,7 +1991,7 @@ export default function ChatLayout() {
                 px-3
                 pt-2
                 sm:px-6
-                sm:pb-4
+                sm:pb-3
                 sm:pt-2
               "
             >
@@ -2005,10 +2006,10 @@ export default function ChatLayout() {
 
                 <p
                   className="
-                    mt-2
+                    mt-1.5
                     text-center
                     text-[11px]
-                    leading-5
+                    leading-4
                     text-zinc-400/70
                   "
                 >
