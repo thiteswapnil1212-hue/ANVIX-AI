@@ -436,6 +436,12 @@ export async function POST(request: Request) {
       // so it must never block a retry — see emitThinkingClear.
       let emittedText = false;
       let lastError: unknown = null;
+      // True once this stream degraded to an ungrounded answer (a
+      // grounded attempt failed and retried without tools, or the
+      // grounding-quota cooldown made an attempt start tool-less).
+      // emitFinalError reads it so an all-models failure after a
+      // degrade can say grounding/quota, not just the generic line.
+      let groundingDegraded = false;
       // Grounding sources gathered by the agentic loop (Deep only);
       // merged into the final `sources` event so the "Grounded" badge
       // renders for loop research too. Empty unless the loop ran.
@@ -483,6 +489,27 @@ export async function POST(request: Request) {
           // Client may have disconnected.
         }
         if (!emittedText) emittedAnything = false;
+      };
+
+      // Tell the client this answer is ungrounded: a grounded
+      // attempt failed and retried without tools, or the
+      // grounding-quota cooldown is active so the attempt starts
+      // tool-less. Emitted at most once per stream — the client flag
+      // is idempotent, but a second event would be noise in the
+      // NDJSON log. The flag is set even for plain-text clients (no
+      // event to send) so emitFinalError can still word the failure
+      // honestly.
+      const emitGroundingDegraded = () => {
+        const first = !groundingDegraded;
+        groundingDegraded = true;
+        if (!eventsEnabled || !first) return;
+        try {
+          controller.enqueue(
+            encoder.encode(encodeChatEvent({ t: "grounding-degraded" }))
+          );
+        } catch {
+          // Client may have disconnected.
+        }
       };
 
       // Loop narration (plan / step / verify) for the Thinking block.
@@ -552,14 +579,18 @@ export async function POST(request: Request) {
               encoder.encode(
                 encodeChatEvent({
                   t: "error",
-                  message: "Failed to generate response. Please try again.",
+                  message: groundingDegraded
+                    ? "Failed to generate response — web grounding was unavailable (quota or service error). Please try again."
+                    : "Failed to generate response. Please try again.",
                 })
               )
             );
           } else {
             controller.enqueue(
               encoder.encode(
-                "[An error occurred while generating the response.]"
+                groundingDegraded
+                  ? "[An error occurred while generating the response — web grounding was unavailable.]"
+                  : "[An error occurred while generating the response.]"
               )
             );
           }
@@ -751,6 +782,7 @@ export async function POST(request: Request) {
             // reaches this branch (attemptTools is false), so it is
             // handled by the model-health cooldown instead.
             if (status === 429) recordGroundingQuotaFailure();
+            emitGroundingDegraded();
             return runAttempt(modelId, signal, false);
           }
 
@@ -774,6 +806,11 @@ export async function POST(request: Request) {
         // 429 (it arms the cooldown); this gate covers the requests
         // after it. Sources can only arrive when tools were attached,
         // so the "Grounded" badge stays honest by construction.
+        // tools.length is the Web-ON gate: with Web OFF there are no
+        // tools to lose and nothing to disclose.
+        if (isGroundingCoolingDown() && tools.length > 0) {
+          emitGroundingDegraded();
+        }
         return {
           controller: ac,
           promise: runAttempt(
