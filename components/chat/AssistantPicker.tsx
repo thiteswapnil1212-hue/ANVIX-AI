@@ -78,8 +78,11 @@ export default function AssistantPicker({
     setOpen(false);
   };
 
+  // No `relative` on the wrapper on purpose: the menu anchors to the
+  // composer's Row 1 (relative) so it opens from the row's left edge
+  // and stays inside the viewport on a phone.
   return (
-    <div ref={ref} className="relative shrink-0">
+    <div ref={ref} className="shrink-0">
       <button
         type="button"
         disabled={disabled}
@@ -120,7 +123,7 @@ export default function AssistantPicker({
       {open && (
         <div
           className="
-            absolute bottom-[43px] right-0 z-[9999]
+            absolute bottom-[43px] left-0 z-[9999]
             max-h-[min(380px,60vh)]
             w-[min(300px,calc(100vw-32px))]
             overflow-y-auto overflow-x-hidden
