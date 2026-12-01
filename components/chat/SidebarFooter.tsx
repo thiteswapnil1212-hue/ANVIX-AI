@@ -1,0 +1,180 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { ChevronRight, Settings, User } from "lucide-react";
+import { fetchUsage, type UsageStatus } from "@/lib/byok/client";
+
+/**
+ * Sidebar footer — extracted render-only from ChatSidebar (P1 split)
+ * plus the NEW usage chip (D5: yes). The chip shows today's chat
+ * quota while chatting, fetched from /api/usage. Honest states only:
+ * own key → "Own key" (shared limits don't bind); meter down →
+ * no chip at all, never a 0 that pretends no usage happened.
+ * Refreshes when usageRefreshKey changes (ChatSidebar passes the
+ * active thread id, so the chip is fresh on every conversation).
+ */
+
+interface SidebarFooterProps {
+  collapsed: boolean;
+  userName: string;
+  plan: string;
+  usageRefreshKey: string;
+  onOpenSettings: () => void;
+  onOpenAccount: () => void;
+}
+
+function UsageChip({
+  collapsed,
+  usageRefreshKey,
+}: {
+  collapsed: boolean;
+  usageRefreshKey: string;
+}) {
+  const [usage, setUsage] = useState<UsageStatus | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    fetchUsage().then((status) => {
+      if (!cancelled) setUsage(status);
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [usageRefreshKey]);
+
+  if (!usage) return null;
+
+  if (usage.byokActive) {
+    return (
+      <div
+        title="Own key active — shared daily limits do not apply"
+        className={`
+          mb-2 flex items-center gap-2 rounded-xl
+          border border-[#D4AF37]/25 bg-[#D4AF37]/[0.06]
+          px-2.5 py-2 text-[11px] font-medium text-[#E9C96B]
+          ${collapsed ? "justify-center px-0" : ""}
+        `}
+      >
+        <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#D4AF37]" />
+        {!collapsed && "Own key · no shared limits"}
+      </div>
+    );
+  }
+
+  const chatMeter = usage.meters.find((meter) => meter.scope === "chat");
+  if (!chatMeter) return null;
+
+  const label = `Chat today: ${chatMeter.used}/${chatMeter.limit}`;
+
+  if (collapsed) {
+    return (
+      <div title={label} className="mb-2 px-1">
+        <div className="h-1 w-full overflow-hidden rounded-full bg-[#2A2A2E]">
+          <div
+            className="h-full rounded-full bg-[#D4AF37]"
+            style={{ width: `${chatMeter.percentUsed}%` }}
+          />
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      title={label}
+      className="mb-2 rounded-xl border border-white/[0.06] bg-white/[0.02] px-2.5 py-2"
+    >
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-[11px] font-medium text-zinc-400">
+          Chat today
+        </p>
+        <p className="text-[11px] font-medium tabular-nums text-zinc-300">
+          {chatMeter.used}/{chatMeter.limit}
+        </p>
+      </div>
+      <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-[#2A2A2E]">
+        <div
+          className="h-full rounded-full bg-[#D4AF37]"
+          style={{ width: `${chatMeter.percentUsed}%` }}
+        />
+      </div>
+      {chatMeter.overLimit && (
+        <p className="mt-1.5 text-[10px] text-amber-400">
+          Daily chat limit reached — add your own key in Settings.
+        </p>
+      )}
+    </div>
+  );
+}
+
+export default function SidebarFooter({
+  collapsed,
+  userName,
+  plan,
+  usageRefreshKey,
+  onOpenSettings,
+  onOpenAccount,
+}: SidebarFooterProps) {
+  return (
+    <div className="shrink-0 border-t border-[#2A2A2E] bg-[#18181B] px-3 py-3">
+      <UsageChip collapsed={collapsed} usageRefreshKey={usageRefreshKey} />
+
+      <button
+        type="button"
+        title={collapsed ? "Settings" : undefined}
+        aria-label="Settings"
+        onClick={onOpenSettings}
+        className={`
+          group/settings flex w-full items-center gap-3
+          rounded-xl px-2.5 py-2.5 text-xs
+          text-zinc-500 transition
+          hover:bg-[#222225] hover:text-zinc-200
+          focus-visible:outline-none
+          focus-visible:ring-1
+          focus-visible:ring-[#D4AF37]/60
+          ${collapsed ? "justify-center" : ""}
+        `}
+      >
+        <Settings className="h-4 w-4 shrink-0 text-zinc-500 transition group-hover/settings:text-zinc-400" />
+        {!collapsed && "Settings"}
+      </button>
+
+      <button
+        type="button"
+        title={collapsed ? userName : undefined}
+        aria-label="Account"
+        onClick={onOpenAccount}
+        className={`
+          group/account mt-1 flex w-full
+          items-center gap-2.5 rounded-xl
+          px-2.5 py-2.5 text-left transition
+          hover:bg-[#222225]
+          focus-visible:outline-none
+          focus-visible:ring-1
+          focus-visible:ring-[#D4AF37]/60
+          ${collapsed ? "justify-center" : ""}
+        `}
+      >
+        <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-white/[0.06] bg-[#27272A] text-zinc-400">
+          <User className="h-3.5 w-3.5" />
+        </div>
+
+        {!collapsed && (
+          <>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-xs font-medium text-zinc-300">
+                {userName}
+              </p>
+              <p className="mt-0.5 truncate text-[10px] text-zinc-500">
+                {plan}
+              </p>
+            </div>
+            <ChevronRight className="h-3.5 w-3.5 text-zinc-500 transition group-hover/account:translate-x-0.5 group-hover/account:text-zinc-400" />
+          </>
+        )}
+      </button>
+    </div>
+  );
+}
