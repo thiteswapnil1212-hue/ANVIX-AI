@@ -1,39 +1,27 @@
-
 "use client";
 
-import {
-  memo,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { memo, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import type { Components } from "react-markdown";
 import {
-  Check,
-  ChevronDown,
-  Copy,
-  ExternalLink,
   FileText,
-  GitFork,
-  Globe,
   Image as ImageIcon,
-  Scale,
-  PanelTop,
   Sparkles,
   UserRound,
 } from "lucide-react";
-import type { GroundingSource } from "@/lib/gemini/grounding";
 import type { GeneratedImage } from "@/lib/image-client";
+import type { GroundingSource } from "@/lib/gemini/grounding";
 import GeneratedImageView from "./GeneratedImageView";
-import ListenButton from "./ListenButton";
 import ComparePanel from "./ComparePanel";
 import {
   parseArtifacts,
   type ChatArtifact,
 } from "@/lib/artifacts";
+import ArtifactCard from "./ArtifactCard";
+import CopyButton from "./CopyButton";
+import MessageActions from "./MessageActions";
+import SourcesRow from "./SourcesRow";
+import ThinkingBlock from "./ThinkingBlock";
 
 // Lazy (perf): the markdown renderer is loaded without ssr: false,
 // so the server still renders the content into the first HTML and
@@ -70,99 +58,6 @@ interface ChatMessageBubbleProps {
   isStreaming?: boolean;
 }
 
-function ThinkingBlock({ thinking }: { thinking: string }) {
-  const [open, setOpen] = useState(false);
-
-  return (
-    <div className="mb-3 overflow-hidden rounded-xl border border-white/[0.07] bg-white/[0.02]">
-      <button
-        type="button"
-        onClick={() => setOpen((value) => !value)}
-        aria-expanded={open}
-        className="
-          flex w-full items-center gap-2 px-3 py-2
-          text-left text-xs font-medium text-zinc-400
-          transition-colors hover:text-zinc-200
-          focus-visible:outline-none
-          focus-visible:ring-2 focus-visible:ring-[#D4AF37]/60
-        "
-      >
-        <ChevronDown
-          className={`
-            h-3.5 w-3.5 shrink-0 text-zinc-500
-            transition-transform duration-150
-            ${open ? "" : "-rotate-90"}
-          `}
-          aria-hidden="true"
-        />
-        <Sparkles
-          className="h-3.5 w-3.5 shrink-0 text-[#D4AF37]"
-          aria-hidden="true"
-        />
-        Thinking
-      </button>
-
-      {open && (
-        <div className="border-t border-white/[0.06] px-3 py-2.5 text-[13px] leading-6 text-zinc-400">
-          {/* The reasoning arrives as markdown ("**Considering the
-              Details**" etc.) — render it with the same markdown
-              renderer as the answer, not as raw text. No component
-              overrides: thinking text is short prose, not code. */}
-          <MarkdownContent content={thinking} components={{}} />
-        </div>
-      )}
-    </div>
-  );
-}
-
-function SourcesList({ sources }: { sources: GroundingSource[] }) {
-  return (
-    <div className="mt-4 border-t border-white/[0.06] pt-3">
-      <div className="mb-2 flex items-center gap-2">
-        {/* Shown only when sources actually arrived with the answer:
-            grounding degrades silently on quota, so this badge never
-            appears for an ungrounded reply. */}
-        <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/30 bg-emerald-400/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.12em] text-emerald-300">
-          <Globe className="h-3 w-3" aria-hidden="true" />
-          Grounded
-        </span>
-        <p className="text-[10px] font-bold uppercase tracking-[0.17em] text-zinc-500">
-          Sources
-        </p>
-      </div>
-      <ol className="space-y-1.5">
-        {sources.map((source, index) => (
-          <li key={`${source.uri}-${index}`} className="min-w-0">
-            <a
-              href={source.uri}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="
-                group/source flex items-start gap-1.5
-                text-[13px] leading-5 text-zinc-400
-                transition-colors hover:text-[#E9C96B]
-                focus-visible:outline-none
-                focus-visible:ring-2 focus-visible:ring-[#D4AF37]/60
-              "
-            >
-              <span className="shrink-0 font-medium tabular-nums text-zinc-500">
-                {index + 1}.
-              </span>
-              <span className="min-w-0 truncate underline underline-offset-4">
-                {source.title}
-              </span>
-              <ExternalLink
-                className="mt-0.5 h-3 w-3 shrink-0 text-zinc-600 group-hover/source:text-[#D4AF37]"
-                aria-hidden="true"
-              />
-            </a>
-          </li>
-        ))}
-      </ol>
-    </div>
-  );
-}
-
 function AttachmentChips({
   attachments,
 }: {
@@ -174,9 +69,10 @@ function AttachmentChips({
         <span
           key={attachment.name}
           className="
-            inline-flex max-w-full items-center gap-1.5
-            rounded-lg border border-white/10
-            bg-white/[0.05] px-2 py-1
+            inline-flex max-w-full items-center
+            gap-1.5 rounded-lg border
+            border-white/10 bg-white/[0.05]
+            px-2 py-1
             text-[11px] font-medium text-zinc-300
           "
         >
@@ -195,143 +91,6 @@ function AttachmentChips({
         </span>
       ))}
     </div>
-  );
-}
-
-function ArtifactCard({
-  artifact,
-  onOpen,
-}: {
-  artifact: ChatArtifact;
-  onOpen: (artifact: ChatArtifact) => void;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={() => onOpen(artifact)}
-      className="
-        mt-4 flex w-full items-center gap-3
-        rounded-xl border border-[#D4AF37]/30
-        bg-[#D4AF37]/[0.06] px-3 py-2.5 text-left
-        transition-colors hover:border-[#D4AF37]/50
-        hover:bg-[#D4AF37]/[0.10]
-        focus-visible:outline-none
-        focus-visible:ring-2 focus-visible:ring-[#D4AF37]/60
-      "
-    >
-      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#D4AF37]/25 bg-[#D4AF37]/10">
-        <PanelTop
-          className="h-4 w-4 text-[#D4AF37]"
-          aria-hidden="true"
-        />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-[13px] font-medium text-zinc-100">
-          {artifact.title}
-        </span>
-        <span className="mt-0.5 block text-[11px] leading-4 text-zinc-500">
-          {artifact.partial
-            ? "Interrupted — partial preview · HTML · sandboxed, no network — tap to open"
-            : "Interactive artifact · HTML · sandboxed, no network — tap to open"}
-        </span>
-      </span>
-      <span className="shrink-0 rounded-md bg-[#D4AF37] px-2 py-1 text-[11px] font-semibold text-black">
-        Open
-      </span>
-    </button>
-  );
-}
-
-function CopyButton({
-  text,
-  label = "Copy",
-  className = "",
-}: {
-  text: string;
-  label?: string;
-  className?: string;
-}) {
-  const [status, setStatus] = useState<"idle" | "copied" | "error">(
-    "idle"
-  );
-  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const clearTimeoutRef = useCallback(() => {
-    if (timeoutRef.current) {
-      clearTimeout(timeoutRef.current);
-      timeoutRef.current = null;
-    }
-  }, []);
-
-  useEffect(() => clearTimeoutRef, [clearTimeoutRef]);
-
-  const handleCopy = useCallback(async () => {
-    clearTimeoutRef();
-    setStatus("idle");
-
-    try {
-      if (!navigator.clipboard?.writeText) {
-        throw new Error("Clipboard API unavailable");
-      }
-
-      await navigator.clipboard.writeText(text);
-      setStatus("copied");
-    } catch {
-      setStatus("error");
-    }
-
-    timeoutRef.current = setTimeout(() => {
-      setStatus("idle");
-      timeoutRef.current = null;
-    }, 1800);
-  }, [text, clearTimeoutRef]);
-
-  return (
-    <button
-      type="button"
-      onClick={handleCopy}
-      aria-label={
-        status === "copied"
-          ? `${label} copied`
-          : status === "error"
-            ? `${label} failed`
-            : label
-      }
-      title={
-        status === "copied"
-          ? "Copied!"
-          : status === "error"
-            ? "Copy failed"
-            : label
-      }
-      className={`
-        inline-flex min-h-8 items-center justify-center gap-1.5
-        rounded-lg border border-white/10 bg-white/[0.04]
-        px-2.5 text-xs font-medium text-zinc-400
-        transition-colors hover:border-[#D4AF37]/30
-        hover:bg-[#D4AF37]/[0.08] hover:text-[#E9C96B]
-        focus-visible:outline-none focus-visible:ring-2
-        focus-visible:ring-[#D4AF37]/60
-        ${className}
-      `}
-    >
-      {status === "copied" ? (
-        <Check className="h-3.5 w-3.5 text-emerald-400" />
-      ) : (
-        <Copy
-          className={`h-3.5 w-3.5 ${
-            status === "error" ? "text-red-400" : ""
-          }`}
-        />
-      )}
-      <span>
-        {status === "copied"
-          ? "Copied"
-          : status === "error"
-            ? "Failed"
-            : label}
-      </span>
-    </button>
   );
 }
 
@@ -537,7 +296,7 @@ function ChatMessageBubble({
     <article
       aria-label={isAssistant ? "Assistant message" : "Your message"}
       className={`
-        group/message flex w-full items-start gap-2.5
+        flex w-full items-start gap-2.5
         sm:gap-3
         ${isAssistant ? "justify-start" : "justify-end"}
       `}
@@ -682,94 +441,22 @@ function ChatMessageBubble({
           ) : null}
 
           {isAssistant && sources && sources.length > 0 ? (
-            <SourcesList sources={sources} />
+            <SourcesRow sources={sources} />
           ) : null}
 
-          {/* The action row is invisible until hover on desktop
-              (opacity-0), but it still reserved ~44px of bubble
-              height — a one-word message rendered ~110px tall. The
-              wrapper collapses that space on desktop until the
-              message is hovered or focused; on touch screens the row
-              stays visible.
-              Collapse trap (fixed 2026-11-29): collapsed, the
-              buttons overflow this 0-height box and their centers
-              land OUTSIDE the article, in the virtualizer row
-              wrapper's bottom padding — so a pointer arriving
-              directly at a button never hovers the article, the
-              row never expands, the button stays clipped by
-              overflow-hidden, and elementFromPoint returns the
-              wrapper instead of the button. The row therefore also
-              expands on group-hover/row (the wrapper itself), whose
-              padding zone is exactly where the buttons sit. */}
-          <div className="max-h-12 overflow-hidden transition-all duration-200 sm:max-h-0 sm:group-hover/message:max-h-12 sm:group-hover/row:max-h-12 sm:group-focus-within/message:max-h-12 sm:group-focus-within/row:max-h-12">
-            <div
-              className={`
-                mt-3 flex gap-2
-                ${isAssistant ? "justify-end" : "justify-start"}
-              `}
-            >
-            {onFork && (
-              <button
-                type="button"
-                onClick={onFork}
-                aria-label="Branch chat from this message"
-                title="Branch chat from here — copies this chat up to this message into a new chat"
-                className="
-                  inline-flex min-h-8 items-center justify-center gap-1.5
-                  rounded-lg border border-white/10 bg-white/[0.04]
-                  px-2.5 text-xs font-medium text-zinc-400
-                  transition-colors hover:border-[#D4AF37]/30
-                  hover:bg-[#D4AF37]/[0.08] hover:text-[#E9C96B]
-                  focus-visible:outline-none focus-visible:ring-2
-                  focus-visible:ring-[#D4AF37]/60
-                  opacity-100 sm:opacity-0
-                  sm:group-hover/message:opacity-100
-                  sm:group-hover/row:opacity-100
-                  sm:group-focus-within/message:opacity-100
-                  sm:group-focus-within/row:opacity-100
-                "
-              >
-                <GitFork className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Branch</span>
-              </button>
-            )}
-            {isAssistant && content.trim() ? (
-              <ListenButton text={content} />
-            ) : null}
-            {isAssistant && comparePrompt?.trim() ? (
-              <button
-                type="button"
-                onClick={() => setCompareOpen((open) => !open)}
-                aria-expanded={compareOpen}
-                aria-label="Compare with a second model"
-                title="Compare with a second model (your own OpenRouter key)"
-                className="
-                  inline-flex min-h-8 items-center justify-center gap-1.5
-                  rounded-lg border border-white/10 bg-white/[0.04]
-                  px-2.5 text-xs font-medium text-zinc-400
-                  transition-colors hover:border-[#D4AF37]/30
-                  hover:bg-[#D4AF37]/[0.08] hover:text-[#E9C96B]
-                  focus-visible:outline-none focus-visible:ring-2
-                  focus-visible:ring-[#D4AF37]/60
-                "
-              >
-                <Scale className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Compare</span>
-              </button>
-            ) : null}
-            <CopyButton
-              text={content}
-              label="Copy message"
-              className="
-                opacity-100 sm:opacity-0
-                sm:group-hover/message:opacity-100
-                sm:group-hover/row:opacity-100
-                sm:group-focus-within/message:opacity-100
-                sm:group-focus-within/row:opacity-100
-              "
-            />
-            </div>
-          </div>
+          {/* Action row: always visible, quiet (P3 rebuild). The old
+              hover-reveal + collapse wrapper is gone — no hover is
+              needed to discover Branch / Listen / Compare / Copy,
+              and the 2026-11-29 collapse trap (buttons landing
+              outside the article, unclickable) cannot recur. */}
+          <MessageActions
+            isAssistant={isAssistant}
+            content={content}
+            onFork={onFork}
+            comparePrompt={comparePrompt}
+            compareOpen={compareOpen}
+            onToggleCompare={() => setCompareOpen((open) => !open)}
+          />
 
           {isAssistant && compareOpen && comparePrompt?.trim() ? (
             <ComparePanel prompt={comparePrompt} />
