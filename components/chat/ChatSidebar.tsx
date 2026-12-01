@@ -1,4 +1,3 @@
-
 "use client";
 
 import Image from "next/image";
@@ -13,42 +12,32 @@ import {
 import {
   Plus,
   Search,
-  Settings,
-  User,
   MessageSquare,
   PanelLeft,
-  ChevronRight,
   Pin,
-  Pencil,
-  Trash2,
-  MoreHorizontal,
-  Folder,
-  Tag,
-  X,
-    Sparkles,
+  Sparkles,
 } from "lucide-react";
 import {
-  ORGANIZATION_MIN_CHATS,
   isOrganizationUnlocked,
   normalizeFolderName,
   normalizeTags,
   searchChats,
   type OrganizableConversation,
 } from "@/lib/chat-organization";
+import FolderChips from "./FolderChips";
+import SidebarFooter from "./SidebarFooter";
+import SidebarSearch from "./SidebarSearch";
+import ThreadRow, { type SidebarThread } from "./ThreadRow";
 
-interface Thread {
-  id: string;
-  title: string;
-  preview: string;
-  updatedAt?: string | number | Date;
-  pinned?: boolean;
-  folder?: string | null;
-  tags?: string[];
-  messages?: { content: string }[];
-}
+/**
+ * Chat sidebar shell (P1 split): state, keyboard shortcuts, search
+ * + folder/tag filtering, date grouping. Rendering lives in
+ * ThreadRow (rows), SidebarSearch, FolderChips and SidebarFooter
+ * (footer + usage chip). No behaviour changed.
+ */
 
 interface ChatSidebarProps {
-  threads?: Thread[];
+  threads?: SidebarThread[];
   activeThread?: string;
   onSelectThread?: (id: string) => void;
   onNewThread?: () => void;
@@ -96,7 +85,7 @@ function groupLabel(date: Date, now: Date): string {
   return "Older";
 }
 
-function getThreadDate(thread: Thread, now: Date) {
+function getThreadDate(thread: SidebarThread, now: Date) {
   if (!thread.updatedAt) return now;
 
   const date = new Date(thread.updatedAt);
@@ -154,14 +143,14 @@ function ChatSidebar({
     setMenuOpenFor(null);
   }, []);
 
-  const startRename = useCallback((thread: Thread) => {
+  const startRename = useCallback((thread: SidebarThread) => {
     renameCommittedRef.current = false;
     setRenamingId(thread.id);
     setRenameValue(thread.title || "");
     setMenuOpenFor(null);
   }, []);
 
-  const startOrganize = useCallback((thread: Thread) => {
+  const startOrganize = useCallback((thread: SidebarThread) => {
     setOrganizingId(thread.id);
     setNewFolderValue(thread.folder ?? "");
     setTagValue((thread.tags ?? []).join(", "));
@@ -169,7 +158,7 @@ function ChatSidebar({
   }, []);
 
   const commitFolder = useCallback(
-    (thread: Thread, folder: string | null) => {
+    (thread: SidebarThread, folder: string | null) => {
       onSetFolder(thread.id, folder);
       setNewFolderValue(folder ?? "");
     },
@@ -177,7 +166,7 @@ function ChatSidebar({
   );
 
   const commitTags = useCallback(
-    (thread: Thread) => {
+    (thread: SidebarThread) => {
       onSetTags(
         thread.id,
         tagValue
@@ -350,7 +339,7 @@ function ChatSidebar({
     const pinnedThreads = filtered.filter((thread) => thread.pinned);
     const regularThreads = filtered.filter((thread) => !thread.pinned);
 
-    const buckets = new Map<string, Thread[]>();
+    const buckets = new Map<string, SidebarThread[]>();
 
     for (const thread of regularThreads) {
       const label = groupLabel(getThreadDate(thread, now), now);
@@ -378,389 +367,40 @@ function ChatSidebar({
   const hasThreads = threads.length > 0;
   const hasResults = pinned.length > 0 || grouped.length > 0;
 
-  const renderThread = (thread: Thread) => {
-    const active = thread.id === activeThread;
-    const isRenaming = renamingId === thread.id;
-    const menuOpen = menuOpenFor === thread.id;
-    const title = thread.title || "New conversation";
-
-    return (
-      <div key={thread.id} className="group/thread relative">
-        <button
-          type="button"
-          onClick={() => {
-            if (isRenaming) return;
-            onSelectThread(thread.id);
-            closeMenu();
-          }}
-          aria-current={active ? "page" : undefined}
-          title={collapsed ? title : undefined}
-          className={`
-            relative flex w-full items-start gap-2.5
-            rounded-xl py-2.5 pl-3 pr-9 text-left
-            transition-colors duration-150
-            focus-visible:outline-none
-            focus-visible:ring-1
-            focus-visible:ring-[#D4AF37]/60
-            ${
-              active
-                ? "bg-[#292821] text-white shadow-[inset_0_0_0_1px_rgba(212,175,55,0.10)]"
-                : "text-zinc-400 hover:bg-[#222225] hover:text-zinc-200"
-            }
-          `}
-        >
-          {active && (
-            <span
-              aria-hidden="true"
-              className="
-                absolute bottom-2 left-0 top-2
-                w-[3px] rounded-r-full bg-[#D4AF37]
-              "
-            />
-          )}
-
-          <MessageSquare
-            className={`
-              mt-0.5 h-4 w-4 shrink-0
-              ${
-                active
-                  ? "text-[#D4AF37]"
-                  : "text-zinc-600 group-hover/thread:text-zinc-400"
-              }
-            `}
-            aria-hidden="true"
-          />
-
-          {!collapsed && (
-            <div className="min-w-0 flex-1">
-              {isRenaming ? (
-                <input
-                  ref={renameInputRef}
-                  value={renameValue}
-                  maxLength={120}
-                  aria-label="Rename conversation"
-                  onChange={(event) =>
-                    setRenameValue(event.target.value)
-                  }
-                  onClick={(event) => event.stopPropagation()}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter") {
-                      event.preventDefault();
-                      event.stopPropagation();
-                      commitRename(thread.id);
-                    }
-
-                    if (event.key === "Escape") {
-                      event.preventDefault();
-                      event.stopPropagation();
-                      cancelRename();
-                    }
-                  }}
-                  onBlur={() => commitRename(thread.id)}
-                  className="
-                    w-full rounded-md border
-                    border-[#D4AF37]/40 bg-[#151518]
-                    px-2 py-1 text-xs text-zinc-100
-                    outline-none focus:border-[#D4AF37]/70
-                  "
-                />
-              ) : (
-                <>
-                  <p
-                    className={`
-                      truncate text-[12px] font-medium
-                      ${active ? "text-zinc-100" : "text-zinc-300"}
-                    `}
-                  >
-                    {title}
-                  </p>
-
-                  {thread.preview && (
-                    <p className="mt-1 truncate text-[10px] leading-4 text-zinc-600">
-                      {thread.preview}
-                    </p>
-                  )}
-
-                  {thread.folder && (
-                    <p className="mt-1 flex items-center gap-1 truncate text-[10px] font-medium text-[#D4AF37]/80">
-                      <Folder className="h-3 w-3 shrink-0" aria-hidden="true" />
-                      <span className="truncate">{thread.folder}</span>
-                    </p>
-                  )}
-                </>
-              )}
-            </div>
-          )}
-        </button>
-
-        {!collapsed && !isRenaming && (
-          <button
-            type="button"
-            aria-label={`Options for ${title}`}
-            aria-expanded={menuOpen}
-            title="Conversation options"
-            onClick={(event) => {
-              event.stopPropagation();
-              setMenuOpenFor(menuOpen ? null : thread.id);
-            }}
-            className={`
-              absolute right-1.5 top-2
-              flex h-7 w-7 items-center justify-center
-              rounded-lg text-zinc-500
-              transition-colors
-              hover:bg-[#343438] hover:text-zinc-100
-              focus-visible:opacity-100
-              focus-visible:outline-none
-              focus-visible:ring-1
-              focus-visible:ring-[#D4AF37]/60
-              ${
-                menuOpen
-                  ? "bg-[#343438] text-zinc-100 opacity-100"
-                  : "opacity-0 group-hover/thread:opacity-100"
-              }
-            `}
-          >
-            <MoreHorizontal className="h-4 w-4" />
-          </button>
-        )}
-
-        {menuOpen && !collapsed && (
-          <>
-            <button
-              type="button"
-              aria-label="Close conversation options"
-              onClick={closeMenu}
-              className="fixed inset-0 z-20 cursor-default"
-            />
-
-            <div
-              role="menu"
-              aria-label="Conversation options"
-              className="
-                absolute right-1 top-9 z-30 w-40
-                overflow-hidden rounded-xl
-                border border-[#353539]
-                bg-[#202023] p-1
-                shadow-[0_12px_36px_rgba(0,0,0,0.55)]
-              "
-            >
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  onTogglePin(thread.id);
-                  closeMenu();
-                }}
-                className="
-                  flex w-full items-center gap-2.5
-                  rounded-lg px-3 py-2 text-left
-                  text-xs text-zinc-300 transition
-                  hover:bg-[#303034] hover:text-white
-                "
-              >
-                <Pin className="h-3.5 w-3.5 text-zinc-500" />
-                {thread.pinned ? "Unpin chat" : "Pin chat"}
-              </button>
-
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => startRename(thread)}
-                className="
-                  flex w-full items-center gap-2.5
-                  rounded-lg px-3 py-2 text-left
-                  text-xs text-zinc-300 transition
-                  hover:bg-[#303034] hover:text-white
-                "
-              >
-                <Pencil className="h-3.5 w-3.5 text-zinc-500" />
-                Rename
-              </button>
-
-              {organizationUnlocked && (
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => startOrganize(thread)}
-                  className="
-                    flex w-full items-center gap-2.5
-                    rounded-lg px-3 py-2 text-left
-                    text-xs text-zinc-300 transition
-                    hover:bg-[#303034] hover:text-white
-                  "
-                >
-                  <Folder className="h-3.5 w-3.5 text-zinc-500" />
-                  Organize (folder / tags)
-                </button>
-              )}
-
-              <div className="my-1 border-t border-white/[0.06]" />
-
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  onDeleteThread(thread.id);
-                  closeMenu();
-                }}
-                className="
-                  flex w-full items-center gap-2.5
-                  rounded-lg px-3 py-2 text-left
-                  text-xs text-red-400 transition
-                  hover:bg-red-500/10 hover:text-red-300
-                "
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-                Delete chat
-              </button>
-            </div>
-          </>
-        )}
-
-        {organizingId === thread.id && organizationUnlocked && (
-          <div
-            className="
-              mt-1 rounded-xl border border-[#353539]
-              bg-[#202023] p-3
-            "
-            aria-label={`Organize ${title}`}
-          >
-            <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-600">
-              Folder
-            </p>
-            <div className="mt-2 flex flex-wrap gap-1">
-              <button
-                type="button"
-                onClick={() => commitFolder(thread, null)}
-                aria-pressed={!thread.folder}
-                className={`
-                  rounded-full border px-2.5 py-1 text-[11px]
-                  font-medium transition-colors
-                  ${
-                    !thread.folder
-                      ? "border-[#D4AF37]/50 bg-[#D4AF37]/10 text-[#E9C96B]"
-                      : "border-zinc-700 text-zinc-400 hover:bg-zinc-800/70 hover:text-zinc-200"
-                  }
-                `}
-              >
-                No folder
-              </button>
-              {folders.map((folder) => (
-                <button
-                  key={folder.name}
-                  type="button"
-                  onClick={() => commitFolder(thread, folder.name)}
-                  aria-pressed={thread.folder === folder.name}
-                  className={`
-                    rounded-full border px-2.5 py-1 text-[11px]
-                    font-medium transition-colors
-                    ${
-                      thread.folder === folder.name
-                        ? "border-[#D4AF37]/50 bg-[#D4AF37]/10 text-[#E9C96B]"
-                        : "border-zinc-700 text-zinc-400 hover:bg-zinc-800/70 hover:text-zinc-200"
-                    }
-                  `}
-                >
-                  {folder.name}
-                </button>
-              ))}
-            </div>
-            <div className="mt-2 flex gap-1.5">
-              <input
-                value={newFolderValue}
-                onChange={(event) =>
-                  setNewFolderValue(event.target.value)
-                }
-                onKeyDown={(event) => {
-                  if (event.key === "Enter") {
-                    event.preventDefault();
-                    commitFolder(thread, newFolderValue);
-                  }
-                }}
-                placeholder="New folder name…"
-                maxLength={40}
-                aria-label="New folder name"
-                className="
-                  min-w-0 flex-1 rounded-lg border
-                  border-zinc-700 bg-[#151518]
-                  px-2.5 py-1.5 text-xs text-zinc-200
-                  outline-none placeholder:text-zinc-600
-                  focus:border-[#D4AF37]/40
-                "
-              />
-              <button
-                type="button"
-                onClick={() => commitFolder(thread, newFolderValue)}
-                className="
-                  shrink-0 rounded-lg border border-[#D4AF37]/40
-                  bg-[#D4AF37]/10 px-2.5 py-1.5
-                  text-xs font-medium text-[#D4AF37]
-                  transition hover:bg-[#D4AF37]/20
-                "
-              >
-                Move
-              </button>
-            </div>
-
-            <p className="mt-3 text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-600">
-              Tags
-            </p>
-            <div className="mt-2 flex gap-1.5">
-              <input
-                value={tagValue}
-                onChange={(event) => setTagValue(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter") {
-                    event.preventDefault();
-                    commitTags(thread);
-                  }
-                }}
-                placeholder="e.g. dsa, resume"
-                aria-label="Tags, comma separated"
-                className="
-                  min-w-0 flex-1 rounded-lg border
-                  border-zinc-700 bg-[#151518]
-                  px-2.5 py-1.5 text-xs text-zinc-200
-                  outline-none placeholder:text-zinc-600
-                  focus:border-[#D4AF37]/40
-                "
-              />
-              <button
-                type="button"
-                onClick={() => commitTags(thread)}
-                className="
-                  shrink-0 rounded-lg border border-[#D4AF37]/40
-                  bg-[#D4AF37]/10 px-2.5 py-1.5
-                  text-xs font-medium text-[#D4AF37]
-                  transition hover:bg-[#D4AF37]/20
-                "
-              >
-                Save
-              </button>
-            </div>
-            {thread.tags && thread.tags.length > 0 && (
-              <p className="mt-2 flex flex-wrap items-center gap-1 text-[11px] text-zinc-500">
-                <Tag className="h-3 w-3" aria-hidden="true" />
-                {thread.tags.join(", ")}
-              </p>
-            )}
-
-            <button
-              type="button"
-              onClick={() => setOrganizingId(null)}
-              className="
-                mt-3 w-full rounded-lg border border-zinc-700
-                px-2.5 py-1.5 text-xs font-medium
-                text-zinc-300 transition hover:bg-zinc-800/70
-              "
-            >
-              Done
-            </button>
-          </div>
-        )}
-      </div>
-    );
-  };
+  const renderThread = (thread: SidebarThread) => (
+    <ThreadRow
+      key={thread.id}
+      thread={thread}
+      active={thread.id === activeThread}
+      collapsed={collapsed}
+      renaming={renamingId === thread.id}
+      renameValue={renameValue}
+      menuOpen={menuOpenFor === thread.id}
+      organizing={organizingId === thread.id}
+      organizationUnlocked={organizationUnlocked}
+      folders={folders}
+      newFolderValue={newFolderValue}
+      tagValue={tagValue}
+      renameInputRef={renameInputRef}
+      onSelect={onSelectThread}
+      onToggleMenu={(id) =>
+        setMenuOpenFor(menuOpenFor === id ? null : id)
+      }
+      onCloseMenu={closeMenu}
+      onTogglePin={onTogglePin}
+      onStartRename={startRename}
+      onStartOrganize={startOrganize}
+      onDelete={onDeleteThread}
+      onRenameChange={setRenameValue}
+      onCommitRename={commitRename}
+      onCancelRename={cancelRename}
+      onNewFolderChange={setNewFolderValue}
+      onTagChange={setTagValue}
+      onCommitFolder={commitFolder}
+      onCommitTags={commitTags}
+      onCloseOrganize={() => setOrganizingId(null)}
+    />
+  );
 
   return (
     <aside
@@ -807,7 +447,7 @@ function ChatSidebar({
                 </p>
                 <div className="mt-0.5 flex items-center gap-1.5">
                   <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-                  <p className="text-[10px] text-zinc-600">
+                  <p className="text-[10px] text-zinc-500">
                     AI workspace
                   </p>
                 </div>
@@ -822,6 +462,7 @@ function ChatSidebar({
             title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
             onClick={toggleCollapse}
             className="
+              tap-target
               flex h-8 w-8 shrink-0 items-center
               justify-center rounded-lg text-zinc-500
               transition hover:bg-[#27272A] hover:text-zinc-200
@@ -880,158 +521,29 @@ function ChatSidebar({
 
         {!collapsed && (
           <div className="mt-3">
-            <label className="relative block">
-              <Search
-                className="
-                  pointer-events-none absolute left-3
-                  top-1/2 h-3.5 w-3.5
-                  -translate-y-1/2 text-zinc-600
-                "
-                aria-hidden="true"
-              />
-
-              <input
-                ref={searchRef}
-                type="search"
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder="Search conversations  /"
-                aria-label="Search conversations"
-                className="
-                  w-full rounded-xl border
-                  border-[#2A2A2E] bg-[#151518]
-                  py-2.5 pl-9 pr-9 text-xs
-                  text-zinc-300 placeholder:text-zinc-600
-                  outline-none transition
-                  focus:border-[#D4AF37]/40
-                  focus:bg-[#1A1A1D]
-                  focus:ring-2 focus:ring-[#D4AF37]/[0.06]
-                "
-              />
-
-              {query && (
-                <button
-                  type="button"
-                  aria-label="Clear search"
-                  onClick={() => setQuery("")}
-                  className="
-                    absolute right-2 top-1/2
-                    flex h-6 w-6 -translate-y-1/2
-                    items-center justify-center
-                    rounded-md text-zinc-500
-                    transition hover:bg-[#303034]
-                    hover:text-zinc-200
-                  "
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              )}
-            </label>
+            <SidebarSearch
+              query={query}
+              onQueryChange={setQuery}
+              inputRef={searchRef}
+            />
           </div>
         )}
 
-        {!collapsed && !organizationUnlocked && threads.length > 0 && (
-          <p className="mt-3 rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 py-2 text-[11px] leading-5 text-zinc-500">
-            Folders &amp; tags unlock once you have{" "}
-            {ORGANIZATION_MIN_CHATS}+ chats — you have {threads.length}.
-          </p>
-        )}
-
-        {!collapsed && organizationUnlocked && (
-          <div className="mt-3">
-            <p className="px-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-600">
-              Folders
-            </p>
-            <div className="mt-1.5 flex flex-wrap gap-1">
-              <button
-                type="button"
-                onClick={() => {
-                  setFolderFilter(null);
-                  setTagFilter(null);
-                }}
-                aria-pressed={folderFilter === null && tagFilter === null}
-                className={`
-                  rounded-full border px-2.5 py-1 text-[11px]
-                  font-medium transition-colors
-                  ${
-                    folderFilter === null && tagFilter === null
-                      ? "border-[#D4AF37]/50 bg-[#D4AF37]/10 text-[#E9C96B]"
-                      : "border-zinc-700 text-zinc-400 hover:bg-zinc-800/70 hover:text-zinc-200"
-                  }
-                `}
-              >
-                All chats
-              </button>
-              {folders.map((folder) => (
-                <button
-                  key={folder.name}
-                  type="button"
-                  onClick={() => setFolderFilter(folder.name)}
-                  aria-pressed={folderFilter === folder.name}
-                  className={`
-                    rounded-full border px-2.5 py-1 text-[11px]
-                    font-medium transition-colors
-                    ${
-                      folderFilter === folder.name
-                        ? "border-[#D4AF37]/50 bg-[#D4AF37]/10 text-[#E9C96B]"
-                        : "border-zinc-700 text-zinc-400 hover:bg-zinc-800/70 hover:text-zinc-200"
-                    }
-                  `}
-                >
-                  {folder.name} ({folder.count})
-                </button>
-              ))}
-              <button
-                type="button"
-                onClick={() => setFolderFilter("")}
-                aria-pressed={folderFilter === ""}
-                className={`
-                  rounded-full border px-2.5 py-1 text-[11px]
-                  font-medium transition-colors
-                  ${
-                    folderFilter === ""
-                      ? "border-[#D4AF37]/50 bg-[#D4AF37]/10 text-[#E9C96B]"
-                      : "border-zinc-700 text-zinc-400 hover:bg-zinc-800/70 hover:text-zinc-200"
-                  }
-                `}
-              >
-                No folder
-              </button>
-            </div>
-
-            {allTags.length > 0 && (
-              <>
-                <p className="mt-2.5 px-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-600">
-                  Tags
-                </p>
-                <div className="mt-1.5 flex flex-wrap gap-1">
-                  {allTags.map((tag) => (
-                    <button
-                      key={tag.name}
-                      type="button"
-                      onClick={() =>
-                        setTagFilter(
-                          tagFilter === tag.name ? null : tag.name
-                        )
-                      }
-                      aria-pressed={tagFilter === tag.name}
-                      className={`
-                        rounded-full border px-2.5 py-1 text-[11px]
-                        font-medium transition-colors
-                        ${
-                          tagFilter === tag.name
-                            ? "border-[#D4AF37]/50 bg-[#D4AF37]/10 text-[#E9C96B]"
-                            : "border-zinc-700 text-zinc-400 hover:bg-zinc-800/70 hover:text-zinc-200"
-                        }
-                      `}
-                    >
-                      #{tag.name} ({tag.count})
-                    </button>
-                  ))}
-                </div>
-              </>
-            )}
-          </div>
+        {!collapsed && (
+          <FolderChips
+            organizationUnlocked={organizationUnlocked}
+            threadCount={threads.length}
+            folders={folders}
+            allTags={allTags}
+            folderFilter={folderFilter}
+            tagFilter={tagFilter}
+            onFolderFilter={setFolderFilter}
+            onTagFilter={setTagFilter}
+            onClearFilters={() => {
+              setFolderFilter(null);
+              setTagFilter(null);
+            }}
+          />
         )}
       </div>
 
@@ -1048,7 +560,7 @@ function ChatSidebar({
             <div className="space-y-5">
               {pinned.length > 0 && (
                 <section aria-label="Pinned conversations">
-                  <p className="mb-2 flex items-center gap-2 px-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-600">
+                  <p className="mb-2 flex items-center gap-2 px-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-500">
                     <Pin className="h-3 w-3 text-[#D4AF37]/70" />
                     Pinned
                   </p>
@@ -1060,7 +572,7 @@ function ChatSidebar({
 
               {grouped.map(({ label, items }) => (
                 <section key={label} aria-label={label}>
-                  <p className="mb-2 px-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-600">
+                  <p className="mb-2 px-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-500">
                     {label}
                   </p>
                   <div className="space-y-1">
@@ -1091,12 +603,12 @@ function ChatSidebar({
           ) : hasThreads ? (
             <div className="px-2 py-12 text-center">
               <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-xl border border-zinc-800 bg-[#151518]">
-                <Search className="h-4 w-4 text-zinc-600" />
+                <Search className="h-4 w-4 text-zinc-500" />
               </div>
               <p className="mt-3 text-xs font-medium text-zinc-400">
                 No matching chats
               </p>
-              <p className="mt-1 text-[10px] leading-4 text-zinc-600">
+              <p className="mt-1 text-[10px] leading-4 text-zinc-500">
                 Search covers titles, folders, tags and message text.
                 Try another term or clear the filters.
               </p>
@@ -1120,7 +632,7 @@ function ChatSidebar({
               <p className="mt-3 text-xs font-medium text-zinc-400">
                 Your chats live here
               </p>
-              <p className="mx-auto mt-1 max-w-[170px] text-[10px] leading-4 text-zinc-600">
+              <p className="mx-auto mt-1 max-w-[170px] text-[10px] leading-4 text-zinc-500">
                 Start a conversation and it will appear in this list.
               </p>
               <button
@@ -1157,12 +669,13 @@ function ChatSidebar({
                   aria-current={active ? "page" : undefined}
                   onClick={() => onSelectThread(thread.id)}
                   className={`
+                    tap-target
                     relative flex h-10 w-10 items-center
                     justify-center rounded-xl transition
                     ${
                       active
                         ? "bg-[#292821] text-[#D4AF37]"
-                        : "text-zinc-600 hover:bg-[#27272A] hover:text-zinc-300"
+                        : "text-zinc-500 hover:bg-[#27272A] hover:text-zinc-300"
                     }
                   `}
                 >
@@ -1177,62 +690,14 @@ function ChatSidebar({
         </div>
       )}
 
-      <div className="shrink-0 border-t border-[#2A2A2E] bg-[#18181B] px-3 py-3">
-        <button
-          type="button"
-          title={collapsed ? "Settings" : undefined}
-          aria-label="Settings"
-          onClick={onOpenSettings}
-          className={`
-            group/settings flex w-full items-center gap-3
-            rounded-xl px-2.5 py-2.5 text-xs
-            text-zinc-500 transition
-            hover:bg-[#222225] hover:text-zinc-200
-            focus-visible:outline-none
-            focus-visible:ring-1
-            focus-visible:ring-[#D4AF37]/60
-            ${collapsed ? "justify-center" : ""}
-          `}
-        >
-          <Settings className="h-4 w-4 shrink-0 text-zinc-600 transition group-hover/settings:text-zinc-400" />
-          {!collapsed && "Settings"}
-        </button>
-
-        <button
-          type="button"
-          title={collapsed ? userName : undefined}
-          aria-label="Account"
-          onClick={onOpenAccount}
-          className={`
-            group/account mt-1 flex w-full
-            items-center gap-2.5 rounded-xl
-            px-2.5 py-2.5 text-left transition
-            hover:bg-[#222225]
-            focus-visible:outline-none
-            focus-visible:ring-1
-            focus-visible:ring-[#D4AF37]/60
-            ${collapsed ? "justify-center" : ""}
-          `}
-        >
-          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-white/[0.06] bg-[#27272A] text-zinc-400">
-            <User className="h-3.5 w-3.5" />
-          </div>
-
-          {!collapsed && (
-            <>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-xs font-medium text-zinc-300">
-                  {userName}
-                </p>
-                <p className="mt-0.5 truncate text-[10px] text-zinc-600">
-                  {plan}
-                </p>
-              </div>
-              <ChevronRight className="h-3.5 w-3.5 text-zinc-700 transition group-hover/account:translate-x-0.5 group-hover/account:text-zinc-500" />
-            </>
-          )}
-        </button>
-      </div>
+      <SidebarFooter
+        collapsed={collapsed}
+        userName={userName}
+        plan={plan}
+        usageRefreshKey={activeThread}
+        onOpenSettings={onOpenSettings}
+        onOpenAccount={onOpenAccount}
+      />
     </aside>
   );
 }
