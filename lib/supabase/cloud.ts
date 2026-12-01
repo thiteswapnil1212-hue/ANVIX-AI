@@ -86,6 +86,10 @@ export interface CloudConversationMeta {
   title: string;
   preview: string;
   pinned?: boolean;
+  /** Folder name, or null for no folder (see migration 20261122). */
+  folder?: string | null;
+  /** Lowercase tags (see migration 20261122). */
+  tags?: string[];
   createdAt: string;
   updatedAt: string;
 }
@@ -104,7 +108,7 @@ export async function fetchConversationList(
 
   let query = supabase
     .from("conversations")
-    .select("id, title, preview, pinned, created_at, updated_at")
+    .select("id, title, preview, pinned, folder, tags, created_at, updated_at")
     .eq("user_id", userId)
     .order("updated_at", { ascending: false });
 
@@ -124,6 +128,8 @@ export async function fetchConversationList(
     title: row.title,
     preview: row.preview,
     pinned: row.pinned,
+    folder: row.folder,
+    tags: row.tags,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   }));
@@ -191,6 +197,10 @@ export async function syncConversationMeta(
 ): Promise<boolean> {
   if (!supabase) return false;
 
+  // Folder/tags are known-only columns: when the caller never carried
+  // them (undefined — e.g. a conversation loaded before the columns
+  // existed), OMIT them instead of writing null/[], or the meta path
+  // would silently wipe an assignment the cloud already holds.
   const { error } = await supabase.from("conversations").upsert(
     {
       id: conversation.id,
@@ -198,6 +208,12 @@ export async function syncConversationMeta(
       title: conversation.title,
       preview: conversation.preview,
       pinned: Boolean(conversation.pinned),
+      ...(conversation.folder !== undefined
+        ? { folder: normalizeFolderName(conversation.folder) }
+        : {}),
+      ...(conversation.tags !== undefined
+        ? { tags: normalizeTags(conversation.tags) }
+        : {}),
       created_at: conversation.createdAt,
       updated_at: conversation.updatedAt,
     },
