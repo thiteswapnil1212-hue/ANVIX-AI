@@ -936,19 +936,16 @@ export default function MessageList({
               const message = messages[virtualItem.index];
 
               return (
-                // group/row: the collapsed action row's buttons sit
-                // in this wrapper's bottom padding (pb-7/pb-9),
-                // OUTSIDE the message article — so hovering the
-                // article (group/message) is not the only way the
-                // row may expand. A pointer arriving directly at a
-                // button must also trigger the reveal, or the button
-                // stays clipped by the collapsed row and the wrapper
-                // itself swallows the click (see ChatMessageBubble).
+                // Row gap only: the action row now lives in-flow
+                // inside each bubble (always visible, 44px), so the
+                // wrapper no longer reserves overflow room for
+                // collapsed buttons — the 2026-11-29 collapse trap
+                // is gone with it.
                 <div
                   key={virtualItem.key}
                   ref={rowVirtualizer.measureElement}
                   data-index={virtualItem.index}
-                  className="group/row absolute left-0 top-0 w-full pb-7 sm:pb-9"
+                  className="absolute left-0 top-0 w-full pb-4 sm:pb-6"
                   style={{
                     transform: `translateY(${virtualItem.start}px)`,
                   }}
