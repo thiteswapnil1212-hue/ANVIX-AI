@@ -25,6 +25,10 @@ export interface ChatMessage {
   role: "user" | "assistant";
   content: string;
   createdAt?: string;
+  /** Delivery status (assistant only; local display data — never
+   *  persisted to the cloud). "error" marks a failed answer the
+   *  user can retry (P0b retry fallback). */
+  status?: "sending" | "sent" | "error";
   /** Thought-summary text (assistant only; local display data). */
   thinking?: string;
   /** Grounded web sources (assistant only; local display data). */
