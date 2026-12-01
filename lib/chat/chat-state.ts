@@ -33,6 +33,13 @@ export interface ChatMessage {
   thinking?: string;
   /** Grounded web sources (assistant only; local display data). */
   sources?: GroundingSource[];
+  /** True when this answer was Web-ON but grounding degraded (the
+   *  grounded attempt failed, or the grounding-quota cooldown was
+   *  active), so it was answered from model knowledge with no
+   *  sources. Assistant only; LOCAL display data — never persisted
+   *  to the cloud (no column; it describes one request, not the
+   *  message). Set from the `grounding-degraded` NDJSON event. */
+  groundingDegraded?: boolean;
   /** Files attached to this message (user only; name + type, no data). */
   attachments?: { name: string; mimeType: string }[];
   /** A Pollinations image generated for this message (assistant only). */
@@ -67,6 +74,9 @@ export interface StreamingOverlay {
   content: string;
   thinking: string;
   sources: GroundingSource[];
+  /** True once the `grounding-degraded` event arrived this stream.
+   *  Absent (undefined) until then — the overlay starts unflagged. */
+  groundingDegraded?: boolean;
   /**
    * Paced visible text (streaming-instant-paced lane): the answer
    * as currently RENDERED — `content` is the arrived truth and only
