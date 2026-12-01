@@ -1,0 +1,184 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+// P3 folders/tags/search (2026-12-01): the organisation UI only works
+// if folder/tags/messages actually flow — the list query must select
+// them, the meta-only sync must upsert them without ever writing a
+// null it did not mean, and the sidebar signature must rebuild when
+// any of them change.
+//
+// No jsdom/bundler in this suite, and cloud.ts is not importable
+// under node --experimental-strip-types (extensionless "./client"
+// import + "@/..." alias), so — like the P0b retry tests in
+// components/chat/chat-retry.test.ts — these tests pin the mechanism
+// the live check verifies, so a later edit cannot silently break it.
+// The live check (assign + reload + search) remains the real proof.
+//
+// Slicing helper: assert inside one function body, not the whole
+// file — upsertConversation legitimately writes folder/tags
+// unconditionally (full path), while syncConversationMeta must not.
+function functionBody(source: string, name: string): string {
+  const start = source.indexOf(`export async function ${name}`);
+  assert.ok(start !== -1, `${name} must exist`);
+  const next = source.indexOf("export async function", start + 1);
+  return next === -1 ? source.slice(start) : source.slice(start, next);
+}
+
+const cloud = readFileSync(new URL("./cloud.ts", import.meta.url), "utf8");
+const chatLayout = readFileSync(
+  new URL("../../components/chat/ChatLayout.tsx", import.meta.url),
+  "utf8"
+);
+const chatSidebar = readFileSync(
+  new URL("../../components/chat/ChatSidebar.tsx", import.meta.url),
+  "utf8"
+);
+
+test("P3: fetchConversationList selects folder and tags", () => {
+  const body = functionBody(cloud, "fetchConversationList");
+  assert.ok(
+    body.includes(
+      `.select("id, title, preview, pinned, folder, tags, created_at, updated_at")`
+    ),
+    "list select must include folder, tags"
+  );
+  assert.ok(
+    body.includes("folder: row.folder,"),
+    "list mapping must pass the folder through"
+  );
+  assert.ok(
+    body.includes("tags: row.tags,"),
+    "list mapping must pass the tags through"
+  );
+  // Unchanged: pagination, ordering, null-on-error return.
+  assert.ok(body.includes("range(0, limit - 1)"), "pagination untouched");
+  assert.ok(
+    body.includes(`.order("updated_at", { ascending: false })`),
+    "ordering untouched"
+  );
+});
+
+test("P3: CloudConversationMeta declares folder and tags", () => {
+  // Scoped to the Meta interface body: the fuller CloudConversation
+  // type already declares folder/tags, so a whole-file match would
+  // pass on the old code. The list query returns Meta, not the full
+  // type — this is the declaration that matters.
+  const start = cloud.indexOf("export interface CloudConversationMeta");
+  assert.ok(start !== -1, "CloudConversationMeta must exist");
+  const body = cloud.slice(start, cloud.indexOf("}", start));
+  assert.ok(
+    body.includes("folder?: string | null;"),
+    "meta type must declare folder"
+  );
+  assert.ok(
+    body.includes("tags?: string[];"),
+    "meta type must declare tags"
+  );
+});
+
+test("P3: syncConversationMeta includes folder/tags when defined", () => {
+  const body = functionBody(cloud, "syncConversationMeta");
+  assert.ok(
+    body.includes("{ folder: normalizeFolderName(conversation.folder) }"),
+    "meta upsert must write the folder when defined"
+  );
+  assert.ok(
+    body.includes("{ tags: normalizeTags(conversation.tags) }"),
+    "meta upsert must write the tags when defined"
+  );
+});
+
+test("P3: syncConversationMeta omits folder/tags when unknown (undefined)", () => {
+  const body = functionBody(cloud, "syncConversationMeta");
+  // The guard: only spread the columns in when the caller actually
+  // carried them. Without it the meta path writes null/[] and wipes
+  // an assignment the cloud already holds.
+  assert.ok(
+    body.includes("conversation.folder !== undefined"),
+    "meta upsert must guard the folder column on undefined"
+  );
+  assert.ok(
+    body.includes("conversation.tags !== undefined"),
+    "meta upsert must guard the tags column on undefined"
+  );
+  // No unconditional write in the meta path: every folder/tags key in
+  // this body sits inside a conditional spread.
+  const bareFolder = body.match(/^\s*folder:/m);
+  const bareTags = body.match(/^\s*tags:/m);
+  assert.equal(
+    bareFolder,
+    null,
+    "meta upsert must never write folder unconditionally"
+  );
+  assert.equal(
+    bareTags,
+    null,
+    "meta upsert must never write tags unconditionally"
+  );
+});
+
+test("P3: sidebar signature rebuilds on a folder/tag/message change", () => {
+  // The signature is the sole useMemo dep for sidebarThreads, so a
+  // field missing from it never rebuilds the sidebar array.
+  assert.ok(
+    chatLayout.includes("JSON.stringify(conversation.folder ?? null)"),
+    "signature must cover folder"
+  );
+  assert.ok(
+    chatLayout.includes("JSON.stringify(conversation.tags ?? [])"),
+    "signature must cover tags"
+  );
+  assert.ok(
+    chatLayout.includes(
+      "`|active:${activeConversationId ?? \"\"}|msgs:${hashMessages(activeMessages)}`"
+    ),
+    "signature must cover the active thread and its message text"
+  );
+  assert.ok(
+    chatLayout.includes("function hashMessages(messages: ChatMessage[])"),
+    "message fingerprint helper must exist"
+  );
+  assert.ok(
+    !chatLayout.includes("? 1 : 0}|${conversation.updatedAt}"),
+    "old folder-less signature must be gone"
+  );
+});
+
+test("P3: sidebarThreads pass folder, tags and the active messages through", () => {
+  assert.ok(
+    chatLayout.includes("folder: conversation.folder,"),
+    "mapped threads must carry folder"
+  );
+  assert.ok(
+    chatLayout.includes("tags: conversation.tags,"),
+    "mapped threads must carry tags"
+  );
+  assert.ok(
+    chatLayout.includes(
+      "{ messages: messagesById[conversation.id] ?? [] }"
+    ),
+    "mapped threads must carry the active conversation's messages"
+  );
+  assert.ok(
+    chatLayout.includes("[sidebarSignature]"),
+    "sidebarThreads must stay memoised on the signature alone"
+  );
+});
+
+test("P3 (interim copy): empty-results text states the current search scope", () => {
+  // INTERIM — revert to "Search covers titles, folders, tags and
+  // message text." once the end-phase live check proves the data
+  // flows (folder/tag chips render and filter, message-body search
+  // finds a chat). Update this test when the copy reverts.
+  assert.ok(
+    chatSidebar.includes("Search covers titles and message previews."),
+    "empty-results copy must be the interim accurate text"
+  );
+  assert.ok(
+    !chatSidebar.includes(
+      "Search covers titles, folders, tags and message text."
+    ),
+    "old false copy must be gone until the live check proves it"
+  );
+});
