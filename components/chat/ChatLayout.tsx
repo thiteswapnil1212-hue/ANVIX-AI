@@ -94,6 +94,11 @@ const generateChatTitle = (value: string) => {
     : cleaned;
 };
 
+// P0b: the text committed when a stream ends with no assistant
+// answer — the bubble renders Retry for it (status "error").
+const EMPTY_COMPLETION_RETRY_TEXT =
+  "The answer didn't arrive — tap to retry";
+
 export default function ChatLayout() {
   // Signed-in-only (AuthGate): the conversation list starts empty
   // and loads from the cloud on sign-in. There is no local guest
@@ -169,6 +174,16 @@ export default function ChatLayout() {
   const knownCloudIdsRef = useRef(new Set<string>());
   const conversationListRef = useRef<ChatMeta[]>([]);
   const messagesByIdRef = useRef<Record<string, ChatMessage[]>>({});
+  // Send options per assistant message id (P0b retry): ChatInput
+  // owns the mode / thinking / web / assistant controls, so
+  // ChatLayout cannot reconstruct a turn's options from state —
+  // the failed turn's own options are kept here so Retry resends
+  // exactly that request. Entries for answered turns are deleted
+  // on the success path; failed turns keep theirs so Retry stays
+  // available.
+  const sendOptionsByAssistantIdRef = useRef(
+    new Map<string, ChatSendOptions>()
+  );
   const cloudSyncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Per-conversation "load earlier" availability (a full 100-message
   // page means older messages may exist).
@@ -1201,6 +1216,13 @@ export default function ChatLayout() {
 
     const assistantMessageId = crypto.randomUUID();
 
+    // P0b: keep this turn's send options keyed by its assistant
+    // message id, so Retry can resend exactly this request.
+    sendOptionsByAssistantIdRef.current.set(
+      assistantMessageId,
+      options
+    );
+
     const assistantMessage: Message = {
       id: assistantMessageId,
       role: "assistant",
@@ -1281,7 +1303,12 @@ export default function ChatLayout() {
 
     // Write the finished answer to the store exactly once, on every
     // exit path. A second call is a no-op (the ref is cleared first).
-    const commitStreaming = (finalContent: string) => {
+    // An optional status marks the committed message — P0b passes
+    // "error" for a stream that ended with no answer text.
+    const commitStreaming = (
+      finalContent: string,
+      status?: Message["status"]
+    ) => {
       const current = streamingRef.current;
       streamingRef.current = null;
       setStreamingSnapshot(null);
@@ -1296,6 +1323,7 @@ export default function ChatLayout() {
                   content: finalContent,
                   thinking: current.thinking,
                   sources: current.sources,
+                  ...(status ? { status } : {}),
                 }
               : message
         ),
@@ -1322,6 +1350,12 @@ export default function ChatLayout() {
     };
 
     const decoder = new TextDecoder();
+
+    // P0b: whether the stream closed with a `done` event. A stream
+    // that ends with no assistant text and no `done` event vanished
+    // mid-flight; the catch below treats it as the same retry case
+    // as a clean empty completion.
+    let doneEventReceived = false;
 
     try {
       const response = await fetch("/api/chat", {
@@ -1405,6 +1439,7 @@ export default function ChatLayout() {
           case "error":
             throw new Error(event.message);
           case "done":
+            doneEventReceived = true;
             break;
         }
       };
@@ -1453,10 +1488,15 @@ export default function ChatLayout() {
 
       const finalText = streamingRef.current?.content ?? "";
       if (!finalText.trim()) {
+        // P0b: routes to the catch below, which commits the
+        // retryable message — whether or not a `done` event arrived.
         throw new Error("AI returned an empty response.");
       }
 
       commitStreaming(finalText);
+
+      // Answered: this turn needs no retry entry anymore.
+      sendOptionsByAssistantIdRef.current.delete(assistantMessageId);
 
       // Memory v2: this turn counts once the reply landed. The prior
       // user-turn count comes from the pre-send message list. Read it
@@ -1496,18 +1536,24 @@ export default function ChatLayout() {
         return true;
       }
 
-      console.error("Chat streaming error:", error);
-
-      const errorMessage =
-        error instanceof Error
-          ? error.message
-          : "Something went wrong while generating the response.";
+      console.error("Chat streaming error:", error, {
+        doneEventReceived,
+      });
 
       const partial = streamingRef.current?.content ?? "";
+      if (!partial.trim()) {
+        // P0b: no assistant text arrived — whether the stream ended
+        // cleanly (done event), vanished without one, or failed
+        // before any text. Commit the retry affordance instead of a
+        // dead error string; the bubble renders Retry for status
+        // "error".
+        commitStreaming(EMPTY_COMPLETION_RETRY_TEXT, "error");
+
+        return false;
+      }
+
       commitStreaming(
-        partial.trim()
-          ? `${partial}\n\n[Response interrupted. Please try again.]`
-          : errorMessage
+        `${partial}\n\n[Response interrupted. Please try again.]`
       );
 
       return false;
@@ -1546,6 +1592,37 @@ export default function ChatLayout() {
     // referentially stable across streamed chunks and ChatInput
     // does not re-render per chunk.
   }, [activeConversationId, handleStartResearch, maybeExtractMemories]);
+
+  // Retry a failed answer (P0b): resend the user prompt that
+  // produced it through the existing send path — no second send
+  // path. The prompt is the user message directly before the
+  // failed assistant message; the options are that turn's own,
+  // kept in sendOptionsByAssistantIdRef. A retry appends a fresh
+  // turn after the failed message; the failed message stays as a
+  // visible record with its Retry button.
+  const handleRetryMessage = useCallback(
+    (assistantMessageId: string) => {
+      if (!activeConversationId) return;
+      const list =
+        messagesByIdRef.current[activeConversationId] ?? [];
+      const index = list.findIndex(
+        (message) => message.id === assistantMessageId
+      );
+      if (index <= 0) return;
+      const promptMessage = list[index - 1];
+      if (
+        promptMessage.role !== "user" ||
+        !promptMessage.content.trim()
+      ) {
+        return;
+      }
+      const options =
+        sendOptionsByAssistantIdRef.current.get(assistantMessageId);
+      if (!options) return;
+      void handleSend(promptMessage.content, options);
+    },
+    [activeConversationId, handleSend]
+  );
 
   return (
     <AppShell>
@@ -1968,6 +2045,7 @@ export default function ChatLayout() {
                   messages={messages}
                   isTyping={isTyping}
                   onForkMessage={handleForkMessage}
+                  onRetryMessage={handleRetryMessage}
                   onOpenArtifact={(artifact) => {
                     setOpenArtifact(artifact);
                     setSidePanel("artifact");
