@@ -36,6 +36,12 @@ export default function Navbar() {
 
   const isAuthPage = pathname === "/auth";
 
+  // Chat is a full-screen app on mobile (rebuild, Option A): the
+  // global Navbar hides below md on /chat so the chat's own header
+  // is the ONLY header — the old 68px + 64px double header is gone.
+  // Desktop keeps the Navbar (the chat shell still reserves 68px).
+  const isChatPage = pathname === "/chat" || pathname.startsWith("/chat/");
+
   const closeMenu = useCallback(() => {
     setMobileOpen(false);
   }, []);
@@ -135,7 +141,11 @@ export default function Navbar() {
   }, [mobileOpen]);
 
   return (
-    <header className="sticky top-0 z-50 w-full border-b border-white/[0.08] bg-black/85 shadow-[0_8px_30px_rgba(0,0,0,0.18)]">
+    <header
+      className={`sticky top-0 z-50 w-full border-b border-white/[0.08] bg-black/85 shadow-[0_8px_30px_rgba(0,0,0,0.18)] ${
+        isChatPage ? "hidden md:block" : ""
+      }`}
+    >
       <div className="mx-auto flex h-[68px] max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
         {/* Brand */}
         <Link
