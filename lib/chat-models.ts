@@ -1,5 +1,6 @@
 
-import { CHAT_MODEL_ID } from "./gemini/model-config.ts";
+import { CHAT_MODEL_ID, DEEP_MODEL_ID } from "./gemini/model-config.ts";
+import { GROQ_DEEP_MODEL_CHAIN } from "./groq/config.ts";
 
 export type ChatModel = {
   id: string;
@@ -7,6 +8,13 @@ export type ChatModel = {
   provider: string;
   locked: boolean;
   apiModelId: string | null;
+};
+
+/** Display names for the Groq Deep-chain cards (ids are the chain's). */
+const GROQ_DEEP_CARD_NAMES: Record<string, string> = {
+  "openai/gpt-oss-120b": "GPT-OSS 120B",
+  "qwen/qwen3.8-27b": "Qwen 3.8 27B",
+  "openai/gpt-oss-20b": "GPT-OSS 20B",
 };
 
 export const CHAT_MODELS: ChatModel[] = [
@@ -17,6 +25,29 @@ export const CHAT_MODELS: ChatModel[] = [
     locked: false,
     apiModelId: CHAT_MODEL_ID,
   },
+  // Smart/Deep primary (DEEP_MODEL_ID, model-config.ts:42). Ready: it
+  // needs no config flag — it is always the Smart/Deep primary, on the
+  // same shared key as Lite. P4: the Model Guide used to list only Lite
+  // as Ready while Smart/Deep actually answered with this model.
+  {
+    id: DEEP_MODEL_ID,
+    name: "Gemini 3.8 Flash",
+    provider: "Google Gemini",
+    locked: false,
+    apiModelId: DEEP_MODEL_ID,
+  },
+  // Groq Deep chain — Locked (P4 option (b)): Ready only when
+  // GROQ_API_KEY is configured on the server, which the client cannot
+  // know without a server flag, so the cards stay Locked with the note
+  // in their descriptions. Ids come from GROQ_DEEP_MODEL_CHAIN (the
+  // single source); the names below are display-only.
+  ...GROQ_DEEP_MODEL_CHAIN.map((id): ChatModel => ({
+    id,
+    name: GROQ_DEEP_CARD_NAMES[id] ?? id,
+    provider: "Groq",
+    locked: true,
+    apiModelId: null,
+  })),
   // Locked models — not connected to an API yet.
   {
     id: "gpt-4.1",
