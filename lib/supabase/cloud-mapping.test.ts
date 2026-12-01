@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 
 import {
   MAX_CLOUD_MESSAGE_SOURCES,
@@ -176,4 +177,129 @@ test("isMissingColumnError matches PGRST204 and column messages only", () => {
   assert.equal(isMissingColumnError({ code: "42501" }), false);
   assert.equal(isMissingColumnError(new Error("network down")), false);
   assert.equal(isMissingColumnError(null), false);
+});
+
+test("P4 (0019): toMessageInsertRow/mapMessageRow round-trip comparePrompt + generatedImage", () => {
+  const image = {
+    url: "https://image.pollinations.ai/prompt/a%20cat",
+    sourceUrl: "https://image.pollinations.ai/prompt/a%20cat",
+    prompt: "a cat",
+  };
+  const row = toMessageInsertRow(
+    {
+      id: "m1",
+      role: "assistant",
+      content: "Here is your image.",
+      createdAt: "2026-12-01T00:00:00Z",
+      comparePrompt: "draw a cat",
+      generatedImage: image,
+    },
+    "c1",
+    "u1"
+  );
+  assert.equal(row.compare_prompt, "draw a cat");
+  assert.deepEqual(row.generated_image, image);
+
+  const mapped = mapMessageRow({
+    ...BASE_ROW,
+    compare_prompt: "draw a cat",
+    generated_image: image,
+  });
+  assert.equal(mapped.comparePrompt, "draw a cat");
+  assert.deepEqual(mapped.generatedImage, image);
+});
+
+test("P4 (0019): insert row stores the canonical image URL, never a blob: URL", () => {
+  const row = toMessageInsertRow(
+    {
+      id: "m1",
+      role: "assistant",
+      content: "Here is your image.",
+      createdAt: "2026-12-01T00:00:00Z",
+      generatedImage: {
+        url: "blob:https://anvix-ai.vercel.app/abc",
+        sourceUrl: "https://image.pollinations.ai/prompt/a%20cat",
+        prompt: "a cat",
+      },
+    },
+    "c1",
+    "u1"
+  );
+  assert.deepEqual(row.generated_image, {
+    url: "https://image.pollinations.ai/prompt/a%20cat",
+    sourceUrl: "https://image.pollinations.ai/prompt/a%20cat",
+    prompt: "a cat",
+  });
+});
+
+test("P4 (0019): new fields are omitted when undefined; malformed generated_image is dropped on read", () => {
+  const row = toMessageInsertRow(
+    {
+      id: "m1",
+      role: "assistant",
+      content: "Hello",
+      createdAt: "2026-12-01T00:00:00Z",
+    },
+    "c1",
+    "u1"
+  );
+  assert.equal("compare_prompt" in row, false);
+  assert.equal("generated_image" in row, false);
+
+  // A legacy row (before 0019) maps with neither key at all.
+  const mapped = mapMessageRow(BASE_ROW);
+  assert.equal("comparePrompt" in mapped, false);
+  assert.equal("generatedImage" in mapped, false);
+
+  // A malformed jsonb value (missing sourceUrl) is dropped, not kept.
+  assert.equal(
+    mapMessageRow({
+      ...BASE_ROW,
+      generated_image: { url: "https://example.com/x.png", prompt: "x" },
+    }).generatedImage,
+    undefined
+  );
+});
+
+test("P4 (0019): replaceMessages legacy retry strips the new fields on a missing-column error", () => {
+  // cloud.ts is not importable under node --test (extensionless
+  // "./client" import + "@/..." alias), so — P3 precedent in
+  // lib/supabase/cloud.test.ts — pin the retry shape in source: the
+  // legacy insert must list ONLY the six base columns, so a deploy
+  // before the live 0019 apply still lands the sync instead of
+  // failing the whole write.
+  const cloud = readFileSync(
+    new URL("./cloud.ts", import.meta.url),
+    "utf8"
+  );
+  const start = cloud.indexOf("export async function replaceMessages");
+  assert.ok(start !== -1, "replaceMessages must exist");
+  const body = cloud.slice(start, cloud.indexOf("export async function", start + 1));
+  assert.ok(
+    body.includes("if (insertError && isMissingColumnError(insertError))"),
+    "the retry must trigger on missing-column errors"
+  );
+  assert.ok(
+    cloud.includes("mode, compare_prompt, generated_image, created_at"),
+    "the full select must include the 0019 columns"
+  );
+  // The legacy retry literal: six base columns, no 0019 (and no 0002)
+  // columns — scoped to the retry's insert call.
+  const retryAt = body.indexOf("legacyError");
+  assert.ok(retryAt !== -1, "the legacy retry must exist");
+  const retry = body.slice(retryAt);
+  assert.ok(
+    retry.includes("created_at: message.createdAt,"),
+    "legacy retry must still carry created_at"
+  );
+  assert.equal(
+    retry.includes("compare_prompt"),
+    false,
+    "legacy retry must not send compare_prompt"
+  );
+  assert.equal(
+    retry.includes("generated_image"),
+    false,
+    "legacy retry must not send generated_image"
+  );
 });
