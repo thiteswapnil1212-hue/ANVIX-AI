@@ -258,8 +258,9 @@ export default function MessageList({
   // Virtualized rows (perf): only the viewport + overscan are in the
   // DOM, so very long chats scroll smoothly instead of mounting
   // hundreds of markdown bubbles. Row heights are dynamic
-  // (measureElement); the 28px inter-row gap rides inside each row
-  // (pb-7) so it is part of the measured size. The typing indicator
+  // (measureElement); the inter-row gap rides inside each row
+  // (pb-4 mobile / pb-6 desktop) so it is part of the measured
+  // size. The typing indicator
   // is the last virtual row while it is shown, so scrolling to the
   // bottom always lands on it instead of cutting it off.
   // Trade-off: browser find-in-page (Ctrl+F) no longer finds
