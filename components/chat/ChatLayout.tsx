@@ -445,6 +445,7 @@ export default function ChatLayout() {
             content: streamingSnapshot.displayedContent,
             thinking: streamingSnapshot.thinking,
             sources: streamingSnapshot.sources,
+            groundingDegraded: streamingSnapshot.groundingDegraded,
           }
         : message
     );
@@ -1319,6 +1320,7 @@ export default function ChatLayout() {
       content: "",
       thinking: "",
       sources: [],
+      groundingDegraded: false,
       displayedContent: "",
     };
     setStreamingSnapshot({ ...streamingRef.current });
@@ -1359,6 +1361,9 @@ export default function ChatLayout() {
                   content: finalContent,
                   thinking: current.thinking,
                   sources: current.sources,
+                  ...(current.groundingDegraded
+                    ? { groundingDegraded: true as const }
+                    : {}),
                   ...(status ? { status } : {}),
                 }
               : message
@@ -1471,6 +1476,13 @@ export default function ChatLayout() {
             break;
           case "sources":
             current.sources = event.sources;
+            break;
+          case "grounding-degraded":
+            // A grounded attempt failed (or the grounding-quota
+            // cooldown was active), so this answer is ungrounded
+            // model knowledge. The bubble renders the disclosure
+            // when this is set and no sources arrived.
+            current.groundingDegraded = true;
             break;
           case "error":
             throw new Error(event.message);
