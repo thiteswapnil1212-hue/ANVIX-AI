@@ -9,10 +9,10 @@
  * `lib/chat/chat-state.ts` (`ChatMessage`): thinking and
  * sources are assistant-only display data, attachments are user-only
  * name + type (never file bytes). The `messages` columns come from
- * migration 0002; the `profiles` columns from the same migration.
- * Rows written before that migration (or read from a deployment whose
- * SQL was never applied) come back without the new columns — every
- * mapper treats them as absent instead of throwing.
+ * migration 0002; compare_prompt / generated_image from migration
+ * 0019. Rows written before a migration (or read from a deployment
+ * whose SQL was never applied) come back without the new columns —
+ * every mapper treats them as absent instead of throwing.
  */
 
 export interface CloudMessageSource {
@@ -23,6 +23,16 @@ export interface CloudMessageSource {
 export interface CloudMessageAttachment {
   name: string;
   mimeType: string;
+}
+
+/** A Pollinations image generated for a message (assistant only).
+ *  Mirrors `GeneratedImage` in lib/image-client.ts (kept local so
+ *  this module stays dependency-free). The stored `url` is the
+ *  canonical Pollinations URL (sourceUrl), never a blob: URL. */
+export interface CloudMessageGeneratedImage {
+  url: string;
+  sourceUrl: string;
+  prompt: string;
 }
 
 export interface CloudMessage {
@@ -38,6 +48,13 @@ export interface CloudMessage {
   attachments?: CloudMessageAttachment[];
   /** Chat mode the message was generated under (e.g. "smart"). */
   mode?: string;
+  /** The user prompt this answer replies to (assistant only;
+   *  migration 0019). Compare asks one OpenRouter model this prompt
+   *  only — without the column the button vanished on reload. */
+  comparePrompt?: string;
+  /** A Pollinations image generated for this message (assistant
+   *  only; migration 0019). */
+  generatedImage?: CloudMessageGeneratedImage;
 }
 
 export interface CloudProfile {
@@ -66,6 +83,8 @@ export interface MessageRow {
   sources?: unknown;
   attachments?: unknown;
   mode?: string | null;
+  compare_prompt?: string | null;
+  generated_image?: unknown;
 }
 
 /** A `profiles` row as PostgREST returns it. */
@@ -98,6 +117,25 @@ function asAttachment(value: unknown): CloudMessageAttachment | null {
     return null;
   }
   return { name: entry.name, mimeType: entry.mimeType };
+}
+
+function asGeneratedImage(
+  value: unknown
+): CloudMessageGeneratedImage | null {
+  if (!value || typeof value !== "object") return null;
+  const entry = value as Record<string, unknown>;
+  if (
+    typeof entry.url !== "string" ||
+    typeof entry.sourceUrl !== "string" ||
+    typeof entry.prompt !== "string"
+  ) {
+    return null;
+  }
+  return {
+    url: entry.url,
+    sourceUrl: entry.sourceUrl,
+    prompt: entry.prompt,
+  };
 }
 
 function asMappedArray<T>(
@@ -135,6 +173,11 @@ export function mapMessageRow(row: MessageRow): CloudMessage {
   const attachments = asMappedArray(row.attachments, asAttachment, 10);
   if (attachments !== undefined) message.attachments = attachments;
   if (typeof row.mode === "string" && row.mode) message.mode = row.mode;
+  if (typeof row.compare_prompt === "string" && row.compare_prompt) {
+    message.comparePrompt = row.compare_prompt;
+  }
+  const generatedImage = asGeneratedImage(row.generated_image);
+  if (generatedImage) message.generatedImage = generatedImage;
   return message;
 }
 
@@ -166,7 +209,11 @@ export function mapProfileRow(row: ProfileRow): CloudProfile {
  * Build the insert row for one message. New columns are omitted when
  * the message does not carry them, so the database defaults apply
  * (`sources` / `attachments` default `[]`, `mode` defaults
- * `'smart'`); `thinking` is null for user messages.
+ * `'smart'`); `thinking` is null for user messages. A generated
+ * image whose url is still a session blob: URL is stored by its
+ * canonical sourceUrl instead (same rule as toPersistableImage in
+ * image-client; inlined here so this module stays dependency-free) —
+ * a blob: URL dies on reload and would persist a dead image.
  */
 export function toMessageInsertRow(
   message: CloudMessage,
@@ -187,6 +234,16 @@ export function toMessageInsertRow(
   }
   if (message.attachments !== undefined) row.attachments = message.attachments;
   if (message.mode !== undefined) row.mode = message.mode;
+  if (message.comparePrompt !== undefined) {
+    row.compare_prompt = message.comparePrompt;
+  }
+  if (message.generatedImage !== undefined) {
+    const image = message.generatedImage;
+    row.generated_image =
+      image.url.startsWith("blob:") && image.sourceUrl
+        ? { ...image, url: image.sourceUrl }
+        : image;
+  }
   return row;
 }
 
