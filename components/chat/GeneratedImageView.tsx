@@ -52,7 +52,7 @@ export default function GeneratedImageView({
         <p className="truncate text-[13px] text-zinc-400">
           “{image.prompt}”
         </p>
-        <p className="mt-0.5 text-[11px] leading-5 text-zinc-600">
+        <p className="mt-0.5 text-[11px] leading-5 text-zinc-500">
           {GENERATED_IMAGE_NOTE}
         </p>
         {image.sourceUrl ? (
