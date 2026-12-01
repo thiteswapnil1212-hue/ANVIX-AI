@@ -1920,6 +1920,8 @@ export default function ChatLayout() {
                         "explain-code",
                         "dsa-practice",
                         "explain-topic",
+                        "study-plan",
+                        "landing-page",
                       ].map((templateId) => {
                         const template = getPromptTemplate(templateId);
                         if (!template) return null;
@@ -1948,7 +1950,7 @@ export default function ChatLayout() {
                         );
                       })}
                     </div>
-                    <p className="mt-3 text-[11px] text-zinc-600">
+                    <p className="mt-3 text-[11px] text-zinc-500">
                       Or tap the template icon in the composer to browse
                       all templates — fill in the{" "}
                       <span className="font-mono">{"{{…}}"}</span>{" "}
