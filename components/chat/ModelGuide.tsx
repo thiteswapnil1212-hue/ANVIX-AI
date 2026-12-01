@@ -283,6 +283,16 @@ export default function ModelGuide({ onClose }: ModelGuideProps) {
     return filtered;
   }, [search, selectedProvider, availability, sortBy]);
 
+  const availableModels = useMemo(
+    () => models.filter(isModelAvailable),
+    [models]
+  );
+
+  const lockedModels = useMemo(
+    () => models.filter((model) => !isModelAvailable(model)),
+    [models]
+  );
+
   const clearFilters = useCallback(() => {
     setSearch("");
     setSelectedProvider("All");
@@ -295,6 +305,103 @@ export default function ModelGuide({ onClose }: ModelGuideProps) {
     selectedProvider !== "All" ||
     availability !== "all" ||
     sortBy !== "default";
+
+  const renderModelCard = (model: (typeof CHAT_MODELS)[number]) => {
+
+  const available = isModelAvailable(model);
+  const provider = getProvider(model.provider);
+  const info = MODEL_INFO[model.id];
+
+  return (
+    <article
+      key={model.id}
+      className="group relative flex min-w-0 flex-col overflow-hidden rounded-2xl border border-white/[0.075] bg-[#121216] p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#D4AF37]/25 hover:bg-[#17171C] hover:shadow-[0_12px_35px_rgba(0,0,0,0.2)] motion-reduce:transform-none motion-reduce:transition-none xl:p-5"
+    >
+      <div
+        aria-hidden="true"
+        className="absolute inset-x-5 top-0 h-px bg-gradient-to-r from-transparent via-[#D4AF37]/0 to-transparent transition-all duration-300 group-hover:via-[#D4AF37]/50"
+      />
+
+      <div className="flex items-start gap-3">
+        <div
+          aria-hidden="true"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/[0.07] bg-[#1B1B21] text-sm font-semibold text-[#D4AF37]"
+        >
+          {providerInitial(provider)}
+        </div>
+
+        <div className="min-w-0 flex-1">
+          <h4 className="break-words text-sm font-semibold leading-5 text-zinc-100">
+            {model.name}
+          </h4>
+
+          <p className="mt-1 text-xs text-zinc-500">
+            {provider}
+          </p>
+        </div>
+
+        <span
+          className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-1 text-[10px] font-medium ${
+            available
+              ? "border-emerald-500/15 bg-emerald-500/[0.06] text-emerald-400"
+              : "border-zinc-700/70 bg-white/[0.025] text-zinc-500"
+          }`}
+        >
+          {available ? (
+            <Check className="h-3 w-3" />
+          ) : (
+            <Lock className="h-3 w-3" />
+          )}
+          {available ? "Ready" : "Locked"}
+        </span>
+      </div>
+
+      <p className="mt-4 text-xs leading-5 text-zinc-400">
+        {info?.description ??
+          "Details for this model have not been added yet."}
+      </p>
+
+      <div className="mt-4">
+        <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-500">
+          Best for
+        </p>
+
+        <div className="flex flex-wrap gap-1.5">
+          {(info?.bestFor ?? ["General tasks"]).map(
+            (item) => (
+              <span
+                key={item}
+                className="rounded-md border border-white/[0.055] bg-white/[0.025] px-2 py-1 text-[10px] leading-4 text-zinc-400"
+              >
+                {item}
+              </span>
+            )
+          )}
+        </div>
+      </div>
+
+      <div className="mt-4 flex flex-1 flex-col rounded-xl border border-white/[0.055] bg-black/20 p-3">
+        <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-zinc-500">
+          Example prompt
+        </p>
+
+        <p className="mt-1.5 text-xs leading-5 text-zinc-400">
+          “{info?.example ?? "Ask a general question."}”
+        </p>
+      </div>
+
+      <div className="mt-4 flex items-center justify-between gap-2 border-t border-white/[0.06] pt-3">
+        <span className="text-[10px] text-zinc-500">
+          {available
+            ? "Configured in ANVIX"
+            : "Integration pending"}
+        </span>
+
+        <BookOpen className="h-3.5 w-3.5 text-zinc-500" />
+      </div>
+    </article>
+  );
+  };
 
   return (
     <div
@@ -357,7 +464,7 @@ export default function ModelGuide({ onClose }: ModelGuideProps) {
             type="button"
             onClick={handleClose}
             aria-label="Close model library"
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/[0.06] bg-white/[0.03] text-zinc-400 transition hover:border-white/15 hover:bg-white/[0.08] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF37]"
+            className="tap-target flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/[0.06] bg-white/[0.03] text-zinc-400 transition hover:border-white/15 hover:bg-white/[0.08] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF37]"
           >
             <X className="h-5 w-5" />
           </button>
@@ -418,7 +525,7 @@ export default function ModelGuide({ onClose }: ModelGuideProps) {
                 Search by model name, provider, or task.
               </p>
 
-              <p className="mt-3 flex items-center gap-1.5 text-[10px] text-zinc-600">
+              <p className="mt-3 flex items-center gap-1.5 text-[10px] text-zinc-500">
                 <Command className="h-3 w-3" />
                 Press / to search
               </p>
@@ -463,7 +570,7 @@ export default function ModelGuide({ onClose }: ModelGuideProps) {
                     onChange={(event) => setSearch(event.target.value)}
                     placeholder="Search models, providers, or use cases..."
                     aria-label="Search models"
-                    className="h-11 w-full rounded-xl border border-white/[0.08] bg-[#151519] pl-10 pr-4 text-sm text-white outline-none transition placeholder:text-zinc-600 hover:border-white/[0.13] focus:border-[#D4AF37]/45 focus:ring-2 focus:ring-[#D4AF37]/10"
+                    className="h-11 w-full rounded-xl border border-white/[0.08] bg-[#151519] pl-10 pr-4 text-sm text-white outline-none transition placeholder:text-zinc-500 hover:border-white/[0.13] focus:border-[#D4AF37]/45 focus:ring-2 focus:ring-[#D4AF37]/10"
                   />
                 </div>
 
@@ -573,103 +680,34 @@ export default function ModelGuide({ onClose }: ModelGuideProps) {
                   </button>
                 </div>
               ) : (
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:gap-4">
-                  {models.map((model) => {
-                    const available = isModelAvailable(model);
-                    const provider = getProvider(model.provider);
-                    const info = MODEL_INFO[model.id];
+                <>
+                  {availableModels.length > 0 && (
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:gap-4">
+                      {availableModels.map(renderModelCard)}
+                    </div>
+                  )}
 
-                    return (
-                      <article
-                        key={model.id}
-                        className="group relative flex min-w-0 flex-col overflow-hidden rounded-2xl border border-white/[0.075] bg-[#121216] p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#D4AF37]/25 hover:bg-[#17171C] hover:shadow-[0_12px_35px_rgba(0,0,0,0.2)] motion-reduce:transform-none motion-reduce:transition-none xl:p-5"
-                      >
-                        <div
-                          aria-hidden="true"
-                          className="absolute inset-x-5 top-0 h-px bg-gradient-to-r from-transparent via-[#D4AF37]/0 to-transparent transition-all duration-300 group-hover:via-[#D4AF37]/50"
-                        />
-
-                        <div className="flex items-start gap-3">
-                          <div
-                            aria-hidden="true"
-                            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/[0.07] bg-[#1B1B21] text-sm font-semibold text-[#D4AF37]"
-                          >
-                            {providerInitial(provider)}
-                          </div>
-
-                          <div className="min-w-0 flex-1">
-                            <h4 className="break-words text-sm font-semibold leading-5 text-zinc-100">
-                              {model.name}
-                            </h4>
-
-                            <p className="mt-1 text-xs text-zinc-500">
-                              {provider}
-                            </p>
-                          </div>
-
-                          <span
-                            className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-1 text-[10px] font-medium ${
-                              available
-                                ? "border-emerald-500/15 bg-emerald-500/[0.06] text-emerald-400"
-                                : "border-zinc-700/70 bg-white/[0.025] text-zinc-500"
-                            }`}
-                          >
-                            {available ? (
-                              <Check className="h-3 w-3" />
-                            ) : (
-                              <Lock className="h-3 w-3" />
-                            )}
-                            {available ? "Ready" : "Locked"}
-                          </span>
-                        </div>
-
-                        <p className="mt-4 text-xs leading-5 text-zinc-400">
-                          {info?.description ??
-                            "Details for this model have not been added yet."}
-                        </p>
-
-                        <div className="mt-4">
-                          <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-600">
-                            Best for
-                          </p>
-
-                          <div className="flex flex-wrap gap-1.5">
-                            {(info?.bestFor ?? ["General tasks"]).map(
-                              (item) => (
-                                <span
-                                  key={item}
-                                  className="rounded-md border border-white/[0.055] bg-white/[0.025] px-2 py-1 text-[10px] leading-4 text-zinc-400"
-                                >
-                                  {item}
-                                </span>
-                              )
-                            )}
-                          </div>
-                        </div>
-
-                        <div className="mt-4 flex flex-1 flex-col rounded-xl border border-white/[0.055] bg-black/20 p-3">
-                          <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-zinc-600">
-                            Example prompt
-                          </p>
-
-                          <p className="mt-1.5 text-xs leading-5 text-zinc-400">
-                            “{info?.example ?? "Ask a general question."}”
-                          </p>
-                        </div>
-
-                        <div className="mt-4 flex items-center justify-between gap-2 border-t border-white/[0.06] pt-3">
-                          <span className="text-[10px] text-zinc-600">
-                            {available
-                              ? "Configured in ANVIX"
-                              : "Integration pending"}
-                          </span>
-
-                          <BookOpen className="h-3.5 w-3.5 text-zinc-600" />
-                        </div>
-                      </article>
-                    );
-                  })}
-                </div>
+                  {lockedModels.length > 0 && (
+                    <div className={availableModels.length > 0 ? "mt-8" : ""}>
+                      <div className="mb-3 flex items-center gap-2">
+                        <Lock className="h-3.5 w-3.5 text-zinc-500" />
+                        <h3 className="text-xs font-semibold uppercase tracking-[0.14em] text-zinc-500">
+                          Locked — integration pending
+                        </h3>
+                        <span className="text-[11px] tabular-nums text-zinc-500">
+                          {lockedModels.length}
+                        </span>
+                      </div>
+                      <p className="mb-3 text-xs text-zinc-500">
+                        Listed for reference only — these models are not
+                        connected yet.
+                      </p>
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:gap-4">
+                        {lockedModels.map(renderModelCard)}
+                      </div>
+                    </div>
+                  )}
+                </>
               )}
             </div>
           </main>
