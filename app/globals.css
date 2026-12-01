@@ -94,6 +94,16 @@
   --surface-hover: #181818;
   --surface-elevated: #151515;
 
+  /* Chat canvas (rebuild tokens — dark premium, keep-gold) */
+  --chat-canvas: #0b0b0c;
+  --surface-2: #151518;
+  --surface-3: #18181b;
+  --border-soft: rgba(255, 255, 255, 0.08);
+  --border-strong: #2a2a2e;
+  /* Tertiary text floor: zinc-500 (#71717a). zinc-600 (#52525b) is
+     RETIRED for text — it fails contrast at 11–12px. */
+  --text-tertiary: #71717a;
+
   /* Cards */
   --card: #111111;
   --card-foreground: #fafafa;
@@ -480,6 +490,14 @@ pre code {
 
 .safe-area-top {
   padding-top: env(safe-area-inset-top, 0px);
+}
+
+/* Minimum 44px touch target (chat rebuild). Apply to every
+   interactive element a finger can reach; the visual icon inside
+   stays 20–24px. */
+.tap-target {
+  min-height: 44px;
+  min-width: 44px;
 }
 
 /* =========================================================
