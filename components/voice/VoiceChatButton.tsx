@@ -100,7 +100,21 @@ function formatSeconds(total: number): string {
   return `${minutes}:${String(seconds).padStart(2, "0")}`;
 }
 
-export default function VoiceChatButton() {
+/**
+ * Gemini Live voice chat (beta, 15-min cap, model fallback).
+ *
+ * `compact` renders a 44px mic icon for the composer's Row 2, so
+ * voice is reachable mid-chat (P2 rebuild) — the full block stays
+ * on the empty state. In compact mode the live countdown shows
+ * inline next to the button and any error status shows as one
+ * truncated line; the transcript stays hidden (the reply is
+ * audible, and the full block still shows it on the empty state).
+ */
+export default function VoiceChatButton({
+  compact = false,
+}: {
+  compact?: boolean;
+}) {
   const [state, setState] = useState<VoiceState>("idle");
   const [status, setStatus] = useState("");
   const [transcript, setTranscript] = useState("");
@@ -361,6 +375,63 @@ export default function VoiceChatButton() {
       }
     }
   }, [state, connectWithModel, fetchToken, startMic]);
+
+  if (compact) {
+    const live = state === "live" || state === "starting";
+
+    return (
+      <div className="flex shrink-0 items-center gap-1.5">
+        <button
+          type="button"
+          onClick={() => void (live ? stopSession() : startSession())}
+          aria-label={
+            live
+              ? `End voice chat (${formatSeconds(secondsLeft)} left)`
+              : "Start voice chat"
+          }
+          title={
+            live
+              ? `Listening — ${formatSeconds(secondsLeft)} left (15-min cap)`
+              : "Voice chat (beta) — audio sessions end after 15 minutes"
+          }
+          className={`
+            tap-target
+            flex h-11 w-11 shrink-0 items-center justify-center
+            rounded-full transition-colors
+            focus-visible:outline-none
+            focus-visible:ring-2
+            focus-visible:ring-[#D4AF37]
+            ${
+              live
+                ? "bg-red-500/15 text-red-300 hover:bg-red-500/25"
+                : "text-zinc-400 hover:bg-zinc-800/70 hover:text-zinc-200"
+            }
+          `}
+        >
+          {live ? (
+            <PhoneOff className="h-[18px] w-[18px]" aria-hidden="true" />
+          ) : (
+            <Mic className="h-[18px] w-[18px]" aria-hidden="true" />
+          )}
+        </button>
+
+        {live && (
+          <span className="text-[11px] tabular-nums text-red-300/90">
+            {formatSeconds(secondsLeft)}
+          </span>
+        )}
+
+        {!live && status && (
+          <span
+            title={status}
+            className="max-w-[160px] truncate text-[11px] text-zinc-500"
+          >
+            {status}
+          </span>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col items-center gap-2">
