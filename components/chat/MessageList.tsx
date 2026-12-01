@@ -16,15 +16,16 @@ import type { GeneratedImage } from "@/lib/image-client";
 import type { ChatArtifact } from "@/lib/artifacts";
 import { newMessagesLabel } from "@/lib/chat/format-count";
 import {
-  addedMessageScrollTarget,
   bottomSpacerPx,
   easeScrollToward,
   firstRenderScrollTarget,
   followScrollTarget,
   isLastRowCutOff,
   SCROLL_GESTURE_TOLERANCE_PX,
+  sendBatchScrollTarget,
   shouldShowJumpPill,
   shouldStreamFollow,
+  shouldSuppressFollowReenable,
 } from "@/lib/chat/scroll-anchor";
 import ChatMessageBubble from "./ChatMessageBubble";
 
@@ -167,11 +168,11 @@ export default function MessageList({
   // Whether the view follows the growing last row. Opt-in ONLY:
   // the "Jump to latest" pill (scrollToBottom) or a manual scroll
   // back to the bottom turns it on. Stay-up (2026-11-29): the send
-  // anchor, the programmatic-scroll guard, and the streaming loop
+  // jump, the programmatic-scroll guard, and the streaming loop
   // itself never turn it on, so during a plain stream the view
   // stays put while the answer streams in below it. The layout
   // effect still reads it at send time as "the reader is at/near
-  // the bottom" — the send anchor runs only then.
+  // the bottom" — the send jump runs only then.
   const autoScrollRef = useRef(true);
   const frameRef = useRef<number | null>(null);
   // A programmatic scroll (auto-scroll / streaming pin) fires scroll
@@ -192,10 +193,11 @@ export default function MessageList({
     scrollTop: number;
   } | null>(null);
   const firstRenderRef = useRef(true);
-  // Set when the layout effect top-anchors a just-sent prompt: the
-  // streaming follow effect skips exactly one run (the send commit)
-  // so it cannot yank the view to the bottom before the anchor scroll
-  // runs. Following resumes on the next streamed chunk.
+  // Set when the layout effect jumps to the bottom once for a
+  // just-sent prompt: the streaming follow effect skips exactly
+  // one run (the send commit) so it cannot yank the view to the
+  // bottom before the jump scroll runs. Following resumes on the
+  // next streamed chunk.
   const skipStreamingPinOnceRef = useRef(false);
   // Mirror of isTyping for the streaming follow loop, whose
   // requestAnimationFrame closure cannot see the prop otherwise.
@@ -224,19 +226,25 @@ export default function MessageList({
   // up-move past the tolerance is the reader scrolling away, even
   // inside a programmatic-scroll guard window.
   const lastScrollTopRef = useRef(0);
+  // When the reader last scrolled by hand (wheel, touch drag,
+  // scrollbar drag, arrow key): the post-stream yank gate
+  // (shouldSuppressFollowReenable) uses it to tell a real return
+  // to the bottom apart from the stream-end markdown collapse
+  // clamping the view there. 0 = no gesture recorded yet.
+  const lastUserGestureAtRef = useRef(0);
   // Last touch Y, for telling a touch drag's direction apart.
   const lastTouchYRef = useRef<number | null>(null);
 
   const [showScrollButton, setShowScrollButton] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
   // Scrollable room below the last row, fed to the virtualizer as
-  // paddingEnd (see bottomSpacerPx): without it a just-sent prompt
-  // cannot top-anchor, because scrollToIndex(align: "start")
-  // clamps to scrollHeight - clientHeight and the tail below the
-  // prompt is far shorter than the viewport. Measured from the
-  // container itself so it tracks resizes and composer-height
-  // changes; the ref mirror is what isNearBottom reads, so the
-  // "bottom" stays the last row, not the end of the spacer.
+  // paddingEnd (see bottomSpacerPx). It was built for the old
+  // top anchor, but it stays: it gives the last row room above
+  // the composer, and the isLastRowCutOff / followScrollTarget
+  // geometry depends on it. Measured from the container itself
+  // so it tracks resizes and composer-height changes; the ref
+  // mirror is what isNearBottom reads, so the "bottom" stays the
+  // last row, not the end of the spacer.
   const [bottomSpacerPxState, setBottomSpacerPxState] = useState(0);
   const bottomSpacerPxRef = useRef(0);
 
@@ -288,10 +296,10 @@ export default function MessageList({
     getScrollElement: () => scrollRef.current,
     estimateSize: () => 150,
     overscan: 5,
-    // Room below the last row for the top anchor (see the spacer
-    // state above). The virtualizer's last-row "end" alignment
-    // subtracts paddingEnd again, so scroll-to-bottom still lands
-    // the last row at the viewport bottom.
+    // Room below the last row (see the spacer state above). The
+    // virtualizer's last-row "end" alignment subtracts paddingEnd
+    // again, so scroll-to-bottom still lands the last row at the
+    // viewport bottom.
     paddingEnd: bottomSpacerPxState,
   });
 
@@ -338,6 +346,28 @@ export default function MessageList({
     [updateScrollButton, rowVirtualizer, totalCount]
   );
 
+  // Jump to the bottom ONCE (P2, spec cases 1, 2, 6): the send
+  // move. Instant, not smooth — a smooth animation gets
+  // interrupted mid-flight. A one-off move, NOT an opt-in:
+  // following stays off, so the view then stays put while the
+  // reply streams in below. Mirror of scrollToRow minus the
+  // start-anchor nudge (TOP_ANCHOR_CLEARANCE_PX applies only to
+  // align: "start").
+  const jumpToBottomOnce = useCallback(() => {
+    if (totalCount === 0) return;
+
+    programmaticScrollUntilRef.current = Date.now() + 800;
+    rowVirtualizer.scrollToIndex(totalCount - 1, {
+      align: "end",
+      behavior: "auto",
+    });
+
+    // One-off move, NOT an opt-in to following (spec cases 1, 2, 6).
+    autoScrollRef.current = false;
+    updateScrollButton(false);
+    setUnreadCount(0);
+  }, [rowVirtualizer, totalCount, updateScrollButton]);
+
   const scheduleScroll = useCallback(
     (behavior: ScrollBehavior = "auto") => {
       if (frameRef.current !== null) {
@@ -356,8 +386,9 @@ export default function MessageList({
   // anchor is instant, not smooth: a smooth animation would be
   // interrupted mid-flight. The desktop toolbar overlays the top of
   // the message area, so an anchored row is nudged down past it.
-  // Stay-up: the anchor is the ONLY move a send makes — after it
-  // the view stays put while the reply streams in below.
+  // P2 note: a send no longer anchors — it jumps to the bottom
+  // once (jumpToBottomOnce). This stays for the row-anchoring
+  // paths that remain.
   const scrollToRow = useCallback(
     (
       index: number,
@@ -382,9 +413,8 @@ export default function MessageList({
       }
 
       // Stay-up: the anchor is a one-off move, not an opt-in to
-      // following. The view stays anchored at the prompt while the
-      // answer streams in below; only the pill or a manual scroll
-      // to the bottom re-enables following.
+      // following; only the pill or a manual scroll to the bottom
+      // re-enables following.
       autoScrollRef.current = false;
       updateScrollButton(false);
       setUnreadCount(0);
@@ -405,6 +435,20 @@ export default function MessageList({
     },
     [scrollToRow]
   );
+
+  // rAF wrapper for jumpToBottomOnce, mirroring
+  // scheduleScrollToRow: cancel any pending frame, then jump on
+  // the next frame so the layout has settled first.
+  const scheduleJumpToBottomOnce = useCallback(() => {
+    if (frameRef.current !== null) {
+      cancelAnimationFrame(frameRef.current);
+    }
+
+    frameRef.current = requestAnimationFrame(() => {
+      jumpToBottomOnce();
+      frameRef.current = null;
+    });
+  }, [jumpToBottomOnce]);
 
   const handleLoadEarlier = useCallback(() => {
     const container = scrollRef.current;
@@ -428,6 +472,7 @@ export default function MessageList({
   // event: the follow loop's next frame would otherwise overwrite
   // the reader's scrollTop before handleScroll ever saw it.
   const handleUserScrollUp = useCallback(() => {
+    lastUserGestureAtRef.current = Date.now();
     programmaticScrollUntilRef.current = 0;
     autoScrollRef.current = false;
     updateScrollButton(true);
@@ -437,6 +482,11 @@ export default function MessageList({
     (event: React.WheelEvent<HTMLDivElement>) => {
       if (event.deltaY < 0) {
         handleUserScrollUp();
+      } else if (event.deltaY > 0) {
+        // Scrolling down by wheel is also a reader gesture: it
+        // counts for the post-stream yank gate (a wheel-down to
+        // the bottom after stream end re-enables following).
+        lastUserGestureAtRef.current = Date.now();
       }
     },
     [handleUserScrollUp]
@@ -454,6 +504,9 @@ export default function MessageList({
       const previousY = lastTouchYRef.current;
       const currentY = event.touches[0]?.clientY ?? null;
       if (previousY === null || currentY === null) return;
+      // Any drag — either direction — is a reader gesture, so it
+      // counts for the post-stream yank gate.
+      lastUserGestureAtRef.current = Date.now();
       // Finger moving down drags the content up.
       if (currentY > previousY) {
         handleUserScrollUp();
@@ -548,6 +601,7 @@ export default function MessageList({
             SCROLL_GESTURE_TOLERANCE_PX &&
         !isNearBottom()
       ) {
+        lastUserGestureAtRef.current = Date.now();
         followingRef.current = false;
         autoScrollRef.current = false;
         updateScrollButton(true);
@@ -568,6 +622,7 @@ export default function MessageList({
       scrollTop < lastScrollTopRef.current - SCROLL_GESTURE_TOLERANCE_PX &&
       !isNearBottom()
     ) {
+      lastUserGestureAtRef.current = Date.now();
       programmaticScrollUntilRef.current = 0;
       autoScrollRef.current = false;
       updateScrollButton(true);
@@ -580,8 +635,8 @@ export default function MessageList({
     // while they settle: mid-animation positions are not the reader
     // scrolling away from the bottom. Stay-up: settling a
     // programmatic scroll must NOT re-enable following — the send
-    // anchor settles here, and it leaves following off, so the
-    // view stays anchored while the answer streams in.
+    // jump settles here, and it leaves following off, so the
+    // view stays put while the answer streams in.
     if (Date.now() < programmaticScrollUntilRef.current) {
       updateScrollButton(false);
       setUnreadCount(0);
@@ -590,19 +645,34 @@ export default function MessageList({
 
     const nearBottom = isNearBottom();
 
-    autoScrollRef.current = nearBottom;
-    updateScrollButton(!nearBottom);
+    // Post-stream yank gate (P2, spec case 3 — audit #10): the
+    // stream-end markdown swap collapses the row and the view
+    // clamps to the bottom, which reads as "near the bottom".
+    // If no reader gesture has been recorded since the stream
+    // ended, that reading is the collapse, not the reader
+    // returning — do NOT flip auto-scroll back on and do NOT
+    // start the follow loop. The pill state is the only thing
+    // updated. (The opted-in settle loop is unaffected: the
+    // streaming effect already started it at the stream-end
+    // commit, and ensureFollowLoop no-ops while it runs.)
+    if (
+      shouldSuppressFollowReenable({
+        streamEndAtMs: streamEndAtRef.current,
+        lastGestureAtMs: lastUserGestureAtRef.current,
+        nowMs: Date.now(),
+      })
+    ) {
+      updateScrollButton(!nearBottom);
+    } else {
+      autoScrollRef.current = nearBottom;
+      updateScrollButton(!nearBottom);
 
-    if (nearBottom) {
-      setUnreadCount(0);
-      // The reader is back at the bottom: resume following if a
-      // stream is running or the post-stream settle window is open.
-      // This is what repairs the view after the stream-end markdown
-      // swap collapses it to the top (the collapse itself reads as
-      // "near the bottom" while the row is short, so it flips
-      // auto-scroll back on — the loop must then actually run, or
-      // the view would sit at the top with auto-scroll on).
-      ensureFollowLoop();
+      if (nearBottom) {
+        setUnreadCount(0);
+        // The reader is back at the bottom: resume following if a
+        // stream is running or the post-stream settle window is open.
+        ensureFollowLoop();
+      }
     }
   }, [isNearBottom, updateScrollButton, ensureFollowLoop]);
 
@@ -648,21 +718,36 @@ export default function MessageList({
     if (firstRenderRef.current) {
       firstRenderRef.current = false;
 
-      // First-message fix (2026-11-29): a mount that already has
-      // messages AND a live stream is the first send in a fresh
-      // chat — ChatLayout only mounts this list once messages
-      // exist, so the send batch is already here. Anchor its
-      // prompt like a send and stay up; the old scroll-to-bottom
-      // here opted following in and the view chased the whole
-      // first stream. A mount with history and no stream (opening
-      // a saved conversation) keeps landing at the bottom.
+      // First-message fix (2026-11-29), jump-to-bottom-once
+      // (P2, 2026-12-01): a mount that already has messages AND
+      // a live stream is the first send in a fresh chat —
+      // ChatLayout only mounts this list once messages exist, so
+      // the send batch is already here. Jump to the bottom once
+      // like a send and stay up; the old scroll-to-bottom here
+      // opted following in and the view chased the whole first
+      // stream. A mount with history and no stream (opening a
+      // saved conversation) keeps landing at the bottom.
       const firstRenderTarget = firstRenderScrollTarget({
         roles: messages.map((message) => message.role),
         isStreaming: isTyping,
       });
 
       if (firstRenderTarget === "bottom") {
-        scheduleScroll("auto");
+        if (isTyping) {
+          // A mount mid-send: jump to the bottom ONCE, do NOT opt
+          // into following (spec case 6). The skip flag guards
+          // the send commit exactly like the send branch below —
+          // without it the streaming effect's first run would see
+          // autoScrollRef still at its initial true and start
+          // the follow loop before the jump's rAF lands.
+          skipStreamingPinOnceRef.current = true;
+          scheduleJumpToBottomOnce();
+        } else {
+          // A history mount with no stream: land at the bottom.
+          // The follow opt-in is harmless — nothing streams, and
+          // the next send jumps anyway.
+          scheduleScroll("auto");
+        }
       } else if (firstRenderTarget !== null) {
         skipStreamingPinOnceRef.current = true;
         scheduleScrollToRow(
@@ -677,25 +762,23 @@ export default function MessageList({
     }
 
     if (newMessageAdded || latestMessageChanged) {
-      if (autoScrollRef.current) {
-        // A batch starting with a user message is a send: anchor
-        // the prompt to the top (ChatGPT-style) and let the reply
-        // stream below it. Anything else keeps the old behaviour —
-        // the last row pins to the bottom.
-        const target = addedMessageScrollTarget({
-          addedRoles: messages
-            .slice(previousCount)
-            .map((message) => message.role),
-          addedStartIndex: previousCount,
-          autoScroll: true,
-        });
+      const addedRoles = messages
+        .slice(previousCount)
+        .map((message) => message.role);
 
-        if (target?.align === "start") {
-          skipStreamingPinOnceRef.current = true;
-          scheduleScrollToRow(target.index, "start");
-        } else {
-          scheduleScroll("smooth");
-        }
+      if (sendBatchScrollTarget({ addedRoles }) === "bottom-once") {
+        // A send jumps to the bottom ONCE (spec cases 1, 2, 6):
+        // UNCONDITIONALLY, even when the reader had scrolled up —
+        // their own message must become visible. One-off move,
+        // NOT an opt-in to following (jumpToBottomOnce leaves
+        // autoScrollRef off), so the view then stays put while
+        // the reply streams in below.
+        skipStreamingPinOnceRef.current = true;
+        scheduleJumpToBottomOnce();
+      } else if (autoScrollRef.current) {
+        // Assistant-only appends (e.g. a research run finishing)
+        // still pin to the bottom when following, as before.
+        scheduleScroll("smooth");
       } else {
         setUnreadCount((count) => count + 1);
         updateScrollButton(true);
@@ -705,11 +788,10 @@ export default function MessageList({
     }
 
     // Response start deliberately scrolls nowhere: the send batch
-    // already top-anchored the prompt (above), and the streaming
+    // already jumped to the bottom once (above), and the streaming
     // follow below takes over the moment the reply grows past the
     // viewport. The old typing-started smooth scroll to the bottom
-    // yanked the anchored prompt away before the first word
-    // streamed in.
+    // yanked the prompt away before the first word streamed in.
     // The deps are intentionally narrow (length + ids, not the
     // messages array): this effect must not re-run on every streamed
     // chunk — per-chunk following is the streaming follow effect's job.
@@ -721,6 +803,7 @@ export default function MessageList({
     isTyping,
     scheduleScroll,
     scheduleScrollToRow,
+    scheduleJumpToBottomOnce,
     updateScrollButton,
   ]);
 
@@ -755,7 +838,7 @@ export default function MessageList({
   // Streaming stay-up (2026-11-29 — this REVERSES the ChatGPT-style
   // follow built in the v24 lane): while the reply streams, the
   // viewport NEVER moves on its own. The answer streams in below
-  // while the view stays anchored at the prompt.
+  // while the view stays where the send jump left it.
   //
   // The old behaviour eased the view toward the growing last row
   // on every 100 ms snapshot flush (an eased follow loop instead
@@ -764,7 +847,7 @@ export default function MessageList({
   // "output niche aye but chat upar hi rahe" — so the loop only
   // runs when the reader explicitly opted back into following for
   // this stream: tapping "Jump to latest", or scrolling back to
-  // the bottom by hand (see shouldStreamFollow). The send anchor,
+  // the bottom by hand (see shouldStreamFollow). The send jump,
   // the programmatic-scroll guard, and the loop itself never opt
   // the view in.
   //
@@ -772,8 +855,8 @@ export default function MessageList({
   // watches whether the growing reply extends below the viewport
   // (isLastRowCutOff) and, when it does and following is off,
   // shows the "Jump to latest" pill — the reader's way back down.
-  // A short reply stays put under its top-anchored prompt with no
-  // pill and no movement.
+  // A short reply stays put under its prompt with no pill and no
+  // movement.
   //
   // Settle: the loop keeps running for STREAM_SETTLE_MS after the
   // stream ends — but ONLY when following was opted into. At
@@ -792,9 +875,9 @@ export default function MessageList({
       streamEndAtRef.current = Date.now();
     }
 
-    // A just-anchored prompt owns this commit: the layout effect
-    // already scheduled its scroll to the top. Skip one run so the
-    // view is not moved before the anchor scroll runs; the pill
+    // A just-jumped prompt owns this commit: the layout effect
+    // already scheduled its scroll to the bottom. Skip one run so the
+    // view is not moved before the jump scroll runs; the pill
     // watcher and (opted-in) following resume on the next
     // streamed chunk.
     if (skipStreamingPinOnceRef.current) {
