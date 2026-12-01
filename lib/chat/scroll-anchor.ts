@@ -1,10 +1,11 @@
 /**
  * Where the message list should scroll when messages are appended.
  *
- * Stay-up (2026-11-29): when the reader sends a prompt, the prompt
- * jumps to the top of the viewport and the reply streams below it —
- * the view then STAYS PUT while the reply grows. It never follows
- * the stream down on its own: following is opt-in only (the "Jump
+ * Stay-up (2026-11-29) + jump-to-bottom-once (2026-12-01, P2): when
+ * the reader sends a prompt, the view jumps to the bottom ONCE —
+ * the send is a one-off move, NOT an opt-in to following — and
+ * then STAYS PUT while the reply grows. It never follows the
+ * stream down on its own: following is opt-in only (the "Jump
  * to latest" pill, or a manual scroll back to the bottom). The
  * streaming follow loop below still exists, but it only runs while
  * following was opted into (see shouldStreamFollow).
@@ -13,7 +14,8 @@
  * last render, in order, starting at `addedStartIndex`. A send
  * appends the user message AND the empty assistant placeholder in
  * one batch, so the first added role — not the last message — is
- * what decides the anchor.
+ * what decides whether the batch is a send (see
+ * sendBatchScrollTarget).
  *
  * Returns null when nothing should scroll: the reader scrolled away
  * (autoScroll off — the caller counts it as unread instead), or
@@ -23,6 +25,33 @@ export type AddedMessageScrollTarget = {
   align: "start" | "end";
   index: number;
 };
+
+/**
+ * Whether an appended batch is a send: the first added role is
+ * "user". A send appends the user message AND the empty assistant
+ * placeholder in one batch, so the first added role — not the last
+ * message — is what decides it.
+ *
+ * Returns "bottom-once" for a send batch (the layout effect jumps
+ * to the bottom once, unconditionally — spec cases 1, 2, 6), or
+ * null for anything else (assistant-only appends, or nothing
+ * added).
+ */
+export function sendBatchScrollTarget(args: {
+  addedRoles: Array<"assistant" | "user">;
+}): "bottom-once" | null {
+  return args.addedRoles[0] === "user" ? "bottom-once" : null;
+}
+
+/**
+ * The scroll target for an appended batch. NOTE (P2, 2026-12-01):
+ * the send path no longer calls this — a send jumps to the bottom
+ * once via sendBatchScrollTarget instead of anchoring the prompt
+ * to the top. The helper stays, with its tests, pinning the
+ * non-send geometry: assistant-only appends target the last row
+ * at the bottom, and a lone user role still resolves to a start
+ * anchor here.
+ */
 
 export function addedMessageScrollTarget(args: {
   addedRoles: Array<"assistant" | "user">;
@@ -222,6 +251,42 @@ export function isWithinSettleWindow(args: {
 }
 
 /**
+ * Whether the post-stream near-bottom re-enable must be
+ * suppressed (P2, 2026-12-01 — audit #10, spec case 3: no yank).
+ *
+ * At stream end the bubble swaps plain text for full markdown;
+ * the markdown chunk's loading skeleton flashes first and the
+ * row collapses, so the view clamps to the bottom and the scroll
+ * event reads as "near the bottom". That reading is the collapse,
+ * not the reader returning — unless the reader actually scrolled
+ * (wheel, touch drag, scrollbar drag, arrow key) AFTER the
+ * stream ended, which re-enables following. So: suppress while
+ * the settle window is open AND no gesture has been recorded
+ * since the stream ended. A gesture exactly at the stream-end
+ * instant counts as before it (<=), not after.
+ *
+ * Known limitation (documented, not a blocker): scrollbar-drag
+ * and arrow-key scrolls to the bottom during the window are not
+ * recorded as gestures, so a reader who drags the scrollbar to
+ * the bottom within 3 s of stream end will not re-enable
+ * following until the next scroll event after the window.
+ */
+export function shouldSuppressFollowReenable(args: {
+  streamEndAtMs: number;
+  lastGestureAtMs: number;
+  nowMs: number;
+  windowMs?: number;
+}): boolean {
+  return (
+    isWithinSettleWindow({
+      streamEndAtMs: args.streamEndAtMs,
+      nowMs: args.nowMs,
+      windowMs: args.windowMs,
+    }) && args.lastGestureAtMs <= args.streamEndAtMs
+  );
+}
+
+/**
  * Whether the streaming follow loop may run right now — the
  * stay-up policy in one place.
  *
@@ -272,27 +337,28 @@ export function shouldShowJumpPill(args: {
 }
 /**
  * What the list should do on its very first render — the
- * first-message fix (2026-11-29).
+ * first-message fix (2026-11-29), reworked for jump-to-bottom-
+ * once (P2, 2026-12-01).
  *
  * ChatLayout renders the empty state instead of this list while
  * `messages.length === 0 && !isTyping`, so on the first send in a
  * fresh chat the list mounts for the first time WITH messages
  * already present (the user prompt + the empty assistant
- * placeholder). The old first-render branch scrolled to the
- * bottom then, which opted following IN — the anchor path never
- * ran and the view chased the whole first stream (live: 0 →
- * 1,399px, pill never appeared). A mount that already has a live
- * stream is a send in progress: treat the mounted messages as
- * the send batch and anchor the prompt (start-align) exactly
- * like a send, leaving following off. A mount with history and
- * no stream (opening a saved conversation, or a page load
- * restoring one) keeps landing at the bottom.
+ * placeholder). A mount that already has a live stream is a send
+ * in progress: treat the mounted messages as the send batch and
+ * jump to the bottom once (same as a send — spec case 6),
+ * leaving following off. The old first-render branch anchored
+ * the prompt (start-align) exactly like a send; the new one
+ * returns "bottom" and the layout effect splits it on isTyping
+ * (jump once while streaming, plain scroll-to-bottom for
+ * history). A mount with history and no stream (opening a saved
+ * conversation, or a page load restoring one) keeps landing at
+ * the bottom.
  *
- * Returns the anchor target ({ align: "start", index }),
- * "bottom" for the old scroll-to-bottom, or null for scroll
- * nowhere — a mount starting with an assistant message has no
- * prompt to anchor, so the pill watcher shows the way down once
- * the reply outgrows the viewport.
+ * Returns "bottom" for a mount that lands at the bottom, or null
+ * for scroll nowhere — a mount starting with an assistant
+ * message has no prompt to jump from, so the pill watcher shows
+ * the way down once the reply outgrows the viewport.
  */
 export function firstRenderScrollTarget(args: {
   /** Roles of the messages present when the list mounts. */
@@ -301,12 +367,9 @@ export function firstRenderScrollTarget(args: {
   isStreaming: boolean;
 }): AddedMessageScrollTarget | "bottom" | null {
   if (args.isStreaming && args.roles.length > 0) {
-    const target = addedMessageScrollTarget({
-      addedRoles: args.roles,
-      addedStartIndex: 0,
-      autoScroll: true,
-    });
-    return target?.align === "start" ? target : null;
+    // A streaming mount with a user-first role is a send in
+    // progress: jump to the bottom once, same as a send.
+    return args.roles[0] === "user" ? "bottom" : null;
   }
   if (args.roles.length > 0 || args.isStreaming) {
     return "bottom";
