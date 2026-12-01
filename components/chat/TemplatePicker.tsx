@@ -86,8 +86,7 @@ export default function TemplatePicker({
           >
             All
           </button>
-          {PROMPT_TEMPLATE_CATEGORIES.map(
-            (templateCategory: PromptTemplateCategory) => (
+          {PROMPT_TEMPLATE_CATEGORIES.map((templateCategory) => (
               <button
                 key={templateCategory.id}
                 type="button"
