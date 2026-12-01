@@ -625,9 +625,13 @@ function ChatInput({
 
             {/* Row 1 — controls. Always visible: nothing hides while
                 typing or while a reply streams (controls just disable
-                while generating). Scrolls horizontally on narrow
-                screens instead of wrapping. */}
-            <div className="scrollbar-hidden mb-1.5 flex items-center gap-1.5 overflow-x-auto px-1">
+                while generating). Wraps to two lines on narrow screens
+                instead of scrolling — an overflow container here would
+                clip the assistant-picker menu that opens upward.
+                Relative so the picker menu anchors to this row's left
+                edge and stays inside the viewport (anchored to the
+                picker button it would run off the left edge on a phone). */}
+            <div className="relative mb-1.5 flex flex-wrap items-center gap-1.5 px-1">
               <ModeControl
                 selectedMode={selectedMode}
                 onModeSelect={handleModeSelect}
