@@ -86,7 +86,7 @@ export default function ComparePanel({ prompt }: { prompt: string }) {
             </ReactMarkdown>
           </div>
           {result.note ? (
-            <p className="mt-2 text-[11px] leading-5 text-zinc-600">
+            <p className="mt-2 text-[11px] leading-5 text-zinc-500">
               {result.note}
             </p>
           ) : null}
@@ -120,7 +120,7 @@ export default function ComparePanel({ prompt }: { prompt: string }) {
               className="
                 w-full rounded-lg border border-white/10 bg-white/[0.04]
                 px-2.5 py-2 text-[13px] text-zinc-100 outline-none
-                placeholder:text-zinc-600
+                placeholder:text-zinc-500
                 focus-visible:ring-2 focus-visible:ring-[#D4AF37]/60
               "
             />
@@ -147,7 +147,7 @@ export default function ComparePanel({ prompt }: { prompt: string }) {
             </select>
           </label>
 
-          <p className="text-[11px] leading-5 text-zinc-600">
+          <p className="text-[11px] leading-5 text-zinc-500">
             Your key stays in this browser only (it moves to ANVIX&apos;s
             encrypted key store when BYOK lands). Free OpenRouter models:
             50 requests/day per key, the lineup rotates, and only about
