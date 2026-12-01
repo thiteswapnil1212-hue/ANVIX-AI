@@ -39,6 +39,9 @@ interface Message {
   thinking?: string;
   /** Grounded web sources (assistant only; local display data). */
   sources?: GroundingSource[];
+  /** True when a Web-ON answer degraded to ungrounded model
+   *  knowledge (assistant only; local display data). */
+  groundingDegraded?: boolean;
   /** Files attached to this message (user only; local display data). */
   attachments?: { name: string; mimeType: string }[];
   /** A Pollinations image generated for this message (assistant only). */
@@ -100,6 +103,7 @@ const MessageRow = memo(function MessageRow({
         content={message.content}
         thinking={message.thinking}
         sources={message.sources}
+        groundingDegraded={message.groundingDegraded}
         attachments={message.attachments}
         onFork={
           onForkMessage
