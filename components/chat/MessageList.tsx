@@ -51,6 +51,8 @@ interface MessageListProps {
   isTyping?: boolean;
   /** Branch/fork the active chat at this message. Omit to hide. */
   onForkMessage?: (messageId: string) => void;
+  /** Retry the failed answer at this message (P0b). Omit to hide Retry. */
+  onRetryMessage?: (messageId: string) => void;
   /** Open an artifact from a message in the side panel. */
   onOpenArtifact?: (artifact: ChatArtifact) => void;
   hasEarlierMessages?: boolean;
@@ -78,11 +80,13 @@ function listTopPadPx(): number {
 const MessageRow = memo(function MessageRow({
   message,
   onForkMessage,
+  onRetryMessage,
   onOpenArtifact,
   isStreaming = false,
 }: {
   message: Message;
   onForkMessage?: (messageId: string) => void;
+  onRetryMessage?: (messageId: string) => void;
   onOpenArtifact?: (artifact: ChatArtifact) => void;
   isStreaming?: boolean;
 }) {
@@ -105,6 +109,12 @@ const MessageRow = memo(function MessageRow({
         comparePrompt={message.comparePrompt}
         onOpenArtifact={onOpenArtifact}
         isStreaming={isStreaming}
+        status={message.status}
+        onRetry={
+          onRetryMessage
+            ? () => onRetryMessage(message.id)
+            : undefined
+        }
       />
     </div>
   );
@@ -146,6 +156,7 @@ export default function MessageList({
   messages = [],
   isTyping = false,
   onForkMessage,
+  onRetryMessage,
   onOpenArtifact,
   hasEarlierMessages = false,
   loadingEarlierMessages = false,
@@ -955,6 +966,7 @@ export default function MessageList({
                     <MessageRow
                       message={message}
                       onForkMessage={onForkMessage}
+                      onRetryMessage={onRetryMessage}
                       onOpenArtifact={onOpenArtifact}
                       isStreaming={
                         isTyping &&
