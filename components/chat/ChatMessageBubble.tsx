@@ -6,6 +6,7 @@ import type { Components } from "react-markdown";
 import {
   FileText,
   Image as ImageIcon,
+  RotateCcw,
   Sparkles,
   UserRound,
 } from "lucide-react";
@@ -56,6 +57,12 @@ interface ChatMessageBubbleProps {
   onOpenArtifact?: (artifact: ChatArtifact) => void;
   /** True while this assistant message is still streaming in. */
   isStreaming?: boolean;
+  /** Delivery status (assistant only). "error" shows the Retry
+   *  button (P0b: a stream that ended with no answer text). */
+  status?: "sending" | "sent" | "error";
+  /** Resend the prompt this failed answer replies to. Omit to
+   *  hide the Retry button. */
+  onRetry?: () => void;
 }
 
 function AttachmentChips({
@@ -256,6 +263,8 @@ function ChatMessageBubble({
   comparePrompt,
   onOpenArtifact,
   isStreaming = false,
+  status,
+  onRetry,
 }: ChatMessageBubbleProps) {
   const isAssistant = role === "assistant";
   const [compareOpen, setCompareOpen] = useState(false);
@@ -437,6 +446,34 @@ function ChatMessageBubble({
                   onOpen={onOpenArtifact}
                 />
               ))}
+            </div>
+          ) : null}
+
+          {/* P0b retry: a failed answer (status "error") shows Retry
+              right under its text. The button resends the same
+              prompt through the existing send path — no second one. */}
+          {isAssistant && status === "error" && onRetry ? (
+            <div className="mt-3">
+              <button
+                type="button"
+                onClick={onRetry}
+                aria-label="Retry sending this prompt"
+                className="
+                  inline-flex min-h-11 items-center gap-2
+                  rounded-lg border border-[#D4AF37]/40
+                  bg-[#D4AF37]/10 px-3 py-2
+                  text-[13px] font-medium text-[#E9C96B]
+                  transition-colors hover:bg-[#D4AF37]/20
+                  focus-visible:outline-none
+                  focus-visible:ring-2 focus-visible:ring-[#D4AF37]/60
+                "
+              >
+                <RotateCcw
+                  className="h-4 w-4"
+                  aria-hidden="true"
+                />
+                Retry
+              </button>
             </div>
           ) : null}
 
