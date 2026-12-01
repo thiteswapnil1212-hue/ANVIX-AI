@@ -43,6 +43,11 @@ export interface CloudConversation {
   folder?: string | null;
   /** Lowercase tags (see migration 20261122). */
   tags?: string[];
+  /** Id of the chat this one was branched from, if any (migration
+   *  0019). Undefined when the caller never carried it. */
+  forkedFrom?: string;
+  /** Id of the message the branch was forked at (migration 0019). */
+  forkedAtMessageId?: string;
   createdAt: string;
   updatedAt: string;
   messages: CloudMessage[];
@@ -65,6 +70,8 @@ interface ConversationRow {
   pinned: boolean;
   folder?: string | null;
   tags?: string[];
+  forked_from?: string | null;
+  forked_at_message_id?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -90,6 +97,11 @@ export interface CloudConversationMeta {
   folder?: string | null;
   /** Lowercase tags (see migration 20261122). */
   tags?: string[];
+  /** Id of the chat this one was branched from, if any (migration
+   *  0019). Undefined when the caller never carried it. */
+  forkedFrom?: string;
+  /** Id of the message the branch was forked at (migration 0019). */
+  forkedAtMessageId?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -108,7 +120,9 @@ export async function fetchConversationList(
 
   let query = supabase
     .from("conversations")
-    .select("id, title, preview, pinned, folder, tags, created_at, updated_at")
+    .select(
+      "id, title, preview, pinned, folder, tags, forked_from, forked_at_message_id, created_at, updated_at"
+    )
     .eq("user_id", userId)
     .order("updated_at", { ascending: false });
 
@@ -130,6 +144,8 @@ export async function fetchConversationList(
     pinned: row.pinned,
     folder: row.folder,
     tags: row.tags,
+    forkedFrom: row.forked_from ?? undefined,
+    forkedAtMessageId: row.forked_at_message_id ?? undefined,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   }));
@@ -139,9 +155,10 @@ export async function fetchConversationList(
 // first, then reversed to chronological order). Pass `before` (the
 // createdAt of the oldest loaded message) to page older messages.
 // Selects the migration-0002 columns (thinking, sources, attachments,
-// mode) and retries without them on an older schema.
+// mode) and the migration-0019 columns (compare_prompt,
+// generated_image) and retries without them on an older schema.
 const MESSAGE_COLUMNS =
-  "id, conversation_id, role, content, thinking, sources, attachments, mode, created_at";
+  "id, conversation_id, role, content, thinking, sources, attachments, mode, compare_prompt, generated_image, created_at";
 const MESSAGE_COLUMNS_LEGACY =
   "id, conversation_id, role, content, created_at";
 
@@ -244,9 +261,13 @@ export async function upsertConversation(
     updated_at: conversation.updatedAt,
   };
 
-  // Try with folder/tags first (migration 20261122 applied). If the
-  // columns do not exist yet, PostgREST reports the missing column
-  // and we retry with the base row so sync keeps working.
+  // Try with folder/tags first (migration 20261122 applied) plus
+  // branch provenance (migration 0019). If the columns do not exist
+  // yet, PostgREST reports the missing column and we retry with the
+  // base row so sync keeps working. Forked_from / forked_at_message_id
+  // are known-only columns: omit them when the caller never carried
+  // them (undefined), or the upsert would wipe a stored forked_from
+  // with null — the same guard syncConversationMeta uses for folder/tags.
   const { error: orgError } = await supabase
     .from("conversations")
     .upsert(
@@ -254,6 +275,12 @@ export async function upsertConversation(
         ...baseRow,
         folder: normalizeFolderName(conversation.folder),
         tags: normalizeTags(conversation.tags),
+        ...(conversation.forkedFrom !== undefined
+          ? { forked_from: conversation.forkedFrom }
+          : {}),
+        ...(conversation.forkedAtMessageId !== undefined
+          ? { forked_at_message_id: conversation.forkedAtMessageId }
+          : {}),
       },
       { onConflict: "id" }
     );
@@ -261,7 +288,7 @@ export async function upsertConversation(
   if (!orgError) return true;
 
   const missingColumn =
-    /folder|tags|column/i.test(orgError.message ?? "") ||
+    /folder|tags|forked|column/i.test(orgError.message ?? "") ||
     orgError.code === "PGRST204";
 
   if (!missingColumn) {
@@ -300,8 +327,13 @@ export async function replaceMessages(
 
   if (conversation.messages.length === 0) return true;
 
-  // Insert with the migration-0002 columns; on an older schema retry
-  // with the legacy shape so the sync still lands.
+  // Insert with the migration-0002 + migration-0019 columns; on an
+  // older schema retry with the legacy shape so the sync still
+  // lands. The legacy literal lists ONLY the six base columns — it
+  // must never gain compare_prompt / generated_image (or the 0002
+  // columns): on a deployment whose live apply has not run yet, the
+  // first insert fails with PGRST204 and this retry is what keeps
+  // chat syncing instead of failing the whole write.
   const { error: insertError } = await supabase.from("messages").insert(
     conversation.messages.map((message) =>
       toMessageInsertRow(message, conversation.id, userId)
