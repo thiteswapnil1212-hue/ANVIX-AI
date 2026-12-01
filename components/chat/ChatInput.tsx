@@ -1,4 +1,3 @@
-
 "use client";
 
 import {
@@ -17,8 +16,6 @@ import type {
 
 import {
   ArrowUp,
-  ChevronDown,
-  Check,
   Globe,
   ImagePlus,
   Paperclip,
@@ -27,11 +24,9 @@ import {
   LoaderCircle,
   BookOpen,
   LayoutTemplate,
-  X,
 } from "lucide-react";
 
 import {
-  CHAT_MODES,
   DEFAULT_CHAT_MODE_ID,
   defaultThinkingForMode,
   type ChatMode,
@@ -49,20 +44,23 @@ import { useAuth } from "@/components/auth/AuthProvider";
 import {
   findStarterAssistant,
   readStoredAssistantSelection,
-  STARTER_ASSISTANTS,
   storeAssistantSelection,
   type AssistantRecord,
   type StoredAssistantSelection,
 } from "@/lib/assistants";
 import { fetchAssistants } from "@/lib/supabase/assistants-memory";
-
-import {
-  PROMPT_TEMPLATE_CATEGORIES,
-  searchPromptTemplates,
-  type PromptTemplateCategory,
-} from "@/lib/prompt-templates";
+import { searchPromptTemplates } from "@/lib/prompt-templates";
+import VoiceChatButton from "@/components/voice/VoiceChatButton";
 
 import ModelGuide from "./ModelGuide";
+import AssistantPicker from "./AssistantPicker";
+import AttachChips from "./AttachChips";
+import ImagePanel from "./ImagePanel";
+import ModeControl from "./ModeControl";
+import TemplatePicker, {
+  type TemplateCategoryFilter,
+} from "./TemplatePicker";
+import ThinkingControl from "./ThinkingControl";
 
 export type ChatSendOptions = {
   mode: ChatModeId;
@@ -98,20 +96,6 @@ type ChatInputProps = {
   onGenerateImage?: (prompt: string) => Promise<boolean>;
 };
 
-export type TemplateCategoryFilter =
-  | "all"
-  | PromptTemplateCategory;
-
-const THINKING_CHOICES: {
-  id: ThinkingChoice;
-  name: string;
-  hint: string;
-}[] = [
-  { id: "off", name: "Off", hint: "Fastest, lowest quota use." },
-  { id: "fast", name: "Fast", hint: "A little reasoning." },
-  { id: "deep", name: "Deep", hint: "Hardest reasoning, most quota." },
-];
-
 const MODE_STORAGE_KEY = "anvix-chat-mode";
 const THINKING_STORAGE_KEY = "anvix-chat-thinking";
 const WEB_STORAGE_KEY = "anvix-chat-web";
@@ -120,8 +104,8 @@ const RESEARCH_STORAGE_KEY = "anvix-chat-research";
 function readStoredMode(): ChatModeId {
   if (typeof window === "undefined") return DEFAULT_CHAT_MODE_ID;
   const stored = window.localStorage.getItem(MODE_STORAGE_KEY);
-  return CHAT_MODES.some((mode) => mode.id === stored)
-    ? (stored as ChatModeId)
+  return stored === "fast" || stored === "smart" || stored === "deep"
+    ? stored
     : DEFAULT_CHAT_MODE_ID;
 }
 
@@ -155,7 +139,6 @@ function ChatInput({
   const router = useRouter();
   const { user } = useAuth();
   const [value, setValue] = useState("");
-  const [modelOpen, setModelOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
   const [templateOpen, setTemplateOpen] = useState(false);
   const [templateQuery, setTemplateQuery] = useState("");
@@ -246,7 +229,6 @@ function ChatInput({
   const [isGeneratingImage, setIsGeneratingImage] = useState(false);
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const modelRef = useRef<HTMLDivElement>(null);
   const templateRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const submittingRef = useRef(false);
@@ -256,10 +238,6 @@ function ChatInput({
 
   const canSend =
     hasMessage && !isSubmitting && !isGenerating && !isPreparingFiles;
-
-  const selectedModeConfig =
-    CHAT_MODES.find((mode) => mode.id === selectedMode) ??
-    CHAT_MODES[1];
 
   // Apply a prompt seeded from outside the composer (template chip).
   // Render-time state adjustment (the React-documented pattern for
@@ -271,7 +249,6 @@ function ChatInput({
     setAppliedSeedNonce(seedNonce);
     setValue(seedPrompt.text);
     setTemplateOpen(false);
-    setModelOpen(false);
   }
 
   const visibleTemplates = useMemo(() => {
@@ -286,7 +263,6 @@ function ChatInput({
   const applyTemplate = useCallback((prompt: string) => {
     setValue(prompt);
     setTemplateOpen(false);
-    setModelOpen(false);
     textareaRef.current?.focus();
   }, []);
   // Remember the mode / thinking / web / research choices on this device.
@@ -322,18 +298,10 @@ function ChatInput({
     textarea.style.height = `${nextHeight}px`;
   }, [value]);
 
-  // Close mode dropdown / template picker when clicking outside.
+  // Close the template picker when clicking outside.
   useEffect(() => {
     function handlePointerDown(event: PointerEvent) {
       const target = event.target;
-
-      if (
-        target instanceof Node &&
-        modelRef.current &&
-        !modelRef.current.contains(target)
-      ) {
-        setModelOpen(false);
-      }
 
       if (
         target instanceof Node &&
@@ -357,8 +325,7 @@ function ChatInput({
     };
   }, []);
 
-  // Escape closes the guide first, then the template picker,
-  // then the dropdown.
+  // Escape closes the guide first, then the template picker.
   useEffect(() => {
     function handleEscape(event: globalThis.KeyboardEvent) {
       if (event.key !== "Escape") return;
@@ -372,8 +339,6 @@ function ChatInput({
         setTemplateOpen(false);
         return;
       }
-
-      setModelOpen(false);
     }
 
     document.addEventListener("keydown", handleEscape);
@@ -446,7 +411,6 @@ function ChatInput({
       });
 
       if (accepted) {
-        setModelOpen(false);
         setTemplateOpen(false);
         setGuideOpen(false);
       } else {
@@ -476,8 +440,8 @@ function ChatInput({
     onSend,
     selectedMode,
     thinking,
-    webEnabled,
-    researchEnabled,
+    web: webEnabled,
+    research: researchEnabled,
     attachments,
     assistantSelection,
   ]);
@@ -528,7 +492,6 @@ function ChatInput({
     // Changing mode resets thinking to that mode's default.
     setSelectedMode(mode.id);
     setThinking(defaultThinkingForMode(mode.id));
-    setModelOpen(false);
     textareaRef.current?.focus();
   }
 
@@ -615,6 +578,8 @@ function ChatInput({
     }
   }
 
+  const controlsDisabled = isSubmitting || isGenerating;
+
   return (
     <>
       <div className="relative mx-auto w-full">
@@ -636,138 +601,131 @@ function ChatInput({
             "
           >
             {/* Attachment chips */}
-            {attachments.length > 0 && (
-              <div className="mb-2 flex flex-wrap gap-1.5 px-1 pt-1">
-                {attachments.map((attachment) => (
-                  <span
-                    key={attachment.name}
-                    className="
-                      inline-flex max-w-full items-center
-                      gap-1.5 rounded-lg border
-                      border-white/10 bg-white/[0.05]
-                      py-1 pl-2 pr-1
-                      text-[11px] font-medium text-zinc-300
-                    "
-                  >
-                    <span className="truncate">
-                      {attachment.name}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        handleRemoveAttachment(attachment.name)
-                      }
-                      aria-label={`Remove ${attachment.name}`}
-                      className="
-                        flex h-4 w-4 shrink-0 items-center
-                        justify-center rounded text-zinc-500
-                        transition-colors hover:bg-white/10
-                        hover:text-zinc-200
-                        focus-visible:outline-none
-                        focus-visible:ring-2
-                        focus-visible:ring-[#D4AF37]/60
-                      "
-                    >
-                      <X
-                        className="h-3 w-3"
-                        aria-hidden="true"
-                      />
-                    </button>
-                  </span>
-                ))}
-              </div>
-            )}
-
-            {attachError && (
-              <p
-                role="alert"
-                className="mb-2 px-1 text-[11px] text-red-400"
-              >
-                {attachError}
-              </p>
-            )}
+            <AttachChips
+              attachments={attachments}
+              error={attachError}
+              onRemove={handleRemoveAttachment}
+            />
 
             {/* Image generation row (Pollinations, free community model) */}
             {imagePromptOpen && (
-              <div className="mb-2 px-1">
-                <div className="flex items-center gap-2">
-                  <input
-                    type="text"
-                    value={imagePrompt}
-                    onChange={(event) =>
-                      setImagePrompt(event.target.value)
-                    }
-                    onKeyDown={(event) => {
-                      if (event.key === "Enter") {
-                        event.preventDefault();
-                        void handleGenerateImage();
-                      }
-                    }}
-                    disabled={isGeneratingImage || isGenerating}
-                    placeholder="Describe an image… (free model, 10/day)"
-                    aria-label="Image description"
-                    className="
-                      min-w-0 flex-1 rounded-lg border border-white/10
-                      bg-white/[0.04] px-2.5 py-2
-                      text-[13px] text-zinc-100 outline-none
-                      placeholder:text-zinc-600
-                      focus-visible:ring-2 focus-visible:ring-[#D4AF37]/60
-                      disabled:opacity-60
-                    "
-                  />
-                  <button
-                    type="button"
-                    onClick={() => void handleGenerateImage()}
-                    disabled={
-                      !imagePrompt.trim() ||
-                      isGeneratingImage ||
-                      isGenerating
-                    }
-                    className="
-                      shrink-0 rounded-lg bg-[#D4AF37] px-3 py-2
-                      text-xs font-semibold text-black
-                      transition-colors hover:bg-[#E0BB4C]
-                      disabled:cursor-not-allowed disabled:opacity-40
-                      focus-visible:outline-none
-                      focus-visible:ring-2 focus-visible:ring-[#D4AF37]
-                    "
-                  >
-                    {isGeneratingImage ? "Making…" : "Generate"}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setImagePromptOpen(false);
-                      setImageError(null);
-                    }}
-                    aria-label="Close image generation"
-                    className="
-                      flex h-8 w-8 shrink-0 items-center justify-center
-                      rounded-lg text-zinc-500 transition-colors
-                      hover:bg-white/10 hover:text-zinc-200
-                      focus-visible:outline-none
-                      focus-visible:ring-2 focus-visible:ring-[#D4AF37]/60
-                    "
-                  >
-                    <X className="h-3.5 w-3.5" aria-hidden="true" />
-                  </button>
-                </div>
-                {imageError ? (
-                  <p
-                    role="alert"
-                    className="mt-1.5 text-[11px] text-red-400"
-                  >
-                    {imageError}
-                  </p>
-                ) : (
-                  <p className="mt-1.5 text-[11px] leading-5 text-zinc-600">
-                    Generated by a free community model — quality
-                    varies, and it can be slow or briefly unavailable.
-                  </p>
-                )}
-              </div>
+              <ImagePanel
+                prompt={imagePrompt}
+                onPromptChange={setImagePrompt}
+                error={imageError}
+                isGenerating={isGeneratingImage}
+                disabled={isGenerating}
+                onGenerate={() => void handleGenerateImage()}
+                onClose={() => {
+                  setImagePromptOpen(false);
+                  setImageError(null);
+                }}
+              />
             )}
 
+            {/* Row 1 — controls. Always visible: nothing hides while
+                typing or while a reply streams (controls just disable
+                while generating). Scrolls horizontally on narrow
+                screens instead of wrapping. */}
+            <div className="scrollbar-hidden mb-2 flex items-center gap-1.5 overflow-x-auto px-1">
+              <ModeControl
+                selectedMode={selectedMode}
+                onModeSelect={handleModeSelect}
+                disabled={controlsDisabled}
+              />
+
+              <ThinkingControl
+                thinking={thinking}
+                onThinkingSelect={handleThinkingSelect}
+                disabled={controlsDisabled}
+              />
+
+              <AssistantPicker
+                value={assistantSelectValue}
+                savedAssistants={savedAssistants}
+                signedIn={Boolean(user)}
+                disabled={controlsDisabled}
+                onSelect={handleAssistantSelect}
+              />
+
+              <button
+                type="button"
+                role="switch"
+                aria-checked={webEnabled}
+                disabled={controlsDisabled}
+                onClick={() => setWebEnabled((current) => !current)}
+                title="Search the web — ground answers in live results."
+                className={`
+                  flex shrink-0 items-center gap-1.5
+                  rounded-full border px-3 py-1.5
+                  text-xs font-medium transition-colors
+                  focus-visible:outline-none
+                  focus-visible:ring-2
+                  focus-visible:ring-[#D4AF37]/60
+                  disabled:cursor-not-allowed disabled:opacity-50
+                  ${
+                    webEnabled
+                      ? "border-[#D4AF37]/50 bg-[#D4AF37]/10 text-[#E9C96B]"
+                      : "border-white/[0.08] bg-white/[0.03] text-zinc-400 hover:bg-white/[0.06] hover:text-zinc-200"
+                  }
+                `}
+              >
+                <Globe className="h-3.5 w-3.5" aria-hidden="true" />
+                Web
+              </button>
+
+              <button
+                type="button"
+                role="switch"
+                aria-checked={researchEnabled}
+                disabled={controlsDisabled}
+                onClick={() => {
+                  setResearchEnabled((current) => {
+                    if (!current) setAttachments([]);
+                    return !current;
+                  });
+                }}
+                title={`Deep research — cited report, ${RESEARCH_DAILY_LIMIT}/day. Turns attachments off.`}
+                className={`
+                  flex shrink-0 items-center gap-1.5
+                  rounded-full border px-3 py-1.5
+                  text-xs font-medium transition-colors
+                  focus-visible:outline-none
+                  focus-visible:ring-2
+                  focus-visible:ring-[#D4AF37]/60
+                  disabled:cursor-not-allowed disabled:opacity-50
+                  ${
+                    researchEnabled
+                      ? "border-[#D4AF37]/50 bg-[#D4AF37]/10 text-[#E9C96B]"
+                      : "border-white/[0.08] bg-white/[0.03] text-zinc-400 hover:bg-white/[0.06] hover:text-zinc-200"
+                  }
+                `}
+              >
+                <Search className="h-3.5 w-3.5" aria-hidden="true" />
+                Research
+              </button>
+
+              <button
+                type="button"
+                onClick={handleOpenGuide}
+                title="Model guide — which model answers, and what is locked"
+                aria-label="Open model guide"
+                className="
+                  tap-target
+                  flex h-8 w-8 shrink-0 items-center justify-center
+                  rounded-full border border-white/[0.08] bg-white/[0.03]
+                  text-zinc-400 transition-colors
+                  hover:bg-white/[0.06] hover:text-zinc-200
+                  focus-visible:outline-none
+                  focus-visible:ring-2
+                  focus-visible:ring-[#D4AF37]/60
+                "
+              >
+                <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            </div>
+
+            {/* Row 2 — input */}
             <div className="flex w-full items-end gap-2 sm:gap-2.5">
               {/* Attachment button */}
               <input
@@ -791,7 +749,8 @@ function ChatInput({
                 }
                 onClick={() => fileInputRef.current?.click()}
                 className="
-                  mb-0.5 flex h-8 w-8 shrink-0
+                  tap-target
+                  mb-0.5 flex h-11 w-11 shrink-0
                   items-center justify-center rounded-xl
                   text-zinc-400 transition-colors
                   hover:bg-zinc-800/70 hover:text-zinc-200
@@ -805,7 +764,7 @@ function ChatInput({
                 title="Attach image or PDF (max 3, images downscaled to 768px, PDFs up to 3 MB)"
               >
                 <Paperclip
-                  className="h-[17px] w-[17px]"
+                  className="h-[18px] w-[18px]"
                   strokeWidth={1.8}
                   aria-hidden="true"
                 />
@@ -820,7 +779,8 @@ function ChatInput({
                     setTemplateOpen((open) => !open)
                   }
                   className="
-                    mb-0.5 flex h-8 w-8 shrink-0
+                    tap-target
+                    mb-0.5 flex h-11 w-11 shrink-0
                     items-center justify-center rounded-xl
                     text-zinc-400 transition-colors
                     hover:bg-zinc-800/70 hover:text-zinc-200
@@ -835,7 +795,7 @@ function ChatInput({
                   title="Prompt templates — start from a ready prompt"
                 >
                   <LayoutTemplate
-                    className="h-[17px] w-[17px]"
+                    className="h-[18px] w-[18px]"
                     strokeWidth={1.8}
                     aria-hidden="true"
                   />
@@ -843,125 +803,14 @@ function ChatInput({
 
                 {/* Template picker */}
                 {templateOpen && (
-                  <div
-                    className="
-                      absolute bottom-[43px] left-0 z-[9999]
-                      max-h-[min(420px,60vh)]
-                      w-[min(340px,calc(100vw-32px))]
-                      overflow-y-auto overflow-x-hidden
-                      rounded-xl border border-zinc-800
-                      bg-[#18181B] p-1.5
-                      shadow-[0_16px_45px_rgba(0,0,0,0.55)]
-                    "
-                    aria-label="Prompt templates"
-                  >
-                    <div className="px-2.5 pb-2 pt-2">
-                      <p className="text-[10px] font-medium uppercase tracking-[0.1em] text-zinc-600">
-                        Start from a template
-                      </p>
-                      <input
-                        type="search"
-                        value={templateQuery}
-                        onChange={(event) =>
-                          setTemplateQuery(event.target.value)
-                        }
-                        placeholder="Search templates…"
-                        aria-label="Search prompt templates"
-                        className="
-                          mt-2 w-full rounded-lg border
-                          border-zinc-800 bg-[#151518]
-                          px-2.5 py-2 text-xs text-zinc-200
-                          outline-none placeholder:text-zinc-600
-                          focus:border-[#D4AF37]/40
-                        "
-                      />
-                      <div
-                        className="mt-2 flex flex-wrap gap-1"
-                        role="group"
-                        aria-label="Template category"
-                      >
-                        <button
-                          type="button"
-                          onClick={() => setTemplateCategory("all")}
-                          aria-pressed={templateCategory === "all"}
-                          className={`
-                            rounded-full border px-2.5 py-1
-                            text-[11px] font-medium transition-colors
-                            ${
-                              templateCategory === "all"
-                                ? "border-[#D4AF37]/50 bg-[#D4AF37]/10 text-[#E9C96B]"
-                                : "border-zinc-800 text-zinc-400 hover:bg-zinc-800/70 hover:text-zinc-200"
-                            }
-                          `}
-                        >
-                          All
-                        </button>
-                        {PROMPT_TEMPLATE_CATEGORIES.map((category) => (
-                          <button
-                            key={category.id}
-                            type="button"
-                            onClick={() =>
-                              setTemplateCategory(category.id)
-                            }
-                            aria-pressed={
-                              templateCategory === category.id
-                            }
-                            title={category.hint}
-                            className={`
-                              rounded-full border px-2.5 py-1
-                              text-[11px] font-medium transition-colors
-                              ${
-                                templateCategory === category.id
-                                  ? "border-[#D4AF37]/50 bg-[#D4AF37]/10 text-[#E9C96B]"
-                                  : "border-zinc-800 text-zinc-400 hover:bg-zinc-800/70 hover:text-zinc-200"
-                              }
-                            `}
-                          >
-                            {category.label}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-
-                    <div className="space-y-0.5" role="listbox" aria-label="Templates">
-                      {visibleTemplates.map((template) => (
-                        <button
-                          key={template.id}
-                          type="button"
-                          role="option"
-                          aria-selected={false}
-                          onClick={() => applyTemplate(template.prompt)}
-                          className="
-                            flex w-full flex-col gap-0.5
-                            rounded-lg px-2.5 py-2.5
-                            text-left transition-colors
-                            hover:bg-zinc-800/70
-                          "
-                        >
-                          <span className="text-sm font-medium text-zinc-100">
-                            {template.title}
-                          </span>
-                          <span className="text-[11px] leading-4 text-zinc-600">
-                            {template.description}
-                          </span>
-                        </button>
-                      ))}
-
-                      {visibleTemplates.length === 0 && (
-                        <p className="px-2.5 py-4 text-center text-xs text-zinc-500">
-                          No templates match that search.
-                        </p>
-                      )}
-                    </div>
-
-                    <p className="border-t border-zinc-800/80 px-2.5 pb-1 pt-2.5 text-[11px] leading-5 text-zinc-600">
-                      Tap a template to fill the composer — replace the{" "}
-                      <span className="font-mono text-zinc-400">
-                        {"{{…}}"}
-                      </span>{" "}
-                      parts with your details before sending.
-                    </p>
-                  </div>
+                  <TemplatePicker
+                    query={templateQuery}
+                    onQueryChange={setTemplateQuery}
+                    category={templateCategory}
+                    onCategoryChange={setTemplateCategory}
+                    visibleTemplates={visibleTemplates}
+                    onApply={applyTemplate}
+                  />
                 )}
               </div>
 
@@ -974,7 +823,8 @@ function ChatInput({
                     setImagePromptOpen((open) => !open)
                   }
                   className="
-                    mb-0.5 flex h-8 w-8 shrink-0
+                    tap-target
+                    mb-0.5 flex h-11 w-11 shrink-0
                     items-center justify-center rounded-xl
                     text-zinc-400 transition-colors
                     hover:bg-zinc-800/70 hover:text-zinc-200
@@ -989,7 +839,7 @@ function ChatInput({
                   title="Generate an image (free community model, 10/day)"
                 >
                   <ImagePlus
-                    className="h-[17px] w-[17px]"
+                    className="h-[18px] w-[18px]"
                     strokeWidth={1.8}
                     aria-hidden="true"
                   />
@@ -1007,7 +857,6 @@ function ChatInput({
                   setValue(nextValue);
 
                   if (nextValue.trim()) {
-                    setModelOpen(false);
                     setTemplateOpen(false);
                   }
                 }}
@@ -1022,397 +871,20 @@ function ChatInput({
                       : "Message ANVIX AI..."
                 }
                 aria-label="Message ANVIX AI"
-                aria-describedby="chat-input-hint"
                 className="
                   min-h-[36px] max-h-[120px] min-w-0 flex-1
                   resize-none overflow-y-auto bg-transparent
                   px-0.5 py-1.5 text-[15px] leading-6
                   text-zinc-100 outline-none
-                  placeholder:text-zinc-600
+                  placeholder:text-zinc-500
                   disabled:cursor-wait disabled:opacity-70
                 "
               />
 
-              {/* Assistant selector */}
-              {!hasMessage && !isGenerating && (
-                <select
-                  value={assistantSelectValue}
-                  onChange={(event) =>
-                    handleAssistantSelect(event.target.value)
-                  }
-                  disabled={isSubmitting}
-                  aria-label="Choose an assistant"
-                  title={
-                    assistantSelection
-                      ? `Assistant: ${assistantSelection.name} — its instructions shape every reply in this chat`
-                      : "Chat with a custom assistant (optional)"
-                  }
-                  className="
-                    mb-0.5 h-8 max-w-[150px] shrink-0
-                    truncate rounded-xl border border-transparent
-                    bg-transparent px-2 text-[11px] font-medium
-                    text-zinc-400 outline-none transition-colors
-                    hover:bg-zinc-800/70 hover:text-zinc-200
-                    focus:border-[#D4AF37]/40 disabled:opacity-40
-                    sm:text-xs
-                  "
-                >
-                  <option value="none">No assistant</option>
-                  {user && savedAssistants.length > 0 && (
-                    <optgroup label="Your assistants">
-                      {savedAssistants.map((assistant) => (
-                        <option
-                          key={assistant.id}
-                          value={`saved:${assistant.id}`}
-                        >
-                          {assistant.name}
-                        </option>
-                      ))}
-                    </optgroup>
-                  )}
-                  <optgroup label="Starters">
-                    {STARTER_ASSISTANTS.map((starter) => (
-                      <option
-                        key={starter.name}
-                        value={`starter:${starter.name}`}
-                      >
-                        {starter.name}
-                      </option>
-                    ))}
-                  </optgroup>
-                  <option value="manage">Manage assistants…</option>
-                </select>
-              )}
-
-              {/* Mode selector */}
-              {!hasMessage && !isGenerating && (
-                <div
-                  ref={modelRef}
-                  className="relative mb-0.5 shrink-0"
-                >
-                  <button
-                    type="button"
-                    disabled={isSubmitting}
-                    onClick={() =>
-                      setModelOpen((open) => !open)
-                    }
-                    className="
-                      flex h-8 max-w-[150px] items-center
-                      gap-1.5 rounded-xl px-2
-                      text-[11px] font-medium text-zinc-400
-                      transition-colors
-                      hover:bg-zinc-800/70 hover:text-zinc-200
-                      disabled:opacity-40 sm:text-xs
-                    "
-                    aria-haspopup="listbox"
-                    aria-expanded={modelOpen}
-                    aria-label={`Selected mode: ${selectedModeConfig.name}`}
-                  >
-                    <span className="truncate whitespace-nowrap">
-                      {selectedModeConfig.name}
-                    </span>
-
-                    <ChevronDown
-                      className={`
-                        h-3.5 w-3.5 shrink-0 text-zinc-600
-                        transition-transform duration-150
-                        ${modelOpen ? "rotate-180" : ""}
-                      `}
-                      aria-hidden="true"
-                    />
-                  </button>
-
-                  {/* Mode dropdown */}
-                  {modelOpen && (
-                    <div
-                      className="
-                        absolute bottom-[43px] right-0 z-[9999]
-                        max-h-[min(460px,calc(100dvh-200px))]
-                        w-[min(360px,calc(100vw-32px))]
-                        overflow-y-auto overflow-x-hidden
-                        rounded-xl border border-zinc-800
-                        bg-[#18181B] p-1.5
-                        shadow-[0_16px_45px_rgba(0,0,0,0.55)]
-                      "
-                      aria-label="Select chat mode"
-                    >
-                      {/* Dropdown header + Notes */}
-                      <div
-                        className="
-                          flex items-center justify-between
-                          gap-2 px-2.5 pb-1 pt-1
-                        "
-                      >
-                        <p
-                          className="
-                            text-[10px] font-medium uppercase
-                            tracking-[0.1em] text-zinc-600
-                          "
-                        >
-                          Choose a mode
-                        </p>
-
-                        <button
-                          type="button"
-                          onClick={handleOpenGuide}
-                          className="
-                            inline-flex shrink-0
-                            items-center gap-1.5
-                            rounded-full
-                            border border-[#D4AF37]/40
-                            bg-[#D4AF37]/10
-                            px-2.5 py-1
-                            text-[11px] font-medium
-                            text-[#D4AF37]
-                            transition-colors
-                            hover:bg-[#D4AF37]/20
-                            focus-visible:outline-none
-                            focus-visible:ring-2
-                            focus-visible:ring-[#D4AF37]
-                          "
-                          aria-label="Open model guide"
-                        >
-                          <BookOpen
-                            className="h-3.5 w-3.5"
-                            aria-hidden="true"
-                          />
-                          Notes
-                        </button>
-                      </div>
-
-                      <div
-                        className="space-y-0.5"
-                        role="listbox"
-                        aria-label="Chat mode"
-                      >
-                        {CHAT_MODES.map((mode) => {
-                          const selected =
-                            selectedMode === mode.id;
-
-                          const unavailable =
-                            isSubmitting || isGenerating;
-
-                          return (
-                            <button
-                              key={mode.id}
-                              type="button"
-                              role="option"
-                              aria-selected={selected}
-                              disabled={unavailable}
-                              onClick={() =>
-                                handleModeSelect(mode)
-                              }
-                              className={`
-                                flex w-full items-center
-                                justify-between gap-3
-                                rounded-lg px-2.5 py-1
-                                text-left transition-colors
-                                ${
-                                  unavailable
-                                    ? "cursor-not-allowed opacity-45"
-                                    : "hover:bg-zinc-800/70"
-                                }
-                              `}
-                            >
-                              <span className="min-w-0">
-                                <span
-                                  className={`
-                                    block truncate text-sm
-                                    font-medium
-                                    ${
-                                      selected
-                                        ? "text-zinc-100"
-                                        : "text-zinc-300"
-                                    }
-                                  `}
-                                >
-                                  {mode.name}
-                                </span>
-
-                                <span
-                                  className="
-                                    mt-0.5 block
-                                    text-[11px] text-zinc-600
-                                  "
-                                >
-                                  {mode.blurb}
-                                </span>
-                              </span>
-
-                              {selected ? (
-                                <Check
-                                  className="
-                                    h-4 w-4 shrink-0
-                                    text-[#D4AF37]
-                                  "
-                                  strokeWidth={2}
-                                  aria-hidden="true"
-                                />
-                              ) : null}
-                            </button>
-                          );
-                        })}
-                      </div>
-
-                      {/* Thinking toggle */}
-                      <div className="mt-1.5 border-t border-zinc-800/80 px-2.5 pb-0.5 pt-1.5">
-                        <p className="text-[10px] font-medium uppercase tracking-[0.1em] text-zinc-600">
-                          Thinking
-                        </p>
-                        <div
-                          className="mt-2 flex gap-1"
-                          role="group"
-                          aria-label="Thinking effort"
-                        >
-                          {THINKING_CHOICES.map((choice) => {
-                            const selected =
-                              thinking === choice.id;
-                            return (
-                              <button
-                                key={choice.id}
-                                type="button"
-                                aria-pressed={selected}
-                                disabled={
-                                  isSubmitting || isGenerating
-                                }
-                                onClick={() =>
-                                  handleThinkingSelect(choice.id)
-                                }
-                                className={`
-                                  flex-1 rounded-lg border px-2
-                                  py-1.5 text-xs font-medium
-                                  transition-colors
-                                  focus-visible:outline-none
-                                  focus-visible:ring-2
-                                  focus-visible:ring-[#D4AF37]/60
-                                  ${
-                                    selected
-                                      ? "border-[#D4AF37]/50 bg-[#D4AF37]/10 text-[#E9C96B]"
-                                      : "border-zinc-800 text-zinc-400 hover:bg-zinc-800/70 hover:text-zinc-200"
-                                  }
-                                `}
-                              >
-                                {choice.name}
-                              </button>
-                            );
-                          })}
-                        </div>
-                        <p className="mt-1.5 text-[11px] leading-4 text-zinc-600">
-                          {
-                            THINKING_CHOICES.find(
-                              (choice) => choice.id === thinking
-                            )?.hint
-                          }{" "}
-                          Deep costs the most.
-                        </p>
-                      </div>
-
-                      {/* Web grounding toggle */}
-                      <div className="mt-1.5 border-t border-zinc-800/80 px-2.5 py-1">
-                        <button
-                          type="button"
-                          role="switch"
-                          aria-checked={webEnabled}
-                          disabled={isSubmitting || isGenerating}
-                          onClick={() =>
-                            setWebEnabled((value) => !value)
-                          }
-                          className="
-                            flex w-full items-center
-                            justify-between gap-3 rounded-lg
-                            px-1 py-1 text-left
-                            focus-visible:outline-none
-                            focus-visible:ring-2
-                            focus-visible:ring-[#D4AF37]/60
-                          "
-                        >
-                          <span className="flex min-w-0 items-center gap-2">
-                            <Globe
-                              className="h-4 w-4 shrink-0 text-zinc-500"
-                              aria-hidden="true"
-                            />
-                            <span className="min-w-0">
-                              <span className="block truncate text-sm font-medium text-zinc-300">
-                                Search the web
-                              </span>
-                              <span className="mt-0.5 block text-[11px] leading-4 text-zinc-600">
-                                Ground answers in live results.
-                              </span>
-                            </span>
-                          </span>
-                          <span
-                            aria-hidden="true"
-                            className={`
-                              flex h-5 w-9 shrink-0 items-center
-                              rounded-full p-0.5 transition-colors
-                              ${
-                                webEnabled
-                                  ? "justify-end bg-[#D4AF37]"
-                                  : "justify-start bg-zinc-700"
-                              }
-                            `}
-                          >
-                            <span className="h-4 w-4 rounded-full bg-white shadow" />
-                          </span>
-                        </button>
-                      </div>
-
-                      {/* Deep research toggle */}
-                      <div className="mt-1.5 border-t border-zinc-800/80 px-2.5 py-1">
-                        <button
-                          type="button"
-                          role="switch"
-                          aria-checked={researchEnabled}
-                          disabled={isSubmitting || isGenerating}
-                          onClick={() => {
-                            setResearchEnabled((value) => {
-                              if (!value) setAttachments([]);
-                              return !value;
-                            });
-                          }}
-                          className="
-                            flex w-full items-center
-                            justify-between gap-3 rounded-lg
-                            px-1 py-1 text-left
-                            focus-visible:outline-none
-                            focus-visible:ring-2
-                            focus-visible:ring-[#D4AF37]/60
-                          "
-                        >
-                          <span className="flex min-w-0 items-center gap-2">
-                            <Search
-                              className="h-4 w-4 shrink-0 text-zinc-500"
-                              aria-hidden="true"
-                            />
-                            <span className="min-w-0">
-                              <span className="block truncate text-sm font-medium text-zinc-300">
-                                Deep research
-                              </span>
-                              <span className="mt-0.5 block text-[11px] leading-4 text-zinc-600">
-                                Cited report · {RESEARCH_DAILY_LIMIT}/day.
-                              </span>
-                            </span>
-                          </span>
-                          <span
-                            aria-hidden="true"
-                            className={`
-                              flex h-5 w-9 shrink-0 items-center
-                              rounded-full p-0.5 transition-colors
-                              ${
-                                researchEnabled
-                                  ? "justify-end bg-[#D4AF37]"
-                                  : "justify-start bg-zinc-700"
-                              }
-                            `}
-                          >
-                            <span className="h-4 w-4 rounded-full bg-white shadow" />
-                          </span>
-                        </button>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )}
+              {/* Voice chat, mid-chat (compact mic) */}
+              <div className="mb-0.5 shrink-0">
+                <VoiceChatButton compact />
+              </div>
 
               {/* Stop / Send */}
               <button
@@ -1438,7 +910,8 @@ function ChatInput({
                       : "Send message"
                 }
                 className={`
-                  mb-0.5 flex h-8 w-8 shrink-0
+                  tap-target
+                  mb-0.5 flex h-11 w-11 shrink-0
                   items-center justify-center rounded-full
                   transition-all duration-150
                   focus-visible:outline-none
@@ -1451,7 +924,7 @@ function ChatInput({
                       ? "bg-zinc-200 text-black hover:bg-white active:scale-95"
                       : canSend
                         ? "bg-[#D4AF37] text-black hover:bg-[#E0BB4C] active:scale-95"
-                        : "cursor-not-allowed bg-zinc-800 text-zinc-600"
+                        : "cursor-not-allowed bg-zinc-800 text-zinc-500"
                   }
                 `}
               >
@@ -1476,19 +949,6 @@ function ChatInput({
                 )}
               </button>
             </div>
-          </div>
-
-          {/* Keyboard hint */}
-          <div
-            id="chat-input-hint"
-            className="
-              mt-2 flex min-h-4 items-center
-              justify-center gap-2 px-2
-              text-center text-[10px] text-zinc-600
-              sm:text-[11px]
-            "
-          >
-            
           </div>
         </form>
       </div>
