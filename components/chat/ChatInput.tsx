@@ -222,6 +222,9 @@ function ChatInput({
     []
   );
   const [attachError, setAttachError] = useState<string | null>(null);
+  // P5 #8: a template sent with its {{…}} placeholders still in
+  // place is blocked, with this error under the composer.
+  const [templateError, setTemplateError] = useState<string | null>(null);
   const [isPreparingFiles, setIsPreparingFiles] = useState(false);
   const [imagePromptOpen, setImagePromptOpen] = useState(false);
   const [imagePrompt, setImagePrompt] = useState("");
@@ -379,6 +382,16 @@ function ChatInput({
     ) {
       return;
     }
+
+    // P5 #8: the empty-state hint says to fill in the {{…}} parts,
+    // but nothing enforced it — an untouched template sent literal
+    // {{recipient}} to the model. Block the send until every
+    // placeholder is filled.
+    if (/\{\{[^}]+\}\}/.test(message)) {
+      setTemplateError("Fill in the highlighted parts first");
+      return;
+    }
+    setTemplateError(null);
 
     // Prevent duplicate submissions.
     submittingRef.current = true;
@@ -606,6 +619,15 @@ function ChatInput({
               error={attachError}
               onRemove={handleRemoveAttachment}
             />
+
+            {/* P5 #8: template-placeholder error — same pattern and
+                place as the attach error above (inline red text
+                under the composer). */}
+            {templateError && (
+              <p role="alert" className="mb-2 px-1 text-[11px] text-red-400">
+                {templateError}
+              </p>
+            )}
 
             {/* Image generation row (Pollinations, free community model) */}
             {imagePromptOpen && (
