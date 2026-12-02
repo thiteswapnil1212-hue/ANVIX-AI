@@ -107,6 +107,13 @@ interface MessageListProps {
   onRequestFollowUps?: (messageId: string) => void;
   /** Send a suggested follow-up through the normal send path. */
   onFollowUp?: (text: string) => void;
+  /**
+   * Save prompt as template (Wave 2): save one user message as a
+   * reusable template. Message ids already saved this session, so
+   * their buttons read "Saved ✓".
+   */
+  onSaveTemplateMessage?: (messageId: string) => void;
+  savedTemplateMessageIds?: Set<string>;
 }
 
 const BOTTOM_THRESHOLD = 120;
@@ -143,6 +150,8 @@ const MessageRow = memo(function MessageRow({
   followUpsLoading = false,
   onRequestFollowUps,
   onFollowUp,
+  onSaveTemplate,
+  templateSaved = false,
 }: {
   message: Message;
   onForkMessage?: (messageId: string) => void;
@@ -167,6 +176,10 @@ const MessageRow = memo(function MessageRow({
   onRequestFollowUps?: () => void;
   /** Follow-up chips (Wave 2): send a suggested follow-up. */
   onFollowUp?: (text: string) => void;
+  /** Save prompt as template (Wave 2): save this user message. */
+  onSaveTemplate?: () => void;
+  /** Save prompt as template (Wave 2): already saved this session. */
+  templateSaved?: boolean;
 }) {
   // No entrance animation: virtualized rows remount on scroll and
   // the animation would replay (flicker) every time.
@@ -225,6 +238,8 @@ const MessageRow = memo(function MessageRow({
         followUpsLoading={followUpsLoading}
         onRequestFollowUps={onRequestFollowUps}
         onFollowUp={onFollowUp}
+        onSaveTemplate={onSaveTemplate}
+        templateSaved={templateSaved}
       />
     </div>
   );
@@ -281,6 +296,8 @@ export default function MessageList({
   followUpsByMessage,
   onRequestFollowUps,
   onFollowUp,
+  onSaveTemplateMessage,
+  savedTemplateMessageIds,
 }: MessageListProps) {
   // Pinned strip (Wave 1 feature 3): pinned messages with their row
   // indices, so a tap jumps via the existing scrollToRow. Default
@@ -1493,6 +1510,14 @@ export default function MessageList({
                         virtualItem.index === lastAssistantIndex
                           ? onFollowUp
                           : undefined
+                      }
+                      onSaveTemplate={
+                        message.role === "user" && onSaveTemplateMessage
+                          ? () => onSaveTemplateMessage(message.id)
+                          : undefined
+                      }
+                      templateSaved={
+                        savedTemplateMessageIds?.has(message.id) ?? false
                       }
                     />
                   ) : (
