@@ -14,7 +14,9 @@ import {
  * Gemini voice is unavailable, expired, or the cap is hit, it falls
  * back to the browser's built-in voice automatically and says so in
  * a small note — the button never silently dies on 1 Jan 2027.
- * Tapping while playing stops playback.
+ * Tapping while playing stops playback. After a failure the button
+ * stays tappable (P5 #8) — tapping retries the read-aloud instead
+ * of staying disabled for that message.
  */
 export default function ListenButton({ text }: { text: string }) {
   const [state, setState] = useState<
@@ -75,7 +77,6 @@ export default function ListenButton({ text }: { text: string }) {
       <button
         type="button"
         onClick={() => void handleClick()}
-        disabled={state === "error"}
         aria-label={label}
         title={
           state === "playing"
