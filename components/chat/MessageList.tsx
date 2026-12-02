@@ -97,6 +97,16 @@ interface MessageListProps {
    */
   findOpen?: boolean;
   onFindOpenChange?: (open: boolean) => void;
+  /**
+   * Follow-up chips (Wave 2): suggestions per assistant message id
+   * (transient, session-only — never synced). Rendered under the
+   * LAST assistant message only.
+   */
+  followUpsByMessage?: Record<string, { items: string[]; loading: boolean }>;
+  /** Request suggestions for one assistant message (on-demand). */
+  onRequestFollowUps?: (messageId: string) => void;
+  /** Send a suggested follow-up through the normal send path. */
+  onFollowUp?: (text: string) => void;
 }
 
 const BOTTOM_THRESHOLD = 120;
@@ -129,6 +139,10 @@ const MessageRow = memo(function MessageRow({
   isStreaming = false,
   findQuery,
   findActive = false,
+  followUps,
+  followUpsLoading = false,
+  onRequestFollowUps,
+  onFollowUp,
 }: {
   message: Message;
   onForkMessage?: (messageId: string) => void;
@@ -144,6 +158,15 @@ const MessageRow = memo(function MessageRow({
   findQuery?: string;
   /** In-chat find (Wave 2): this row holds the active match. */
   findActive?: boolean;
+  /** Follow-up chips (Wave 2): suggestions for this answer, or
+   *  null when not requested yet. Last assistant message only. */
+  followUps?: string[] | null;
+  /** Follow-up chips (Wave 2): suggestions are loading. */
+  followUpsLoading?: boolean;
+  /** Follow-up chips (Wave 2): request suggestions for this answer. */
+  onRequestFollowUps?: () => void;
+  /** Follow-up chips (Wave 2): send a suggested follow-up. */
+  onFollowUp?: (text: string) => void;
 }) {
   // No entrance animation: virtualized rows remount on scroll and
   // the animation would replay (flicker) every time.
@@ -198,6 +221,10 @@ const MessageRow = memo(function MessageRow({
         }
         findQuery={findQuery}
         findActive={findActive}
+        followUps={followUps}
+        followUpsLoading={followUpsLoading}
+        onRequestFollowUps={onRequestFollowUps}
+        onFollowUp={onFollowUp}
       />
     </div>
   );
@@ -251,6 +278,9 @@ export default function MessageList({
   onLoadEarlierMessages,
   findOpen = false,
   onFindOpenChange,
+  followUpsByMessage,
+  onRequestFollowUps,
+  onFollowUp,
 }: MessageListProps) {
   // Pinned strip (Wave 1 feature 3): pinned messages with their row
   // indices, so a tap jumps via the existing scrollToRow. Default
@@ -605,6 +635,17 @@ export default function MessageList({
     },
     [flatFindMatches.length, safeActiveFindIndex, jumpToFindMatch]
   );
+
+  // Follow-up chips (Wave 2): the last assistant message in the
+  // list is the only one that gets chips. Recomputed per render —
+  // a streaming answer becomes the last assistant message the
+  // moment its first chunk commits.
+  const lastAssistantIndex = useMemo(() => {
+    for (let index = messages.length - 1; index >= 0; index--) {
+      if (messages[index].role === "assistant") return index;
+    }
+    return -1;
+  }, [messages]);
 
   // Focus the input when the bar opens.
   useEffect(() => {
@@ -1430,6 +1471,28 @@ export default function MessageList({
                       findActive={
                         findOpen &&
                         virtualItem.index === activeFindMessageIndex
+                      }
+                      followUps={
+                        virtualItem.index === lastAssistantIndex
+                          ? (followUpsByMessage?.[message.id]?.items ?? null)
+                          : undefined
+                      }
+                      followUpsLoading={
+                        virtualItem.index === lastAssistantIndex
+                          ? (followUpsByMessage?.[message.id]?.loading ??
+                            false)
+                          : false
+                      }
+                      onRequestFollowUps={
+                        virtualItem.index === lastAssistantIndex &&
+                        onRequestFollowUps
+                          ? () => onRequestFollowUps(message.id)
+                          : undefined
+                      }
+                      onFollowUp={
+                        virtualItem.index === lastAssistantIndex
+                          ? onFollowUp
+                          : undefined
                       }
                     />
                   ) : (
