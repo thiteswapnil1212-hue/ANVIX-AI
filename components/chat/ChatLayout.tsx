@@ -514,6 +514,7 @@ export default function ChatLayout() {
         ? {
             ...message,
             content: streamingSnapshot.displayedContent,
+            statusText: streamingSnapshot.statusText,
             thinking: streamingSnapshot.thinking,
             sources: streamingSnapshot.sources,
             groundingDegraded: streamingSnapshot.groundingDegraded,
@@ -1396,6 +1397,7 @@ export default function ChatLayout() {
       conversationId: targetConversationId,
       messageId: assistantMessageId,
       content: "",
+      statusText: undefined,
       thinking: "",
       sources: [],
       groundingDegraded: false,
@@ -1539,7 +1541,14 @@ export default function ChatLayout() {
         const current = streamingRef.current;
         if (!current) return;
         switch (event.t) {
+          case "status":
+            // Transient pre-answer status ("Thinking…") — its own
+            // line, never appended to the thinking block. The first
+            // thinking/text chunk clears it (see below).
+            current.statusText = event.text;
+            break;
           case "thinking":
+            current.statusText = undefined;
             current.thinking += event.text;
             break;
           case "thinking-clear":
@@ -1550,6 +1559,7 @@ export default function ChatLayout() {
             current.thinking = "";
             break;
           case "text":
+            current.statusText = undefined;
             current.content += event.text;
             break;
           case "sources":
