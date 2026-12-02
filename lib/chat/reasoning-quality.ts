@@ -33,12 +33,82 @@ export const REASONING_CHECK_NARRATION = "Double-checking the answer…";
  * 429'd within this window. Mirrors the route's model-health
  * cooldown (`MODEL_429_COOLDOWN_MS`, 60 s) — the same 429-learning
  * pattern, consulted at loop-first entry and at every
- * verify-disagreement fallback. A 429 means the 20/day 3.8-flash
- * budget is spent until ~08:00 UTC, so any recent 429 is treated
- * as "unhealthy" even though the window is short: the guard only
- * ever needs to catch a 429 that already happened.
+ * verify-disagreement fallback. It is only the SHORT memory: a 429
+ * means the 20/day 3.8-flash budget is spent until ~08:00 UTC, so
+ * the LATCH below (2× 429s in 10 min) is the long memory — the 60 s
+ * rule alone recovered after a minute and burned 8 s per attempt
+ * against a dead quota.
  */
 export const DEEP_QUOTA_COOLDOWN_MS = 60_000;
+
+/** Two 429s inside this window arm the quota latch. */
+export const DEEP_QUOTA_LATCH_WINDOW_MS = 10 * 60_000;
+
+/** Daily quota reset hour (UTC) — ~13:30 IST. */
+export const DEEP_QUOTA_RESET_HOUR_UTC = 8;
+
+/** While latched, probe the primary once per N Deep requests. */
+export const DEEP_QUOTA_PROBE_EVERY_N_REQUESTS = 10;
+
+/** Next 08:00 UTC boundary strictly after `nowMs`. */
+export function nextDeepQuotaResetMs(nowMs: number): number {
+  const date = new Date(nowMs);
+  const reset = Date.UTC(
+    date.getUTCFullYear(),
+    date.getUTCMonth(),
+    date.getUTCDate(),
+    DEEP_QUOTA_RESET_HOUR_UTC
+  );
+  return reset > nowMs
+    ? reset
+    : reset + 24 * 60 * 60_000;
+}
+
+/**
+ * True when the Deep quota guard is latched unhealthy: some adjacent
+ * pair of 429s fell inside the latch window, and the daily reset
+ * after the second 429 of the LATEST such pair has not passed yet.
+ * A single 429 never latches; the latch clears at the reset (or
+ * earlier, when a probe attempt succeeds — the route clears the
+ * history then, see `recordDeep429`'s caller).
+ */
+export function isDeepQuotaLatched(
+  recent429s: readonly number[],
+  nowMs: number
+): boolean {
+  const sorted = [...recent429s].sort((a, b) => a - b);
+  let armedAtMs: number | null = null;
+  for (let i = 1; i < sorted.length; i++) {
+    if (sorted[i] - sorted[i - 1] <= DEEP_QUOTA_LATCH_WINDOW_MS) {
+      armedAtMs = sorted[i];
+    }
+  }
+  if (armedAtMs === null) return false;
+  return nowMs < nextDeepQuotaResetMs(armedAtMs);
+}
+
+/**
+ * Append a 429 timestamp to the history, keeping only the most
+ * recent entries (a latch needs at most the latest pair; older
+ * entries are dead weight once their reset has passed).
+ */
+export function recordDeep429(
+  recent429s: readonly number[],
+  nowMs: number
+): number[] {
+  return [...recent429s, nowMs].slice(-10);
+}
+
+/** True on every Nth request while latched — that request probes
+ *  the primary instead of routing around it. The attempt itself
+ *  tests recovery: a success clears the latch history, a 429
+ *  re-arms it. */
+export function shouldProbeDeepQuota(requestsWhileLatched: number): boolean {
+  return (
+    requestsWhileLatched > 0 &&
+    requestsWhileLatched % DEEP_QUOTA_PROBE_EVERY_N_REQUESTS === 0
+  );
+}
 
 /** True when the Deep primary has not 429'd recently. */
 export function isDeepQuotaHealthy(
