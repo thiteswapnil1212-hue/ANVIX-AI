@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { FileText, Trash2, Upload } from "lucide-react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { getAuthHeaders } from "@/lib/api/auth-headers";
+import { fetchSpaces, type Space } from "@/lib/chat/spaces-api";
 
 interface RagDocument {
   id: string;
@@ -25,13 +26,18 @@ interface RagDocument {
  * Honest limits, stated in the UI: .txt/.md only (no PDF yet), and a
  * document is usable for chat only once its status is `ready`. A
  * `failed` document stays listed so the user can delete it and retry.
- * Space assignment comes with the Spaces feature — uploads here are
- * unscoped ("My documents") for now.
+ * Space assignment (Wave 2 Spaces): the upload picker chooses a
+ * Space or "My documents" (unscoped). Chats inside a Space use
+ * that Space's documents plus the unscoped ones.
  */
 export default function RagDocumentsSection() {
   const { user, loading: authLoading } = useAuth();
   const [loading, setLoading] = useState(true);
   const [documents, setDocuments] = useState<RagDocument[]>([]);
+  const [spaces, setSpaces] = useState<Space[]>([]);
+  // "" = My documents (unscoped); otherwise the Space the upload
+  // belongs to.
+  const [uploadSpaceId, setUploadSpaceId] = useState("");
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -60,6 +66,12 @@ export default function RagDocumentsSection() {
     if (!user) return;
     void (async () => {
       await loadDocuments();
+      try {
+        const loaded = await fetchSpaces();
+        setSpaces(loaded.spaces);
+      } catch {
+        // Non-fatal: uploads stay unscoped.
+      }
     })();
   }, [user, loadDocuments]);
 
@@ -70,6 +82,7 @@ export default function RagDocumentsSection() {
       const headers = await getAuthHeaders();
       const form = new FormData();
       form.append("file", file);
+      if (uploadSpaceId) form.append("spaceId", uploadSpaceId);
       const response = await fetch("/api/rag/documents", {
         method: "POST",
         headers,
@@ -173,15 +186,34 @@ export default function RagDocumentsSection() {
           if (file) void uploadFile(file);
         }}
       />
-      <button
-        type="button"
-        disabled={busy}
-        onClick={() => fileInputRef.current?.click()}
-        className="inline-flex h-10 items-center gap-2 rounded-lg border border-white/[0.1] px-4 text-xs font-medium text-zinc-200 transition hover:border-[#D4AF37]/40 hover:text-white disabled:opacity-50"
-      >
-        <Upload className="h-4 w-4" />
-        Upload a document
-      </button>
+      <div className="flex flex-wrap items-center gap-2">
+        <label className="sr-only" htmlFor="rag-upload-space">
+          Put this document in a Space, or keep it in My documents
+        </label>
+        <select
+          id="rag-upload-space"
+          value={uploadSpaceId}
+          disabled={busy}
+          onChange={(event) => setUploadSpaceId(event.target.value)}
+          className="h-10 rounded-lg border border-white/[0.1] bg-[#0D0D0D] px-3 text-xs font-medium text-zinc-200 outline-none transition hover:border-[#D4AF37]/40 focus:border-[#D4AF37]/40 disabled:opacity-50"
+        >
+          <option value="">My documents</option>
+          {spaces.map((space) => (
+            <option key={space.id} value={space.id}>
+              {space.name}
+            </option>
+          ))}
+        </select>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => fileInputRef.current?.click()}
+          className="inline-flex h-10 items-center gap-2 rounded-lg border border-white/[0.1] px-4 text-xs font-medium text-zinc-200 transition hover:border-[#D4AF37]/40 hover:text-white disabled:opacity-50"
+        >
+          <Upload className="h-4 w-4" />
+          Upload a document
+        </button>
+      </div>
 
       {documents.length === 0 ? (
         <p className="text-sm text-zinc-500">No documents yet.</p>
@@ -199,6 +231,12 @@ export default function RagDocumentsSection() {
                 </p>
                 <p className="mt-1 text-xs text-zinc-500">
                   {statusLabel(document.status)}
+                  {document.spaceId &&
+                    ` · ${
+                      spaces.find((space) => space.id === document.spaceId)
+                        ?.name ?? "Space"
+                    }`}
+                  {!document.spaceId && " · My documents"}
                   {" · "}
                   {new Date(document.createdAt).toLocaleDateString(undefined, {
                     month: "short",
