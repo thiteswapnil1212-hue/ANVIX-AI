@@ -23,6 +23,7 @@ import {
 } from "@/lib/artifacts";
 import ArtifactCard from "./ArtifactCard";
 import CopyButton from "./CopyButton";
+import FollowUpChips from "./FollowUpChips";
 import MessageActions from "./MessageActions";
 import SourcesRow from "./SourcesRow";
 import ThinkingBlock from "./ThinkingBlock";
@@ -103,6 +104,18 @@ interface ChatMessageBubbleProps {
   findQuery?: string;
   /** True when this message holds the active find match. */
   findActive?: boolean;
+  /**
+   * Follow-up chips (Wave 2): the suggestions for this answer, or
+   * null when not requested yet. Rendered only for the LAST
+   * assistant message (MessageList passes the handlers only there).
+   */
+  followUps?: string[] | null;
+  /** True while the suggestions for this answer are loading. */
+  followUpsLoading?: boolean;
+  /** Request suggestions for this answer (on-demand, one call). */
+  onRequestFollowUps?: () => void;
+  /** Send a suggested follow-up through the normal send path. */
+  onFollowUp?: (text: string) => void;
 }
 
 function AttachmentChips({
@@ -344,6 +357,10 @@ function ChatMessageBubble({
   onTogglePin,
   findQuery,
   findActive = false,
+  followUps,
+  followUpsLoading = false,
+  onRequestFollowUps,
+  onFollowUp,
 }: ChatMessageBubbleProps) {
   const isAssistant = role === "assistant";
   const [compareOpen, setCompareOpen] = useState(false);
@@ -784,6 +801,19 @@ function ChatMessageBubble({
             pinned={pinned}
             onTogglePin={onTogglePin}
           />
+
+          {/* Follow-up chips (Wave 2): under the last assistant
+              message only — MessageList passes the handlers only
+              there. On-demand: nothing is fetched until the user
+              taps the button. */}
+          {isAssistant && onRequestFollowUps && onFollowUp ? (
+            <FollowUpChips
+              followUps={followUps ?? null}
+              loading={followUpsLoading}
+              onRequest={onRequestFollowUps}
+              onFollowUp={onFollowUp}
+            />
+          ) : null}
 
           {isAssistant && compareOpen && comparePrompt?.trim() ? (
             <ComparePanel prompt={comparePrompt} />
