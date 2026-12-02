@@ -47,6 +47,7 @@ import {
   parseChatHistory,
 } from "@/lib/chat/conversation-history";
 import {
+  buildComputeLoopStep,
   buildDeterministicTrapStep,
   buildLoopContext,
   buildTrapLoopStep,
@@ -1510,7 +1511,14 @@ export async function POST(request: Request) {
         if (kind === "compute" && quotaHealthy()) {
           // Loop-first (#4): Gemini+loop runs BEFORE Groq; Python
           // is authoritative; Groq never runs for this question.
-          if (await runLoopPhase()) return "finished";
+          // R11: pass a forced compute step so the loop skips its
+          // plan call entirely (runAgenticLoop's forced-steps path)
+          // — the plan prompt's triggers already force a compute
+          // step for these questions, and the plan call can itself
+          // return `direct` (the documented 2026-11-28 planner
+          // failure mode). One fewer model call, same answer.
+          if (await runLoopPhase([buildComputeLoopStep()]))
+            return "finished";
           return "gemini";
         }
 
