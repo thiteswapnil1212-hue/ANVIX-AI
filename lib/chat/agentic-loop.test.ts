@@ -6,6 +6,7 @@ import {
   AGENTIC_LOOP_BUDGET_MS,
   AGENTIC_LOOP_MAX_STEPS,
   buildComputeBrief,
+  buildComputeLoopStep,
   buildDeterministicTrapStep,
   buildLoopContext,
   buildPlanPrompt,
@@ -401,6 +402,27 @@ test("buildTrapLoopStep: reading traps get no step (Python cannot settle them)",
   );
   assert.equal(buildTrapLoopStep("What is 7 times 8?"), null);
   assert.equal(buildTrapLoopStep("What is the capital of France?"), null);
+});
+
+test("buildComputeLoopStep: a generic compute step for the loop-first path (R11)", () => {
+  // The route passes this as the forced step so runAgenticLoop
+  // skips its plan call entirely. The step prompt
+  // (buildComputeStepPrompt) already carries the original
+  // question, so the query is the task, not a restatement — and
+  // the step must be a compute step, never a search step, or the
+  // loop would spend the call on grounding instead of Python.
+  const step = buildComputeLoopStep();
+  assert.equal(step.kind, "compute");
+  assert.match(step.query, /exact answer/i);
+  assert.match(step.label, /Python/i);
+  // The step prompt for it reads as a Python task over the
+  // original question.
+  const stepPrompt = buildComputeStepPrompt(
+    step,
+    "What is 987654321 multiplied by 123456789?"
+  );
+  assert.match(stepPrompt, /Python code execution/i);
+  assert.match(stepPrompt, /987654321/);
 });
 
 // --- months-deterministic: computed, never generated -----------------------
