@@ -2294,12 +2294,10 @@ export default function ChatLayout() {
                   className="absolute inset-0 bg-black/60"
                 />
                 <div className="absolute inset-x-0 bottom-0 flex h-[85dvh] flex-col overflow-hidden rounded-t-2xl border-t border-white/[0.08] bg-[#0B0B0C]">
-                  <div
-                    className="flex shrink-0 justify-center pb-1 pt-2"
-                    aria-hidden="true"
-                  >
-                    <span className="h-1 w-10 rounded-full bg-white/20" />
-                  </div>
+                  {/* P6 #11: the drag-handle pill is gone — it was
+                      decorative (no swipe handler) and promised a
+                      gesture that did nothing. The sheet closes via
+                      the backdrop or the X in the viewer header. */}
                   <div className="min-h-0 flex-1">
                     <ArtifactViewer
                       artifact={openArtifact}
@@ -2328,12 +2326,8 @@ export default function ChatLayout() {
                   className="absolute inset-0 bg-black/60"
                 />
                 <div className="absolute inset-x-0 bottom-0 flex h-[85dvh] flex-col overflow-hidden rounded-t-2xl border-t border-white/[0.08] bg-[#0B0B0C]">
-                  <div
-                    className="flex shrink-0 justify-center pb-1 pt-2"
-                    aria-hidden="true"
-                  >
-                    <span className="h-1 w-10 rounded-full bg-white/20" />
-                  </div>
+                  {/* P6 #11: same fake drag handle as the artifact
+                      sheet — removed; backdrop / X closes it. */}
                   <div className="min-h-0 flex-1">
                     <ResearchPanel
                       run={researchRun}
