@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ChevronRight, Settings, User } from "lucide-react";
+import { ChevronRight, Download, Settings, User } from "lucide-react";
 import { fetchUsage, type UsageStatus } from "@/lib/byok/client";
 
 /**
@@ -32,6 +32,10 @@ interface SidebarFooterProps {
   usageRefreshKey: string;
   onOpenSettings: () => void;
   onOpenAccount: () => void;
+  /** Download all listed chats as a .zip (Wave 1 feature 2). */
+  onExportAllChats?: () => void;
+  /** True while the export is being assembled. */
+  exportingAllChats?: boolean;
 }
 
 /** P5 #7: greyed chip for a down meter — same layout, muted, no number. */
@@ -160,10 +164,45 @@ export default function SidebarFooter({
   usageRefreshKey,
   onOpenSettings,
   onOpenAccount,
+  onExportAllChats,
+  exportingAllChats = false,
 }: SidebarFooterProps) {
   return (
     <div className="shrink-0 border-t border-[#2A2A2E] bg-[#18181B] px-3 py-3">
       <UsageChip collapsed={collapsed} usageRefreshKey={usageRefreshKey} />
+
+      {/* Wave 1 feature 2: export all chats listed in the sidebar as
+          one .zip (one .md per chat + anvix-chats.json). The archive
+          covers the listed chats only — the list pages at 20, so a
+          full-account export does not exist yet. */}
+      {onExportAllChats ? (
+        <button
+          type="button"
+          title={
+            collapsed
+              ? "Export all chats"
+              : "Download all chats listed here as a .zip"
+          }
+          aria-label="Export all chats"
+          onClick={onExportAllChats}
+          disabled={exportingAllChats}
+          className={`
+            group/export mb-2 flex w-full items-center gap-3
+            rounded-xl px-2.5 py-2.5 text-xs
+            text-zinc-500 transition
+            hover:bg-[#222225] hover:text-zinc-200
+            disabled:opacity-40
+            focus-visible:outline-none
+            focus-visible:ring-1
+            focus-visible:ring-[#D4AF37]/60
+            ${collapsed ? "justify-center" : ""}
+          `}
+        >
+          <Download className="h-4 w-4 shrink-0 text-zinc-500 transition group-hover/export:text-zinc-400" />
+          {!collapsed &&
+            (exportingAllChats ? "Exporting…" : "Export all chats")}
+        </button>
+      ) : null}
 
       <button
         type="button"
