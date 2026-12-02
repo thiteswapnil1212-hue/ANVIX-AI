@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import type { RefObject } from "react";
 import {
   Folder,
@@ -94,6 +95,18 @@ export default function ThreadRow({
   onCloseOrganize,
 }: ThreadRowProps) {
   const title = thread.title || "New conversation";
+
+  // P5 #6: delete is a two-tap inline confirm — first tap arms it,
+  // second tap deletes. No dialog component; the menu closing
+  // disarms it, so a reopened menu never starts armed.
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+
+  // The menu closing disarms the confirm, so a reopened menu never
+  // starts armed — render-time state adjustment, the same pattern
+  // ChatInput uses for seedPrompt.
+  if (!menuOpen && confirmingDelete) {
+    setConfirmingDelete(false);
+  }
 
   return (
     <div className="group/thread relative">
@@ -307,23 +320,55 @@ export default function ThreadRow({
 
             <div className="my-1 border-t border-white/[0.06]" />
 
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                onDelete(thread.id);
-                onCloseMenu();
-              }}
-              className="
-                flex w-full items-center gap-2.5
-                rounded-lg px-3 py-2 text-left
-                text-xs text-red-400 transition
-                hover:bg-red-500/10 hover:text-red-300
-              "
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-              Delete chat
-            </button>
+            {confirmingDelete ? (
+              <div className="px-3 py-2" role="group" aria-label="Confirm delete">
+                <p className="text-xs font-medium text-zinc-200">
+                  Delete this chat?
+                </p>
+                <div className="mt-2 flex gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onDelete(thread.id);
+                      onCloseMenu();
+                    }}
+                    className="
+                      flex-1 rounded-lg bg-red-500/90
+                      px-2.5 py-1.5 text-xs font-medium
+                      text-white transition hover:bg-red-500
+                    "
+                  >
+                    Yes, delete
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmingDelete(false)}
+                    className="
+                      flex-1 rounded-lg border border-zinc-700
+                      px-2.5 py-1.5 text-xs font-medium
+                      text-zinc-300 transition hover:bg-zinc-800/70
+                    "
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => setConfirmingDelete(true)}
+                className="
+                  flex w-full items-center gap-2.5
+                  rounded-lg px-3 py-2 text-left
+                  text-xs text-red-400 transition
+                  hover:bg-red-500/10 hover:text-red-300
+                "
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                Delete chat
+              </button>
+            )}
           </div>
         </>
       )}
