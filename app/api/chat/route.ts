@@ -31,6 +31,7 @@ import {
   type ChatAttachmentInput,
 } from "@/lib/chat-attachments";
 import { encodeChatEvent } from "@/lib/chat-events";
+import { retrieveRagContext } from "@/lib/rag/retrieve.ts";
 import { requireAuthedServerContext } from "@/lib/supabase/server-auth";
 import {
   buildSystemPrompt,
@@ -163,6 +164,12 @@ type ChatRequestBody = {
   attachments?: unknown;
   /** Id of a saved assistant (owned by the caller, or public). */
   assistantId?: unknown;
+  /**
+   * Id of the Space this chat is in (Wave 2). A hint only: the route
+   * verifies the Space is the caller's before retrieving any
+   * documents from it, and ignores a foreign id entirely.
+   */
+  spaceId?: unknown;
   /**
    * Inline assistant (starters, or a not-yet-saved draft).
    * A saved assistant loaded by `assistantId` always wins over this.
@@ -425,6 +432,20 @@ export async function POST(request: Request) {
   const client = new GoogleGenerativeAI(resolvedKey.key);
   const tools = groundingTools(webEnabled);
 
+  // RAG (Wave 2): retrieve the user's document excerpts for this
+  // prompt BEFORE the stream starts, so they ride in the system
+  // instruction of every model attempt. Retrieval never fails the
+  // chat — null means "no documents in scope" and the answer is
+  // plain model knowledge. The Space id comes from the client as a
+  // hint; retrieveRagContext verifies ownership server-side.
+  const ragContext = await retrieveRagContext(authed.client, {
+    spaceId:
+      typeof body.spaceId === "string" ? body.spaceId : null,
+    query: prompt,
+    apiKey: resolvedKey.key,
+  });
+  const ragSources = ragContext?.sources ?? [];
+
   // De-dupe: a mode whose primary and fallback are the same model
   // has no fallback to race or fall back to.
   const chain =
@@ -602,6 +623,8 @@ export async function POST(request: Request) {
           ARTIFACT_SYSTEM_INSTRUCTION,
           deepReasoningInstructionForMode(resolved.mode.id),
           systemPrompt,
+          // RAG (Wave 2): the retrieved document excerpts, if any.
+          ragContext?.contextText ?? "",
         ]
           .filter(Boolean)
           .join("\n\n");
@@ -761,10 +784,12 @@ export async function POST(request: Request) {
           // Stream finished cleanly on this model — no fallback.
           if (eventsEnabled) {
             // Loop research sources first (they were gathered before
-            // this attempt); the attempt's own sources merge after.
+            // this attempt); the attempt's own sources merge after;
+            // RAG document sources merge last. mergeGroundingSources
+            // dedupes by uri, and RAG uris are `rag:<documentId>`.
             const allSources = mergeGroundingSources(
-              loopSources,
-              sources
+              mergeGroundingSources(loopSources, sources),
+              ragSources
             );
             if (allSources.length > 0) {
               controller.enqueue(
