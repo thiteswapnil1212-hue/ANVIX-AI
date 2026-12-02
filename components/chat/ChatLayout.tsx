@@ -291,6 +291,14 @@ export default function ChatLayout() {
   // chats from before the wall, every conversation whose id is NOT
   // already in the cloud is imported (merge by id), then the old
   // guest keys are deleted so a second sign-in never re-imports.
+  //
+  // P6: the cloud list renders FIRST and the guest import runs
+  // after it — the old order awaited every guest sync before the
+  // first setConversationList, so the sidebar sat empty while the
+  // imports ran. A failed first fetch also retries (up to 3
+  // attempts): the old code returned early on null without setting
+  // cloudReady, and the effect's deps are [user] only, so nothing
+  // ever retried and the sidebar stayed empty.
   useEffect(() => {
     if (!user) {
       cloudReadyRef.current = false;
@@ -301,15 +309,59 @@ export default function ChatLayout() {
     const userId = user.id;
 
     void (async () => {
-      const list = await fetchConversationList(userId);
+      let list: Awaited<ReturnType<typeof fetchConversationList>> = null;
+      for (let attempt = 0; attempt < 3 && !list; attempt++) {
+        if (attempt > 0) {
+          await new Promise((resolve) =>
+            setTimeout(resolve, 1_500 * attempt)
+          );
+        }
+        if (cancelled) return;
+        list = await fetchConversationList(userId);
+      }
       if (cancelled || !list) return;
 
-      // Merge by id against the cloud list. Only import when the
-      // cloud fetch succeeded — if it failed, the keys stay for the
-      // next sign-in instead of being deleted unimported.
+      // Render the cloud list now — the guest import below must
+      // not block the sidebar.
+      const cloudList = sortConversations(list);
+      setConversationList(cloudList);
+      const activeId = cloudList[0]?.id ?? null;
+      setActiveConversationId(activeId);
+      setHasMoreConversations(list.length === 20);
+
+      const messages =
+        activeId === null
+          ? []
+          : ((await fetchConversationMessages(userId, activeId)) ?? []);
+      if (cancelled) return;
+      if (activeId !== null) {
+        setMessagesById((prev) => ({ ...prev, [activeId]: messages }));
+        earlierAvailableRef.current.set(activeId, messages.length === 100);
+        setHasEarlierMessages(messages.length === 100);
+      } else {
+        setHasEarlierMessages(false);
+      }
+      syncedSnapshotsRef.current = new Map(
+        cloudList.map((meta) => [
+          meta.id,
+          JSON.stringify({
+            ...meta,
+            messages: meta.id === activeId ? messages : [],
+          }),
+        ])
+      );
+      knownCloudIdsRef.current = new Set(
+        cloudList.map((meta) => meta.id)
+      );
+      cloudReadyRef.current = true;
+
+      // Background guest import. Only import when the cloud fetch
+      // succeeded — if it failed, the keys stay for the next
+      // sign-in instead of being deleted unimported.
       const local = readGuestConversations(window.localStorage);
       const cloudIds = new Set(list.map((meta) => meta.id));
       const missing = selectMissingConversations(local, cloudIds);
+      if (missing.length === 0) return;
       let importedOk = true;
       for (const conversation of missing) {
         const ok = await syncConversation(
@@ -325,51 +377,26 @@ export default function ChatLayout() {
           local.map((conversation) => conversation.id)
         );
       }
-
-      const mergedList = sortConversations([
-        ...list,
-        ...missing.map((conversation) => toMeta(conversation)),
-      ]);
-
-      if (mergedList.length === 0) {
-        syncedSnapshotsRef.current = new Map();
-        knownCloudIdsRef.current = new Set();
-        setHasMoreConversations(false);
-        setHasEarlierMessages(false);
-        cloudReadyRef.current = true;
-        return;
-      }
-
-      setConversationList(mergedList);
-      const activeId = mergedList[0]?.id ?? null;
-      setActiveConversationId(activeId);
-
-      const messages =
-        activeId === null
-          ? []
-          : ((await fetchConversationMessages(userId, activeId)) ?? []);
-      if (cancelled) return;
-      if (activeId !== null) {
-        setMessagesById((prev) => ({ ...prev, [activeId]: messages }));
-        earlierAvailableRef.current.set(activeId, messages.length === 100);
-        setHasEarlierMessages(messages.length === 100);
-      } else {
-        setHasEarlierMessages(false);
-      }
-      setHasMoreConversations(list.length === 20);
-      syncedSnapshotsRef.current = new Map(
-        mergedList.map((meta) => [
+      // Merge the imported chats into the rendered list (the
+      // active thread stays put — never switch threads under the
+      // user after the import lands).
+      const importedMetas = missing.map((conversation) =>
+        toMeta(conversation)
+      );
+      setConversationList((prev) => {
+        const seen = new Set(prev.map((meta) => meta.id));
+        return sortConversations([
+          ...prev,
+          ...importedMetas.filter((meta) => !seen.has(meta.id)),
+        ]);
+      });
+      for (const meta of importedMetas) {
+        syncedSnapshotsRef.current.set(
           meta.id,
-          JSON.stringify({
-            ...meta,
-            messages: meta.id === activeId ? messages : [],
-          }),
-        ])
-      );
-      knownCloudIdsRef.current = new Set(
-        mergedList.map((meta) => meta.id)
-      );
-      cloudReadyRef.current = true;
+          JSON.stringify({ ...meta, messages: [] })
+        );
+        knownCloudIdsRef.current.add(meta.id);
+      }
     })();
 
     return () => {
