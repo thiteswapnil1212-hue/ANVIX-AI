@@ -182,8 +182,15 @@ function SettingsPageContent() {
     // known.
     let cancelled = false;
     void (async () => {
-      await refreshByokAndUsage();
-      if (!cancelled) setByokLoaded(true);
+      // P6: setByokLoaded(true) must run even if the refresh throws
+      // — the fetchers return null on failure, but a finally is the
+      // guarantee the page never sticks on "Loading…". With the
+      // 10 s abort in the fetchers, this settles within seconds.
+      try {
+        await refreshByokAndUsage();
+      } finally {
+        if (!cancelled) setByokLoaded(true);
+      }
     })();
     return () => {
       cancelled = true;
@@ -662,6 +669,12 @@ function SettingsPageContent() {
             ) : !byokLoaded ? (
               <p className="text-sm leading-6 text-zinc-400">
                 Loading your key status…
+              </p>
+            ) : !byokStatus ? (
+              <p className="text-sm leading-6 text-zinc-400">
+                Key status is not available right now — the status
+                check didn&apos;t answer. Your chats still use the
+                shared key; try reloading the page.
               </p>
             ) : byokStatus && !byokStatus.encryptionConfigured ? (
               <p className="text-sm leading-6 text-zinc-400">
