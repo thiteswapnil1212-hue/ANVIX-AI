@@ -447,6 +447,25 @@ export async function POST(request: Request) {
       // renders for loop research too. Empty unless the loop ran.
       let loopSources: GroundingSource[] = [];
 
+      // Immediate pre-answer status (R2): the first event on the
+      // wire, enqueued before any phase work, so the client can show
+      // "Thinking…" within ~1 s instead of silence while the trap
+      // candidate / verify / loop legs run buffered. Events-only —
+      // plain-text clients never see it. Does NOT set
+      // emittedAnything: it is pre-answer status, not model output
+      // (same rule as emitLoopThinking).
+      const emitStatus = (text: string) => {
+        if (!text || !eventsEnabled) return;
+        try {
+          controller.enqueue(
+            encoder.encode(encodeChatEvent({ t: "status", text }))
+          );
+        } catch {
+          // Client may have disconnected.
+        }
+      };
+      emitStatus("Thinking…");
+
       const emitText = (text: string) => {
         if (!text) return;
         emittedAnything = true;
