@@ -19,6 +19,16 @@ interface SidebarFooterProps {
   collapsed: boolean;
   userName: string;
   plan: string;
+  /**
+   * P6 #11: the second line under the account name is sync status,
+   * not a plan — there is no plan/billing system in the app, so
+   * `plan` is empty and this label carries the truth instead
+   * ("Synced", "Sync failed", "Saved on this device"). `plan` is
+   * kept as the override: if a plan system ever lands and passes a
+   * real plan name, it wins the line and the sync label drops away.
+   */
+  syncLabel?: string;
+  syncTone?: "ok" | "warn" | "idle";
   usageRefreshKey: string;
   onOpenSettings: () => void;
   onOpenAccount: () => void;
@@ -145,6 +155,8 @@ export default function SidebarFooter({
   collapsed,
   userName,
   plan,
+  syncLabel,
+  syncTone = "idle",
   usageRefreshKey,
   onOpenSettings,
   onOpenAccount,
@@ -199,9 +211,27 @@ export default function SidebarFooter({
               <p className="truncate text-xs font-medium text-zinc-300">
                 {userName}
               </p>
-              <p className="mt-0.5 truncate text-[10px] text-zinc-500">
-                {plan}
-              </p>
+              {/* P6 #11: a real plan name when one exists; otherwise
+                  the sync status with its dot — never a fake plan. */}
+              {plan ? (
+                <p className="mt-0.5 truncate text-[10px] text-zinc-500">
+                  {plan}
+                </p>
+              ) : syncLabel ? (
+                <p className="mt-0.5 flex items-center gap-1.5 truncate text-[10px] text-zinc-500">
+                  <span
+                    aria-hidden="true"
+                    className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                      syncTone === "ok"
+                        ? "bg-emerald-400"
+                        : syncTone === "warn"
+                          ? "bg-amber-400"
+                          : "bg-zinc-500"
+                    }`}
+                  />
+                  {syncLabel}
+                </p>
+              ) : null}
             </div>
             <ChevronRight className="h-3.5 w-3.5 text-zinc-500 transition group-hover/account:translate-x-0.5 group-hover/account:text-zinc-400" />
           </>
