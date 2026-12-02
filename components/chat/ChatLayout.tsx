@@ -211,6 +211,17 @@ export default function ChatLayout() {
   // MessageList owns the query and the active match.
   const [findOpen, setFindOpen] = useState(false);
 
+  // Follow-up chips (Wave 2): suggestions per assistant message
+  // id. Transient session-only state — never written into the
+  // message, never synced to the cloud (same rule as Wave 1
+  // variants). A reload drops them, by design.
+  const [followUpsByMessage, setFollowUpsByMessage] = useState<
+    Record<string, { items: string[]; loading: boolean }>
+  >({});
+  // In-flight request guard: the "Suggest" button unmounts once
+  // requested, but a double-tap could still fire twice.
+  const followUpsRequestingRef = useRef(new Set<string>());
+
   // Spaces (Wave 2): the user's Spaces, conversation memberships,
   // and the active sidebar filter. Memberships are a flat list so
   // the sidebar filter and the composer spaceId are both one memo.
@@ -2047,6 +2058,90 @@ export default function ChatLayout() {
     maybeExtractMemories,
   ]);
 
+  // Follow-up chips (Wave 2): fetch 3 suggested next prompts for
+  // one assistant answer, on demand only. Cached by message id in
+  // state — a re-render never re-calls, and a second tap for the
+  // same message is a no-op (the button is gone once requested).
+  // On any failure the message gets an empty list, which renders
+  // as no chips — never an error for a nice-to-have.
+  const handleRequestFollowUps = useCallback(
+    async (assistantMessageId: string) => {
+      if (!activeConversationId) return;
+      if (followUpsRequestingRef.current.has(assistantMessageId)) {
+        return;
+      }
+      const list =
+        messagesByIdRef.current[activeConversationId] ?? [];
+      const index = list.findIndex(
+        (message) => message.id === assistantMessageId
+      );
+      if (index < 0) return;
+      const answer = list[index];
+      const questionMessage = list[index - 1];
+      if (answer.role !== "assistant" || !answer.content.trim()) return;
+      if (
+        !questionMessage ||
+        questionMessage.role !== "user" ||
+        !questionMessage.content.trim()
+      ) {
+        return;
+      }
+      followUpsRequestingRef.current.add(assistantMessageId);
+      setFollowUpsByMessage((prev) => ({
+        ...prev,
+        [assistantMessageId]: { items: [], loading: true },
+      }));
+      try {
+        const headers = await getAuthHeaders();
+        const response = await fetch("/api/followups", {
+          method: "POST",
+          headers: { ...headers, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            question: questionMessage.content,
+            answer: answer.content,
+          }),
+        });
+        const data = (await response.json()) as {
+          followUps?: string[];
+        };
+        const items =
+          response.ok && Array.isArray(data.followUps)
+            ? data.followUps
+            : [];
+        setFollowUpsByMessage((prev) => ({
+          ...prev,
+          [assistantMessageId]: { items, loading: false },
+        }));
+      } catch {
+        setFollowUpsByMessage((prev) => ({
+          ...prev,
+          [assistantMessageId]: { items: [], loading: false },
+        }));
+      } finally {
+        followUpsRequestingRef.current.delete(assistantMessageId);
+      }
+    },
+    [activeConversationId]
+  );
+
+  // Follow-up chips (Wave 2): send a suggested prompt through the
+  // existing send path, with the last options used in this
+  // conversation (the same fallback edit/regenerate use).
+  const handleFollowUp = useCallback(
+    (text: string) => {
+      if (!activeConversationId || !text.trim()) return;
+      if (activeRequestRef.current) return;
+      const options = resolveResendOptions(
+        null,
+        sendOptionsByAssistantIdRef.current,
+        lastSendOptionsRef.current,
+        activeConversationId
+      );
+      void handleSend(text, options);
+    },
+    [activeConversationId, handleSend]
+  );
+
   // Retry a failed answer (P0b): resend the user prompt that
   // produced it through the existing send path — no second send
   // path. The prompt is the user message directly before the
@@ -2771,6 +2866,9 @@ export default function ChatLayout() {
                   onLoadEarlierMessages={handleLoadEarlierMessages}
                   findOpen={findOpen}
                   onFindOpenChange={setFindOpen}
+                  followUpsByMessage={followUpsByMessage}
+                  onRequestFollowUps={handleRequestFollowUps}
+                  onFollowUp={handleFollowUp}
                 />
               )}
             </div>
