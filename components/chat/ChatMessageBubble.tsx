@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useMemo, useState } from "react";
+import { memo, useMemo, useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import type { Components } from "react-markdown";
 import {
@@ -93,6 +93,16 @@ interface ChatMessageBubbleProps {
   pinned?: boolean;
   /** Toggle the pin on this message (Wave 1 feature 3; both roles). */
   onTogglePin?: () => void;
+  /**
+   * In-chat find (Wave 2): the current find query. User messages
+   * (plain text) render every match wrapped in <mark>; assistant
+   * (Markdown) messages do not — marking inside rendered Markdown
+   * needs a Markdown-AST change and is a follow-up. The active
+   * match's message gets the gold ring instead (findActive).
+   */
+  findQuery?: string;
+  /** True when this message holds the active find match. */
+  findActive?: boolean;
 }
 
 function AttachmentChips({
@@ -129,6 +139,33 @@ function AttachmentChips({
       ))}
     </div>
   );
+}
+
+/**
+ * In-chat find (Wave 2): split plain user text on case-insensitive
+ * matches and wrap each match in <mark>. React escapes the text, so
+ * a query can never inject markup. Empty query → the text unchanged.
+ */
+function highlightFindMatches(text: string, query: string): ReactNode {
+  const needle = query.trim().toLowerCase();
+  if (!needle) return text;
+  const lower = text.toLowerCase();
+  const parts: ReactNode[] = [];
+  let from = 0;
+  let key = 0;
+  for (;;) {
+    const at = lower.indexOf(needle, from);
+    if (at === -1) break;
+    if (at > from) parts.push(text.slice(from, at));
+    parts.push(
+      <mark key={key++} className="rounded bg-[#D4AF37]/45 text-inherit">
+        {text.slice(at, at + needle.length)}
+      </mark>
+    );
+    from = at + needle.length;
+  }
+  if (from < text.length) parts.push(text.slice(from));
+  return parts;
 }
 
 const markdownComponents: Components = {
@@ -305,6 +342,8 @@ function ChatMessageBubble({
   onSwitchVariant,
   pinned,
   onTogglePin,
+  findQuery,
+  findActive = false,
 }: ChatMessageBubbleProps) {
   const isAssistant = role === "assistant";
   const [compareOpen, setCompareOpen] = useState(false);
@@ -433,6 +472,12 @@ function ChatMessageBubble({
             relative min-w-0 rounded-2xl border
             px-4 py-3 transition-colors duration-200
             sm:px-5 sm:py-4
+            ${
+              // In-chat find (Wave 2): the active match's message
+              // gets a gold ring — the only marker for assistant
+              // (Markdown) messages, whose text is not <mark>ed.
+              findActive ? " ring-2 ring-[#D4AF37] ring-offset-2 ring-offset-[#0B0B0C]" : ""
+            }
             ${
               isAssistant
                 ? `
@@ -588,6 +633,13 @@ function ChatMessageBubble({
                   </button>
                 </div>
               </div>
+            ) : // In-chat find (Wave 2): user text is plain, so every
+            // match renders in <mark>. Assistant text renders as
+            // Markdown — no inline highlight there (follow-up); the
+            // active message still gets the gold ring. (This branch
+            // is user-only: the assistant branch above already ran.)
+            findQuery?.trim() ? (
+              highlightFindMatches(content, findQuery)
             ) : (
               content
             )}
