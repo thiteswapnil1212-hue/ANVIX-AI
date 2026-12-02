@@ -51,6 +51,11 @@ interface Message {
   generatedImage?: GeneratedImage;
   /** The user prompt this answer replies to (assistant only). */
   comparePrompt?: string;
+  /** Every answer for this assistant slot, oldest first, active
+   *  included (Wave 1 feature 1; assistant only, session-only). */
+  variants?: string[];
+  /** Index of the active answer in `variants`. */
+  activeVariantIndex?: number;
 }
 
 interface MessageListProps {
@@ -60,6 +65,14 @@ interface MessageListProps {
   onForkMessage?: (messageId: string) => void;
   /** Retry the failed answer at this message (P0b). Omit to hide Retry. */
   onRetryMessage?: (messageId: string) => void;
+  /** Edit a user message inline (Wave 1 feature 1). Omit to hide Edit. */
+  onEditMessage?: (messageId: string, nextText: string) => void;
+  /** Regenerate an assistant answer (Wave 1 feature 1). Omit to hide. */
+  onRegenerateMessage?: (messageId: string) => void;
+  /** Show the answer at this variant index (Wave 1 feature 1). */
+  onSwitchVariant?: (messageId: string, index: number) => void;
+  /** True once this conversation hit the regenerate cap (5/session). */
+  regenerateDisabled?: boolean;
   /** Open an artifact from a message in the side panel. */
   onOpenArtifact?: (artifact: ChatArtifact) => void;
   hasEarlierMessages?: boolean;
@@ -89,12 +102,20 @@ const MessageRow = memo(function MessageRow({
   onForkMessage,
   onRetryMessage,
   onOpenArtifact,
+  onEditMessage,
+  onRegenerateMessage,
+  onSwitchVariant,
+  regenerateDisabled,
   isStreaming = false,
 }: {
   message: Message;
   onForkMessage?: (messageId: string) => void;
   onRetryMessage?: (messageId: string) => void;
   onOpenArtifact?: (artifact: ChatArtifact) => void;
+  onEditMessage?: (messageId: string, nextText: string) => void;
+  onRegenerateMessage?: (messageId: string) => void;
+  onSwitchVariant?: (messageId: string, index: number) => void;
+  regenerateDisabled?: boolean;
   isStreaming?: boolean;
 }) {
   // No entrance animation: virtualized rows remount on scroll and
@@ -122,6 +143,24 @@ const MessageRow = memo(function MessageRow({
         onRetry={
           onRetryMessage
             ? () => onRetryMessage(message.id)
+            : undefined
+        }
+        onEdit={
+          onEditMessage && message.role === "user"
+            ? (nextText) => onEditMessage(message.id, nextText)
+            : undefined
+        }
+        onRegenerate={
+          onRegenerateMessage && message.role === "assistant"
+            ? () => onRegenerateMessage(message.id)
+            : undefined
+        }
+        regenerateDisabled={regenerateDisabled}
+        variants={message.variants}
+        activeVariantIndex={message.activeVariantIndex}
+        onSwitchVariant={
+          onSwitchVariant && message.role === "assistant"
+            ? (index) => onSwitchVariant(message.id, index)
             : undefined
         }
       />
@@ -167,6 +206,10 @@ export default function MessageList({
   onForkMessage,
   onRetryMessage,
   onOpenArtifact,
+  onEditMessage,
+  onRegenerateMessage,
+  onSwitchVariant,
+  regenerateDisabled,
   hasEarlierMessages = false,
   loadingEarlierMessages = false,
   onLoadEarlierMessages,
@@ -1059,6 +1102,10 @@ export default function MessageList({
                       onForkMessage={onForkMessage}
                       onRetryMessage={onRetryMessage}
                       onOpenArtifact={onOpenArtifact}
+                      onEditMessage={onEditMessage}
+                      onRegenerateMessage={onRegenerateMessage}
+                      onSwitchVariant={onSwitchVariant}
+                      regenerateDisabled={regenerateDisabled}
                       isStreaming={
                         isTyping &&
                         message.role === "assistant" &&
