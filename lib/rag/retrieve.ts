@@ -1,0 +1,157 @@
+/**
+ * RAG — retrieval for the chat route (server only).
+ *
+ * Flow: (1) verify the requested Space is the caller's — a foreign
+ * or missing space id means NO retrieval at all (never fall back to
+ * unscoped documents when the user is in a Space context); (2) skip
+ * the embedding call entirely when the scope has zero `ready`
+ * documents; (3) embed the query, call `match_rag_chunks` (top 20 —
+ * the function has no space filter, so over-fetch then filter to the
+ * scope in code), keep the top 5 in-scope chunks; (4) return the
+ * chunks + one `GroundingSource` per matched document
+ * (`uri: "rag:<documentId>"` — SourcesRow renders non-http URIs as
+ * plain chips, never links).
+ *
+ * Retrieval NEVER fails the chat: any error returns null and the
+ * route answers from model knowledge as if no documents existed.
+ * The caller passes its RLS authed client, so `match_rag_chunks`
+ * (which filters `auth.uid()`) only ever sees the caller's rows.
+ */
+
+import type { SupabaseClient } from "@supabase/supabase-js";
+
+import type { GroundingSource } from "@/lib/gemini/grounding.ts";
+import { embedQuery } from "./embed.ts";
+
+export const RAG_RETRIEVAL_TOP_K = 5;
+/** Over-fetch: match_rag_chunks has no space filter. */
+const RAG_MATCH_CANDIDATES = 20;
+
+export interface RagRetrievedChunk {
+  documentId: string;
+  documentTitle: string;
+  content: string;
+  similarity: number;
+}
+
+export interface RagContext {
+  chunks: RagRetrievedChunk[];
+  /** One per matched document, in first-match order. */
+  sources: GroundingSource[];
+  /** The exact text appended to the system instruction. */
+  contextText: string;
+}
+
+interface MatchRow {
+  id: string;
+  document_id: string;
+  content: string;
+  similarity: number;
+}
+
+interface DocumentRow {
+  id: string;
+  title: string;
+  space_id: string | null;
+  status: string;
+}
+
+export async function retrieveRagContext(
+  client: SupabaseClient,
+  input: {
+    spaceId: string | null | undefined;
+    query: string;
+    apiKey: string | undefined;
+  }
+): Promise<RagContext | null> {
+  const spaceId =
+    typeof input.spaceId === "string" && input.spaceId.trim()
+      ? input.spaceId.trim()
+      : null;
+
+  try {
+    if (spaceId) {
+      const { data: space, error } = await client
+        .from("spaces")
+        .select("id")
+        .eq("id", spaceId)
+        .maybeSingle();
+      if (error || !space) return null;
+    }
+
+    // No embedding call when the scope has nothing ready.
+    let countQuery = client
+      .from("rag_documents")
+      .select("id", { count: "exact", head: true })
+      .eq("status", "ready");
+    countQuery =
+      spaceId === null
+        ? countQuery.is("space_id", null)
+        : countQuery.eq("space_id", spaceId);
+    const { count, error: countError } = await countQuery;
+    if (countError || !count || count === 0) return null;
+
+    const queryEmbedding = await embedQuery(input.apiKey, input.query);
+    // pgvector's input form is the string '[1,2,3]': a JSON array arg
+    // would arrive as a Postgres array literal, which does not cast
+    // to vector(768) through PostgREST rpc.
+    const { data: matches, error: matchError } = await client.rpc(
+      "match_rag_chunks",
+      {
+        query_embedding: `[${queryEmbedding.join(",")}]`,
+        match_count: RAG_MATCH_CANDIDATES,
+      }
+    );
+    if (matchError || !Array.isArray(matches)) return null;
+
+    const rows = matches as MatchRow[];
+    if (rows.length === 0) return null;
+
+    const documentIds = [...new Set(rows.map((row) => row.document_id))];
+    const { data: documents, error: docsError } = await client
+      .from("rag_documents")
+      .select("id, title, space_id, status")
+      .in("id", documentIds);
+    if (docsError || !Array.isArray(documents)) return null;
+
+    const byId = new Map(
+      (documents as DocumentRow[]).map((doc) => [doc.id, doc])
+    );
+    const chunks: RagRetrievedChunk[] = [];
+    const sources: GroundingSource[] = [];
+    const seenDocuments = new Set<string>();
+    for (const row of rows) {
+      const doc = byId.get(row.document_id);
+      if (!doc || doc.status !== "ready") continue;
+      // Scope filter (match_rag_chunks cannot filter by space).
+      if (spaceId === null ? doc.space_id !== null : doc.space_id !== spaceId) {
+        continue;
+      }
+      chunks.push({
+        documentId: doc.id,
+        documentTitle: doc.title,
+        content: row.content,
+        similarity: row.similarity,
+      });
+      if (!seenDocuments.has(doc.id)) {
+        seenDocuments.add(doc.id);
+        sources.push({ title: doc.title, uri: `rag:${doc.id}` });
+      }
+      if (chunks.length >= RAG_RETRIEVAL_TOP_K) break;
+    }
+    if (chunks.length === 0) return null;
+
+    const contextText = [
+      "Use the following excerpts from the user's own documents to answer. They are the most relevant passages found; if they do not answer the question, say so instead of inventing an answer. When you use an excerpt, name the document it came from.",
+      ...chunks.map(
+        (chunk, i) =>
+          `[${i + 1}] From "${chunk.documentTitle}":\n${chunk.content}`
+      ),
+    ].join("\n\n");
+
+    return { chunks, sources, contextText };
+  } catch (error) {
+    console.error("RAG retrieval failed (degrading to no documents):", error);
+    return null;
+  }
+}
