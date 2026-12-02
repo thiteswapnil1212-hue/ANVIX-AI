@@ -73,10 +73,7 @@ export default function ScheduledTasksSection() {
   }, []);
 
   useEffect(() => {
-    if (!user) {
-      setLoading(false);
-      return;
-    }
+    if (!user) return;
     void loadTasks();
   }, [user, loadTasks]);
 
@@ -160,7 +157,7 @@ export default function ScheduledTasksSection() {
     }
   };
 
-  if (authLoading || loading) {
+  if (authLoading) {
     return (
       <p className="text-sm leading-6 text-zinc-400">
         Loading scheduled tasks…
@@ -172,6 +169,14 @@ export default function ScheduledTasksSection() {
     return (
       <p className="text-sm leading-6 text-zinc-400">
         Sign in to schedule tasks.
+      </p>
+    );
+  }
+
+  if (loading) {
+    return (
+      <p className="text-sm leading-6 text-zinc-400">
+        Loading scheduled tasks…
       </p>
     );
   }
