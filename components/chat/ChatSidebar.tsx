@@ -63,6 +63,13 @@ interface ChatSidebarProps {
   plan?: string;
   syncLabel?: string;
   syncTone?: "ok" | "warn" | "idle";
+  /**
+   * P6 #11: hide the collapse toggle. The mobile drawer renders a
+   * second ChatSidebar whose collapse would shrink it to 68px
+   * inside the 288px drawer — it cannot work there (it opens a
+   * desktop sidebar), so the drawer instance passes this.
+   */
+  hideCollapse?: boolean;
 }
 
 const GROUP_ORDER = [
@@ -122,6 +129,7 @@ function ChatSidebar({
   plan = "Free plan",
   syncLabel,
   syncTone,
+  hideCollapse = false,
 }: ChatSidebarProps) {
   const [query, setQuery] = useState("");
   const [collapsed, setCollapsed] = useState(false);
@@ -477,13 +485,14 @@ function ChatSidebar({
             )}
           </div>
 
-          <button
-            type="button"
-            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-            aria-expanded={!collapsed}
-            title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-            onClick={toggleCollapse}
-            className="
+          {!hideCollapse && (
+            <button
+              type="button"
+              aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+              aria-expanded={!collapsed}
+              title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+              onClick={toggleCollapse}
+              className="
               tap-target
               flex h-8 w-8 shrink-0 items-center
               justify-center rounded-lg text-zinc-500
@@ -492,13 +501,14 @@ function ChatSidebar({
               focus-visible:ring-1
               focus-visible:ring-[#D4AF37]/60
             "
-          >
-            <PanelLeft
-              className={`h-4 w-4 transition-transform ${
-                collapsed ? "rotate-180" : ""
-              }`}
-            />
-          </button>
+            >
+              <PanelLeft
+                className={`h-4 w-4 transition-transform ${
+                  collapsed ? "rotate-180" : ""
+                }`}
+              />
+            </button>
+          )}
         </div>
 
         <button
