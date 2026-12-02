@@ -74,7 +74,12 @@ export default function ScheduledTasksSection() {
 
   useEffect(() => {
     if (!user) return;
-    void loadTasks();
+    // Inline async callback (same shape as TelegramSettings): the
+    // fetch's setState calls happen in the callback, not in the
+    // effect body itself.
+    void (async () => {
+      await loadTasks();
+    })();
   }, [user, loadTasks]);
 
   const createTask = async () => {
