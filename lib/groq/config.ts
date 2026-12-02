@@ -66,11 +66,18 @@ export const GROQ_API_URL = "https://api.groq.com/openai/v1";
 /**
  * The Deep-mode Groq chain, in try order. No other file may hard-code
  * a Groq model string; everything reads this constant.
+ *
+ * R10 order: 120B → 20B → Qwen. Qwen 3.8 27B is a Preview model
+ * ("evaluation only, may be discontinued at short notice" on Groq's
+ * own page) and the only multimodal model in a text-only leg, so it
+ * sits third even though it out-reasons the 20B — the 20B is a
+ * production model. (Verified 2026-12-01 against Groq's models page:
+ * all three ids live; 120B/20B Production, Qwen Preview.)
  */
 export const GROQ_DEEP_MODEL_CHAIN = [
   "openai/gpt-oss-120b",
-  "qwen/qwen3.8-27b",
   "openai/gpt-oss-20b",
+  "qwen/qwen3.8-27b",
 ] as const;
 
 export type GroqDeepModelId = (typeof GROQ_DEEP_MODEL_CHAIN)[number];
@@ -129,8 +136,33 @@ export const GROQ_STREAM_TIMEOUT_MS = 110_000;
  * maxima are the next step, not a guess. Truncation still degrades
  * safely: no answer text means the route tries the next chain model,
  * then Gemini.
+ *
+ * R10 — that next step, now taken: the shared budget starved the
+ * 120B on hard questions (16,384 of its 65,536 max), so the budget
+ * is per-model (`groqMaxCompletionTokensForModel` below): 65,536
+ * for both GPT-OSS models, 16,384 for Qwen (its max).
+ *
+ * @deprecated The shared budget — use
+ * `groqMaxCompletionTokensForModel` per attempt. Kept only until
+ * the client + tests move off it (R10), then removed.
  */
 export const GROQ_MAX_COMPLETION_TOKENS = 16_384;
+
+/**
+ * Per-model completion-token budget for one Groq Deep call (R10):
+ * 65,536 for the GPT-OSS models, 16,384 for Qwen 3.8 27B (its
+ * maximum on Groq's models page). Reasoning tokens count against
+ * the same budget, so the 120B's 65,536 is what lets a hard
+ * question finish instead of truncating at `length` with no
+ * answer text. The client sends this per attempt, never the
+ * shared constant (deprecated below — removed once no caller
+ * uses it).
+ */
+export function groqMaxCompletionTokensForModel(
+  modelId: GroqDeepModelId
+): number {
+  return modelId === "qwen/qwen3.8-27b" ? 16_384 : 65_536;
+}
 
 /**
  * First-token deadline for one Groq attempt inside `/api/chat`: if
