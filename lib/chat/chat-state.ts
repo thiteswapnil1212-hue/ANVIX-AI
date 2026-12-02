@@ -63,6 +63,11 @@ export interface ChatMessage {
   /** Index of the active answer in `variants`. Assistant only;
    *  session-only, like `variants`. */
   activeVariantIndex?: number;
+  /** Pinned/bookmarked by the user (Wave 1 feature 3; migration
+   *  0020; persisted by the cloud sync). Absent = unpinned.
+   *  Declared here (before the feature-3 mapping lands) because the
+   *  chat export format (§2) already marks pinned messages. */
+  pinned?: boolean;
 }
 
 export interface ChatMeta {
@@ -171,6 +176,13 @@ export function normalizeMessage(
         message.activeVariantIndex >= message.variants.length))
   ) {
     delete message.activeVariantIndex;
+  }
+
+  // Pinned (Wave 1 feature 3): only literal `true` survives local
+  // normalisation — `false`, other truthy junk, and absent all mean
+  // unpinned.
+  if (message.pinned !== true) {
+    delete message.pinned;
   }
 
   // A blob URL dies on reload — saved messages keep the Pollinations
