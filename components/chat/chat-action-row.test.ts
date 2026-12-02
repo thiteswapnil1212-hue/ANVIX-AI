@@ -103,3 +103,26 @@ test("chat action row: row wrapper keeps only a modest gap", () => {
     "wrapper must not reserve the old collapse overflow room"
   );
 });
+
+test("chat action row: Edit (user) and Regenerate (assistant) buttons exist", () => {
+  assert.ok(
+    actions.includes("onEdit"),
+    "MessageActions must offer an Edit handler (Wave 1 feature 1)"
+  );
+  assert.ok(
+    actions.includes("Edit message"),
+    "Edit button must be labelled for screen readers"
+  );
+  assert.ok(
+    actions.includes("onRegenerate"),
+    "MessageActions must offer a Regenerate handler (Wave 1 feature 1)"
+  );
+  assert.ok(
+    actions.includes("Regenerate answer"),
+    "Regenerate button must be labelled for screen readers"
+  );
+  assert.ok(
+    actions.includes("regenerateDisabled"),
+    "Regenerate must disable at the per-conversation cap"
+  );
+});
