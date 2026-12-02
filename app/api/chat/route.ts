@@ -1482,10 +1482,14 @@ export async function POST(request: Request) {
         // it) and NO loop-first (the loop's value for traps is its
         // verify pass, which the Groq verify already does cheaper —
         // and the loop only settles a trap when it runs with a
-        // forced step, see below).
+        // forced step, see below). Narration FIRST (R5): the
+        // buffered collect can take seconds with nothing on screen,
+        // so the user sees "Double-checking…" while it runs — the
+        // compute-unhealthy branch above already emits first, and
+        // the trap branch now copies that order.
+        emitLoopThinking(REASONING_CHECK_NARRATION);
         const buffered = await collectBufferedAttempt();
         if (buffered === null) return "groq";
-        emitLoopThinking(REASONING_CHECK_NARRATION);
         // Months-verify-v2: TWO independent verifiers, neither the
         // candidate's model while the chain allows it (see
         // verifyModelPair) — one different-model verify still fell
