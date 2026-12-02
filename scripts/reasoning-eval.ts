@@ -8,7 +8,7 @@
  * first as a TEST user (never the operator's main account) using
  * env vars — see below. It sends no API key of its own.
  *
- *   node --experimental-strip-types scripts/reasoning-eval.ts [--list] [--base-url URL] [--mode deep] [--only <id>] [--force-gemini]
+ *   node --experimental-strip-types scripts/reasoning-eval.ts [--list] [--base-url URL] [--mode deep] [--only <id>] [--force-gemini] [--web]
  *
  * Flags / env:
  *   --list              Print the questions and exit (no network,
@@ -18,6 +18,18 @@
  *   --only <id>         Run a single question by id.
  *   --force-gemini      Label this run as the Gemini path in the
  *                       scoreboard (see the provider note below).
+ *   --web               Send web: true (grounding ON) instead of the
+ *                       default web: false. Grounding A/B (R12): run
+ *                       the set twice, once per flag, and compare.
+ *                       Quota: a full Gemini-path A/B is 48x
+ *                       3.8-flash calls — more than two days of free
+ *                       quota — so split by --only across days, or
+ *                       run the Groq-path A/B first (no Gemini
+ *                       quota). Existing evidence points the other
+ *                       way (lib/gemini/grounding.ts documents live
+ *                       2026-11-22 web:true 0/8 vs web:false 8/8) —
+ *                       do not assume grounding helps until the A/B
+ *                       says so.
  *   ANVIX_EVAL_EMAIL / ANVIX_EVAL_PASSWORD
  *                       Test-account credentials. REQUIRED — the run
  *                       fails closed (exit 2, no questions asked)
@@ -47,9 +59,10 @@
  * calls — MORE than the 20/day free quota, so a full Gemini eval
  * cannot run in one day; split it across days (or --only subsets).
  *
- * Each request posts { prompt, mode, web: false, events: false } and
- * reads the plain-text stream to completion (150 s per-question
- * timeout — Deep thinking is slow). Exit code is 0 only when every
+ * Each request posts { prompt, mode, web, events: false } — web
+ * follows the --web flag (default false) — and reads the plain-text
+ * stream to completion (150 s per-question timeout — Deep thinking
+ * is slow). Exit code is 0 only when every
  * run question passes, so this doubles as the before/after check for
  * the reasoning-deep lane: baseline Deep was 0/3 on the seed
  * questions because every Deep request errored.
@@ -66,6 +79,7 @@ function parseArgs(argv: string[]): {
   mode: string;
   only: string | null;
   forceGemini: boolean;
+  web: boolean;
 } {
   let list = false;
   let baseUrl =
@@ -73,6 +87,7 @@ function parseArgs(argv: string[]): {
   let mode = process.env.ANVIX_EVAL_MODE ?? "deep";
   let only: string | null = null;
   let forceGemini = false;
+  let web = false;
 
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
@@ -81,9 +96,10 @@ function parseArgs(argv: string[]): {
     else if (arg === "--mode") mode = argv[++i] ?? mode;
     else if (arg === "--only") only = argv[++i] ?? null;
     else if (arg === "--force-gemini") forceGemini = true;
+    else if (arg === "--web") web = true;
   }
 
-  return { list, baseUrl, mode, only, forceGemini };
+  return { list, baseUrl, mode, only, forceGemini, web };
 }
 
 async function signInAsTestUser(): Promise<string | null> {
@@ -141,7 +157,8 @@ async function askOnce(
   baseUrl: string,
   accessToken: string,
   mode: string,
-  prompt: string
+  prompt: string,
+  web = false
 ): Promise<string> {
   const response = await fetch(`${baseUrl}/api/chat`, {
     method: "POST",
@@ -149,7 +166,7 @@ async function askOnce(
       "Content-Type": "application/json",
       Authorization: `Bearer ${accessToken}`,
     },
-    body: JSON.stringify({ prompt, mode, web: false, events: false }),
+    body: JSON.stringify({ prompt, mode, web, events: false }),
     signal: AbortSignal.timeout(PER_QUESTION_TIMEOUT_MS),
   });
   if (!response.ok) {
@@ -159,7 +176,7 @@ async function askOnce(
 }
 
 async function main(): Promise<number> {
-  const { list, baseUrl, mode, only, forceGemini } = parseArgs(
+  const { list, baseUrl, mode, only, forceGemini, web } = parseArgs(
     process.argv.slice(2)
   );
   // The provider label is an OPERATOR claim about the server, not a
@@ -192,7 +209,7 @@ async function main(): Promise<number> {
   if (!accessToken) return 2;
 
   console.log(
-    `Reasoning eval: ${questions.length} question(s), mode=${mode}, base=${baseUrl}, provider=${provider}`
+    `Reasoning eval: ${questions.length} question(s), mode=${mode}, base=${baseUrl}, provider=${provider}, web=${web ? "on" : "off"}`
   );
   if (forceGemini) {
     console.log(
@@ -208,7 +225,7 @@ async function main(): Promise<number> {
     const startedAt = Date.now();
     let reply: string;
     try {
-      reply = await askOnce(baseUrl, accessToken, mode, question.prompt);
+      reply = await askOnce(baseUrl, accessToken, mode, question.prompt, web);
     } catch (error) {
       reply = `[An error occurred while generating the response.] (${error instanceof Error ? error.message : "request failed"})`;
     }
@@ -220,9 +237,11 @@ async function main(): Promise<number> {
     );
   }
 
-  console.log(`Score: ${passed}/${questions.length} (mode=${mode})`);
   console.log(
-    `Scoreboard: provider=${provider} score=${passed}/${questions.length} mode=${mode} base=${baseUrl} ` +
+    `Score: ${passed}/${questions.length} (mode=${mode}, web=${web ? "on" : "off"})`
+  );
+  console.log(
+    `Scoreboard: provider=${provider} score=${passed}/${questions.length} mode=${mode} web=${web ? "on" : "off"} base=${baseUrl} ` +
       `(provider determined by server env — see header comment)`
   );
   return passed === questions.length ? 0 : 1;
