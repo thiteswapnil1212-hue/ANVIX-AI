@@ -29,6 +29,12 @@ export interface ChatMessage {
    *  persisted to the cloud). "error" marks a failed answer the
    *  user can retry (P0b retry fallback). */
   status?: "sending" | "sent" | "error";
+  /** Transient pre-answer status (assistant only; local display
+   *  data — never persisted to the cloud). Set from the `status`
+   *  NDJSON event ("Thinking…"); cleared by the first thinking/text
+   *  chunk, so it is only ever the line shown before real content
+   *  arrives. */
+  statusText?: string;
   /** Thought-summary text (assistant only; local display data). */
   thinking?: string;
   /** Grounded web sources (assistant only; local display data). */
@@ -75,6 +81,10 @@ export interface StreamingOverlay {
   conversationId: string;
   messageId: string;
   content: string;
+  /** Transient pre-answer status ("Thinking…") — same rule as on
+   *  ChatMessage: shown until the first thinking/text chunk clears
+   *  it. Absent (undefined) until the `status` event arrives. */
+  statusText?: string;
   thinking: string;
   sources: GroundingSource[];
   /** True once the `grounding-degraded` event arrived this stream.
