@@ -13,6 +13,7 @@ import { fetchProfile, upsertProfile } from "@/lib/supabase/cloud";
 import type { CloudProfile } from "@/lib/supabase/cloud";
 import GitHubPanel from "@/components/github/GitHubPanel";
 import ApiKeysPanel from "@/components/settings/ApiKeysPanel";
+import DeleteAccountSection from "@/components/settings/DeleteAccountSection";
 import PastResearchRuns from "@/components/settings/PastResearchRuns";
 import RagDocumentsSection from "@/components/settings/RagDocumentsSection";
 import ScheduledTasksSection from "@/components/settings/ScheduledTasksSection";
@@ -574,6 +575,14 @@ function SettingsPageContent() {
                 </div>
               </div>
             )}
+
+            {/* DELETE ACCOUNT (Wave 2) — danger zone, at the end of
+                the Account section, visually separate. Irreversible
+                by design; needs Swapnil's explicit word before it is
+                ever pushed or deployed. */}
+            <div className="mt-4">
+              <DeleteAccountSection />
+            </div>
           </div>
         </section>
 
