@@ -158,7 +158,7 @@ export async function fetchConversationList(
 // mode) and the migration-0019 columns (compare_prompt,
 // generated_image) and retries without them on an older schema.
 const MESSAGE_COLUMNS =
-  "id, conversation_id, role, content, thinking, sources, attachments, mode, compare_prompt, generated_image, created_at";
+  "id, conversation_id, role, content, thinking, sources, attachments, mode, compare_prompt, generated_image, pinned, created_at";
 const MESSAGE_COLUMNS_LEGACY =
   "id, conversation_id, role, content, created_at";
 
@@ -327,13 +327,14 @@ export async function replaceMessages(
 
   if (conversation.messages.length === 0) return true;
 
-  // Insert with the migration-0002 + migration-0019 columns; on an
-  // older schema retry with the legacy shape so the sync still
-  // lands. The legacy literal lists ONLY the six base columns — it
-  // must never gain compare_prompt / generated_image (or the 0002
-  // columns): on a deployment whose live apply has not run yet, the
-  // first insert fails with PGRST204 and this retry is what keeps
-  // chat syncing instead of failing the whole write.
+  // Insert with the migration-0002 + migration-0019 + migration-0020
+  // columns; on an older schema retry with the legacy shape so the
+  // sync still lands. The legacy literal lists ONLY the six base
+  // columns — it must never gain compare_prompt / generated_image /
+  // pinned (or the 0002 columns): on a deployment whose live apply
+  // has not run yet, the first insert fails with PGRST204 and this
+  // retry is what keeps chat syncing instead of failing the whole
+  // write.
   const { error: insertError } = await supabase.from("messages").insert(
     conversation.messages.map((message) =>
       toMessageInsertRow(message, conversation.id, userId)
