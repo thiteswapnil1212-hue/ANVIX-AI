@@ -79,6 +79,12 @@ export type ChatSendOptions = {
     instructions: string;
     mode: ChatModeId | null;
   } | null;
+  /**
+   * Id of the Space this chat is in (Wave 2 RAG scope). A hint only —
+   * the server verifies ownership before retrieving any documents.
+   * Null (or absent) means the unscoped "My documents" set.
+   */
+  spaceId?: string | null;
 };
 
 type ChatInputProps = {
@@ -95,6 +101,12 @@ type ChatInputProps = {
   seedPrompt?: { text: string; nonce: number } | null;
   /** Generate an image for a prompt (Pollinations, 10/day). */
   onGenerateImage?: (prompt: string) => Promise<boolean>;
+  /**
+   * Id of the Space the active chat is in (Wave 2). Passed through
+   * into the send options so the server can scope RAG retrieval.
+   * ChatLayout supplies it; null means no Space.
+   */
+  spaceId?: string | null;
 };
 
 const MODE_STORAGE_KEY = "anvix-chat-mode";
@@ -136,6 +148,7 @@ function ChatInput({
   onStop,
   seedPrompt = null,
   onGenerateImage,
+  spaceId = null,
 }: ChatInputProps) {
   const router = useRouter();
   const { user } = useAuth();
@@ -468,6 +481,7 @@ function ChatInput({
         research: researchEnabled,
         attachments: sentAttachments,
         assistantId: assistantSelection?.id ?? null,
+        spaceId: spaceId ?? null,
         assistant: assistantSelection
           ? {
               name: assistantSelection.name,
@@ -511,6 +525,7 @@ function ChatInput({
     researchEnabled,
     attachments,
     assistantSelection,
+    spaceId,
   ]);
 
   function handleKeyDown(
