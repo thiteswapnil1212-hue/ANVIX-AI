@@ -179,7 +179,12 @@ export default function ComparePanel({ prompt }: { prompt: string }) {
             </button>
             <button
               type="button"
-              onClick={() => saveStoredOpenRouterKey("")}
+              // P5 #9: storage was cleared but the controlled input
+              // still held the key — the next compare re-saved it.
+              onClick={() => {
+                saveStoredOpenRouterKey("");
+                setKey("");
+              }}
               disabled={loading || !key.trim()}
               className="
                 rounded-lg border border-white/10 px-3 py-2
