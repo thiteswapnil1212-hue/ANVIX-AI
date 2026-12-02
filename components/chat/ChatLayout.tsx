@@ -136,6 +136,18 @@ export default function ChatLayout() {
 
   const [isTyping, setIsTyping] = useState(false);
 
+  // P5 #6: a cloud delete that fails (even after its retry) is
+  // shown, not swallowed — the banner below the message list
+  // carries it, and the id stays in knownCloudIdsRef so the next
+  // sync retries the delete.
+  const [syncError, setSyncError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!syncError) return;
+    const timer = setTimeout(() => setSyncError(null), 10_000);
+    return () => clearTimeout(timer);
+  }, [syncError]);
+
   // A template picked on the empty state, seeded into the composer.
   const [composerSeed, setComposerSeed] = useState<{
     text: string;
@@ -391,9 +403,21 @@ export default function ChatLayout() {
 
         for (const knownId of [...knownCloudIdsRef.current]) {
           if (!currentIds.has(knownId)) {
-            await deleteCloudConversation(userId, knownId);
-            knownCloudIdsRef.current.delete(knownId);
-            syncedSnapshotsRef.current.delete(knownId);
+            // P5 #6: only forget the id when the cloud delete
+            // actually landed — on failure it stays known, so the
+            // next sync retries, and the user sees the failure.
+            const deleted = await deleteCloudConversation(
+              userId,
+              knownId
+            );
+            if (deleted) {
+              knownCloudIdsRef.current.delete(knownId);
+              syncedSnapshotsRef.current.delete(knownId);
+            } else {
+              setSyncError(
+                "Couldn't delete a chat from the cloud — it will be retried on the next sync."
+              );
+            }
           }
         }
       })();
@@ -2124,6 +2148,33 @@ export default function ChatLayout() {
               "
             >
               <div className="mx-auto w-full max-w-5xl">
+                {syncError && (
+                  <div
+                    role="alert"
+                    className="
+                      mb-2 flex items-center justify-between gap-2
+                      rounded-xl border border-red-500/30
+                      bg-red-500/10 px-3 py-2
+                    "
+                  >
+                    <p className="text-[11px] leading-5 text-red-300">
+                      {syncError}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setSyncError(null)}
+                      aria-label="Dismiss sync error"
+                      className="
+                        shrink-0 rounded-lg px-2 py-1
+                        text-[11px] font-medium text-red-300
+                        transition hover:bg-red-500/15
+                      "
+                    >
+                      Dismiss
+                    </button>
+                  </div>
+                )}
+
                 <ChatInput
                   onSend={handleSend}
                   isGenerating={isTyping}
