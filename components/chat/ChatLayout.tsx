@@ -10,7 +10,7 @@ import {
 } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { Menu, X } from "lucide-react";
+import { Menu, Search, X } from "lucide-react";
 
 import { useAuth } from "@/components/auth/AuthProvider";
 import { getAuthHeaders } from "@/lib/api/auth-headers";
@@ -206,6 +206,10 @@ export default function ChatLayout() {
   // carries it, and the id stays in knownCloudIdsRef so the next
   // sync retries the delete.
   const [syncError, setSyncError] = useState<string | null>(null);
+
+  // In-chat find (Wave 2): the toolbar button toggles the bar;
+  // MessageList owns the query and the active match.
+  const [findOpen, setFindOpen] = useState(false);
 
   // Spaces (Wave 2): the user's Spaces, conversation memberships,
   // and the active sidebar filter. Memberships are a flat list so
@@ -2577,6 +2581,26 @@ export default function ChatLayout() {
                   {activeConversation?.title ?? "Chat"}
                 </p>
                 <div className="flex shrink-0 items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setFindOpen((open) => !open)}
+                    aria-label="Find in this chat"
+                    aria-pressed={findOpen}
+                    title="Find in this chat (Ctrl+F)"
+                    className={`
+                      inline-flex h-8 w-8 items-center justify-center
+                      rounded-lg transition-colors
+                      focus-visible:outline-none focus-visible:ring-2
+                      focus-visible:ring-[#D4AF37]/60
+                      ${
+                        findOpen
+                          ? "bg-[#D4AF37]/15 text-[#E9C96B]"
+                          : "text-zinc-400 hover:bg-white/[0.06] hover:text-white"
+                      }
+                    `}
+                  >
+                    <Search className="h-4 w-4" aria-hidden="true" />
+                  </button>
                   <ChatExportButton conversation={activeConversation} />
                   <ShareButton
                     resourceType="chat"
@@ -2745,6 +2769,8 @@ export default function ChatLayout() {
                   hasEarlierMessages={hasEarlierMessages}
                   loadingEarlierMessages={loadingEarlierMessages}
                   onLoadEarlierMessages={handleLoadEarlierMessages}
+                  findOpen={findOpen}
+                  onFindOpenChange={setFindOpen}
                 />
               )}
             </div>
