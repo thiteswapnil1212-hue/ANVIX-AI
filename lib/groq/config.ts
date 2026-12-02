@@ -141,12 +141,7 @@ export const GROQ_STREAM_TIMEOUT_MS = 110_000;
  * 120B on hard questions (16,384 of its 65,536 max), so the budget
  * is per-model (`groqMaxCompletionTokensForModel` below): 65,536
  * for both GPT-OSS models, 16,384 for Qwen (its max).
- *
- * @deprecated The shared budget — use
- * `groqMaxCompletionTokensForModel` per attempt. Kept only until
- * the client + tests move off it (R10), then removed.
  */
-export const GROQ_MAX_COMPLETION_TOKENS = 16_384;
 
 /**
  * Per-model completion-token budget for one Groq Deep call (R10):
