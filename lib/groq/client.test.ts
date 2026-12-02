@@ -5,7 +5,11 @@ import {
   GroqError,
   streamGroqChatCompletion,
 } from "./client.ts";
-import { GROQ_API_URL, GROQ_DEEP_MODEL_CHAIN, GROQ_MAX_COMPLETION_TOKENS } from "./config.ts";
+import {
+  GROQ_API_URL,
+  GROQ_DEEP_MODEL_CHAIN,
+  groqMaxCompletionTokensForModel,
+} from "./config.ts";
 
 /** Build a fake streaming SSE Response from raw chunk strings. */
 function sseResponse(chunks: string[], status = 200): Response {
@@ -69,10 +73,13 @@ test("client posts to the Groq OpenAI-compatible endpoint with the chain model +
   // Loop-verify-groq-fix (2026-11-28): the client used to send no
   // completion budget, so Groq capped reasoning + answer at its
   // 1024-token default and hard questions ended with no answer text.
-  // The budget must ride on every call: 16,384, the lower of the
-  // two chain models' maxima on Groq's models page.
-  assert.equal(body.max_completion_tokens, GROQ_MAX_COMPLETION_TOKENS);
-  assert.equal(body.max_completion_tokens, 16_384);
+  // The budget must ride on every call, per model (R10): 65,536
+  // for the 120B primary, 16,384 for Qwen (its max).
+  assert.equal(
+    body.max_completion_tokens,
+    groqMaxCompletionTokensForModel("openai/gpt-oss-120b")
+  );
+  assert.equal(body.max_completion_tokens, 65_536);
   assert.equal(body.stream, true);
   assert.deepEqual(body.messages, [
     { role: "system", content: "Behave." },
@@ -90,7 +97,7 @@ test("client omits reasoning_effort when none is given (Groq default applies)", 
   const { callbacks } = collect();
   await streamGroqChatCompletion({
     apiKey: "gsk-test",
-    model: GROQ_DEEP_MODEL_CHAIN[1],
+    model: GROQ_DEEP_MODEL_CHAIN[2],
     systemInstruction: "",
     prompt: "Hello",
     fetchImpl,
@@ -100,6 +107,8 @@ test("client omits reasoning_effort when none is given (Groq default applies)", 
   const body = JSON.parse(String(seenInit?.body)) as Record<string, unknown>;
   assert.equal(body.model, "qwen/qwen3.8-27b");
   assert.equal("reasoning_effort" in body, false);
+  // Qwen's per-model budget rides along too (R10): 16,384, its max.
+  assert.equal(body.max_completion_tokens, 16_384);
 });
 
 test("client strips think tags from the answer and routes them to thinking", async () => {
