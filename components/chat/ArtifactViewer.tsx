@@ -40,6 +40,7 @@ export default function ArtifactViewer({
 }: ArtifactViewerProps) {
   const [view, setView] = useState<"preview" | "code">("preview");
   const [copied, setCopied] = useState(false);
+  const [copyFailed, setCopyFailed] = useState(false);
 
   const srcDoc = useMemo(
     () => buildSandboxedSrcDoc(artifact.code),
@@ -49,10 +50,14 @@ export default function ArtifactViewer({
   const handleCopy = useCallback(async () => {
     try {
       await navigator.clipboard.writeText(artifact.code);
+      setCopyFailed(false);
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
     } catch {
-      // Clipboard unavailable: the Code tab still shows the source.
+      // Clipboard unavailable: say so — the Code tab still shows
+      // the source, so the user can select and copy it manually.
+      setCopyFailed(true);
+      setTimeout(() => setCopyFailed(false), 5000);
     }
   }, [artifact.code]);
 
@@ -144,6 +149,15 @@ export default function ArtifactViewer({
           </button>
         </div>
       </div>
+
+      {copyFailed && (
+        <p
+          role="alert"
+          className="shrink-0 border-b border-white/[0.06] px-3 py-1.5 text-[11px] leading-5 text-red-300"
+        >
+          Copy failed — select the code and copy manually.
+        </p>
+      )}
 
       <p className="flex shrink-0 items-center gap-1.5 border-b border-white/[0.06] px-3 py-1.5 text-[11px] leading-5 text-zinc-500">
         <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-emerald-400/80" aria-hidden="true" />
