@@ -303,3 +303,42 @@ test("P4 (0019): replaceMessages legacy retry strips the new fields on a missing
     "legacy retry must not send generated_image"
   );
 });
+
+test("Wave 1 (0020): toMessageInsertRow/mapMessageRow round-trip pinned", () => {
+  const row = toMessageInsertRow(
+    {
+      id: "m1",
+      role: "user",
+      content: "keep this",
+      createdAt: "2026-12-01T00:00:00Z",
+      pinned: true,
+    },
+    "c1",
+    "u1"
+  );
+  assert.equal(row.pinned, true);
+
+  assert.equal(mapMessageRow({ ...BASE_ROW, pinned: true }).pinned, true);
+  // false / null / absent all mean unpinned — only true survives.
+  assert.equal("pinned" in mapMessageRow({ ...BASE_ROW, pinned: false }), false);
+  assert.equal("pinned" in mapMessageRow({ ...BASE_ROW, pinned: null }), false);
+  assert.equal("pinned" in mapMessageRow({ ...BASE_ROW }), false);
+});
+
+test("Wave 1 (0020): pinned is omitted from the insert row when undefined", () => {
+  const row = toMessageInsertRow(
+    {
+      id: "m1",
+      role: "user",
+      content: "plain",
+      createdAt: "2026-12-01T00:00:00Z",
+    },
+    "c1",
+    "u1"
+  );
+  assert.equal("pinned" in row, false);
+});
+
+// NOTE: the cloud.ts source assertions (full select gains `pinned`,
+// legacy retry never sends it) land with the step-3 cloud.ts change
+// below — they cannot pass before MESSAGE_COLUMNS changes.
