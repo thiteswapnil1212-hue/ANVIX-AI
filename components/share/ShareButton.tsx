@@ -143,7 +143,17 @@ export default function ShareButton({
   }, [open ]);
 
   async function handleCreate() {
-    if (!supabase || !user || !effectiveResourceId) return;
+    if (!supabase || !user || !effectiveResourceId) {
+      // The failed createShare path below already sets a visible
+      // error — this early return was the silent one: a tap with
+      // nothing to share against did nothing at all. (A signed-out
+      // user never reaches this button: the panel shows the
+      // sign-in text instead.)
+      setError(
+        "Sharing is not set up on this deployment yet."
+      );
+      return;
+    }
     setCreating(true);
     setError(null);
     const share = await createShare(supabase, {
