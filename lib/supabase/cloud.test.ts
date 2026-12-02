@@ -222,3 +222,46 @@ test("P3 (interim copy): empty-results text states the current search scope", ()
     "old false copy must be gone until the live check proves it"
   );
 });
+
+test("P5 #6: deleteCloudConversation returns a boolean and retries once", () => {
+  const body = functionBody(cloud, "deleteCloudConversation");
+  assert.ok(
+    body.includes("): Promise<boolean> {"),
+    "the delete must report its outcome instead of returning void"
+  );
+  assert.ok(
+    body.includes("for (let attempt = 0; attempt < 2; attempt++)"),
+    "the delete must try twice (one retry) before giving up"
+  );
+  assert.ok(
+    body.includes("if (!error) return true;"),
+    "a successful delete must return true"
+  );
+  assert.ok(
+    body.includes("return false;"),
+    "a delete that fails twice must return false"
+  );
+  assert.ok(
+    body.includes('console.warn("Unable to delete cloud conversation.", error);'),
+    "the failure must still be logged"
+  );
+  assert.ok(
+    body.includes("if (!supabase) return false;"),
+    "no client must read as a failed delete, not a silent void"
+  );
+});
+
+test("P5 #6: the sync effect retries a failed delete on the next sync", () => {
+  assert.ok(
+    chatLayout.includes("const deleted = await deleteCloudConversation("),
+    "the sync effect must read the delete outcome"
+  );
+  assert.ok(
+    chatLayout.includes("if (deleted) {"),
+    "knownCloudIdsRef must only forget the id on a successful delete"
+  );
+  assert.ok(
+    chatLayout.includes("syncedSnapshotsRef.current.delete(knownId);"),
+    "the snapshot must only be forgotten with the id"
+  );
+});
