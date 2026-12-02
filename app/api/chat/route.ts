@@ -62,11 +62,14 @@ import {
   classifyReasoningQuestion,
   firstDisagreeingVerifyIndex,
   isDeepQuotaHealthy,
+  isDeepQuotaLatched,
   isGroqDisabledForEval,
   isQuotaUnhealthyForced,
   majorityVoteFinalNumber,
   numbersAgree,
+  recordDeep429,
   REASONING_CHECK_NARRATION,
+  shouldProbeDeepQuota,
   verifyModelPair,
 } from "@/lib/chat/reasoning-quality";
 import {
@@ -127,6 +130,15 @@ const FALLBACK_WORTHY_STATUSES = new Set([429, 500, 502, 503, 504]);
 // Per-instance last-429 timestamps (same limitation as the rate
 // limiter's maps: warm instances benefit, cold starts pay one check).
 const last429AtByModel = new Map<string, number>();
+
+// R7 quota latch: per-model 429 history (capped, see
+// recordDeep429) + the count of requests served while latched.
+// The latch arms on 2× 429s in 10 min and holds until the next
+// 08:00 UTC reset; every Nth latched request probes the primary
+// (the attempt itself tests recovery — a success clears the
+// history in handleResult, a 429 re-arms it).
+const deepQuota429HistoryByModel = new Map<string, number[]>();
+let deepQuotaRequestsWhileLatched = 0;
 
 function isAbortError(error: unknown) {
   return (
@@ -850,7 +862,18 @@ export async function POST(request: Request) {
         modelId: string,
         result: AttemptResult
       ): boolean => {
-        if (result.kind === "done") return true;
+        if (result.kind === "done") {
+          // A successful primary attempt proves the quota
+          // recovered — clear the latch history (and the probe
+          // count) instead of waiting for the next daily reset.
+          // A fallback-model success proves nothing about the
+          // primary, so only the primary clears.
+          if (modelId === resolved.modelId) {
+            deepQuota429HistoryByModel.delete(modelId);
+            deepQuotaRequestsWhileLatched = 0;
+          }
+          return true;
+        }
         if (result.kind === "aborted") {
           closeQuietly();
           return true;
@@ -862,6 +885,13 @@ export async function POST(request: Request) {
         const classification = classifyGeminiFailure(result.error);
         if (classification.status === 429) {
           last429AtByModel.set(modelId, Date.now());
+          deepQuota429HistoryByModel.set(
+            modelId,
+            recordDeep429(
+              deepQuota429HistoryByModel.get(modelId) ?? [],
+              Date.now()
+            )
+          );
         }
 
         // Output already started: surface the failure, don't retry
@@ -1072,12 +1102,24 @@ export async function POST(request: Request) {
       // healthy when it has not 429'd recently (last429AtByModel is
       // populated by handleResult). The env seam forces it unhealthy
       // on a LOCAL server only — never a request body field.
-      const quotaHealthy = (): boolean =>
-        !isQuotaUnhealthyForced() &&
-        isDeepQuotaHealthy(
+      // R7 latch: after 2× 429s in 10 min the guard stays
+      // unhealthy until the next 08:00 UTC reset — EXCEPT every
+      // Nth latched request, which probes the primary (the attempt
+      // itself tests recovery: a success clears the history in
+      // handleResult, a 429 re-arms the latch). Unlatched, the
+      // 60 s short memory still applies.
+      const quotaHealthy = (): boolean => {
+        if (isQuotaUnhealthyForced()) return false;
+        const history =
+          deepQuota429HistoryByModel.get(resolved.modelId) ?? [];
+        if (isDeepQuotaLatched(history, Date.now())) {
+          return shouldProbeDeepQuota(deepQuotaRequestsWhileLatched);
+        }
+        return isDeepQuotaHealthy(
           last429AtByModel.get(resolved.modelId),
           Date.now()
         );
+      };
 
       // One buffered Groq call: collects the full text instead of
       // streaming it (vote samples, verify calls, trap candidates).
@@ -1604,6 +1646,22 @@ export async function POST(request: Request) {
           hasGroqKey: isGroqConfigured(process.env.GROQ_API_KEY),
           hasAttachments: attachments.length > 0,
         }) && !isGroqDisabledForEval();
+
+      // R7 probe accounting: while the Deep quota guard is
+      // latched, count requests served; every Nth one probes the
+      // primary (see quotaHealthy). Reset when unlatched so the
+      // first probe after arming lands on the Nth latched
+      // request, not on a stale count.
+      if (
+        isDeepQuotaLatched(
+          deepQuota429HistoryByModel.get(resolved.modelId) ?? [],
+          Date.now()
+        )
+      ) {
+        deepQuotaRequestsWhileLatched += 1;
+      } else {
+        deepQuotaRequestsWhileLatched = 0;
+      }
 
       let skipGroqPhase = false;
       if (groqEligible) {
