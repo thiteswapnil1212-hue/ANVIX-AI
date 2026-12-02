@@ -35,6 +35,9 @@ interface Message {
   content: string;
   createdAt?: string | Date;
   status?: "sending" | "sent" | "error";
+  /** Transient pre-answer status (assistant only; local display
+   *  data). Shown as its own line until the first chunk clears it. */
+  statusText?: string;
   /** Thought-summary text (assistant only; local display data). */
   thinking?: string;
   /** Grounded web sources (assistant only; local display data). */
@@ -101,6 +104,7 @@ const MessageRow = memo(function MessageRow({
       <ChatMessageBubble
         role={message.role}
         content={message.content}
+        statusText={message.statusText}
         thinking={message.thinking}
         sources={message.sources}
         groundingDegraded={message.groundingDegraded}
