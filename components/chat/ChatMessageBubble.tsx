@@ -41,6 +41,10 @@ const MarkdownContent = dynamic(() => import("./MarkdownContent"), {
 interface ChatMessageBubbleProps {
   role: "assistant" | "user";
   content: string;
+  /** Transient pre-answer status (assistant only) — its own muted
+   *  line, shown until the first thinking/text chunk clears it.
+   *  Never appended to the thinking block. */
+  statusText?: string;
   /** Thought-summary text streamed alongside the answer (assistant only). */
   thinking?: string;
   /** Grounded web sources for this answer (assistant only). */
@@ -259,6 +263,7 @@ const markdownComponents: Components = {
 function ChatMessageBubble({
   role,
   content,
+  statusText,
   thinking,
   sources,
   groundingDegraded,
@@ -299,6 +304,7 @@ function ChatMessageBubble({
   const isEmptyAssistant =
     isAssistant &&
     !displayText.trim() &&
+    !statusText?.trim() &&
     !thinking?.trim() &&
     !generatedImage &&
     artifacts.length === 0 &&
@@ -394,6 +400,20 @@ function ChatMessageBubble({
               }
             `}
           >
+            {/* R2 transient status: its own muted line while the
+                answer is still being prepared — never part of the
+                Thinking block, and cleared by the first real chunk,
+                so it can only ever show before content arrives. */}
+            {isAssistant && statusText?.trim() ? (
+              <span className="mb-1 flex items-center gap-2 text-xs text-zinc-500">
+                <span
+                  className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#D4AF37]"
+                  aria-hidden="true"
+                />
+                {statusText}
+              </span>
+            ) : null}
+
             {isAssistant && thinking?.trim() ? (
               <ThinkingBlock thinking={thinking} />
             ) : null}
