@@ -39,6 +39,13 @@ import ThreadRow, { type SidebarThread } from "./ThreadRow";
 interface ChatSidebarProps {
   threads?: SidebarThread[];
   activeThread?: string;
+  /**
+   * P5 #7: bumps after every successful send (ChatLayout owns the
+   * counter). The footer key is `activeThread:nonce`, so the usage
+   * chip refetches after a send in the same thread, not only on a
+   * thread switch. Defaults to 0 — the key is just `thread:0`.
+   */
+  usageRefreshNonce?: number;
   onSelectThread?: (id: string) => void;
   onNewThread?: () => void;
   onRenameThread?: (id: string, title: string) => void;
@@ -95,6 +102,7 @@ function getThreadDate(thread: SidebarThread, now: Date) {
 function ChatSidebar({
   threads = [],
   activeThread = "",
+  usageRefreshNonce = 0,
   onSelectThread = () => {},
   onNewThread = () => {},
   onRenameThread = () => {},
@@ -694,7 +702,7 @@ function ChatSidebar({
         collapsed={collapsed}
         userName={userName}
         plan={plan}
-        usageRefreshKey={activeThread}
+        usageRefreshKey={`${activeThread}:${usageRefreshNonce}`}
         onOpenSettings={onOpenSettings}
         onOpenAccount={onOpenAccount}
       />
