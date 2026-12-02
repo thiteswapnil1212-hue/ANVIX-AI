@@ -446,6 +446,32 @@ export async function POST(request: Request) {
   });
   const ragSources = ragContext?.sources ?? [];
 
+  // Spaces (Wave 2): the active Space's shared instructions, if
+  // any, ride in the system instruction after the user's own
+  // instructions — the Space owner wrote them as standing context
+  // for every chat in it. The id is a client hint; the read is
+  // scoped to the caller's own rows, so a foreign id returns
+  // nothing instead of leaking another user's instructions. A
+  // failure here never fails the chat (instructions are optional).
+  let spaceInstructions = "";
+  if (typeof body.spaceId === "string" && body.spaceId) {
+    try {
+      const { data: space } = await authed.client
+        .from("spaces")
+        .select("instructions")
+        .eq("user_id", authed.userId)
+        .eq("id", body.spaceId)
+        .maybeSingle();
+      const instructions = (space as { instructions?: unknown } | null)
+        ?.instructions;
+      if (typeof instructions === "string" && instructions.trim()) {
+        spaceInstructions = instructions.trim();
+      }
+    } catch {
+      // Non-fatal: the chat continues without Space instructions.
+    }
+  }
+
   // De-dupe: a mode whose primary and fallback are the same model
   // has no fallback to race or fall back to.
   const chain =
@@ -623,6 +649,10 @@ export async function POST(request: Request) {
           ARTIFACT_SYSTEM_INSTRUCTION,
           deepReasoningInstructionForMode(resolved.mode.id),
           systemPrompt,
+          // Spaces (Wave 2): shared instructions for this Space.
+          spaceInstructions
+            ? `Instructions for this Space (follow them for every answer in this chat):\n${spaceInstructions}`
+            : "",
           // RAG (Wave 2): the retrieved document excerpts, if any.
           ragContext?.contextText ?? "",
         ]
