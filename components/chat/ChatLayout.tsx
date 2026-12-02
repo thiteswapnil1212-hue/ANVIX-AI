@@ -1980,6 +1980,32 @@ export default function ChatLayout() {
     ]
   );
 
+  // Toggle the pin on one message (Wave 1 feature 3). Flipping a
+  // flag needs no ref surgery and no handleStop — the existing sync
+  // effect sees the changed conversation and persists it via
+  // syncConversation → replaceMessages, which now carries `pinned`
+  // (migration 0020). Distinct from handleTogglePin, which pins the
+  // whole conversation in the sidebar.
+  const handleToggleMessagePin = useCallback(
+    (messageId: string) => {
+      if (!activeConversationId) return;
+      setMessagesById((prev) => ({
+        ...prev,
+        [activeConversationId]: (prev[activeConversationId] ?? []).map(
+          (message) =>
+            message.id === messageId
+              ? {
+                  ...message,
+                  pinned:
+                    message.pinned === true ? undefined : true,
+                }
+              : message
+        ),
+      }));
+    },
+    [activeConversationId]
+  );
+
   // Export all chats as one .zip (Wave 1 feature 2): one .md per
   // chat + anvix-chats.json, client-only. Loaded conversations use
   // their in-memory messages; unlisted/unloaded ones are fetched
@@ -2458,6 +2484,7 @@ export default function ChatLayout() {
                   onEditMessage={handleEditMessage}
                   onRegenerateMessage={handleRegenerateMessage}
                   onSwitchVariant={handleSwitchVariant}
+                  onTogglePinMessage={handleToggleMessagePin}
                   regenerateDisabled={
                     activeConversationId !== null &&
                     !isRegenerateAllowed(
