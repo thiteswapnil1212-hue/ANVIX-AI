@@ -8,6 +8,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 import {
   Plus,
@@ -134,15 +135,15 @@ function ChatSidebar({
   const [query, setQuery] = useState("");
   const [collapsed, setCollapsed] = useState(false);
   // P6 #11: the New-chat shortcut is Cmd+K on macOS, Ctrl+K
-  // elsewhere — the kbd hint must match the platform. Read in an
-  // effect (not during render) so server rendering never mismatches
-  // hydration on a Mac.
-  const [isMac, setIsMac] = useState(false);
-  useEffect(() => {
-    setIsMac(
-      /Mac/.test(navigator.platform) || /Mac/.test(navigator.userAgent)
-    );
-  }, []);
+  // elsewhere — the kbd hint must match the platform.
+  // useSyncExternalStore (not a render-time read, not setState in
+  // an effect): the server snapshot is false, so server rendering
+  // never mismatches hydration on a Mac.
+  const isMac = useSyncExternalStore(
+    () => () => {},
+    () => /Mac/.test(navigator.platform) || /Mac/.test(navigator.userAgent),
+    () => false
+  );
   const [menuOpenFor, setMenuOpenFor] = useState<string | null>(null);
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState("");
