@@ -14,6 +14,7 @@ import type { CloudProfile } from "@/lib/supabase/cloud";
 import GitHubPanel from "@/components/github/GitHubPanel";
 import ApiKeysPanel from "@/components/settings/ApiKeysPanel";
 import PastResearchRuns from "@/components/settings/PastResearchRuns";
+import ScheduledTasksSection from "@/components/settings/ScheduledTasksSection";
 import {
   fetchByokStatus,
   fetchUsage,
@@ -821,6 +822,29 @@ function SettingsPageContent() {
 
           <div className="rounded-2xl border border-white/[0.07] bg-[#111113] p-5">
             <PastResearchRuns />
+          </div>
+        </section>
+
+        {/* SCHEDULED TASKS (Wave 2) */}
+        <section id="scheduled-tasks" className="scroll-mt-24">
+          <div className="mb-5">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#D4AF37]">
+              Scheduled tasks
+            </p>
+
+            <h2 className="mt-2 text-xl font-semibold tracking-tight text-white">
+              Run prompts on a schedule
+            </h2>
+
+            <p className="mt-1 text-sm text-zinc-500">
+              A prompt that runs itself — daily, weekly, or hourly — and
+              delivers the answer as a chat, on Telegram, or as a push
+              notification. Max 3 active tasks.
+            </p>
+          </div>
+
+          <div className="rounded-2xl border border-white/[0.07] bg-[#111113] p-5">
+            <ScheduledTasksSection />
           </div>
         </section>
 
