@@ -923,7 +923,7 @@ function ChatInput({
                   "
                   aria-label="Generate an image"
                   aria-expanded={imagePromptOpen}
-                  title="Generate an image (free community model, 10/day)"
+                  title="Generate an image (free community model)"
                 >
                   <ImagePlus
                     className="h-[18px] w-[18px]"
