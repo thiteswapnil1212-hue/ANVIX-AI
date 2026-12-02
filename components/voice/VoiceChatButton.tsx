@@ -265,22 +265,30 @@ export default function VoiceChatButton({
     [playModelAudio, startTimer, stopSession]
   );
 
-  const startMic = useCallback(
-    async (session: Session) => {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: {
-          channelCount: 1,
-          sampleRate: INPUT_SAMPLE_RATE,
-          echoCancellation: true,
-          noiseSuppression: true,
-        },
-      });
-      streamRef.current = stream;
-      const inputContext = new AudioContext({
+  /**
+   * P5 #8: the mic check, standalone — called BEFORE any token is
+   * minted or model is touched, so a denied mic is reported as a
+   * mic problem instead of falling through the model fallback chain
+   * and ending as "Live models may be unavailable".
+   */
+  const requestMicStream = useCallback(async (): Promise<MediaStream> => {
+    return navigator.mediaDevices.getUserMedia({
+      audio: {
+        channelCount: 1,
         sampleRate: INPUT_SAMPLE_RATE,
-      });
-      inputContextRef.current = inputContext;
-      const source = inputContext.createMediaStreamSource(stream);
+        echoCancellation: true,
+        noiseSuppression: true,
+      },
+    });
+  }, []);
+
+  const startMic = useCallback(async (session: Session, stream: MediaStream) => {
+    streamRef.current = stream;
+    const inputContext = new AudioContext({
+      sampleRate: INPUT_SAMPLE_RATE,
+    });
+    inputContextRef.current = inputContext;
+    const source = inputContext.createMediaStreamSource(stream);
       // ScriptProcessor is deprecated but needs no extra worklet file and
       // works in every modern browser; the chunks are small (4096 frames).
       const processor = inputContext.createScriptProcessor(4096, 1, 1);
@@ -338,8 +346,48 @@ export default function VoiceChatButton({
     setTranscript("");
     setModelUsed("");
 
+    // P5 #8: mic FIRST — before any token is minted or model is
+    // touched. A denied mic used to fall into the model fallback
+    // chain (second token, second session) and end as "Live models
+    // may be unavailable", which blamed the model for a mic problem.
+    let stream: MediaStream;
+    try {
+      stream = await requestMicStream();
+    } catch (error) {
+      setState("idle");
+      if (
+        error instanceof DOMException &&
+        error.name === "NotAllowedError"
+      ) {
+        setStatus(
+          "Microphone access denied — allow the mic and try again."
+        );
+      } else if (
+        error instanceof DOMException &&
+        error.name === "NotFoundError"
+      ) {
+        setStatus(
+          "No microphone found — connect a microphone and try again."
+        );
+      } else {
+        setStatus(
+          "Could not start the microphone — check it and try again."
+        );
+      }
+      return;
+    }
+    streamRef.current = stream;
+
+    // The mic is already held from here on: every early return
+    // below must release it, or the mic stays live with no session.
+    const releaseMic = () => {
+      stream.getTracks().forEach((track) => track.stop());
+      streamRef.current = null;
+    };
+
     const first = await fetchToken();
     if (!first) {
+      releaseMic();
       setState("idle");
       return;
     }
@@ -348,7 +396,7 @@ export default function VoiceChatButton({
       const session = await connectWithModel(first.token, first.model);
       sessionRef.current = session;
       setModelUsed(first.model);
-      await startMic(session);
+      await startMic(session, stream);
     } catch {
       // Primary model failed — one retry with the fallback model.
       setStatus(
@@ -356,6 +404,7 @@ export default function VoiceChatButton({
       );
       const fallback = await fetchToken(LIVE_MODEL_FALLBACK);
       if (!fallback) {
+        releaseMic();
         setState("idle");
         return;
       }
@@ -366,15 +415,16 @@ export default function VoiceChatButton({
         );
         sessionRef.current = session;
         setModelUsed(fallback.model);
-        await startMic(session);
+        await startMic(session, stream);
       } catch {
+        releaseMic();
         setState("idle");
         setStatus(
           "Voice chat could not connect. The Live models may be unavailable for this API key right now — text chat still works."
         );
       }
     }
-  }, [state, connectWithModel, fetchToken, startMic]);
+  }, [state, connectWithModel, fetchToken, requestMicStream, startMic]);
 
   if (compact) {
     const live = state === "live" || state === "starting";
