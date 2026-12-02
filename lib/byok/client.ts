@@ -63,10 +63,18 @@ async function readError(response: Response, fallback: string): Promise<string> 
   }
 }
 
+// P6: neither fetcher had a timeout, so a hung /api/byok or
+// /api/usage request left Settings on "Loading…" forever (the
+// mount effect only resolves once both settle). 10 s, then the
+// request aborts and the caller gets null — the page renders
+// "not available" instead of hanging.
+export const BYOK_FETCH_TIMEOUT_MS = 10_000;
+
 export async function fetchByokStatus(): Promise<ByokStatus | null> {
   try {
     const response = await fetch("/api/byok", {
       headers: await getAuthHeaders(),
+      signal: AbortSignal.timeout(BYOK_FETCH_TIMEOUT_MS),
     });
     if (!response.ok) return null;
     return (await response.json()) as ByokStatus;
@@ -111,6 +119,7 @@ export async function fetchUsage(): Promise<UsageStatus | null> {
   try {
     const response = await fetch("/api/usage", {
       headers: await getAuthHeaders(),
+      signal: AbortSignal.timeout(BYOK_FETCH_TIMEOUT_MS),
     });
     if (!response.ok) return null;
     const status = (await response.json()) as UsageStatus;
