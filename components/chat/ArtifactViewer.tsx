@@ -109,7 +109,7 @@ export default function ArtifactViewer({
               type="button"
               onClick={() => setView(value)}
               aria-pressed={view === value}
-              className={`flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF37]/60 ${
+              className={`tap-target flex min-h-11 items-center gap-1.5 rounded-md px-2.5 py-1.5 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF37]/60 ${
                 view === value
                   ? "bg-[#D4AF37]/10 text-[#E9C96B]"
                   : "text-zinc-500 hover:text-zinc-200"
