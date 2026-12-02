@@ -2399,6 +2399,15 @@ export default function ChatLayout() {
                   isTyping={isTyping}
                   onForkMessage={handleForkMessage}
                   onRetryMessage={handleRetryMessage}
+                  onEditMessage={handleEditMessage}
+                  onRegenerateMessage={handleRegenerateMessage}
+                  onSwitchVariant={handleSwitchVariant}
+                  regenerateDisabled={
+                    activeConversationId !== null &&
+                    !isRegenerateAllowed(
+                      regenerateCounts[activeConversationId] ?? 0
+                    )
+                  }
                   onOpenArtifact={(artifact) => {
                     setOpenArtifact(artifact);
                     setSidePanel("artifact");
