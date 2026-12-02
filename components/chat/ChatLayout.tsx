@@ -136,6 +136,12 @@ export default function ChatLayout() {
 
   const [isTyping, setIsTyping] = useState(false);
 
+  // P5 #7: bumps after every successful send so the usage chip
+  // refetches — the chip's effect only watches its key, and the
+  // active thread alone never changes mid-thread. No polling: a
+  // send is the only moment the count can move.
+  const [usageRefreshNonce, setUsageRefreshNonce] = useState(0);
+
   // P5 #6: a cloud delete that fails (even after its retry) is
   // shown, not swallowed — the banner below the message list
   // carries it, and the id stays in knownCloudIdsRef so the next
@@ -1223,6 +1229,11 @@ export default function ChatLayout() {
 
     activeRequestRef.current = request;
 
+    // P5 #7: only a completed answer bumps the usage nonce — a
+    // stopped or failed send leaves the chip as-is (it still
+    // refreshes on the next thread switch).
+    let sendSucceeded = false;
+
     let workingConversationId = activeConversationId;
     const timestamp = createTimestamp();
 
@@ -1598,6 +1609,7 @@ export default function ChatLayout() {
         ]
       );
 
+      sendSucceeded = true;
       return true;
     } catch (error) {
       if (
@@ -1632,6 +1644,12 @@ export default function ChatLayout() {
 
       return false;
     } finally {
+      // P5 #7: a completed answer moved the usage count — bump the
+      // nonce so the footer chip refetches without a thread switch.
+      if (sendSucceeded) {
+        setUsageRefreshNonce((nonce) => nonce + 1);
+      }
+
       if (streamingFlushTimerRef.current) {
         clearInterval(streamingFlushTimerRef.current);
         streamingFlushTimerRef.current = null;
@@ -1742,6 +1760,7 @@ export default function ChatLayout() {
               loadingMoreThreads={loadingMoreConversations}
               onLoadMoreThreads={handleLoadMoreConversations}
               activeThread={activeConversationId ?? ""}
+              usageRefreshNonce={usageRefreshNonce}
               onSelectThread={handleSelectConversation}
               onNewThread={handleNewConversation}
               onRenameThread={handleRenameConversation}
@@ -1856,6 +1875,7 @@ export default function ChatLayout() {
                   loadingMoreThreads={loadingMoreConversations}
                   onLoadMoreThreads={handleLoadMoreConversations}
                   activeThread={activeConversationId ?? ""}
+                  usageRefreshNonce={usageRefreshNonce}
                   onSelectThread={handleSelectConversation}
                   onNewThread={handleNewConversation}
                   onRenameThread={handleRenameConversation}
