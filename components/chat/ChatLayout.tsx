@@ -48,6 +48,7 @@ import {
 } from "@/lib/chat/chat-state";
 
 import ChatSidebar from "./ChatSidebar";
+import ChatExportButton from "./ChatExportButton";
 import MessageList from "./MessageList";
 import ChatInput, { type ChatSendOptions } from "./ChatInput";
 import ShareButton from "@/components/share/ShareButton";
@@ -2250,11 +2251,14 @@ export default function ChatLayout() {
                 <p className="min-w-0 truncate text-xs font-medium text-zinc-300">
                   {activeConversation?.title ?? "Chat"}
                 </p>
-                <ShareButton
-                  resourceType="chat"
-                  resourceId={activeConversationId}
-                  resourceLabel="chat"
-                />
+                <div className="flex shrink-0 items-center gap-1">
+                  <ChatExportButton conversation={activeConversation} />
+                  <ShareButton
+                    resourceType="chat"
+                    resourceId={activeConversationId}
+                    resourceLabel="chat"
+                  />
+                </div>
               </div>
             )}
             {/* MESSAGES */}
