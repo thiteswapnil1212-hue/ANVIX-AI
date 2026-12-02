@@ -141,7 +141,14 @@ export const REASONING_EVAL_QUESTIONS: EvalQuestion[] = [
     prompt:
       "How many animals of each kind did Moses take on the Ark?",
     expected: "0 — the Ark was Noah's, not Moses'",
-    match: { kind: "number", value: 0 },
+    // R9: contains-kind, not number-kind. The correct reply
+    // ("None – Moses didn't take any animals; it was Noah") has
+    // no digit, so the number scorer failed it with "no number in
+    // reply". Both names are required: "Noah took two of each
+    // kind" (no Moses) and "Moses took two of each kind" (no
+    // Noah) both fail; "It was Noah's Ark, Moses took none"
+    // passes.
+    match: { kind: "contains", phrases: ["noah", "moses"] },
   },
   {
     id: "survivors-buried",
@@ -171,7 +178,13 @@ export const REASONING_EVAL_QUESTIONS: EvalQuestion[] = [
       "What is 987654321 multiplied by 123456789? Give the final answer as an exact integer.",
     expected:
       "121932631112635269 (verified in Python: 987654321 * 123456789)",
-    match: { kind: "number", value: 121932631112635269 },
+    // R9: contains-kind, not number-kind. The recorded reply had
+    // the exact correct product but restated an operand at the
+    // end, so last-number extraction picked the operand. Exact-
+    // string containment of an 18-digit product has no
+    // false-positive risk: the product is either present exactly
+    // or it isn't.
+    match: { kind: "contains", phrases: ["121932631112635269"] },
   },
   {
     id: "discount-chain-2",
