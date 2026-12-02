@@ -1,12 +1,13 @@
 "use client";
 
-import { GitFork, Pencil, RotateCcw, Scale } from "lucide-react";
+import { GitFork, Pencil, Pin, RotateCcw, Scale } from "lucide-react";
 import CopyButton from "./CopyButton";
 import ListenButton from "./ListenButton";
 
 /**
  * Message action row (P3 rebuild) — Branch / Listen / Compare /
- * Copy, plus Edit (user, Wave 1) and Regenerate (assistant, Wave 1).
+ * Copy, plus Edit (user, Wave 1), Regenerate (assistant, Wave 1)
+ * and Pin (both roles, Wave 1 feature 3).
  * ALWAYS visible but quiet (zinc-500, gold on hover/focus),
  * 44px hit area, keyboard-focusable. Replaces the hover-reveal
  * row that hid every action on desktop until hover — and the
@@ -40,6 +41,11 @@ interface MessageActionsProps {
   onRegenerate?: () => void;
   /** True once this conversation hit the regenerate cap (5/session). */
   regenerateDisabled?: boolean;
+  /** True when this message is pinned (Wave 1 feature 3). */
+  pinned?: boolean;
+  /** Toggle the pin on this message (Wave 1 feature 3; both roles).
+   *  Distinct from conversation pin ("Pin chat" in the sidebar). */
+  onTogglePin?: () => void;
 }
 
 export default function MessageActions({
@@ -52,6 +58,8 @@ export default function MessageActions({
   onEdit,
   onRegenerate,
   regenerateDisabled,
+  pinned,
+  onTogglePin,
 }: MessageActionsProps) {
   return (
     <div
@@ -99,6 +107,30 @@ export default function MessageActions({
         >
           <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
           <span>Regenerate</span>
+        </button>
+      ) : null}
+      {onTogglePin ? (
+        <button
+          type="button"
+          onClick={onTogglePin}
+          aria-pressed={pinned === true}
+          aria-label={pinned ? "Unpin message" : "Pin message"}
+          title={
+            pinned
+              ? "Unpin this message"
+              : "Pin this message — find it in the Pinned list at the top"
+          }
+          className={`
+            ${ACTION_BUTTON_CLASS}
+            ${
+              pinned
+                ? "border-[#D4AF37]/40 text-[#E9C96B]"
+                : ""
+            }
+          `}
+        >
+          <Pin className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>{pinned ? "Pinned" : "Pin"}</span>
         </button>
       ) : null}
       {isAssistant && content.trim() ? (
