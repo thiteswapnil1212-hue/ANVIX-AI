@@ -30,6 +30,7 @@ import {
 } from "@/lib/chat/guest-migration";
 import { cleanPreviewText } from "@/lib/chat/preview-text";
 import { buildHistoryForRequest } from "@/lib/chat/conversation-history";
+import { defaultResendOptions } from "@/lib/chat/message-variants";
 import {
   createTimestamp,
   sortConversations,
@@ -68,6 +69,29 @@ import {
 } from "@/lib/research";
 
 type Message = ChatMessage;
+
+// Resolve the send options for an edit/regenerate resend (Wave 1
+// feature 1): (1) the turn's own options, when this session still
+// holds them — answered turns delete theirs on success (see
+// handleSend), so this usually only hits for failed turns; (2) the
+// last options used in this conversation this session; (3) the
+// smart/fast default, so a resend after reload still works instead
+// of failing silently. The fallback may differ from the original
+// turn's mode — that is the documented approximation, not a bug.
+function resolveResendOptions(
+  assistantMessageId: string | null,
+  sendOptionsById: Map<string, ChatSendOptions>,
+  lastOptionsByConversation: Map<string, ChatSendOptions>,
+  conversationId: string
+): ChatSendOptions {
+  if (assistantMessageId) {
+    const turnOptions = sendOptionsById.get(assistantMessageId);
+    if (turnOptions) return turnOptions;
+  }
+  return (
+    lastOptionsByConversation.get(conversationId) ?? defaultResendOptions()
+  );
+}
 
 type ChatApiError = {
   error?: string;
@@ -228,6 +252,14 @@ export default function ChatLayout() {
   // on the success path; failed turns keep theirs so Retry stays
   // available.
   const sendOptionsByAssistantIdRef = useRef(
+    new Map<string, ChatSendOptions>()
+  );
+  // Last send options per conversation (Wave 1 feature 1): edit and
+  // regenerate resend a turn whose own options were deleted on
+  // success, so the last options used in this conversation are the
+  // fallback before the smart/fast default (see
+  // resolveResendOptions). Updated on every handleSend.
+  const lastSendOptionsRef = useRef(
     new Map<string, ChatSendOptions>()
   );
   const cloudSyncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -1314,6 +1346,11 @@ export default function ChatLayout() {
     // Narrowed once here: the updaters below are closures, and TS
     // does not carry `let` narrowing into them.
     const targetConversationId = workingConversationId;
+
+    // Wave 1 feature 1: remember these options as this
+    // conversation's last-used, so an edit/regenerate resend has
+    // something to fall back to when the turn's own entry is gone.
+    lastSendOptionsRef.current.set(targetConversationId, options);
 
     const userMessage: Message = {
       id: crypto.randomUUID(),
