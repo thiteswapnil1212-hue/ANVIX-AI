@@ -412,29 +412,6 @@ export default function ChatLayout() {
   // cloudReady, and the effect's deps are [user] only, so nothing
   // ever retried and the sidebar stayed empty.
   //
-  // Spaces load (Wave 2): once per sign-in, alongside the cloud
-  // list. A failure is non-fatal — the sidebar simply shows no
-  // Spaces — so it is swallowed here instead of bannered. Inline
-  // async IIFE (the TelegramSettings pattern): calling a loader
-  // from the effect trips react-hooks/set-state-in-effect.
-  useEffect(() => {
-    if (!user) return;
-    let cancelled = false;
-    (async () => {
-      try {
-        const loaded = await fetchSpaces();
-        if (!cancelled) {
-          setSpaces(loaded.spaces);
-          setSpaceMemberships(loaded.memberships);
-        }
-      } catch {
-        // Non-fatal: Spaces stay hidden until the next sign-in.
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [user]);
 
   useEffect(() => {
     if (!user) {
@@ -536,6 +513,30 @@ export default function ChatLayout() {
       }
     })();
 
+    return () => {
+      cancelled = true;
+    };
+  }, [user]);
+
+  // Spaces load (Wave 2): once per sign-in, alongside the cloud
+  // list. A failure is non-fatal — the sidebar simply shows no
+  // Spaces — so it is swallowed here instead of bannered. Inline
+  // async IIFE (the TelegramSettings pattern): calling a loader
+  // from the effect trips react-hooks/set-state-in-effect.
+  useEffect(() => {
+    if (!user) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const loaded = await fetchSpaces();
+        if (!cancelled) {
+          setSpaces(loaded.spaces);
+          setSpaceMemberships(loaded.memberships);
+        }
+      } catch {
+        // Non-fatal: Spaces stay hidden until the next sign-in.
+      }
+    })();
     return () => {
       cancelled = true;
     };
@@ -888,6 +889,24 @@ export default function ChatLayout() {
       }
       await moveConversationToSpace(spaceId, conversationId);
       applyMembership(conversationId, spaceId);
+    },
+    [activeConversationId, applyMembership]
+  );
+
+  // Remove the open chat from its Space. The chat itself is never
+  // deleted — it returns to "All chats". Same unsynced-chat rule
+  // as the move: drop a queued join instead of calling the route.
+  const handleRemoveCurrentChatFromSpace = useCallback(
+    async (spaceId: string) => {
+      if (!activeConversationId) return;
+      const conversationId = activeConversationId;
+      if (!knownCloudIdsRef.current.has(conversationId)) {
+        pendingSpaceJoinRef.current.delete(conversationId);
+        applyMembership(conversationId, null);
+        return;
+      }
+      await removeConversationFromSpace(spaceId, conversationId);
+      applyMembership(conversationId, null);
     },
     [activeConversationId, applyMembership]
   );
@@ -2312,6 +2331,8 @@ export default function ChatLayout() {
               onUpdateSpaceInstructions={handleUpdateSpaceInstructions}
               onDeleteSpace={handleDeleteSpace}
               onMoveCurrentChatToSpace={handleMoveCurrentChatToSpace}
+              onRemoveCurrentChatFromSpace={handleRemoveCurrentChatFromSpace}
+              activeConversationSpaceId={activeConversationSpaceId}
               onOpenSettings={handleOpenSettings}
               onOpenAccount={handleOpenAccount}
               onExportAllChats={handleExportAllChats}
@@ -2440,6 +2461,8 @@ export default function ChatLayout() {
               onUpdateSpaceInstructions={handleUpdateSpaceInstructions}
               onDeleteSpace={handleDeleteSpace}
               onMoveCurrentChatToSpace={handleMoveCurrentChatToSpace}
+              onRemoveCurrentChatFromSpace={handleRemoveCurrentChatFromSpace}
+              activeConversationSpaceId={activeConversationSpaceId}
                   onOpenSettings={handleOpenSettings}
                   onOpenAccount={handleOpenAccount}
                   onExportAllChats={handleExportAllChats}
