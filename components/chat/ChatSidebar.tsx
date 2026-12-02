@@ -80,6 +80,9 @@ interface ChatSidebarProps {
   onUpdateSpaceInstructions?: (id: string, instructions: string) => Promise<void>;
   onDeleteSpace?: (id: string) => Promise<void>;
   onMoveCurrentChatToSpace?: (spaceId: string) => Promise<void>;
+  onRemoveCurrentChatFromSpace?: (spaceId: string) => Promise<void>;
+  /** Space the open conversation belongs to (null = none). */
+  activeConversationSpaceId?: string | null;
   userName?: string;
   plan?: string;
   syncLabel?: string;
@@ -157,6 +160,8 @@ function ChatSidebar({
   onUpdateSpaceInstructions = async () => {},
   onDeleteSpace = async () => {},
   onMoveCurrentChatToSpace = async () => {},
+  onRemoveCurrentChatFromSpace = async () => {},
+  activeConversationSpaceId = null,
   userName = "Your account",
   plan = "Free plan",
   syncLabel,
@@ -622,12 +627,14 @@ function ChatSidebar({
               spaces={spaces}
               activeSpaceId={activeSpaceId}
               activeConversationId={activeThread || null}
+              activeConversationSpaceId={activeConversationSpaceId}
               onSelectSpace={onSelectSpace}
               onCreateSpace={onCreateSpace}
               onRenameSpace={onRenameSpace}
               onUpdateInstructions={onUpdateSpaceInstructions}
               onDeleteSpace={onDeleteSpace}
               onMoveCurrentChat={onMoveCurrentChatToSpace}
+              onRemoveCurrentChat={onRemoveCurrentChatFromSpace}
             />
           </>
         )}
