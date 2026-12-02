@@ -6,10 +6,11 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
-import { ArrowDown, ChevronUp, Sparkles } from "lucide-react";
+import { ArrowDown, ChevronDown, ChevronUp, Pin, Sparkles } from "lucide-react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import type { GroundingSource } from "@/lib/gemini/grounding";
 import type { GeneratedImage } from "@/lib/image-client";
@@ -56,6 +57,8 @@ interface Message {
   variants?: string[];
   /** Index of the active answer in `variants`. */
   activeVariantIndex?: number;
+  /** Pinned/bookmarked by the user (Wave 1 feature 3). */
+  pinned?: boolean;
 }
 
 interface MessageListProps {
@@ -73,6 +76,8 @@ interface MessageListProps {
   onSwitchVariant?: (messageId: string, index: number) => void;
   /** True once this conversation hit the regenerate cap (5/session). */
   regenerateDisabled?: boolean;
+  /** Toggle the pin on a message (Wave 1 feature 3). Omit to hide Pin. */
+  onTogglePinMessage?: (messageId: string) => void;
   /** Open an artifact from a message in the side panel. */
   onOpenArtifact?: (artifact: ChatArtifact) => void;
   hasEarlierMessages?: boolean;
@@ -106,6 +111,7 @@ const MessageRow = memo(function MessageRow({
   onRegenerateMessage,
   onSwitchVariant,
   regenerateDisabled,
+  onTogglePinMessage,
   isStreaming = false,
 }: {
   message: Message;
@@ -116,6 +122,7 @@ const MessageRow = memo(function MessageRow({
   onRegenerateMessage?: (messageId: string) => void;
   onSwitchVariant?: (messageId: string, index: number) => void;
   regenerateDisabled?: boolean;
+  onTogglePinMessage?: (messageId: string) => void;
   isStreaming?: boolean;
 }) {
   // No entrance animation: virtualized rows remount on scroll and
@@ -161,6 +168,12 @@ const MessageRow = memo(function MessageRow({
         onSwitchVariant={
           onSwitchVariant && message.role === "assistant"
             ? (index) => onSwitchVariant(message.id, index)
+            : undefined
+        }
+        pinned={message.pinned}
+        onTogglePin={
+          onTogglePinMessage
+            ? () => onTogglePinMessage(message.id)
             : undefined
         }
       />
@@ -210,10 +223,22 @@ export default function MessageList({
   onRegenerateMessage,
   onSwitchVariant,
   regenerateDisabled,
+  onTogglePinMessage,
   hasEarlierMessages = false,
   loadingEarlierMessages = false,
   onLoadEarlierMessages,
 }: MessageListProps) {
+  // Pinned strip (Wave 1 feature 3): pinned messages with their row
+  // indices, so a tap jumps via the existing scrollToRow. Default
+  // open; the list caps at max-h-48 so many pins never eat the chat.
+  const pinnedEntries = useMemo(
+    () =>
+      messages
+        .map((message, index) => ({ message, index }))
+        .filter(({ message }) => message.pinned === true),
+    [messages]
+  );
+  const [pinnedOpen, setPinnedOpen] = useState(true);
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
   // Whether the view follows the growing last row. Opt-in ONLY:
@@ -471,6 +496,19 @@ export default function MessageList({
       setUnreadCount(0);
     },
     [rowVirtualizer, updateScrollButton]
+  );
+
+  // Pinned jump (Wave 1 feature 3): a strip tap anchors the pinned
+  // row at the top. On mobile the strip closes after the jump so the
+  // message itself gets the screen; on desktop it stays open.
+  const jumpToPinned = useCallback(
+    (index: number) => {
+      scrollToRow(index, "start");
+      if (window.matchMedia("(max-width: 767px)").matches) {
+        setPinnedOpen(false);
+      }
+    },
+    [scrollToRow]
   );
 
   const scheduleScrollToRow = useCallback(
@@ -1008,7 +1046,90 @@ export default function MessageList({
   }
 
   return (
-    <div className="relative h-full min-h-0 w-full overflow-hidden bg-transparent">
+    <div className="relative flex h-full min-h-0 w-full flex-col overflow-hidden bg-transparent">
+      {/* Pinned strip (Wave 1 feature 3): a flex sibling ABOVE the
+          scroll container, never inside it — an in-flow header in
+          the scroll area would shift the virtualizer's rows. No
+          strip at all when nothing is pinned. Known cosmetic wart:
+          the floating "Load earlier" pill can overlap the strip when
+          both are visible (it is absolutely positioned). */}
+      {pinnedEntries.length > 0 ? (
+        <div className="z-20 shrink-0 border-b border-white/[0.06] bg-[#0B0B0C]">
+          <button
+            type="button"
+            onClick={() => setPinnedOpen((open) => !open)}
+            aria-expanded={pinnedOpen}
+            className="
+              flex min-h-11 w-full items-center gap-2 px-4
+              text-left text-xs font-medium text-zinc-300
+              transition-colors hover:text-zinc-100
+              focus-visible:outline-none focus-visible:ring-2
+              focus-visible:ring-inset focus-visible:ring-[#D4AF37]/60
+            "
+          >
+            <Pin className="h-3.5 w-3.5 shrink-0 text-[#D4AF37]" aria-hidden="true" />
+            <span>
+              Pinned ({pinnedEntries.length})
+            </span>
+            {pinnedOpen ? (
+              <ChevronUp className="ml-auto h-4 w-4 shrink-0 text-zinc-500" aria-hidden="true" />
+            ) : (
+              <ChevronDown className="ml-auto h-4 w-4 shrink-0 text-zinc-500" aria-hidden="true" />
+            )}
+          </button>
+          {pinnedOpen ? (
+            <ul className="max-h-48 overflow-y-auto px-2 pb-2">
+              {pinnedEntries.map(({ message, index }) => {
+                const preview = message.content
+                  .replace(/\s+/g, " ")
+                  .trim()
+                  .slice(0, 80);
+                const created = message.createdAt
+                  ? new Date(message.createdAt)
+                  : null;
+                const when =
+                  created && !Number.isNaN(created.getTime())
+                    ? created.toLocaleString(undefined, {
+                        month: "short",
+                        day: "numeric",
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })
+                    : "";
+                return (
+                  <li key={message.id}>
+                    <button
+                      type="button"
+                      onClick={() => jumpToPinned(index)}
+                      aria-label={`Jump to pinned message: ${preview || "empty message"}`}
+                      className="
+                        flex min-h-11 w-full items-center gap-2.5
+                        rounded-lg px-2 py-2 text-left
+                        transition-colors hover:bg-white/[0.06]
+                        focus-visible:outline-none focus-visible:ring-2
+                        focus-visible:ring-[#D4AF37]/60
+                      "
+                    >
+                      <span className="shrink-0 text-[11px] font-semibold text-[#D4AF37]">
+                        {message.role === "user" ? "You" : "ANVIX AI"}
+                      </span>
+                      <span className="min-w-0 flex-1 truncate text-[13px] text-zinc-300">
+                        {preview || "(empty message)"}
+                      </span>
+                      {when ? (
+                        <span className="shrink-0 text-[11px] text-zinc-500">
+                          {when}
+                        </span>
+                      ) : null}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : null}
+        </div>
+      ) : null}
+
       {/* Top edge fade */}
       <div
         aria-hidden="true"
@@ -1053,7 +1174,7 @@ export default function MessageList({
         onTouchStart={handleTouchStart}
         onTouchMove={handleTouchMove}
         className="
-          h-full min-h-0 overflow-y-auto overscroll-contain
+          min-h-0 flex-1 overflow-y-auto overscroll-contain
           scroll-pt-12
           [scrollbar-color:#3f3f46_transparent]
           [scrollbar-width:thin]
@@ -1106,6 +1227,7 @@ export default function MessageList({
                       onRegenerateMessage={onRegenerateMessage}
                       onSwitchVariant={onSwitchVariant}
                       regenerateDisabled={regenerateDisabled}
+                      onTogglePinMessage={onTogglePinMessage}
                       isStreaming={
                         isTyping &&
                         message.role === "assistant" &&
