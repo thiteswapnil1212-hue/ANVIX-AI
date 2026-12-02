@@ -42,7 +42,7 @@ export default function ImagePanel({
             }
           }}
           disabled={isGenerating || disabled}
-          placeholder="Describe an image… (free model, 10/day)"
+          placeholder="Describe an image… (free model)"
           aria-label="Image description"
           className="
             min-w-0 flex-1 rounded-lg border border-white/10
