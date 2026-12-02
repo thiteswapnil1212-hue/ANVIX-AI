@@ -61,6 +61,8 @@ interface ChatSidebarProps {
   onOpenAccount?: () => void;
   userName?: string;
   plan?: string;
+  syncLabel?: string;
+  syncTone?: "ok" | "warn" | "idle";
 }
 
 const GROUP_ORDER = [
@@ -118,6 +120,8 @@ function ChatSidebar({
   onOpenAccount = () => {},
   userName = "Your account",
   plan = "Free plan",
+  syncLabel,
+  syncTone,
 }: ChatSidebarProps) {
   const [query, setQuery] = useState("");
   const [collapsed, setCollapsed] = useState(false);
@@ -702,6 +706,8 @@ function ChatSidebar({
         collapsed={collapsed}
         userName={userName}
         plan={plan}
+        syncLabel={syncLabel}
+        syncTone={syncTone}
         usageRefreshKey={`${activeThread}:${usageRefreshNonce}`}
         onOpenSettings={onOpenSettings}
         onOpenAccount={onOpenAccount}
