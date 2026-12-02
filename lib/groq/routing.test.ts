@@ -4,25 +4,25 @@ import assert from "node:assert/strict";
 import {
   GROQ_DECOMMISSIONED_MODEL_IDS,
   GROQ_DEEP_MODEL_CHAIN,
-  GROQ_MAX_COMPLETION_TOKENS,
+  groqMaxCompletionTokensForModel,
   groqReasoningEffortForThinking,
   isGroqConfigured,
   shouldTryGroqDeep,
 } from "./config.ts";
 
-test("Groq Deep chain is GPT-OSS 120B primary, Qwen 3.8 27B secondary, GPT-OSS 20B third", () => {
+test("Groq Deep chain is GPT-OSS 120B primary, GPT-OSS 20B secondary, Qwen 3.8 27B third", () => {
   // The R1-distill id died (Groq decommissioned it 2025-10-02; the
   // live 400 model_decommissioned proved it 2026-11-28). If this
   // chain ever changes again, update the copy + comments with it.
-  // The 20B (reasoning-quality lane, option 6, 2026-11-29) is the
-  // non-preview fallback behind Qwen: Qwen is a preview model and
-  // may be discontinued at short notice, while the 20B is a
-  // production model on Groq's own models page (65,536 max
-  // completion tokens, re-checked 2026-11-29).
+  // R10: Qwen drops to third — it is a Preview model ("evaluation
+  // only, may be discontinued at short notice" on Groq's own
+  // models page) and the only multimodal model in a text-only leg,
+  // while the 20B is a production model (65,536 max completion
+  // tokens, re-checked 2026-11-29).
   assert.deepEqual([...GROQ_DEEP_MODEL_CHAIN], [
     "openai/gpt-oss-120b",
-    "qwen/qwen3.8-27b",
     "openai/gpt-oss-20b",
+    "qwen/qwen3.8-27b",
   ]);
 });
 
@@ -40,18 +40,30 @@ test("no decommissioned Groq model id is in the Deep chain", () => {
   assert.ok(GROQ_DECOMMISSIONED_MODEL_IDS.length >= 5);
 });
 
-test("Groq completion budget is 16384, within all three chain models' maxima", () => {
+test("Groq completion budget is per-model: 65536 GPT-OSS, 16384 Qwen", () => {
   // Loop-verify-groq-fix (2026-11-28): Groq's default budget is
   // 1024 and reasoning tokens count against it, so hard questions
-  // ended with no answer text. 16,384 is the lower of the three chain
-  // models' maxima on Groq's models page (GPT-OSS 120B: 65,536;
-  // Qwen 3.8 27B: 16,384; GPT-OSS 20B: 65,536, re-checked
-  // 2026-11-29) — one shared value valid for all three. A
-  // future raise must stay at or below Qwen's max, or move to
-  // per-model budgets.
-  assert.equal(GROQ_MAX_COMPLETION_TOKENS, 16_384);
-  assert.ok(GROQ_MAX_COMPLETION_TOKENS <= 16_384);
-  assert.ok(GROQ_MAX_COMPLETION_TOKENS > 1024);
+  // ended with no answer text. R10: the old shared 16,384 starved
+  // the 120B (65,536 max), so each model gets its own maximum —
+  // 65,536 for both GPT-OSS models, 16,384 for Qwen (its max on
+  // Groq's models page, re-checked 2026-11-29). Every budget stays
+  // above the 1024 default and at or below its model's max.
+  for (const modelId of GROQ_DEEP_MODEL_CHAIN) {
+    const budget = groqMaxCompletionTokensForModel(modelId);
+    assert.ok(budget > 1024, `${modelId} budget ${budget} too low`);
+  }
+  assert.equal(
+    groqMaxCompletionTokensForModel("openai/gpt-oss-120b"),
+    65_536
+  );
+  assert.equal(
+    groqMaxCompletionTokensForModel("openai/gpt-oss-20b"),
+    65_536
+  );
+  assert.equal(
+    groqMaxCompletionTokensForModel("qwen/qwen3.8-27b"),
+    16_384
+  );
 });
 
 test("thinking choice maps to Groq reasoning_effort", () => {
