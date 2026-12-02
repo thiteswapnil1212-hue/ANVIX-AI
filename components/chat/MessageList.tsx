@@ -10,7 +10,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { ArrowDown, ChevronDown, ChevronUp, Pin, Sparkles } from "lucide-react";
+import { ArrowDown, ChevronDown, ChevronUp, Pin, Search, Sparkles, X } from "lucide-react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import type { GroundingSource } from "@/lib/gemini/grounding";
 import type { GeneratedImage } from "@/lib/image-client";
@@ -29,6 +29,13 @@ import {
   shouldSuppressFollowReenable,
 } from "@/lib/chat/scroll-anchor";
 import ChatMessageBubble from "./ChatMessageBubble";
+import {
+  findMatches,
+  flattenMatches,
+  nextMatchIndex,
+  prevMatchIndex,
+  totalMatches,
+} from "@/lib/chat/find-in-chat";
 
 interface Message {
   id: string;
@@ -83,6 +90,13 @@ interface MessageListProps {
   hasEarlierMessages?: boolean;
   loadingEarlierMessages?: boolean;
   onLoadEarlierMessages?: () => void;
+  /**
+   * In-chat find (Wave 2): ChatLayout owns the open flag (the
+   * toolbar button toggles it); MessageList owns the query and the
+   * active match. Highlights render only while open.
+   */
+  findOpen?: boolean;
+  onFindOpenChange?: (open: boolean) => void;
 }
 
 const BOTTOM_THRESHOLD = 120;
@@ -113,6 +127,8 @@ const MessageRow = memo(function MessageRow({
   regenerateDisabled,
   onTogglePinMessage,
   isStreaming = false,
+  findQuery,
+  findActive = false,
 }: {
   message: Message;
   onForkMessage?: (messageId: string) => void;
@@ -124,6 +140,10 @@ const MessageRow = memo(function MessageRow({
   regenerateDisabled?: boolean;
   onTogglePinMessage?: (messageId: string) => void;
   isStreaming?: boolean;
+  /** In-chat find (Wave 2): the query to <mark> in user messages. */
+  findQuery?: string;
+  /** In-chat find (Wave 2): this row holds the active match. */
+  findActive?: boolean;
 }) {
   // No entrance animation: virtualized rows remount on scroll and
   // the animation would replay (flicker) every time.
@@ -176,6 +196,8 @@ const MessageRow = memo(function MessageRow({
             ? () => onTogglePinMessage(message.id)
             : undefined
         }
+        findQuery={findQuery}
+        findActive={findActive}
       />
     </div>
   );
@@ -227,6 +249,8 @@ export default function MessageList({
   hasEarlierMessages = false,
   loadingEarlierMessages = false,
   onLoadEarlierMessages,
+  findOpen = false,
+  onFindOpenChange,
 }: MessageListProps) {
   // Pinned strip (Wave 1 feature 3): pinned messages with their row
   // indices, so a tap jumps via the existing scrollToRow. Default
@@ -510,6 +534,107 @@ export default function MessageList({
     },
     [scrollToRow]
   );
+
+  // --- In-chat find (Wave 2) -------------------------------------------
+  // Query + active match live here; the open flag lives in
+  // ChatLayout (toolbar button). Matches recompute from the current
+  // messages on every render, so a streaming answer is searchable
+  // the moment its text lands. The active index is clamped, never
+  // reset, when messages change — a new message arriving must not
+  // yank the reader back to the first match.
+  const [findQuery, setFindQuery] = useState("");
+  const [activeFindIndex, setActiveFindIndex] = useState(-1);
+  const findInputRef = useRef<HTMLInputElement | null>(null);
+
+  const findMatchGroups = useMemo(
+    () => (findOpen ? findMatches(messages, findQuery) : []),
+    [findOpen, messages, findQuery]
+  );
+  const flatFindMatches = useMemo(
+    () => flattenMatches(findMatchGroups),
+    [findMatchGroups]
+  );
+  const findTotal = totalMatches(findMatchGroups);
+  const safeActiveFindIndex =
+    flatFindMatches.length === 0
+      ? -1
+      : Math.min(Math.max(activeFindIndex, 0), flatFindMatches.length - 1);
+  const activeFindMessageIndex =
+    safeActiveFindIndex === -1
+      ? -1
+      : flatFindMatches[safeActiveFindIndex].messageIndex;
+
+  const jumpToFindMatch = useCallback(
+    (flatIndex: number) => {
+      if (flatFindMatches.length === 0) return;
+      const clamped = Math.min(
+        Math.max(flatIndex, 0),
+        flatFindMatches.length - 1
+      );
+      setActiveFindIndex(clamped);
+      scrollToRow(flatFindMatches[clamped].messageIndex, "start");
+    },
+    [flatFindMatches, scrollToRow]
+  );
+
+  const handleFindQueryChange = useCallback(
+    (value: string) => {
+      setFindQuery(value);
+      // Jump to the first match as the user types — computed
+      // synchronously here so the jump does not wait for a render.
+      const groups = findMatches(messages, value);
+      const flat = flattenMatches(groups);
+      if (flat.length > 0) {
+        setActiveFindIndex(0);
+        scrollToRow(flat[0].messageIndex, "start");
+      } else {
+        setActiveFindIndex(-1);
+      }
+    },
+    [messages, scrollToRow]
+  );
+
+  const stepFind = useCallback(
+    (direction: 1 | -1) => {
+      if (flatFindMatches.length === 0) return;
+      const next =
+        direction === 1
+          ? nextMatchIndex(safeActiveFindIndex, flatFindMatches.length)
+          : prevMatchIndex(safeActiveFindIndex, flatFindMatches.length);
+      jumpToFindMatch(next);
+    },
+    [flatFindMatches.length, safeActiveFindIndex, jumpToFindMatch]
+  );
+
+  // Focus the input when the bar opens.
+  useEffect(() => {
+    if (findOpen) findInputRef.current?.focus();
+  }, [findOpen]);
+
+  // Ctrl/Cmd+F opens the bar, Esc closes it. MessageList mounts
+  // only in the chat view, so the window listener is already
+  // scoped to chat; typing in a field keeps the browser's own
+  // find (the guard below lets those keystrokes through).
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      const inField =
+        target !== null &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable);
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "f") {
+        if (inField) return;
+        event.preventDefault();
+        onFindOpenChange?.(true);
+      } else if (event.key === "Escape" && findOpen) {
+        onFindOpenChange?.(false);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [findOpen, onFindOpenChange]);
 
   const scheduleScrollToRow = useCallback(
     (index: number, align: "start" | "end") => {
@@ -1130,6 +1255,74 @@ export default function MessageList({
         </div>
       ) : null}
 
+      {/* In-chat find bar (Wave 2): a flex sibling ABOVE the scroll
+          container, like the pinned strip — never inside the
+          virtualizer. Highlights render only while open; closing
+          keeps the query so reopening resumes where the user left
+          off. */}
+      {findOpen ? (
+        <div
+          className="z-20 flex shrink-0 items-center gap-1.5 border-b border-white/[0.06] bg-[#0B0B0C] px-3 py-2"
+          role="search"
+          aria-label="Find in chat"
+        >
+          <Search
+            className="h-4 w-4 shrink-0 text-zinc-500"
+            aria-hidden="true"
+          />
+          <input
+            ref={findInputRef}
+            value={findQuery}
+            onChange={(event) => handleFindQueryChange(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                event.preventDefault();
+                stepFind(event.shiftKey ? -1 : 1);
+              }
+            }}
+            placeholder="Find in this chat"
+            aria-label="Find in this chat"
+            className="h-9 min-w-0 flex-1 rounded-lg border border-white/[0.08] bg-[#0D0D0D] px-2.5 text-sm text-zinc-100 outline-none placeholder:text-zinc-600 focus:border-[#D4AF37]/40"
+          />
+          <span
+            className="shrink-0 text-xs tabular-nums text-zinc-500"
+            aria-live="polite"
+          >
+            {findQuery.trim()
+              ? findTotal === 0
+                ? "No matches"
+                : `${safeActiveFindIndex + 1} / ${findTotal}`
+              : ""}
+          </span>
+          <button
+            type="button"
+            disabled={findTotal === 0}
+            onClick={() => stepFind(-1)}
+            aria-label="Previous match"
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/[0.08] text-zinc-400 transition hover:text-white disabled:opacity-40"
+          >
+            <ChevronUp className="h-4 w-4" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            disabled={findTotal === 0}
+            onClick={() => stepFind(1)}
+            aria-label="Next match"
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/[0.08] text-zinc-400 transition hover:text-white disabled:opacity-40"
+          >
+            <ChevronDown className="h-4 w-4" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            onClick={() => onFindOpenChange?.(false)}
+            aria-label="Close find"
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/[0.08] text-zinc-400 transition hover:text-white"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
+      ) : null}
+
       {/* Top edge fade */}
       <div
         aria-hidden="true"
@@ -1232,6 +1425,11 @@ export default function MessageList({
                         isTyping &&
                         message.role === "assistant" &&
                         virtualItem.index === messages.length - 1
+                      }
+                      findQuery={findOpen ? findQuery : undefined}
+                      findActive={
+                        findOpen &&
+                        virtualItem.index === activeFindMessageIndex
                       }
                     />
                   ) : (
