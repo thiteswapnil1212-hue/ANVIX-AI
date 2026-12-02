@@ -376,21 +376,31 @@ export async function syncConversation(
   return replaceMessages(userId, conversation);
 }
 
+/**
+ * P5 #6: delete with one retry, and report the outcome. The sync
+ * effect keeps the id in knownCloudIdsRef on `false`, so a later
+ * sync retries the delete instead of the row silently coming back.
+ */
 export async function deleteCloudConversation(
   userId: string,
   conversationId: string
-): Promise<void> {
-  if (!supabase) return;
+): Promise<boolean> {
+  if (!supabase) return false;
 
-  const { error } = await supabase
-    .from("conversations")
-    .delete()
-    .eq("id", conversationId)
-    .eq("user_id", userId);
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const { error } = await supabase
+      .from("conversations")
+      .delete()
+      .eq("id", conversationId)
+      .eq("user_id", userId);
 
-  if (error) {
+    if (!error) return true;
+
+    if (attempt === 0) continue;
     console.warn("Unable to delete cloud conversation.", error);
   }
+
+  return false;
 }
 
 // ------------------------------------------------------------------ projects
