@@ -87,3 +87,49 @@ test("createTimestamp returns an ISO string", () => {
   const stamp = createTimestamp();
   assert.equal(new Date(stamp).toISOString(), stamp);
 });
+
+test("normalizeMessage keeps a well-formed variant list and index", () => {
+  const message = normalizeMessage(
+    {
+      id: "m1",
+      role: "assistant",
+      content: "second",
+      variants: ["first", "second"],
+      activeVariantIndex: 1,
+    },
+    "2026-11-22T09:00:00.000Z"
+  );
+  assert.ok(message);
+  assert.deepEqual(message.variants, ["first", "second"]);
+  assert.equal(message.activeVariantIndex, 1);
+});
+
+test("normalizeMessage drops a malformed variant list and a bad index", () => {
+  const badList = normalizeMessage(
+    {
+      id: "m1",
+      role: "assistant",
+      content: "only",
+      variants: "not-an-array",
+      activeVariantIndex: 0,
+    },
+    "2026-11-22T09:00:00.000Z"
+  );
+  assert.ok(badList);
+  assert.equal(badList.variants, undefined);
+  assert.equal(badList.activeVariantIndex, undefined);
+
+  const badIndex = normalizeMessage(
+    {
+      id: "m1",
+      role: "assistant",
+      content: "second",
+      variants: ["first", "second"],
+      activeVariantIndex: 5,
+    },
+    "2026-11-22T09:00:00.000Z"
+  );
+  assert.ok(badIndex);
+  assert.deepEqual(badIndex.variants, ["first", "second"]);
+  assert.equal(badIndex.activeVariantIndex, undefined);
+});
