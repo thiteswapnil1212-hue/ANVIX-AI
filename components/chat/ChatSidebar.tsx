@@ -125,6 +125,16 @@ function ChatSidebar({
 }: ChatSidebarProps) {
   const [query, setQuery] = useState("");
   const [collapsed, setCollapsed] = useState(false);
+  // P6 #11: the New-chat shortcut is Cmd+K on macOS, Ctrl+K
+  // elsewhere — the kbd hint must match the platform. Read in an
+  // effect (not during render) so server rendering never mismatches
+  // hydration on a Mac.
+  const [isMac, setIsMac] = useState(false);
+  useEffect(() => {
+    setIsMac(
+      /Mac/.test(navigator.platform) || /Mac/.test(navigator.userAgent)
+    );
+  }, []);
   const [menuOpenFor, setMenuOpenFor] = useState<string | null>(null);
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState("");
@@ -525,7 +535,7 @@ function ChatSidebar({
                 New chat
               </span>
               <kbd className="hidden rounded-md border border-zinc-700/80 bg-[#151518] px-1.5 py-0.5 text-[9px] text-zinc-500 sm:block">
-                Ctrl K
+                {isMac ? "⌘K" : "Ctrl K"}
               </kbd>
             </>
           )}
