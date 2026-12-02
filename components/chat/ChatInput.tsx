@@ -52,6 +52,8 @@ import {
 import { fetchAssistants } from "@/lib/supabase/assistants-memory";
 import { searchPromptTemplates } from "@/lib/prompt-templates";
 import VoiceChatButton from "@/components/voice/VoiceChatButton";
+import DictationButton from "./DictationButton";
+import { appendDictation } from "@/lib/chat/dictation";
 
 import ModelGuide from "./ModelGuide";
 import AssistantPicker from "./AssistantPicker";
@@ -278,6 +280,16 @@ function ChatInput({
     []
   );
   const [attachError, setAttachError] = useState<string | null>(null);
+
+  // Dictation (Wave 2): the live interim line under the composer
+  // and the mic error line (same pattern/place as the attach and
+  // template errors). Interim never lands in the textarea — only
+  // FINAL results append to `value` — so typed text is never
+  // overwritten by a half-recognised phrase.
+  const [dictationInterim, setDictationInterim] = useState("");
+  const [dictationError, setDictationError] = useState<string | null>(
+    null
+  );
   // P5 #8: a template sent with its {{…}} placeholders still in
   // place is blocked, with this error under the composer.
   const [templateError, setTemplateError] = useState<string | null>(null);
@@ -698,6 +710,19 @@ function ChatInput({
               </p>
             )}
 
+            {/* Dictation (Wave 2): live interim line while listening
+                + mic error line. Same inline pattern as above. */}
+            {dictationInterim && (
+              <p className="mb-2 px-1 text-[11px] italic leading-5 text-zinc-500">
+                Listening… {dictationInterim}
+              </p>
+            )}
+            {dictationError && (
+              <p role="alert" className="mb-2 px-1 text-[11px] text-red-400">
+                {dictationError}
+              </p>
+            )}
+
             {/* Image generation row (Pollinations, free community model) */}
             {imagePromptOpen && (
               <ImagePanel
@@ -986,6 +1011,22 @@ function ChatInput({
               {/* Voice chat, mid-chat (compact mic) */}
               <div className="mb-0.5 shrink-0">
                 <VoiceChatButton compact />
+              </div>
+
+              {/* Dictation (Wave 2): browser speech recognition into
+                  the composer. A separate button from Live voice
+                  (different feature, no token/model/session) — it
+                  renders nothing where SpeechRecognition is
+                  unsupported (e.g. Firefox). */}
+              <div className="mb-0.5 shrink-0">
+                <DictationButton
+                  disabled={isSubmitting || isGenerating}
+                  onFinalTranscript={(chunk) =>
+                    setValue((prev) => appendDictation(prev, chunk))
+                  }
+                  onInterim={setDictationInterim}
+                  onError={setDictationError}
+                />
               </div>
 
               {/* Stop / Send */}
