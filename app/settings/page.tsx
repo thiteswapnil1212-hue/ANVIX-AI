@@ -14,6 +14,7 @@ import type { CloudProfile } from "@/lib/supabase/cloud";
 import GitHubPanel from "@/components/github/GitHubPanel";
 import ApiKeysPanel from "@/components/settings/ApiKeysPanel";
 import PastResearchRuns from "@/components/settings/PastResearchRuns";
+import RagDocumentsSection from "@/components/settings/RagDocumentsSection";
 import ScheduledTasksSection from "@/components/settings/ScheduledTasksSection";
 import {
   fetchByokStatus,
@@ -845,6 +846,28 @@ function SettingsPageContent() {
 
           <div className="rounded-2xl border border-white/[0.07] bg-[#111113] p-5">
             <ScheduledTasksSection />
+          </div>
+        </section>
+
+        {/* DOCUMENTS FOR CHAT / RAG (Wave 2) */}
+        <section id="rag-documents" className="scroll-mt-24">
+          <div className="mb-5">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#D4AF37]">
+              Your documents
+            </p>
+
+            <h2 className="mt-2 text-xl font-semibold tracking-tight text-white">
+              Chat with your documents
+            </h2>
+
+            <p className="mt-1 text-sm text-zinc-500">
+              Upload .txt or .md files and ANVIX answers from them. Max 10
+              documents, 1 MB each.
+            </p>
+          </div>
+
+          <div className="rounded-2xl border border-white/[0.07] bg-[#111113] p-5">
+            <RagDocumentsSection />
           </div>
         </section>
 
