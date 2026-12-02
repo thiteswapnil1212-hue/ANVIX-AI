@@ -25,12 +25,15 @@ interface SpacesSectionProps {
   spaces: Space[];
   activeSpaceId: string | null;
   activeConversationId: string | null;
+  /** Space the open conversation belongs to (null = none). */
+  activeConversationSpaceId: string | null;
   onSelectSpace: (id: string | null) => void;
   onCreateSpace: (input: { name: string; instructions?: string }) => Promise<void>;
   onRenameSpace: (id: string, name: string) => Promise<void>;
   onUpdateInstructions: (id: string, instructions: string) => Promise<void>;
   onDeleteSpace: (id: string) => Promise<void>;
   onMoveCurrentChat: (spaceId: string) => Promise<void>;
+  onRemoveCurrentChat: (spaceId: string) => Promise<void>;
 }
 
 type EditingMode = "rename" | "instructions" | null;
@@ -39,12 +42,14 @@ export default function SpacesSection({
   spaces,
   activeSpaceId,
   activeConversationId,
+  activeConversationSpaceId,
   onSelectSpace,
   onCreateSpace,
   onRenameSpace,
   onUpdateInstructions,
   onDeleteSpace,
   onMoveCurrentChat,
+  onRemoveCurrentChat,
 }: SpacesSectionProps) {
   const [formOpen, setFormOpen] = useState(false);
   const [newName, setNewName] = useState("");
@@ -210,6 +215,21 @@ export default function SpacesSection({
                 >
                   Move current chat here
                 </button>
+                {activeConversationSpaceId === space.id && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() =>
+                      run(async () => {
+                        await onRemoveCurrentChat(space.id);
+                        setMenuOpenId(null);
+                      })
+                    }
+                    className="block w-full rounded-md px-2 py-1.5 text-left text-xs text-zinc-300 hover:bg-white/[0.06] disabled:opacity-50"
+                  >
+                    Remove current chat from this Space
+                  </button>
+                )}
                 <button
                   type="button"
                   disabled={busy}
