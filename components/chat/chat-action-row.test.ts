@@ -126,3 +126,18 @@ test("chat action row: Edit (user) and Regenerate (assistant) buttons exist", ()
     "Regenerate must disable at the per-conversation cap"
   );
 });
+
+test("chat action row: Pin toggle exists for both roles", () => {
+  assert.ok(
+    actions.includes("onTogglePin"),
+    "MessageActions must offer a Pin toggle (Wave 1 feature 3)"
+  );
+  assert.ok(
+    actions.includes("Pin message"),
+    "Pin button must be labelled for screen readers"
+  );
+  assert.ok(
+    actions.includes("aria-pressed"),
+    "Pin button must expose its pressed state"
+  );
+});
