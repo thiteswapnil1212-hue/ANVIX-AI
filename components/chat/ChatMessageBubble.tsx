@@ -116,6 +116,13 @@ interface ChatMessageBubbleProps {
   onRequestFollowUps?: () => void;
   /** Send a suggested follow-up through the normal send path. */
   onFollowUp?: (text: string) => void;
+  /**
+   * Save prompt as template (Wave 2): save this user message as a
+   * reusable template. Passed to MessageActions (user only).
+   */
+  onSaveTemplate?: () => void;
+  /** True once this message has been saved as a template. */
+  templateSaved?: boolean;
 }
 
 function AttachmentChips({
@@ -361,6 +368,8 @@ function ChatMessageBubble({
   followUpsLoading = false,
   onRequestFollowUps,
   onFollowUp,
+  onSaveTemplate,
+  templateSaved = false,
 }: ChatMessageBubbleProps) {
   const isAssistant = role === "assistant";
   const [compareOpen, setCompareOpen] = useState(false);
@@ -800,6 +809,8 @@ function ChatMessageBubble({
             regenerateDisabled={regenerateDisabled}
             pinned={pinned}
             onTogglePin={onTogglePin}
+            onSaveTemplate={!isAssistant ? onSaveTemplate : undefined}
+            templateSaved={templateSaved}
           />
 
           {/* Follow-up chips (Wave 2): under the last assistant
