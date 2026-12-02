@@ -1,6 +1,6 @@
 "use client";
 
-import { GitFork, Pencil, Pin, RotateCcw, Scale } from "lucide-react";
+import { BookmarkPlus, GitFork, Pencil, Pin, RotateCcw, Scale } from "lucide-react";
 import CopyButton from "./CopyButton";
 import ListenButton from "./ListenButton";
 
@@ -46,6 +46,13 @@ interface MessageActionsProps {
   /** Toggle the pin on this message (Wave 1 feature 3; both roles).
    *  Distinct from conversation pin ("Pin chat" in the sidebar). */
   onTogglePin?: () => void;
+  /**
+   * Save this user message as a reusable template (Wave 2; user
+   * only). Omit to hide the button.
+   */
+  onSaveTemplate?: () => void;
+  /** True once this message has been saved as a template. */
+  templateSaved?: boolean;
 }
 
 export default function MessageActions({
@@ -60,6 +67,8 @@ export default function MessageActions({
   regenerateDisabled,
   pinned,
   onTogglePin,
+  onSaveTemplate,
+  templateSaved = false,
 }: MessageActionsProps) {
   return (
     <div
@@ -131,6 +140,30 @@ export default function MessageActions({
         >
           <Pin className="h-3.5 w-3.5" aria-hidden="true" />
           <span>{pinned ? "Pinned" : "Pin"}</span>
+        </button>
+      ) : null}
+      {!isAssistant && onSaveTemplate ? (
+        <button
+          type="button"
+          onClick={onSaveTemplate}
+          disabled={templateSaved}
+          aria-label={
+            templateSaved
+              ? "Saved as a template"
+              : "Save this prompt as a template"
+          }
+          title={
+            templateSaved
+              ? "Saved — find it in the template picker under My templates"
+              : "Save this prompt as a template — reuse it from the template picker"
+          }
+          className={`
+            ${ACTION_BUTTON_CLASS}
+            ${templateSaved ? "border-[#D4AF37]/40 text-[#E9C96B]" : ""}
+          `}
+        >
+          <BookmarkPlus className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>{templateSaved ? "Saved ✓" : "Save as template"}</span>
         </button>
       ) : null}
       {isAssistant && content.trim() ? (
