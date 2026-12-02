@@ -10,6 +10,7 @@ import {
   buildReportMarkdown,
   buildSynthesizePrompt,
   canStartResearch,
+  hasResearchRunToday,
   isResearchTerminal,
   nextResearchStep,
   parsePlanResponse,
@@ -54,6 +55,41 @@ test("canStartResearch enforces the 1 run/day cap", () => {
   assert.equal(canStartResearch(0), true);
   assert.equal(canStartResearch(1), false);
   assert.equal(canStartResearch(5), false);
+});
+
+// P5 #9 — the research pre-check: a run started today (UTC) means
+// the toggle must stay off; anything older (or nothing) means it
+// can enable. The day boundary is UTC midnight, matching the
+// server's cap check.
+test("hasResearchRunToday is true for a run started today (UTC)", () => {
+  const now = Date.parse("2026-12-01T10:00:00.000Z");
+  assert.equal(
+    hasResearchRunToday([{ createdAt: "2026-12-01T08:00:00.000Z" }], now),
+    true
+  );
+  assert.equal(
+    hasResearchRunToday([{ createdAt: "2026-12-01T00:00:00.000Z" }], now),
+    true
+  );
+  assert.equal(
+    hasResearchRunToday(
+      [
+        { createdAt: "2026-11-30T23:00:00.000Z" },
+        { createdAt: "2026-12-01T09:59:59.999Z" },
+      ],
+      now
+    ),
+    true
+  );
+});
+
+test("hasResearchRunToday is false for yesterday's runs or none", () => {
+  const now = Date.parse("2026-12-01T10:00:00.000Z");
+  assert.equal(
+    hasResearchRunToday([{ createdAt: "2026-11-30T23:59:59.999Z" }], now),
+    false
+  );
+  assert.equal(hasResearchRunToday([], now), false);
 });
 
 test("nextResearchStep walks plan -> search -> synthesize", () => {
