@@ -1,12 +1,13 @@
 "use client";
 
-import { GitFork, Scale } from "lucide-react";
+import { GitFork, Pencil, RotateCcw, Scale } from "lucide-react";
 import CopyButton from "./CopyButton";
 import ListenButton from "./ListenButton";
 
 /**
  * Message action row (P3 rebuild) — Branch / Listen / Compare /
- * Copy. ALWAYS visible but quiet (zinc-500, gold on hover/focus),
+ * Copy, plus Edit (user, Wave 1) and Regenerate (assistant, Wave 1).
+ * ALWAYS visible but quiet (zinc-500, gold on hover/focus),
  * 44px hit area, keyboard-focusable. Replaces the hover-reveal
  * row that hid every action on desktop until hover — and the
  * collapse wrapper that once made the buttons unclickable (the
@@ -32,6 +33,13 @@ interface MessageActionsProps {
   comparePrompt?: string;
   compareOpen: boolean;
   onToggleCompare: () => void;
+  /** Edit this user message inline (Wave 1 feature 1; user only). */
+  onEdit?: () => void;
+  /** Regenerate this assistant answer (Wave 1 feature 1; assistant
+   *  only). The current answer is kept as a variant. */
+  onRegenerate?: () => void;
+  /** True once this conversation hit the regenerate cap (5/session). */
+  regenerateDisabled?: boolean;
 }
 
 export default function MessageActions({
@@ -41,6 +49,9 @@ export default function MessageActions({
   comparePrompt,
   compareOpen,
   onToggleCompare,
+  onEdit,
+  onRegenerate,
+  regenerateDisabled,
 }: MessageActionsProps) {
   return (
     <div
@@ -61,6 +72,35 @@ export default function MessageActions({
           <span>Branch</span>
         </button>
       )}
+      {!isAssistant && onEdit ? (
+        <button
+          type="button"
+          onClick={onEdit}
+          aria-label="Edit message"
+          title="Edit and resend this message"
+          className={ACTION_BUTTON_CLASS}
+        >
+          <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>Edit</span>
+        </button>
+      ) : null}
+      {isAssistant && onRegenerate ? (
+        <button
+          type="button"
+          onClick={onRegenerate}
+          disabled={regenerateDisabled}
+          aria-label="Regenerate answer"
+          title={
+            regenerateDisabled
+              ? "Regenerate limit reached for this chat (5 per session)"
+              : "Generate a new answer — the current answer is kept as a variant"
+          }
+          className={ACTION_BUTTON_CLASS}
+        >
+          <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>Regenerate</span>
+        </button>
+      ) : null}
       {isAssistant && content.trim() ? (
         <ListenButton text={content} />
       ) : null}
