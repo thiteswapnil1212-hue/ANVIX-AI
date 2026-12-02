@@ -133,3 +133,21 @@ test("normalizeMessage drops a malformed variant list and a bad index", () => {
   assert.deepEqual(badIndex.variants, ["first", "second"]);
   assert.equal(badIndex.activeVariantIndex, undefined);
 });
+
+test("normalizeMessage keeps pinned true and drops anything else", () => {
+  const pinned = normalizeMessage(
+    { id: "m1", role: "user", content: "hi", pinned: true },
+    "2026-11-22T09:00:00.000Z"
+  );
+  assert.ok(pinned);
+  assert.equal(pinned.pinned, true);
+
+  for (const value of [false, "yes", 1, undefined]) {
+    const message = normalizeMessage(
+      { id: "m1", role: "user", content: "hi", pinned: value },
+      "2026-11-22T09:00:00.000Z"
+    );
+    assert.ok(message);
+    assert.equal(message.pinned, undefined);
+  }
+});
