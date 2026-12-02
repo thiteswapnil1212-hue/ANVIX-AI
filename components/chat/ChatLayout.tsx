@@ -1897,6 +1897,7 @@ export default function ChatLayout() {
                   onRenameThread={handleRenameConversation}
                   onDeleteThread={handleDeleteConversation}
                   onTogglePin={handleTogglePin}
+                  hideCollapse
               onSetFolder={handleSetFolder}
               onSetTags={handleSetTags}
                   onOpenSettings={handleOpenSettings}
