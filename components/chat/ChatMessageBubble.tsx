@@ -8,6 +8,7 @@ import {
   ChevronRight,
   FileText,
   Image as ImageIcon,
+  Pin,
   RotateCcw,
   Sparkles,
   UserRound,
@@ -88,6 +89,10 @@ interface ChatMessageBubbleProps {
   activeVariantIndex?: number;
   /** Show the answer at this variant index. */
   onSwitchVariant?: (index: number) => void;
+  /** True when this message is pinned (Wave 1 feature 3). */
+  pinned?: boolean;
+  /** Toggle the pin on this message (Wave 1 feature 3; both roles). */
+  onTogglePin?: () => void;
 }
 
 function AttachmentChips({
@@ -298,6 +303,8 @@ function ChatMessageBubble({
   variants,
   activeVariantIndex,
   onSwitchVariant,
+  pinned,
+  onTogglePin,
 }: ChatMessageBubbleProps) {
   const isAssistant = role === "assistant";
   const [compareOpen, setCompareOpen] = useState(false);
@@ -444,6 +451,15 @@ function ChatMessageBubble({
             }
           `}
         >
+          {/* Pinned chip (Wave 1 feature 3): visible without
+              opening the action row, for both roles. */}
+          {pinned ? (
+            <p className="mb-2 flex items-center gap-1.5 text-[11px] font-medium text-[#E9C96B]">
+              <Pin className="h-3 w-3" aria-hidden="true" />
+              Pinned
+            </p>
+          ) : null}
+
           <div
             className={`
               min-w-0 break-words [overflow-wrap:anywhere]
@@ -713,6 +729,8 @@ function ChatMessageBubble({
             }
             onRegenerate={isAssistant ? onRegenerate : undefined}
             regenerateDisabled={regenerateDisabled}
+            pinned={pinned}
+            onTogglePin={onTogglePin}
           />
 
           {isAssistant && compareOpen && comparePrompt?.trim() ? (
