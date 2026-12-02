@@ -62,8 +62,8 @@ function parseField(
       if (!/^\d+$/.test(stepPart)) return { values, ok: false };
       const step = Number(stepPart);
       if (step < 1 || step > max - min + 1) return { values, ok: false };
-      let start = min;
-      let end = max;
+      let start: number = min;
+      let end: number = max;
       if (rangePart !== "*") {
         if (!rangePart.includes("-")) return { values, ok: false };
         const [a, b] = rangePart.split("-");
