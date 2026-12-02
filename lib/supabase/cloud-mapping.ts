@@ -10,9 +10,10 @@
  * sources are assistant-only display data, attachments are user-only
  * name + type (never file bytes). The `messages` columns come from
  * migration 0002; compare_prompt / generated_image from migration
- * 0019. Rows written before a migration (or read from a deployment
- * whose SQL was never applied) come back without the new columns —
- * every mapper treats them as absent instead of throwing.
+ * 0019; pinned from migration 0020. Rows written before a migration
+ * (or read from a deployment whose SQL was never applied) come back
+ * without the new columns — every mapper treats them as absent
+ * instead of throwing.
  */
 
 export interface CloudMessageSource {
@@ -55,6 +56,9 @@ export interface CloudMessage {
   /** A Pollinations image generated for this message (assistant
    *  only; migration 0019). */
   generatedImage?: CloudMessageGeneratedImage;
+  /** Pinned/bookmarked by the user (migration 0020). Absent on rows
+   *  written before the live apply — unpinned. */
+  pinned?: boolean;
 }
 
 export interface CloudProfile {
@@ -85,6 +89,7 @@ export interface MessageRow {
   mode?: string | null;
   compare_prompt?: string | null;
   generated_image?: unknown;
+  pinned?: boolean | null;
 }
 
 /** A `profiles` row as PostgREST returns it. */
@@ -178,6 +183,7 @@ export function mapMessageRow(row: MessageRow): CloudMessage {
   }
   const generatedImage = asGeneratedImage(row.generated_image);
   if (generatedImage) message.generatedImage = generatedImage;
+  if (row.pinned === true) message.pinned = true;
   return message;
 }
 
@@ -244,6 +250,7 @@ export function toMessageInsertRow(
         ? { ...image, url: image.sourceUrl }
         : image;
   }
+  if (message.pinned !== undefined) row.pinned = message.pinned;
   return row;
 }
 
