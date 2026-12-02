@@ -280,8 +280,8 @@ test("P4 (0019): replaceMessages legacy retry strips the new fields on a missing
     "the retry must trigger on missing-column errors"
   );
   assert.ok(
-    cloud.includes("mode, compare_prompt, generated_image, created_at"),
-    "the full select must include the 0019 columns"
+    cloud.includes("mode, compare_prompt, generated_image, pinned, created_at"),
+    "the full select must include the 0019 + 0020 columns"
   );
   // The legacy retry literal: six base columns, no 0019 (and no 0002)
   // columns — scoped to the retry's insert call.
