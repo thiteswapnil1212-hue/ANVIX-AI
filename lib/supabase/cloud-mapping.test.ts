@@ -339,6 +339,20 @@ test("Wave 1 (0020): pinned is omitted from the insert row when undefined", () =
   assert.equal("pinned" in row, false);
 });
 
-// NOTE: the cloud.ts source assertions (full select gains `pinned`,
-// legacy retry never sends it) land with the step-3 cloud.ts change
-// below — they cannot pass before MESSAGE_COLUMNS changes.
+test("Wave 1 (0020): full select gains pinned; legacy retry never sends it", () => {
+  const cloud = readFileSync(new URL("./cloud.ts", import.meta.url), "utf8");
+  assert.ok(
+    cloud.includes("mode, compare_prompt, generated_image, pinned, created_at"),
+    "the full select must include the 0020 column"
+  );
+  const start = cloud.indexOf("export async function replaceMessages");
+  const body = cloud.slice(start, cloud.indexOf("export async function", start + 1));
+  const retryAt = body.indexOf("legacyError");
+  assert.ok(retryAt !== -1, "the legacy retry must exist");
+  const retry = body.slice(retryAt);
+  assert.equal(
+    retry.includes("pinned"),
+    false,
+    "legacy retry must not send pinned"
+  );
+});
