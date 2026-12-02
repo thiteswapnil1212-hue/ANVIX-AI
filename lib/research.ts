@@ -115,6 +115,23 @@ export function canStartResearch(runsStartedToday: number): boolean {
   return runsStartedToday < RESEARCH_DAILY_LIMIT;
 }
 
+/**
+ * P5 #9 — research pre-check (client): did the user already start
+ * a run today (UTC)? The GET /api/research list carries each run's
+ * createdAt; comparing ISO strings against today's UTC midnight
+ * works because createdAt is an ISO timestamp. `nowMs` exists so
+ * tests can move time deterministically. A run that failed or was
+ * cancelled still counts — the server's 429 counts every run
+ * started today, so the pre-check must match it, not second-guess.
+ */
+export function hasResearchRunToday(
+  runs: { createdAt: string }[],
+  nowMs: number = Date.now()
+): boolean {
+  const dayStart = `${new Date(nowMs).toISOString().slice(0, 10)}T00:00:00.000Z`;
+  return runs.some((run) => run.createdAt >= dayStart);
+}
+
 export type ResearchStep = "plan" | "search" | "synthesize";
 
 /**
