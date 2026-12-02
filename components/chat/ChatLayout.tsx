@@ -28,6 +28,16 @@ import {
   readGuestConversations,
   selectMissingConversations,
 } from "@/lib/chat/guest-migration";
+import {
+  createSpace,
+  deleteSpace,
+  fetchSpaces,
+  moveConversationToSpace,
+  removeConversationFromSpace,
+  updateSpace,
+  type Space,
+  type SpaceMembership,
+} from "@/lib/chat/spaces-api";
 import { cleanPreviewText } from "@/lib/chat/preview-text";
 import { buildHistoryForRequest } from "@/lib/chat/conversation-history";
 import {
@@ -197,6 +207,51 @@ export default function ChatLayout() {
   // sync retries the delete.
   const [syncError, setSyncError] = useState<string | null>(null);
 
+  // Spaces (Wave 2): the user's Spaces, conversation memberships,
+  // and the active sidebar filter. Memberships are a flat list so
+  // the sidebar filter and the composer spaceId are both one memo.
+  const [spaces, setSpaces] = useState<Space[]>([]);
+  const [spaceMemberships, setSpaceMemberships] = useState<
+    SpaceMembership[]
+  >([]);
+  const [activeSpaceId, setActiveSpaceId] = useState<string | null>(null);
+
+  // A new chat joins its Space only after its row exists in the
+  // cloud (the link route checks the conversations row). Cloud sync
+  // is debounced ~900 ms, so handleSend queues the join here and
+  // the sync effect drains it after the upsert lands.
+  const pendingSpaceJoinRef = useRef(new Map<string, string>());
+
+  const conversationSpaceMap = useMemo(
+    () =>
+      new Map(
+        spaceMemberships.map((membership) => [
+          membership.conversationId,
+          membership.spaceId,
+        ])
+      ),
+    [spaceMemberships]
+  );
+
+  // The Space a send belongs to: the active filter when one is set
+  // (a new chat is created inside it), otherwise the open chat's
+  // own Space. ChatInput passes this as spaceId → the chat route
+  // scopes RAG retrieval and instructions to it.
+  const activeConversationSpaceId = useMemo(() => {
+    if (activeSpaceId) return activeSpaceId;
+    if (!activeConversationId) return null;
+    return conversationSpaceMap.get(activeConversationId) ?? null;
+  }, [activeSpaceId, activeConversationId, conversationSpaceMap]);
+
+  const spaceFilteredThreadIds = useMemo(() => {
+    if (!activeSpaceId) return null;
+    return new Set(
+      spaceMemberships
+        .filter((membership) => membership.spaceId === activeSpaceId)
+        .map((membership) => membership.conversationId)
+    );
+  }, [activeSpaceId, spaceMemberships]);
+
   useEffect(() => {
     if (!syncError) return;
     const timer = setTimeout(() => setSyncError(null), 10_000);
@@ -356,6 +411,31 @@ export default function ChatLayout() {
   // attempts): the old code returned early on null without setting
   // cloudReady, and the effect's deps are [user] only, so nothing
   // ever retried and the sidebar stayed empty.
+  //
+  // Spaces load (Wave 2): once per sign-in, alongside the cloud
+  // list. A failure is non-fatal — the sidebar simply shows no
+  // Spaces — so it is swallowed here instead of bannered. Inline
+  // async IIFE (the TelegramSettings pattern): calling a loader
+  // from the effect trips react-hooks/set-state-in-effect.
+  useEffect(() => {
+    if (!user) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const loaded = await fetchSpaces();
+        if (!cancelled) {
+          setSpaces(loaded.spaces);
+          setSpaceMemberships(loaded.memberships);
+        }
+      } catch {
+        // Non-fatal: Spaces stay hidden until the next sign-in.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [user]);
+
   useEffect(() => {
     if (!user) {
       cloudReadyRef.current = false;
@@ -501,6 +581,32 @@ export default function ChatLayout() {
             if (ok) {
               syncedSnapshotsRef.current.set(meta.id, serialized);
               knownCloudIdsRef.current.add(meta.id);
+
+              // Wave 2 Spaces: a chat created inside a Space filter
+              // (or moved before its first sync) joins the Space now
+              // that its conversations row exists. A failure leaves
+              // the chat ungrouped — the user can move it from the
+              // sidebar — and never fails the sync.
+              const pendingSpaceId =
+                pendingSpaceJoinRef.current.get(meta.id);
+              if (pendingSpaceId) {
+                pendingSpaceJoinRef.current.delete(meta.id);
+                try {
+                  await moveConversationToSpace(pendingSpaceId, meta.id);
+                  setSpaceMemberships((prev) => [
+                    ...prev.filter(
+                      (membership) =>
+                        membership.conversationId !== meta.id
+                    ),
+                    {
+                      spaceId: pendingSpaceId,
+                      conversationId: meta.id,
+                    },
+                  ]);
+                } catch {
+                  // Non-fatal: see above.
+                }
+              }
             }
           }
         }
@@ -668,6 +774,15 @@ export default function ChatLayout() {
         handleStop();
       }
 
+      // Wave 2 Spaces: drop the deleted chat's membership (and any
+      // queued join) — the cloud row delete does not touch
+      // space_conversations until the sync runs, and the sidebar
+      // filter must not keep showing a dead id.
+      pendingSpaceJoinRef.current.delete(id);
+      setSpaceMemberships((prev) =>
+        prev.filter((membership) => membership.conversationId !== id)
+      );
+
       setMessagesById((prev) => {
         const next = { ...prev };
         delete next[id];
@@ -700,6 +815,81 @@ export default function ChatLayout() {
       });
     },
     [activeConversationId, handleStop, ensureMessagesLoaded]
+  );
+
+  // --- Spaces (Wave 2) -------------------------------------------------
+
+  // Single source for membership changes: replace any entry for
+  // the conversation, then add the new one (null = no Space).
+  const applyMembership = useCallback(
+    (conversationId: string, spaceId: string | null) => {
+      setSpaceMemberships((prev) => {
+        const kept = prev.filter(
+          (membership) => membership.conversationId !== conversationId
+        );
+        return spaceId
+          ? [...kept, { spaceId, conversationId }]
+          : kept;
+      });
+    },
+    []
+  );
+
+  const handleCreateSpace = useCallback(
+    async (input: { name: string; instructions?: string }) => {
+      const space = await createSpace(input);
+      setSpaces((prev) => [space, ...prev]);
+    },
+    []
+  );
+
+  const handleRenameSpace = useCallback(async (id: string, name: string) => {
+    const space = await updateSpace(id, { name });
+    setSpaces((prev) =>
+      prev.map((entry) => (entry.id === id ? space : entry))
+    );
+  }, []);
+
+  const handleUpdateSpaceInstructions = useCallback(
+    async (id: string, instructions: string) => {
+      const space = await updateSpace(id, { instructions });
+      setSpaces((prev) =>
+        prev.map((entry) => (entry.id === id ? space : entry))
+      );
+    },
+    []
+  );
+
+  const handleDeleteSpace = useCallback(
+    async (id: string) => {
+      await deleteSpace(id);
+      setSpaces((prev) => prev.filter((entry) => entry.id !== id));
+      setSpaceMemberships((prev) =>
+        prev.filter((membership) => membership.spaceId !== id)
+      );
+      setActiveSpaceId((prev) => (prev === id ? null : prev));
+    },
+    []
+  );
+
+  // Move the open chat into a Space. If the chat has not synced to
+  // the cloud yet (created <900 ms ago), the link route would 404
+  // on the missing conversations row — queue the join instead; the
+  // sync effect drains it after the upsert lands. Membership state
+  // updates immediately either way, so the sidebar never lies.
+  const handleMoveCurrentChatToSpace = useCallback(
+    async (spaceId: string) => {
+      if (!activeConversationId) return;
+      const conversationId = activeConversationId;
+      if (!knownCloudIdsRef.current.has(conversationId)) {
+        pendingSpaceJoinRef.current.set(conversationId, spaceId);
+        applyMembership(conversationId, spaceId);
+        return;
+      }
+      await moveConversationToSpace(spaceId, conversationId);
+      applyMembership(conversationId, spaceId);
+    },
+    [activeConversationId, applyMembership]
   );
 
   // Pin or unpin a conversation.
@@ -1369,6 +1559,16 @@ export default function ChatLayout() {
       // panel does not carry over.
       setOpenArtifact(null);
       setSidePanel(null);
+
+      // Wave 2 Spaces: a chat started inside a Space filter joins
+      // that Space once its cloud row exists — queued here, drained
+      // by the sync effect after the upsert lands.
+      if (activeSpaceId) {
+        pendingSpaceJoinRef.current.set(
+          workingConversationId,
+          activeSpaceId
+        );
+      }
     }
 
     // Narrowed once here: the updaters below are closures, and TS
@@ -1815,8 +2015,14 @@ export default function ChatLayout() {
     // deliberately NOT a dep — the extraction above reads the fresh
     // list from messagesByIdRef instead, so this callback stays
     // referentially stable across streamed chunks and ChatInput
-    // does not re-render per chunk.
-  }, [activeConversationId, handleStartResearch, maybeExtractMemories]);
+    // does not re-render per chunk. `activeSpaceId` changes only
+    // when the user switches Space filter, so it is safe here.
+  }, [
+    activeConversationId,
+    activeSpaceId,
+    handleStartResearch,
+    maybeExtractMemories,
+  ]);
 
   // Retry a failed answer (P0b): resend the user prompt that
   // produced it through the existing send path — no second send
@@ -2097,6 +2303,15 @@ export default function ChatLayout() {
               onCollapse={setSidebarCollapsed}
               onSetFolder={handleSetFolder}
               onSetTags={handleSetTags}
+              spaces={spaces}
+              activeSpaceId={activeSpaceId}
+              spaceFilteredThreadIds={spaceFilteredThreadIds}
+              onSelectSpace={setActiveSpaceId}
+              onCreateSpace={handleCreateSpace}
+              onRenameSpace={handleRenameSpace}
+              onUpdateSpaceInstructions={handleUpdateSpaceInstructions}
+              onDeleteSpace={handleDeleteSpace}
+              onMoveCurrentChatToSpace={handleMoveCurrentChatToSpace}
               onOpenSettings={handleOpenSettings}
               onOpenAccount={handleOpenAccount}
               onExportAllChats={handleExportAllChats}
@@ -2216,6 +2431,15 @@ export default function ChatLayout() {
                   hideCollapse
               onSetFolder={handleSetFolder}
               onSetTags={handleSetTags}
+              spaces={spaces}
+              activeSpaceId={activeSpaceId}
+              spaceFilteredThreadIds={spaceFilteredThreadIds}
+              onSelectSpace={setActiveSpaceId}
+              onCreateSpace={handleCreateSpace}
+              onRenameSpace={handleRenameSpace}
+              onUpdateSpaceInstructions={handleUpdateSpaceInstructions}
+              onDeleteSpace={handleDeleteSpace}
+              onMoveCurrentChatToSpace={handleMoveCurrentChatToSpace}
                   onOpenSettings={handleOpenSettings}
                   onOpenAccount={handleOpenAccount}
                   onExportAllChats={handleExportAllChats}
@@ -2552,6 +2776,7 @@ export default function ChatLayout() {
                   onStop={handleStop}
                   seedPrompt={composerSeed}
                   onGenerateImage={handleGenerateImage}
+                  spaceId={activeConversationSpaceId}
                 />
 
                 <p
