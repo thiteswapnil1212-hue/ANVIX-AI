@@ -1,5 +1,6 @@
 "use client";
 
+import { X } from "lucide-react";
 import {
   PROMPT_TEMPLATE_CATEGORIES,
   type PromptTemplate,
@@ -24,6 +25,15 @@ interface TemplatePickerProps {
   onCategoryChange: (category: TemplateCategoryFilter) => void;
   visibleTemplates: PromptTemplate[];
   onApply: (prompt: string) => void;
+  /**
+   * The user's own saved templates (Wave 2). Shown in a "My
+   * templates" section above the static list, outside the category
+   * filter (their stored category is 'study' and inert in v1) —
+   * the query filter still applies (ChatInput filters them).
+   */
+  userTemplates?: PromptTemplate[];
+  /** Delete one of the user's own templates (the × per mine row). */
+  onDeleteUserTemplate?: (id: string) => void;
 }
 
 export default function TemplatePicker({
@@ -33,6 +43,8 @@ export default function TemplatePicker({
   onCategoryChange,
   visibleTemplates,
   onApply,
+  userTemplates = [],
+  onDeleteUserTemplate,
 }: TemplatePickerProps) {
   return (
     <div
@@ -111,6 +123,56 @@ export default function TemplatePicker({
       </div>
 
       <div className="space-y-0.5" role="listbox" aria-label="Templates">
+        {/* My templates (Wave 2): the user's own saved prompts, in
+            their own section above the static list. Each row has a ×
+            to delete it (v1's only manage spot — there is no
+            edit/rename UI). */}
+        {userTemplates.length > 0 && (
+          <>
+            <p className="px-2.5 pb-1 pt-1 text-[10px] font-medium uppercase tracking-[0.1em] text-[#D4AF37]/80">
+              My templates
+            </p>
+            {userTemplates.map((template) => (
+              <div
+                key={template.id}
+                role="option"
+                aria-selected={false}
+                className="flex w-full items-start gap-1 rounded-lg transition-colors hover:bg-zinc-800/70"
+              >
+                <button
+                  type="button"
+                  onClick={() => onApply(template.prompt)}
+                  className="flex min-w-0 flex-1 flex-col gap-0.5 rounded-lg px-2.5 py-2.5 text-left"
+                >
+                  <span className="truncate text-sm font-medium text-zinc-100">
+                    {template.title}
+                  </span>
+                  <span className="text-[11px] leading-4 text-zinc-500">
+                    {template.description}
+                  </span>
+                </button>
+                {onDeleteUserTemplate && (
+                  <button
+                    type="button"
+                    onClick={() => onDeleteUserTemplate(template.id)}
+                    aria-label={`Delete template ${template.title}`}
+                    title="Delete this template"
+                    className="
+                      mt-2 mr-1 inline-flex h-7 w-7 shrink-0 items-center
+                      justify-center rounded-md text-zinc-500 transition
+                      hover:bg-white/[0.06] hover:text-zinc-200
+                      focus-visible:outline-none focus-visible:ring-2
+                      focus-visible:ring-[#D4AF37]/60
+                    "
+                  >
+                    <X className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+            ))}
+          </>
+        )}
+
         {visibleTemplates.map((template) => (
           <button
             key={template.id}
@@ -134,7 +196,7 @@ export default function TemplatePicker({
           </button>
         ))}
 
-        {visibleTemplates.length === 0 && (
+        {visibleTemplates.length === 0 && userTemplates.length === 0 && (
           <p className="px-2.5 py-4 text-center text-xs text-zinc-500">
             No templates match that search.
           </p>
