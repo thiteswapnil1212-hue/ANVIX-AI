@@ -28,7 +28,9 @@ import {
 import FolderChips from "./FolderChips";
 import SidebarFooter from "./SidebarFooter";
 import SidebarSearch from "./SidebarSearch";
+import SpacesSection from "./SpacesSection";
 import ThreadRow, { type SidebarThread } from "./ThreadRow";
+import type { Space } from "@/lib/chat/spaces-api";
 
 /**
  * Chat sidebar shell (P1 split): state, keyboard shortcuts, search
@@ -64,6 +66,20 @@ interface ChatSidebarProps {
   onExportAllChats?: () => void;
   /** True while the export is being assembled. */
   exportingAllChats?: boolean;
+  /** Spaces (Wave 2): list, active filter, and handlers. */
+  spaces?: Space[];
+  activeSpaceId?: string | null;
+  /** Thread ids in the active Space; null = no Space filter. */
+  spaceFilteredThreadIds?: Set<string> | null;
+  onSelectSpace?: (id: string | null) => void;
+  onCreateSpace?: (input: {
+    name: string;
+    instructions?: string;
+  }) => Promise<void>;
+  onRenameSpace?: (id: string, name: string) => Promise<void>;
+  onUpdateSpaceInstructions?: (id: string, instructions: string) => Promise<void>;
+  onDeleteSpace?: (id: string) => Promise<void>;
+  onMoveCurrentChatToSpace?: (spaceId: string) => Promise<void>;
   userName?: string;
   plan?: string;
   syncLabel?: string;
@@ -132,6 +148,15 @@ function ChatSidebar({
   onOpenAccount = () => {},
   onExportAllChats,
   exportingAllChats = false,
+  spaces = [],
+  activeSpaceId = null,
+  spaceFilteredThreadIds = null,
+  onSelectSpace = () => {},
+  onCreateSpace = async () => {},
+  onRenameSpace = async () => {},
+  onUpdateSpaceInstructions = async () => {},
+  onDeleteSpace = async () => {},
+  onMoveCurrentChatToSpace = async () => {},
   userName = "Your account",
   plan = "Free plan",
   syncLabel,
@@ -369,9 +394,17 @@ function ChatSidebar({
     );
 
     const matchedIds = new Set(matched.map((entry) => entry.id));
-    const filtered = searchable
+    let filtered = searchable
       .filter((entry) => matchedIds.has(entry.thread.id))
       .map((entry) => entry.thread);
+
+    // Space filter (Wave 2): when a Space is active, show only its
+    // chats. ChatLayout computes the id set from the membership map.
+    if (spaceFilteredThreadIds) {
+      filtered = filtered.filter((thread) =>
+        spaceFilteredThreadIds.has(thread.id)
+      );
+    }
 
     const pinnedThreads = filtered.filter((thread) => thread.pinned);
     const regularThreads = filtered.filter((thread) => !thread.pinned);
@@ -399,7 +432,7 @@ function ChatSidebar({
       pinned: pinnedThreads,
       grouped: groupedThreads,
     };
-  }, [threads, normalizedQuery, folderFilter, tagFilter]);
+  }, [threads, normalizedQuery, folderFilter, tagFilter, spaceFilteredThreadIds]);
 
   const hasThreads = threads.length > 0;
   const hasResults = pinned.length > 0 || grouped.length > 0;
@@ -569,20 +602,34 @@ function ChatSidebar({
         )}
 
         {!collapsed && (
-          <FolderChips
-            organizationUnlocked={organizationUnlocked}
-            threadCount={threads.length}
-            folders={folders}
-            allTags={allTags}
-            folderFilter={folderFilter}
-            tagFilter={tagFilter}
-            onFolderFilter={setFolderFilter}
-            onTagFilter={setTagFilter}
-            onClearFilters={() => {
-              setFolderFilter(null);
-              setTagFilter(null);
-            }}
-          />
+          <>
+            <FolderChips
+              organizationUnlocked={organizationUnlocked}
+              threadCount={threads.length}
+              folders={folders}
+              allTags={allTags}
+              folderFilter={folderFilter}
+              tagFilter={tagFilter}
+              onFolderFilter={setFolderFilter}
+              onTagFilter={setTagFilter}
+              onClearFilters={() => {
+                setFolderFilter(null);
+                setTagFilter(null);
+              }}
+            />
+
+            <SpacesSection
+              spaces={spaces}
+              activeSpaceId={activeSpaceId}
+              activeConversationId={activeThread || null}
+              onSelectSpace={onSelectSpace}
+              onCreateSpace={onCreateSpace}
+              onRenameSpace={onRenameSpace}
+              onUpdateInstructions={onUpdateSpaceInstructions}
+              onDeleteSpace={onDeleteSpace}
+              onMoveCurrentChat={onMoveCurrentChatToSpace}
+            />
+          </>
         )}
       </div>
 
