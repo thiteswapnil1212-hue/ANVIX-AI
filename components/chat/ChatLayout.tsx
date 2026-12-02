@@ -199,6 +199,20 @@ export default function ChatLayout() {
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();
 
+  // P6 #11: there is no plan/billing system in the app — the
+  // "Free plan" default and the old "Cloud sync on" line were both
+  // guesses, never data. The footer shows sync status instead, and
+  // `plan` is passed empty so nothing invented renders there.
+  const footerSyncLabel = authLoading
+    ? "Checking your account…"
+    : !user
+      ? "Saved on this device"
+      : syncError
+        ? "Sync failed"
+        : "Synced";
+  const footerSyncTone: "ok" | "warn" | "idle" =
+    authLoading || !user ? "idle" : syncError ? "warn" : "ok";
+
   // Cloud sync bookkeeping: which conversation snapshots are already in
   // Supabase, and which ids existed there (so deletions propagate).
   const cloudReadyRef = useRef(false);
@@ -1772,7 +1786,9 @@ export default function ChatLayout() {
               onOpenSettings={handleOpenSettings}
               onOpenAccount={handleOpenAccount}
               userName={authLoading ? "Loading…" : user?.email ?? "Signed in"}
-              plan={authLoading ? "Checking your account…" : "Cloud sync on"}
+              plan=""
+              syncLabel={footerSyncLabel}
+              syncTone={footerSyncTone}
             />
           </div>
         </aside>
@@ -1886,7 +1902,9 @@ export default function ChatLayout() {
                   onOpenSettings={handleOpenSettings}
                   onOpenAccount={handleOpenAccount}
                   userName={authLoading ? "Loading…" : user?.email ?? "Signed in"}
-                  plan={authLoading ? "Checking your account…" : "Cloud sync on"}
+                  plan=""
+                  syncLabel={footerSyncLabel}
+                  syncTone={footerSyncTone}
                 />
               </div>
             </aside>
