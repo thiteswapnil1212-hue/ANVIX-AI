@@ -1,0 +1,331 @@
+"use client";
+
+import { useState } from "react";
+import { FolderKanban, MoreHorizontal, Plus } from "lucide-react";
+import type { Space } from "@/lib/chat/spaces-api";
+
+/**
+ * Spaces section for the chat sidebar (Wave 2).
+ *
+ * A Space groups chats + shared instructions + documents. Folders
+ * label chats; Spaces give chats shared context — the distinction is
+ * stated in the section hint so users do not have to guess.
+ *
+ * Rows: click filters the thread list to that Space ("All chats"
+ * clears it). ⋯ menu per Space: Rename, Instructions (the text
+ * injected into every chat in the Space), "Move current chat here",
+ * Delete (two-tap confirm; chats survive, ungrouped). "+ New space"
+ * opens an inline form (name + optional instructions).
+ *
+ * State (spaces, active filter) lives in ChatLayout; this component
+ * only owns its form/menu state.
+ */
+
+interface SpacesSectionProps {
+  spaces: Space[];
+  activeSpaceId: string | null;
+  activeConversationId: string | null;
+  onSelectSpace: (id: string | null) => void;
+  onCreateSpace: (input: { name: string; instructions?: string }) => Promise<void>;
+  onRenameSpace: (id: string, name: string) => Promise<void>;
+  onUpdateInstructions: (id: string, instructions: string) => Promise<void>;
+  onDeleteSpace: (id: string) => Promise<void>;
+  onMoveCurrentChat: (spaceId: string) => Promise<void>;
+}
+
+type EditingMode = "rename" | "instructions" | null;
+
+export default function SpacesSection({
+  spaces,
+  activeSpaceId,
+  activeConversationId,
+  onSelectSpace,
+  onCreateSpace,
+  onRenameSpace,
+  onUpdateInstructions,
+  onDeleteSpace,
+  onMoveCurrentChat,
+}: SpacesSectionProps) {
+  const [formOpen, setFormOpen] = useState(false);
+  const [newName, setNewName] = useState("");
+  const [newInstructions, setNewInstructions] = useState("");
+  const [menuOpenId, setMenuOpenId] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingMode, setEditingMode] = useState<EditingMode>(null);
+  const [editValue, setEditValue] = useState("");
+  const [confirmingDeleteId, setConfirmingDeleteId] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  const run = async (fn: () => Promise<void>) => {
+    setBusy(true);
+    setError("");
+    try {
+      await fn();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Something went wrong.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const saveNew = () =>
+    run(async () => {
+      await onCreateSpace({
+        name: newName.trim(),
+        instructions: newInstructions.trim() || undefined,
+      });
+      setNewName("");
+      setNewInstructions("");
+      setFormOpen(false);
+    });
+
+  const saveEdit = (space: Space) =>
+    run(async () => {
+      if (editingMode === "rename") {
+        await onRenameSpace(space.id, editValue.trim());
+      } else {
+        await onUpdateInstructions(space.id, editValue.trim());
+      }
+      setEditingId(null);
+      setEditingMode(null);
+      setMenuOpenId(null);
+    });
+
+  return (
+    <div className="mt-3">
+      <div className="mb-2 flex items-center justify-between px-2">
+        <p className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-500">
+          <FolderKanban className="h-3 w-3 text-[#D4AF37]/70" />
+          Spaces
+        </p>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => setFormOpen((open) => !open)}
+          aria-label="New space"
+          className="inline-flex h-6 w-6 items-center justify-center rounded-md text-zinc-400 transition hover:bg-white/[0.06] hover:text-white disabled:opacity-50"
+        >
+          <Plus className="h-3.5 w-3.5" />
+        </button>
+      </div>
+
+      <p className="mb-2 px-2 text-[11px] leading-4 text-zinc-600">
+        Spaces give chats shared instructions and documents. Folders just
+        label chats.
+      </p>
+
+      <button
+        type="button"
+        onClick={() => onSelectSpace(null)}
+        aria-pressed={activeSpaceId === null}
+        className={`flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-[13px] transition-colors hover:bg-white/[0.05] ${
+          activeSpaceId === null
+            ? "bg-white/[0.06] font-medium text-zinc-100"
+            : "text-zinc-400"
+        }`}
+      >
+        <span className="flex-1 truncate">All chats</span>
+      </button>
+
+      {spaces.map((space) => {
+        const isActive = activeSpaceId === space.id;
+        const isEditing = editingId === space.id;
+        return (
+          <div key={space.id} className="group/space relative">
+            <div
+              className={`flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-[13px] transition-colors hover:bg-white/[0.05] ${
+                isActive
+                  ? "bg-white/[0.06] font-medium text-zinc-100"
+                  : "text-zinc-400"
+              }`}
+            >
+              <button
+                type="button"
+                onClick={() => onSelectSpace(isActive ? null : space.id)}
+                aria-pressed={isActive}
+                className="flex min-w-0 flex-1 items-center gap-2 text-left"
+              >
+                <span className="min-w-0 flex-1 truncate">{space.name}</span>
+                <span className="shrink-0 text-[11px] tabular-nums text-zinc-600">
+                  {space.conversationCount}
+                </span>
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() =>
+                  setMenuOpenId(menuOpenId === space.id ? null : space.id)
+                }
+                aria-label={`Space options for ${space.name}`}
+                className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-zinc-500 transition hover:bg-white/[0.06] hover:text-white disabled:opacity-50"
+              >
+                <MoreHorizontal className="h-4 w-4" />
+              </button>
+            </div>
+
+            {menuOpenId === space.id && !isEditing && (
+              <div className="mb-1 ml-2 space-y-0.5 rounded-lg border border-white/[0.07] bg-[#151518] p-1.5">
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => {
+                    setEditingId(space.id);
+                    setEditingMode("rename");
+                    setEditValue(space.name);
+                    setConfirmingDeleteId(null);
+                  }}
+                  className="block w-full rounded-md px-2 py-1.5 text-left text-xs text-zinc-300 hover:bg-white/[0.06] disabled:opacity-50"
+                >
+                  Rename
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => {
+                    setEditingId(space.id);
+                    setEditingMode("instructions");
+                    setEditValue(space.instructions);
+                    setConfirmingDeleteId(null);
+                  }}
+                  className="block w-full rounded-md px-2 py-1.5 text-left text-xs text-zinc-300 hover:bg-white/[0.06] disabled:opacity-50"
+                >
+                  Instructions…
+                </button>
+                <button
+                  type="button"
+                  disabled={busy || !activeConversationId}
+                  title={
+                    activeConversationId
+                      ? "Move the open chat into this Space"
+                      : "Open a chat first"
+                  }
+                  onClick={() =>
+                    run(async () => {
+                      await onMoveCurrentChat(space.id);
+                      setMenuOpenId(null);
+                    })
+                  }
+                  className="block w-full rounded-md px-2 py-1.5 text-left text-xs text-zinc-300 hover:bg-white/[0.06] disabled:opacity-50"
+                >
+                  Move current chat here
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => {
+                    if (confirmingDeleteId === space.id) {
+                      void run(async () => {
+                        await onDeleteSpace(space.id);
+                        setConfirmingDeleteId(null);
+                        setMenuOpenId(null);
+                      });
+                    } else {
+                      setConfirmingDeleteId(space.id);
+                    }
+                  }}
+                  className="block w-full rounded-md px-2 py-1.5 text-left text-xs text-red-300 hover:bg-red-500/10 disabled:opacity-50"
+                >
+                  {confirmingDeleteId === space.id
+                    ? "Delete this Space? Tap again to confirm"
+                    : "Delete Space"}
+                </button>
+              </div>
+            )}
+
+            {isEditing && (
+              <div className="mb-1 ml-2 space-y-2 rounded-lg border border-white/[0.07] bg-[#151518] p-2">
+                <p className="text-[11px] font-medium text-zinc-400">
+                  {editingMode === "rename"
+                    ? "Rename Space"
+                    : "Instructions for every chat in this Space"}
+                </p>
+                {editingMode === "rename" ? (
+                  <input
+                    value={editValue}
+                    onChange={(event) => setEditValue(event.target.value)}
+                    maxLength={80}
+                    autoFocus
+                    className="h-9 w-full rounded-lg border border-white/[0.08] bg-[#0D0D0D] px-2.5 text-sm text-zinc-100 outline-none focus:border-[#D4AF37]/40"
+                  />
+                ) : (
+                  <textarea
+                    value={editValue}
+                    onChange={(event) => setEditValue(event.target.value)}
+                    maxLength={4000}
+                    rows={3}
+                    autoFocus
+                    placeholder="e.g. Answer in short bullets. Always cite the source document."
+                    className="w-full resize-y rounded-lg border border-white/[0.08] bg-[#0D0D0D] px-2.5 py-2 text-sm text-zinc-100 outline-none placeholder:text-zinc-600 focus:border-[#D4AF37]/40"
+                  />
+                )}
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    disabled={busy || !editValue.trim()}
+                    onClick={() => void saveEdit(space)}
+                    className="inline-flex h-8 items-center rounded-lg bg-[#D4AF37] px-3 text-xs font-semibold text-black transition hover:bg-[#E2C259] disabled:opacity-50"
+                  >
+                    Save
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => {
+                      setEditingId(null);
+                      setEditingMode(null);
+                    }}
+                    className="inline-flex h-8 items-center rounded-lg border border-white/[0.1] px-3 text-xs font-medium text-zinc-300 transition hover:text-white disabled:opacity-50"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        );
+      })}
+
+      {formOpen && (
+        <div className="mb-1 ml-2 mt-1 space-y-2 rounded-lg border border-white/[0.07] bg-[#151518] p-2">
+          <input
+            value={newName}
+            onChange={(event) => setNewName(event.target.value)}
+            placeholder="Space name"
+            maxLength={80}
+            autoFocus
+            className="h-9 w-full rounded-lg border border-white/[0.08] bg-[#0D0D0D] px-2.5 text-sm text-zinc-100 outline-none placeholder:text-zinc-600 focus:border-[#D4AF37]/40"
+          />
+          <textarea
+            value={newInstructions}
+            onChange={(event) => setNewInstructions(event.target.value)}
+            placeholder="Shared instructions (optional) — e.g. Answer in short bullets."
+            maxLength={4000}
+            rows={2}
+            className="w-full resize-y rounded-lg border border-white/[0.08] bg-[#0D0D0D] px-2.5 py-2 text-sm text-zinc-100 outline-none placeholder:text-zinc-600 focus:border-[#D4AF37]/40"
+          />
+          <div className="flex gap-2">
+            <button
+              type="button"
+              disabled={busy || !newName.trim()}
+              onClick={() => void saveNew()}
+              className="inline-flex h-8 items-center rounded-lg bg-[#D4AF37] px-3 text-xs font-semibold text-black transition hover:bg-[#E2C259] disabled:opacity-50"
+            >
+              Create Space
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => setFormOpen(false)}
+              className="inline-flex h-8 items-center rounded-lg border border-white/[0.1] px-3 text-xs font-medium text-zinc-300 transition hover:text-white disabled:opacity-50"
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
+
+      {error && <p className="px-2 pt-1 text-xs text-red-300">{error}</p>}
+    </div>
+  );
+}
