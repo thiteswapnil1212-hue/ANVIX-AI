@@ -1976,7 +1976,7 @@ export default function ChatLayout() {
             {/* MESSAGES + INPUT with the artifact side panel */}
             <div className="flex min-h-0 flex-1 overflow-hidden">
               <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
-            {/* DESKTOP TOOLBAR — conversation title + share. An
+            {/* TOOLBAR — conversation title + share. An
                 overlay at the top of the message area, not in-flow,
                 so it costs no vertical space; the message list's
                 top padding clears it. The background is a gradient
@@ -1985,9 +1985,10 @@ export default function ChatLayout() {
                 visibly slides under it (ChatGPT-style) instead of
                 vanishing behind a solid bar. At rest the first row
                 sits below the bar, so no message text ever sits
-                under it while still. */}
+                under it while still. P5 #9: renders on mobile too
+                (was `hidden md:flex`) — Share was desktop-only. */}
             {messages.length > 0 && activeConversationId && (
-              <div className="absolute inset-x-0 top-0 z-20 hidden h-11 items-center justify-between bg-[linear-gradient(to_bottom,#0B0B0C_0%,#0B0B0C_55%,transparent_100%)] px-4 md:flex">
+              <div className="absolute inset-x-0 top-0 z-20 flex h-11 items-center justify-between bg-[linear-gradient(to_bottom,#0B0B0C_0%,#0B0B0C_55%,transparent_100%)] px-4">
                 <p className="min-w-0 truncate text-xs font-medium text-zinc-300">
                   {activeConversation?.title ?? "Chat"}
                 </p>
