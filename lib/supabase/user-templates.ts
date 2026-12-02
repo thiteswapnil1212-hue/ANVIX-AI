@@ -1,3 +1,4 @@
+import { deriveTemplateTitle } from "@/lib/chat/template-title";
 import { supabase } from "./client";
 
 /**
@@ -51,21 +52,6 @@ function mapUserTemplateRow(row: UserTemplateRow): UserTemplate {
 /** PostgREST "relation does not exist" — the 0021 table is not live yet. */
 function isMissingTable(error: { code?: string } | null): boolean {
   return error?.code === "42P01";
-}
-
-/**
- * Auto-title for a saved prompt: the first 40 characters,
- * trimmed at the last word boundary inside them (a hard cut when
- * the first word alone is longer). Whitespace is collapsed first,
- * so a multi-line prompt titles cleanly.
- */
-export function deriveTemplateTitle(prompt: string): string {
-  const collapsed = prompt.replace(/\s+/g, " ").trim();
-  if (collapsed.length <= 40) return collapsed;
-  const cut = collapsed.slice(0, 40);
-  const lastSpace = cut.lastIndexOf(" ");
-  if (lastSpace > 0) return cut.slice(0, lastSpace);
-  return cut;
 }
 
 export async function fetchUserTemplates(
