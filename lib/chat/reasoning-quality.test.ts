@@ -5,17 +5,23 @@ import {
   buildVerifyPrompt,
   classifyReasoningQuestion,
   DEEP_QUOTA_COOLDOWN_MS,
+  DEEP_QUOTA_LATCH_WINDOW_MS,
+  DEEP_QUOTA_PROBE_EVERY_N_REQUESTS,
   firstDisagreeingVerifyIndex,
   isDeepQuotaHealthy,
+  isDeepQuotaLatched,
   isGroqDisabledForEval,
   isQuotaUnhealthyForced,
   majorityVoteFinalNumber,
+  nextDeepQuotaResetMs,
   numbersAgree,
   parseBatBallCondition,
   parseMonthsCondition,
   parseRateCondition,
   parseSiblingsCondition,
+  recordDeep429,
   REASONING_CHECK_NARRATION,
+  shouldProbeDeepQuota,
   trapShape,
   verifyModelOrder,
   verifyModelPair,
@@ -227,6 +233,89 @@ test("quota guard: healthy with no 429, unhealthy within the cooldown", () => {
     true
   );
   assert.equal(DEEP_QUOTA_COOLDOWN_MS, 60_000);
+});
+
+// --- Quota latch (R7) -----------------------------------------------------
+
+test("quota latch: next reset is the coming 08:00 UTC, never today past it", () => {
+  const sevenUtc = Date.UTC(2026, 11, 1, 7, 0, 0);
+  assert.equal(
+    nextDeepQuotaResetMs(sevenUtc),
+    Date.UTC(2026, 11, 1, 8, 0, 0)
+  );
+  const nineUtc = Date.UTC(2026, 11, 1, 9, 0, 0);
+  assert.equal(
+    nextDeepQuotaResetMs(nineUtc),
+    Date.UTC(2026, 11, 2, 8, 0, 0)
+  );
+  // Exactly at the reset: the NEXT day's reset (strictly after).
+  const eightUtc = Date.UTC(2026, 11, 1, 8, 0, 0);
+  assert.equal(
+    nextDeepQuotaResetMs(eightUtc),
+    Date.UTC(2026, 11, 2, 8, 0, 0)
+  );
+});
+
+test("quota latch: arms after two 429s within 10 minutes, not one", () => {
+  const t = Date.UTC(2026, 11, 1, 7, 0, 0);
+  assert.equal(isDeepQuotaLatched([], t), false);
+  assert.equal(isDeepQuotaLatched([t], t), false);
+  assert.equal(isDeepQuotaLatched([t, t + 5 * 60_000], t + 5 * 60_000), true);
+  // Exactly at the window edge still counts as a pair.
+  assert.equal(
+    isDeepQuotaLatched([t, t + DEEP_QUOTA_LATCH_WINDOW_MS], t),
+    true
+  );
+  // 11 minutes apart: no pair, no latch.
+  assert.equal(isDeepQuotaLatched([t, t + 11 * 60_000], t), false);
+  // A later pair arms even when an earlier 429 is outside it.
+  assert.equal(
+    isDeepQuotaLatched(
+      [t, t + 11 * 60_000, t + 16 * 60_000],
+      t + 16 * 60_000
+    ),
+    true
+  );
+});
+
+test("quota latch: holds until the reset, then clears", () => {
+  const t = Date.UTC(2026, 11, 1, 7, 0, 0);
+  const pair = [t, t + 5 * 60_000];
+  // 55 minutes later (07:55 UTC) — still before the 08:00 reset.
+  assert.equal(isDeepQuotaLatched(pair, t + 55 * 60_000), true);
+  // At the reset exactly, the latch clears.
+  assert.equal(
+    isDeepQuotaLatched(pair, Date.UTC(2026, 11, 1, 8, 0, 0)),
+    false
+  );
+  // And it stays clear the next day.
+  assert.equal(
+    isDeepQuotaLatched(pair, Date.UTC(2026, 11, 2, 9, 0, 0)),
+    false
+  );
+});
+
+test("quota latch: recordDeep429 appends and caps the history", () => {
+  const t = Date.UTC(2026, 11, 1, 7, 0, 0);
+  assert.deepEqual(recordDeep429([], t), [t]);
+  assert.deepEqual(recordDeep429([t], t + 1), [t, t + 1]);
+  let history: number[] = [];
+  for (let i = 0; i < 12; i++) history = recordDeep429(history, t + i);
+  assert.equal(history.length, 10);
+  assert.deepEqual(history, [
+    t + 2, t + 3, t + 4, t + 5, t + 6,
+    t + 7, t + 8, t + 9, t + 10, t + 11,
+  ]);
+});
+
+test("quota latch: probe every Nth latched request, never the first", () => {
+  assert.equal(DEEP_QUOTA_PROBE_EVERY_N_REQUESTS, 10);
+  assert.equal(shouldProbeDeepQuota(0), false);
+  assert.equal(shouldProbeDeepQuota(1), false);
+  assert.equal(shouldProbeDeepQuota(9), false);
+  assert.equal(shouldProbeDeepQuota(10), true);
+  assert.equal(shouldProbeDeepQuota(11), false);
+  assert.equal(shouldProbeDeepQuota(20), true);
 });
 
 // --- Verify prompt ---------------------------------------------------------
