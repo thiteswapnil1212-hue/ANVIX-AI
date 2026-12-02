@@ -9,9 +9,10 @@ import { fetchUsage, type UsageStatus } from "@/lib/byok/client";
  * plus the NEW usage chip (D5: yes). The chip shows today's chat
  * quota while chatting, fetched from /api/usage. Honest states only:
  * own key → "Own key" (shared limits don't bind); meter down →
- * no chip at all, never a 0 that pretends no usage happened.
- * Refreshes when usageRefreshKey changes (ChatSidebar passes the
- * active thread id, so the chip is fresh on every conversation).
+ * a greyed "Usage unavailable" chip (P5 #7), never a 0 that
+ * pretends no usage happened, and never vanishing. Refreshes when
+ * usageRefreshKey changes (ChatSidebar passes
+ * `activeThread:nonce`, so the chip is fresh after every send).
  */
 
 interface SidebarFooterProps {
@@ -23,6 +24,28 @@ interface SidebarFooterProps {
   onOpenAccount: () => void;
 }
 
+/** P5 #7: greyed chip for a down meter — same layout, muted, no number. */
+function UsageUnavailable({ collapsed }: { collapsed: boolean }) {
+  if (collapsed) {
+    return (
+      <div title="Usage unavailable" className="mb-2 px-1">
+        <div className="h-1 w-full overflow-hidden rounded-full bg-[#2A2A2E]" />
+      </div>
+    );
+  }
+
+  return (
+    <div
+      title="Usage unavailable"
+      className="mb-2 rounded-xl border border-white/[0.06] bg-white/[0.02] px-2.5 py-2"
+    >
+      <p className="text-[11px] font-medium text-zinc-500">
+        Usage unavailable
+      </p>
+    </div>
+  );
+}
+
 function UsageChip({
   collapsed,
   usageRefreshKey,
@@ -31,18 +54,27 @@ function UsageChip({
   usageRefreshKey: string;
 }) {
   const [usage, setUsage] = useState<UsageStatus | null>(null);
+  // The first fetch has not answered yet — still loading, not
+  // unavailable. Without this the chip would flash "Usage
+  // unavailable" on every mount before the numbers arrive.
+  const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
 
     fetchUsage().then((status) => {
-      if (!cancelled) setUsage(status);
+      if (!cancelled) {
+        setUsage(status);
+        setLoaded(true);
+      }
     });
 
     return () => {
       cancelled = true;
     };
   }, [usageRefreshKey]);
+
+  if (loaded && !usage) return <UsageUnavailable collapsed={collapsed} />;
 
   if (!usage) return null;
 
@@ -64,7 +96,7 @@ function UsageChip({
   }
 
   const chatMeter = usage.meters.find((meter) => meter.scope === "chat");
-  if (!chatMeter) return null;
+  if (!chatMeter) return <UsageUnavailable collapsed={collapsed} />;
 
   const label = `Chat today: ${chatMeter.used}/${chatMeter.limit}`;
 
