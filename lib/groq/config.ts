@@ -136,9 +136,10 @@ export const GROQ_MAX_COMPLETION_TOKENS = 16_384;
  * First-token deadline for one Groq attempt inside `/api/chat`: if
  * the model has not emitted anything within this window, the route
  * aborts it and tries the next model in the chain (or the Gemini
- * chain) instead of stalling the user.
+ * chain) instead of stalling the user. (R3: 8 s → 3 s — Groq TTFT
+ * is normally sub-second; 3 s is the floor, never cut below it.)
  */
-export const GROQ_FIRST_TOKEN_DEADLINE_MS = 8_000;
+export const GROQ_FIRST_TOKEN_DEADLINE_MS = 3_000;
 
 /**
  * Maps the thinking toggle onto Groq's `reasoning_effort` parameter.
