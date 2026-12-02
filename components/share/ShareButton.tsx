@@ -216,7 +216,14 @@ export default function ShareButton({
       </button>
 
       {open && (
-        <div className="absolute right-0 z-50 mt-2 w-80 rounded-xl border border-zinc-800 bg-[#0D0D0F] p-4 text-left shadow-2xl">
+        <div
+          // P5 #9: w-80 (320px) fits a 390px viewport with room to
+          // spare (right edge sits 16px in from the viewport edge),
+          // but on a ≤352px viewport it would overflow — the cap
+          // keeps it inside, same pattern as the AssistantPicker
+          // menu's calc(100vw - 32px).
+          className="absolute right-0 z-50 mt-2 w-80 max-w-[calc(100vw-32px)] rounded-xl border border-zinc-800 bg-[#0D0D0F] p-4 text-left shadow-2xl"
+        >
           <div className="flex items-start justify-between gap-2">
             <div>
               <p className="text-xs font-semibold text-zinc-100">
