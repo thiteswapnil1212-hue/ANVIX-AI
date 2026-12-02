@@ -1428,7 +1428,42 @@ export async function POST(request: Request) {
         "finished" | "gemini" | "groq"
       > => {
         const kind = classifyReasoningQuestion(prompt);
-        if (kind === "none") return "groq";
+        if (kind === "none") {
+          // R6 — verify the fast path: today the fastest,
+          // least-checked answer wins. Buffer one Groq attempt
+          // (thinking still streams live, answer text is held) and,
+          // when the answer ends in a number and is short, run ONE
+          // verify on a different chain model; on disagreement fall
+          // through to the loop/Gemini path exactly as the trap
+          // branch does. A failed buffered attempt returns "groq"
+          // (the streaming fast path still gets its chance); a
+          // non-numeric or long answer is emitted as-is — the
+          // verify must never block an answer. Trade-off, recorded:
+          // the Deep fast path becomes buffered, so answer text
+          // arrives whole instead of streaming token-by-token
+          // (thinking still streams live). Needs the eval A/B
+          // before this becomes the default.
+          const buffered = await collectBufferedAttempt();
+          if (buffered === null) return "groq";
+          const answerNumber = extractFinalNumberText(buffered.text);
+          if (answerNumber !== null && buffered.text.length < 2_000) {
+            emitLoopThinking(REASONING_CHECK_NARRATION);
+            const [verifyModel] = verifyModelPair(
+              buffered.model,
+              GROQ_DEEP_MODEL_CHAIN
+            );
+            const check = await verifyCandidate(
+              buffered.text,
+              "compute",
+              verifyModel
+            );
+            if (check.outcome === "disagree") {
+              return handleDisagreement(check.verifyText, true);
+            }
+          }
+          finishWithText(buffered.text);
+          return "finished";
+        }
 
         if (kind === "compute" && quotaHealthy()) {
           // Loop-first (#4): Gemini+loop runs BEFORE Groq; Python
