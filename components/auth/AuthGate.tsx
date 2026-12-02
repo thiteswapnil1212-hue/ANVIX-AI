@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 
 import { useAuth } from "@/components/auth/AuthProvider";
@@ -24,6 +24,18 @@ import { useAuth } from "@/components/auth/AuthProvider";
 export default function AuthGate({ children }: { children: ReactNode }) {
   const { user, loading } = useAuth();
   const router = useRouter();
+  // P6: the session check has no timeout anywhere — AuthProvider's
+  // getSession() can hang and this gate would show "Checking your
+  // session…" forever. After 5 s of loading, offer the way out
+  // instead of a dead spinner. UI fallback only: the provider hang
+  // itself is a follow-up (race getSession against a timeout there).
+  const [timedOut, setTimedOut] = useState(false);
+
+  useEffect(() => {
+    if (!loading) return;
+    const timer = setTimeout(() => setTimedOut(true), 5_000);
+    return () => clearTimeout(timer);
+  }, [loading]);
 
   useEffect(() => {
     if (loading || user) return;
@@ -43,6 +55,14 @@ export default function AuthGate({ children }: { children: ReactNode }) {
         <p className="mt-4 text-sm leading-6 text-zinc-400">
           Checking your session…
         </p>
+        {loading && timedOut && (
+          <p className="mt-6 text-sm leading-6 text-zinc-400">
+            Having trouble?{" "}
+            <a href="/auth" className="text-[#D4AF37] underline">
+              Go to sign-in
+            </a>
+          </p>
+        )}
       </main>
     );
   }
