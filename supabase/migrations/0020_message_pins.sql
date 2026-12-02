@@ -1,0 +1,37 @@
+-- ANVIX AI — migration 0020: per-message pin / bookmark
+--
+-- Run in the Supabase SQL Editor on the ANVIX project ONLY
+-- (ref blhmsgqggprlujkjkyke). NEVER run against the SkillGrid project
+-- (ref afyprzeoadhsaojbqmgf).
+--
+-- Idempotent — safe to re-run (ADD COLUMN IF NOT EXISTS).
+-- Deploy order: this file lands in the repo first, live apply second
+-- (dashboard step), app code that reads the new column last. The code
+-- tolerates the column being absent (mapMessageRow treats it as
+-- absent; toMessageInsertRow omits it when undefined;
+-- fetchConversationMessages retries with the legacy column list;
+-- replaceMessages retries with the legacy six-column insert), so a
+-- deploy before the live apply cannot break chat. Until the live
+-- apply, pins work in-session and are dropped on sync — after it,
+-- they survive reload with no code change.
+--
+-- WHY IT EXISTS (Wave 1 feature 3, 2026-12-01)
+--   Long chats bury the one answer worth keeping; the only save
+--   mechanism was pinning the whole conversation. A session-only pin
+--   would vanish on reload, which defeats bookmarking — so the pin
+--   itself needs a column (unlike §1 variants, where the active
+--   answer always persists as `content`).
+--
+-- WHAT IT ADDS
+--   1. messages.pinned boolean default false — the message is
+--      pinned/bookmarked by its owner. Shown in the "Pinned (n)"
+--      strip at the top of the message list; marked `[Pinned]` in
+--      chat exports.
+--
+-- No RLS change: the column lives on messages, which already has the
+-- "own rows" policies (auth.uid() = user_id). Never roll this
+-- migration back by dropping the column (data loss) — roll back the
+-- code only; the column stays, unused, until a later deploy.
+
+alter table public.messages
+  add column if not exists pinned boolean default false;
