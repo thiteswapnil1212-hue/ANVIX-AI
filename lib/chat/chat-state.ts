@@ -52,6 +52,17 @@ export interface ChatMessage {
   generatedImage?: GeneratedImage;
   /** The user prompt this answer replies to (assistant only). */
   comparePrompt?: string;
+  /** Alternate answers for this assistant slot (Wave 1 feature 1).
+   *  When present the list holds EVERY answer (oldest first,
+   *  including the active one) and `content` always equals
+   *  `variants[activeVariantIndex]`. Assistant only; session-only —
+   *  never persisted to the cloud (no column; the cloud mapper drops
+   *  unknown fields). On reload the active answer survives as
+   *  `content` and only the alternates are gone. */
+  variants?: string[];
+  /** Index of the active answer in `variants`. Assistant only;
+   *  session-only, like `variants`. */
+  activeVariantIndex?: number;
 }
 
 export interface ChatMeta {
@@ -141,6 +152,26 @@ export function normalizeMessage(
         ? value.createdAt
         : fallbackCreatedAt,
   };
+
+  // Variants (Wave 1 feature 1) are session-only in-memory data: a
+  // stored shape that is not a string array, or an index that is not
+  // a finite number in range, is dropped rather than trusted.
+  if (
+    message.variants !== undefined &&
+    (!Array.isArray(message.variants) ||
+      message.variants.some((entry) => typeof entry !== "string"))
+  ) {
+    delete message.variants;
+    delete message.activeVariantIndex;
+  } else if (
+    message.activeVariantIndex !== undefined &&
+    (!Number.isInteger(message.activeVariantIndex) ||
+      message.activeVariantIndex < 0 ||
+      (message.variants !== undefined &&
+        message.activeVariantIndex >= message.variants.length))
+  ) {
+    delete message.activeVariantIndex;
+  }
 
   // A blob URL dies on reload — saved messages keep the Pollinations
   // URL so the image still loads (same rule as toPersistableImage in
