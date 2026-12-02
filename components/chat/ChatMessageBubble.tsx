@@ -4,6 +4,8 @@ import { memo, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import type { Components } from "react-markdown";
 import {
+  ChevronLeft,
+  ChevronRight,
   FileText,
   Image as ImageIcon,
   RotateCcw,
@@ -71,6 +73,21 @@ interface ChatMessageBubbleProps {
   /** Resend the prompt this failed answer replies to. Omit to
    *  hide the Retry button. */
   onRetry?: () => void;
+  /** Save an edited user message (Wave 1 feature 1; user only).
+   *  Omit to hide the Edit button. */
+  onEdit?: (nextText: string) => void;
+  /** Regenerate this assistant answer (Wave 1 feature 1; assistant
+   *  only). The current answer is kept as a variant. */
+  onRegenerate?: () => void;
+  /** True once this conversation hit the regenerate cap (5/session). */
+  regenerateDisabled?: boolean;
+  /** Every answer for this assistant slot, oldest first, active
+   *  included (Wave 1 feature 1; assistant only, session-only). */
+  variants?: string[];
+  /** Index of the active answer in `variants`. */
+  activeVariantIndex?: number;
+  /** Show the answer at this variant index. */
+  onSwitchVariant?: (index: number) => void;
 }
 
 function AttachmentChips({
@@ -275,9 +292,47 @@ function ChatMessageBubble({
   isStreaming = false,
   status,
   onRetry,
+  onEdit,
+  onRegenerate,
+  regenerateDisabled,
+  variants,
+  activeVariantIndex,
+  onSwitchVariant,
 }: ChatMessageBubbleProps) {
   const isAssistant = role === "assistant";
   const [compareOpen, setCompareOpen] = useState(false);
+  // Inline edit (Wave 1 feature 1, user only): the editor replaces
+  // the message text; Save hands the trimmed text to onEdit, Esc or
+  // Cancel closes without saving. Ctrl/Cmd+Enter saves.
+  const [editing, setEditing] = useState(false);
+  const [editDraft, setEditDraft] = useState("");
+
+  const startEditing = () => {
+    setEditDraft(content);
+    setEditing(true);
+  };
+  const cancelEditing = () => setEditing(false);
+  const saveEditing = () => {
+    const trimmed = editDraft.trim();
+    if (!trimmed || trimmed === content) {
+      setEditing(false);
+      return;
+    }
+    setEditing(false);
+    onEdit?.(trimmed);
+  };
+
+  // Variant pager (Wave 1 feature 1, assistant only): shown once a
+  // second answer exists. `variants` holds every answer, active
+  // included, so the count is variants.length and the current number
+  // is activeVariantIndex + 1.
+  const variantCount = variants?.length ?? 0;
+  const activeVariant =
+    activeVariantIndex !== undefined &&
+    activeVariantIndex >= 0 &&
+    activeVariantIndex < variantCount
+      ? activeVariantIndex
+      : variantCount - 1;
 
   // Artifact blocks are extracted from assistant text so the raw
   // fence never renders as code — the card below opens the panel.
@@ -457,10 +512,130 @@ function ChatMessageBubble({
                 components={markdownComponents}
               />
               )
+            ) : editing ? (
+              <div>
+                <textarea
+                  value={editDraft}
+                  onChange={(event) => setEditDraft(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Escape") {
+                      event.preventDefault();
+                      cancelEditing();
+                    } else if (
+                      event.key === "Enter" &&
+                      (event.ctrlKey || event.metaKey)
+                    ) {
+                      event.preventDefault();
+                      saveEditing();
+                    }
+                  }}
+                  rows={Math.min(8, Math.max(2, editDraft.split("\n").length))}
+                  autoFocus
+                  aria-label="Edit message"
+                  className="
+                    w-full resize-y rounded-lg border
+                    border-[#D4AF37]/40 bg-black/30 px-3 py-2
+                    text-[14px] leading-[1.8] text-zinc-100
+                    outline-none focus:ring-2
+                    focus:ring-[#D4AF37]/60
+                  "
+                />
+                <div className="mt-2 flex gap-2">
+                  <button
+                    type="button"
+                    onClick={saveEditing}
+                    disabled={!editDraft.trim()}
+                    className="
+                      inline-flex min-h-11 items-center rounded-lg
+                      bg-[#D4AF37] px-3 text-[13px] font-medium
+                      text-black transition-opacity
+                      hover:opacity-90 disabled:opacity-40
+                      focus-visible:outline-none focus-visible:ring-2
+                      focus-visible:ring-[#D4AF37]/60
+                    "
+                  >
+                    Save &amp; resend
+                  </button>
+                  <button
+                    type="button"
+                    onClick={cancelEditing}
+                    className="
+                      inline-flex min-h-11 items-center rounded-lg
+                      border border-white/10 bg-white/[0.04] px-3
+                      text-[13px] font-medium text-zinc-300
+                      transition-colors hover:bg-white/[0.08]
+                      focus-visible:outline-none focus-visible:ring-2
+                      focus-visible:ring-[#D4AF37]/60
+                    "
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </div>
             ) : (
               content
             )}
           </div>
+
+          {/* Variant pager (Wave 1 feature 1): earlier answers are
+              kept for this session only — a reload keeps the active
+              answer and drops the alternates. */}
+          {isAssistant &&
+          !isStreaming &&
+          variantCount > 1 &&
+          onSwitchVariant ? (
+            <div
+              className="mt-3 flex items-center gap-1"
+              title="Earlier answers are kept for this session only"
+            >
+              <button
+                type="button"
+                onClick={() =>
+                  onSwitchVariant(Math.max(0, activeVariant - 1))
+                }
+                disabled={activeVariant <= 0}
+                aria-label="Show previous answer"
+                className="
+                  inline-flex min-h-11 min-w-11 items-center
+                  justify-center rounded-lg border border-white/10
+                  bg-white/[0.04] text-zinc-400 transition-colors
+                  hover:bg-white/[0.08] hover:text-zinc-200
+                  disabled:opacity-40
+                  focus-visible:outline-none focus-visible:ring-2
+                  focus-visible:ring-[#D4AF37]/60
+                "
+              >
+                <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+              </button>
+              <span
+                className="min-w-12 text-center text-xs font-medium text-zinc-500"
+                aria-live="polite"
+              >
+                {activeVariant + 1} / {variantCount}
+              </span>
+              <button
+                type="button"
+                onClick={() =>
+                  onSwitchVariant(
+                    Math.min(variantCount - 1, activeVariant + 1)
+                  )
+                }
+                disabled={activeVariant >= variantCount - 1}
+                aria-label="Show next answer"
+                className="
+                  inline-flex min-h-11 min-w-11 items-center
+                  justify-center rounded-lg border border-white/10
+                  bg-white/[0.04] text-zinc-400 transition-colors
+                  hover:bg-white/[0.08] hover:text-zinc-200
+                  disabled:opacity-40
+                  focus-visible:outline-none focus-visible:ring-2
+                  focus-visible:ring-[#D4AF37]/60
+                "
+              >
+                <ChevronRight className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+          ) : null}
 
           {isAssistant && artifacts.length > 0 && onOpenArtifact ? (
             <div className="mt-1">
@@ -533,6 +708,11 @@ function ChatMessageBubble({
             comparePrompt={comparePrompt}
             compareOpen={compareOpen}
             onToggleCompare={() => setCompareOpen((open) => !open)}
+            onEdit={
+              !isAssistant && onEdit && !editing ? startEditing : undefined
+            }
+            onRegenerate={isAssistant ? onRegenerate : undefined}
+            regenerateDisabled={regenerateDisabled}
           />
 
           {isAssistant && compareOpen && comparePrompt?.trim() ? (
