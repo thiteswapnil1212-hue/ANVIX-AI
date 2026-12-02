@@ -60,6 +60,10 @@ interface ChatSidebarProps {
   onCollapse?: (collapsed: boolean) => void;
   onOpenSettings?: () => void;
   onOpenAccount?: () => void;
+  /** Download all listed chats as a .zip (Wave 1 feature 2). */
+  onExportAllChats?: () => void;
+  /** True while the export is being assembled. */
+  exportingAllChats?: boolean;
   userName?: string;
   plan?: string;
   syncLabel?: string;
@@ -126,6 +130,8 @@ function ChatSidebar({
   onCollapse = () => {},
   onOpenSettings = () => {},
   onOpenAccount = () => {},
+  onExportAllChats,
+  exportingAllChats = false,
   userName = "Your account",
   plan = "Free plan",
   syncLabel,
@@ -732,6 +738,8 @@ function ChatSidebar({
         usageRefreshKey={`${activeThread}:${usageRefreshNonce}`}
         onOpenSettings={onOpenSettings}
         onOpenAccount={onOpenAccount}
+        onExportAllChats={onExportAllChats}
+        exportingAllChats={exportingAllChats}
       />
     </aside>
   );
