@@ -110,11 +110,14 @@ export const ARTIFACT_SYSTEM_INSTRUCTION =
   "code, and never emit more than 3 artifact blocks in one reply.";
 
 // First-token deadline: if the primary has not emitted anything
-// within 8 s, the fallback starts in parallel and the first to emit
+// within 5 s, the fallback starts in parallel and the first to emit
 // wins. Only a SLOW primary ever races — a 429 fails fast and takes
 // the serial fallback path instead, so two concurrent calls never
-// share one exhausted quota.
-const FIRST_TOKEN_DEADLINE_MS = 8_000;
+// share one exhausted quota. (R3: 8 s → 5 s. The measured 10–15 s
+// Fast first token already exceeds the old deadline, so the delay
+// is pre-stream work or the fallback leg itself — cutting the
+// deadline alone cannot fix it; see the R3 code-read note.)
+const FIRST_TOKEN_DEADLINE_MS = 5_000;
 // Model-health short-circuit window: a model that 429'd within the
 // last 60 s is skipped in favour of the fallback-first order.
 const MODEL_429_COOLDOWN_MS = 60_000;
