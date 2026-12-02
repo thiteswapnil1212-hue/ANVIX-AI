@@ -37,10 +37,11 @@ import {
   MAX_ATTACHMENTS,
   type ChatAttachmentInput,
 } from "@/lib/chat-attachments";
-import { RESEARCH_DAILY_LIMIT } from "@/lib/research";
+import { hasResearchRunToday, RESEARCH_DAILY_LIMIT } from "@/lib/research";
 import { prepareAttachmentFiles } from "@/lib/chat-attachments-client";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/components/auth/AuthProvider";
+import { getAuthHeaders } from "@/lib/api/auth-headers";
 import {
   findStarterAssistant,
   readStoredAssistantSelection,
@@ -218,6 +219,48 @@ function ChatInput({
   }
   const [researchEnabled, setResearchEnabled] =
     useState<boolean>(readStoredResearch);
+  // P5 #9: today's research run is already spent — set by the
+  // pre-check, shown under Row 1. The toggle stays tappable so a
+  // later tap re-checks (a disabled toggle would stay dead if the
+  // tab lives past midnight UTC).
+  const [researchUsedToday, setResearchUsedToday] = useState(false);
+
+  /**
+   * P5 #9 — research pre-check: GET /api/research (it already
+   * exists) and see whether a run started today. Fail open: any
+   * fetch failure leaves the toggle usable and the server's 429
+   * stays the backstop.
+   */
+  const checkResearchUsedToday = useCallback(async (): Promise<boolean> => {
+    try {
+      const response = await fetch("/api/research", {
+        headers: await getAuthHeaders(),
+      });
+      if (!response.ok) return false;
+      const data = (await response.json()) as {
+        runs?: { createdAt: string }[];
+      };
+      const used = hasResearchRunToday(data.runs ?? []);
+      setResearchUsedToday(used);
+      return used;
+    } catch {
+      return false;
+    }
+  }, []);
+
+  // A toggle left ON from yesterday may already be spent today —
+  // check once on mount so it turns itself off instead of 429ing
+  // after the user types a question.
+  const researchMountCheckedRef = useRef(false);
+  useEffect(() => {
+    if (researchMountCheckedRef.current) return;
+    researchMountCheckedRef.current = true;
+    if (!readStoredResearch()) return;
+    void (async () => {
+      const used = await checkResearchUsedToday();
+      if (used) setResearchEnabled(false);
+    })();
+  }, [checkResearchUsedToday]);
   const [attachments, setAttachments] = useState<ChatAttachmentInput[]>(
     []
   );
@@ -241,6 +284,17 @@ function ChatInput({
 
   const canSend =
     hasMessage && !isSubmitting && !isGenerating && !isPreparingFiles;
+
+  const handleResearchToggle = useCallback(async () => {
+    if (!researchEnabled) {
+      // Turning ON: pre-check first — if a run already exists
+      // today, stay off and say so instead of 429ing after send.
+      const used = await checkResearchUsedToday();
+      if (used) return;
+      setAttachments([]);
+    }
+    setResearchEnabled((current) => !current);
+  }, [researchEnabled, checkResearchUsedToday]);
 
   // Apply a prompt seeded from outside the composer (template chip).
   // Render-time state adjustment (the React-documented pattern for
@@ -705,13 +759,12 @@ function ChatInput({
                 role="switch"
                 aria-checked={researchEnabled}
                 disabled={controlsDisabled}
-                onClick={() => {
-                  setResearchEnabled((current) => {
-                    if (!current) setAttachments([]);
-                    return !current;
-                  });
-                }}
-                title={`Deep research — cited report, ${RESEARCH_DAILY_LIMIT}/day. Turns attachments off.`}
+                onClick={() => void handleResearchToggle()}
+                title={
+                  researchUsedToday
+                    ? "Research used today — returns tomorrow"
+                    : `Deep research — cited report, ${RESEARCH_DAILY_LIMIT}/day. Turns attachments off.`
+                }
                 className={`
                   flex shrink-0 items-center gap-1.5
                   rounded-full border px-3 py-1.5
@@ -750,6 +803,14 @@ function ChatInput({
                 <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
             </div>
+
+            {/* P5 #9: today's research run is spent — visible before
+                the user types a question, not after a 429. */}
+            {researchUsedToday && (
+              <p className="px-1 pb-1 text-[11px] text-zinc-500">
+                Research used today — returns tomorrow
+              </p>
+            )}
 
             {/* Row 2 — input */}
             <div className="flex w-full items-end gap-2 sm:gap-2.5">
