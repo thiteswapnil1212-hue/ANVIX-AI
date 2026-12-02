@@ -39,6 +39,7 @@ import {
 } from "@/lib/chat/message-variants";
 import {
   createTimestamp,
+  normalizeMessage,
   sortConversations,
   toMeta,
   type ChatConversation,
@@ -46,6 +47,11 @@ import {
   type ChatMeta,
   type StreamingOverlay,
 } from "@/lib/chat/chat-state";
+import {
+  allChatsExportFilename,
+  buildAllChatsZip,
+  downloadBlob,
+} from "@/lib/chat/chat-export";
 
 import ChatSidebar from "./ChatSidebar";
 import ChatExportButton from "./ChatExportButton";
@@ -180,6 +186,10 @@ export default function ChatLayout() {
   const [regenerateCounts, setRegenerateCounts] = useState<
     Record<string, number>
   >({});
+
+  // Export-all in progress (Wave 1 feature 2): the footer button
+  // disables while the archive is being assembled.
+  const [exportingAllChats, setExportingAllChats] = useState(false);
 
   // P5 #6: a cloud delete that fails (even after its retry) is
   // shown, not swallowed — the banner below the message list
@@ -1970,6 +1980,44 @@ export default function ChatLayout() {
     ]
   );
 
+  // Export all chats as one .zip (Wave 1 feature 2): one .md per
+  // chat + anvix-chats.json, client-only. Loaded conversations use
+  // their in-memory messages; unlisted/unloaded ones are fetched
+  // (100-message page — a longer chat exports its latest 100).
+  // Honest limit: this covers the conversations in the sidebar list
+  // (latest 20 + any loaded-more), not the entire account history —
+  // fetchConversationList pages at 20 and there is no fetch-all-ids
+  // path. The zip builder itself never fails on an empty list.
+  const handleExportAllChats = useCallback(async () => {
+    if (!user || exportingAllChats) return;
+    setExportingAllChats(true);
+    try {
+      const conversations: ChatConversation[] = [];
+      for (const meta of conversationListRef.current) {
+        const loaded = messagesByIdRef.current[meta.id];
+        const messages =
+          loaded !== undefined
+            ? loaded
+            : (
+                (await fetchConversationMessages(user.id, meta.id)) ??
+                []
+              )
+                .map((message) => normalizeMessage(message, meta.updatedAt))
+                .filter(
+                  (message): message is ChatMessage => message !== null
+                );
+        conversations.push({ ...meta, messages });
+      }
+      const archive = buildAllChatsZip(conversations);
+      downloadBlob(
+        allChatsExportFilename(),
+        new Blob([archive as BlobPart], { type: "application/zip" })
+      );
+    } finally {
+      setExportingAllChats(false);
+    }
+  }, [user, exportingAllChats]);
+
   return (
     <AppShell>
       {/* Full viewport height at every size — the global Navbar is
@@ -2025,6 +2073,8 @@ export default function ChatLayout() {
               onSetTags={handleSetTags}
               onOpenSettings={handleOpenSettings}
               onOpenAccount={handleOpenAccount}
+              onExportAllChats={handleExportAllChats}
+              exportingAllChats={exportingAllChats}
               userName={authLoading ? "Loading…" : user?.email ?? "Signed in"}
               plan=""
               syncLabel={footerSyncLabel}
@@ -2142,6 +2192,8 @@ export default function ChatLayout() {
               onSetTags={handleSetTags}
                   onOpenSettings={handleOpenSettings}
                   onOpenAccount={handleOpenAccount}
+                  onExportAllChats={handleExportAllChats}
+                  exportingAllChats={exportingAllChats}
                   userName={authLoading ? "Loading…" : user?.email ?? "Signed in"}
                   plan=""
                   syncLabel={footerSyncLabel}
