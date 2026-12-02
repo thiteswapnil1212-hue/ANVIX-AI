@@ -50,7 +50,8 @@ import {
   type StoredAssistantSelection,
 } from "@/lib/assistants";
 import { fetchAssistants } from "@/lib/supabase/assistants-memory";
-import { searchPromptTemplates } from "@/lib/prompt-templates";
+import { searchPromptTemplates, promptPlaceholders } from "@/lib/prompt-templates";
+import type { UserTemplate } from "@/lib/supabase/user-templates";
 import VoiceChatButton from "@/components/voice/VoiceChatButton";
 import DictationButton from "./DictationButton";
 import { appendDictation } from "@/lib/chat/dictation";
@@ -109,6 +110,14 @@ type ChatInputProps = {
    * ChatLayout supplies it; null means no Space.
    */
   spaceId?: string | null;
+  /**
+   * The user's own saved templates (Wave 2). ChatLayout owns the
+   * list (loads once per sign-in, refreshes after a save); the
+   * picker shows them in a "My templates" section.
+   */
+  userTemplates?: UserTemplate[];
+  /** Delete one of the user's own templates (the × per mine row). */
+  onDeleteUserTemplate?: (id: string) => void;
 };
 
 const MODE_STORAGE_KEY = "anvix-chat-mode";
@@ -151,6 +160,8 @@ function ChatInput({
   seedPrompt = null,
   onGenerateImage,
   spaceId = null,
+  userTemplates = [],
+  onDeleteUserTemplate,
 }: ChatInputProps) {
   const router = useRouter();
   const { user } = useAuth();
@@ -341,6 +352,32 @@ function ChatInput({
           (template) => template.category === templateCategory
         );
   }, [templateQuery, templateCategory]);
+
+  // My templates (Wave 2): the user's own saved prompts, mapped to
+  // the picker shape. Filtered by the same query (title + prompt),
+  // but NOT by category — they render in their own section above
+  // the static list. {{…}} placeholders are extracted so the send
+  // block still enforces filling them.
+  const visibleUserTemplates = useMemo(() => {
+    const normalized = templateQuery.trim().toLowerCase();
+    return userTemplates
+      .filter((template) =>
+        !normalized
+          ? true
+          : [template.title, template.prompt]
+              .join(" ")
+              .toLowerCase()
+              .includes(normalized)
+      )
+      .map((template) => ({
+        id: `user:${template.id}`,
+        title: template.title,
+        category: "study" as const,
+        description: "Your saved prompt",
+        prompt: template.prompt,
+        placeholders: promptPlaceholders(template.prompt),
+      }));
+  }, [userTemplates, templateQuery]);
 
   const applyTemplate = useCallback((prompt: string) => {
     setValue(prompt);
@@ -937,6 +974,15 @@ function ChatInput({
                     onCategoryChange={setTemplateCategory}
                     visibleTemplates={visibleTemplates}
                     onApply={applyTemplate}
+                    userTemplates={visibleUserTemplates}
+                    onDeleteUserTemplate={
+                      onDeleteUserTemplate
+                        ? (pickerId) =>
+                            onDeleteUserTemplate(
+                              pickerId.replace(/^user:/, "")
+                            )
+                        : undefined
+                    }
                   />
                 )}
               </div>
