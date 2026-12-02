@@ -38,6 +38,12 @@ import {
   type Space,
   type SpaceMembership,
 } from "@/lib/chat/spaces-api";
+import {
+  deleteUserTemplate,
+  fetchUserTemplates,
+  saveUserTemplate,
+  type UserTemplate,
+} from "@/lib/supabase/user-templates";
 import { cleanPreviewText } from "@/lib/chat/preview-text";
 import { buildHistoryForRequest } from "@/lib/chat/conversation-history";
 import {
@@ -211,6 +217,19 @@ export default function ChatLayout() {
   // MessageList owns the query and the active match.
   const [findOpen, setFindOpen] = useState(false);
 
+  // Save prompt as template (Wave 2): the user's own templates
+  // (loaded once per sign-in, refreshed after a save/delete) and
+  // the message ids saved this session (their buttons read
+  // "Saved ✓"). templateNotice is the honest failure line — most
+  // importantly "not set up yet" until migration 0021 is applied
+  // live — shown as a dismissible banner above the composer.
+  const [userTemplates, setUserTemplates] = useState<UserTemplate[]>([]);
+  const [savedTemplateMessageIds, setSavedTemplateMessageIds] =
+    useState<Set<string>>(new Set());
+  const [templateNotice, setTemplateNotice] = useState<string | null>(
+    null
+  );
+
   // Follow-up chips (Wave 2): suggestions per assistant message
   // id. Transient session-only state — never written into the
   // message, never synced to the cloud (same rule as Wave 1
@@ -272,6 +291,12 @@ export default function ChatLayout() {
     const timer = setTimeout(() => setSyncError(null), 10_000);
     return () => clearTimeout(timer);
   }, [syncError]);
+
+  useEffect(() => {
+    if (!templateNotice) return;
+    const timer = setTimeout(() => setTemplateNotice(null), 10_000);
+    return () => clearTimeout(timer);
+  }, [templateNotice]);
 
   // A template picked on the empty state, seeded into the composer.
   const [composerSeed, setComposerSeed] = useState<{
@@ -550,6 +575,24 @@ export default function ChatLayout() {
         }
       } catch {
         // Non-fatal: Spaces stay hidden until the next sign-in.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [user]);
+
+  // User templates load (Wave 2): once per sign-in, alongside the
+  // Spaces load. A not-set-up result (migration 0021 not applied
+  // live yet) is normal — the list just stays empty and the picker
+  // shows the 18 static templates.
+  useEffect(() => {
+    if (!user) return;
+    let cancelled = false;
+    (async () => {
+      const result = await fetchUserTemplates(user.id);
+      if (!cancelled && result.ok) {
+        setUserTemplates(result.templates);
       }
     })();
     return () => {
@@ -2142,6 +2185,58 @@ export default function ChatLayout() {
     [activeConversationId, handleSend]
   );
 
+  // Save prompt as template (Wave 2): save one user message as a
+  // reusable template. Title is auto-derived (first 40 chars);
+  // category defaults to 'study'. On failure the button stays
+  // unsaved and the reason shows in the banner above the composer
+  // — most importantly "not set up yet" until migration 0021 is
+  // applied live.
+  const handleSaveTemplateMessage = useCallback(
+    async (messageId: string) => {
+      if (!user || !activeConversationId) return;
+      if (savedTemplateMessageIds.has(messageId)) return;
+      const list =
+        messagesByIdRef.current[activeConversationId] ?? [];
+      const message = list.find((entry) => entry.id === messageId);
+      if (
+        !message ||
+        message.role !== "user" ||
+        !message.content.trim()
+      ) {
+        return;
+      }
+      const result = await saveUserTemplate(user.id, message.content);
+      if (!result.ok) {
+        setTemplateNotice(
+          result.error === "not-set-up"
+            ? "Templates aren't set up yet — the 0021 migration needs applying in Supabase first."
+            : "Could not save the template. Try again."
+        );
+        return;
+      }
+      setUserTemplates((prev) => [result.template, ...prev]);
+      setSavedTemplateMessageIds(
+        (prev) => new Set(prev).add(messageId)
+      );
+    },
+    [user, activeConversationId, savedTemplateMessageIds]
+  );
+
+  const handleDeleteUserTemplate = useCallback(
+    async (id: string) => {
+      if (!user) return;
+      const ok = await deleteUserTemplate(user.id, id);
+      if (ok) {
+        setUserTemplates((prev) =>
+          prev.filter((template) => template.id !== id)
+        );
+      } else {
+        setTemplateNotice("Could not delete the template. Try again.");
+      }
+    },
+    [user]
+  );
+
   // Retry a failed answer (P0b): resend the user prompt that
   // produced it through the existing send path — no second send
   // path. The prompt is the user message directly before the
@@ -2869,6 +2964,8 @@ export default function ChatLayout() {
                   followUpsByMessage={followUpsByMessage}
                   onRequestFollowUps={handleRequestFollowUps}
                   onFollowUp={handleFollowUp}
+                  onSaveTemplateMessage={handleSaveTemplateMessage}
+                  savedTemplateMessageIds={savedTemplateMessageIds}
                 />
               )}
             </div>
@@ -2917,6 +3014,33 @@ export default function ChatLayout() {
                   </div>
                 )}
 
+                {templateNotice && (
+                  <div
+                    role="alert"
+                    className="
+                      mb-2 flex items-center justify-between gap-2
+                      rounded-xl border border-[#D4AF37]/30
+                      bg-[#D4AF37]/[0.07] px-3 py-2
+                    "
+                  >
+                    <p className="text-[11px] leading-5 text-[#E9C96B]">
+                      {templateNotice}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setTemplateNotice(null)}
+                      aria-label="Dismiss template notice"
+                      className="
+                        shrink-0 rounded-lg px-2 py-1
+                        text-[11px] font-medium text-[#E9C96B]
+                        transition hover:bg-[#D4AF37]/15
+                      "
+                    >
+                      Dismiss
+                    </button>
+                  </div>
+                )}
+
                 <ChatInput
                   onSend={handleSend}
                   isGenerating={isTyping}
@@ -2924,6 +3048,8 @@ export default function ChatLayout() {
                   seedPrompt={composerSeed}
                   onGenerateImage={handleGenerateImage}
                   spaceId={activeConversationSpaceId}
+                  userTemplates={userTemplates}
+                  onDeleteUserTemplate={handleDeleteUserTemplate}
                 />
 
                 <p
