@@ -265,6 +265,25 @@ export function buildTrapLoopStep(prompt: string): LoopStep | null {
   }
 }
 
+/**
+ * Forced loop step for a compute question (R11). The plan prompt's
+ * triggers already force a compute step for these questions, and
+ * the plan call can itself return `direct` (the documented
+ * 2026-11-28 planner failure mode) — so the route hands the loop
+ * this pre-made step instead, and `runAgenticLoop`'s forced-steps
+ * path skips the plan call entirely: one fewer model call per
+ * compute question, same verified Python answer. The step prompt
+ * (`buildComputeStepPrompt`) already carries the original question,
+ * so the query here is just the task, not a restatement.
+ */
+export function buildComputeLoopStep(): LoopStep {
+  return {
+    kind: "compute",
+    query: "Compute the exact answer to the original question.",
+    label: "Compute the answer with Python",
+  };
+}
+
 // --- Deterministic trap steps (months-deterministic, 2026-11-29) -----------
 
 /**
