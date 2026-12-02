@@ -30,7 +30,13 @@ import {
 } from "@/lib/chat/guest-migration";
 import { cleanPreviewText } from "@/lib/chat/preview-text";
 import { buildHistoryForRequest } from "@/lib/chat/conversation-history";
-import { defaultResendOptions } from "@/lib/chat/message-variants";
+import {
+  appendVariantAnswer,
+  defaultResendOptions,
+  isRegenerateAllowed,
+  seedVariantsForRegenerate,
+  switchVariant,
+} from "@/lib/chat/message-variants";
 import {
   createTimestamp,
   sortConversations,
@@ -165,6 +171,14 @@ export default function ChatLayout() {
   // active thread alone never changes mid-thread. No polling: a
   // send is the only moment the count can move.
   const [usageRefreshNonce, setUsageRefreshNonce] = useState(0);
+
+  // Regenerate counts per conversation (Wave 1 feature 1): the
+  // 5-per-conversation session cap. State (not a ref) so the
+  // Regenerate button disables live when the cap is hit. Resets on
+  // reload — the shared-quota server caps are the durable guard.
+  const [regenerateCounts, setRegenerateCounts] = useState<
+    Record<string, number>
+  >({});
 
   // P5 #6: a cloud delete that fails (even after its retry) is
   // shown, not swallowed — the banner below the message list
@@ -1275,7 +1289,10 @@ export default function ChatLayout() {
   const handleSend = useCallback(
     async (
       prompt: string,
-      options: ChatSendOptions
+      options: ChatSendOptions,
+      // Wave 1 feature 1: regenerate seeds the new assistant message
+      // with the prior answers so they survive as variants.
+      extra?: { seedVariants?: string[] }
     ): Promise<boolean> => {
     const trimmedPrompt = prompt.trim();
 
@@ -1382,6 +1399,15 @@ export default function ChatLayout() {
       content: "",
       createdAt: createTimestamp(),
       comparePrompt: trimmedPrompt,
+      // Wave 1 feature 1: a regenerated answer starts with the prior
+      // answers as variants; the active index points at the last old
+      // answer until commit appends the fresh one.
+      ...(extra?.seedVariants
+        ? {
+            variants: extra.seedVariants,
+            activeVariantIndex: extra.seedVariants.length - 1,
+          }
+        : {}),
     };
 
     // History for the model: this conversation's prior turns, snapshotted
@@ -1482,6 +1508,14 @@ export default function ChatLayout() {
                     ? { groundingDegraded: true as const }
                     : {}),
                   ...(status ? { status } : {}),
+                  // Wave 1 feature 1: a regenerated answer joins
+                  // its seeded variants as the newest one. Empty
+                  // commits (stop-path backstop with no text) do
+                  // not append an empty variant.
+                  ...(message.variants !== undefined &&
+                  finalContent.trim()
+                    ? appendVariantAnswer(message.variants, finalContent)
+                    : {}),
                 }
               : message
         ),
@@ -1802,6 +1836,137 @@ export default function ChatLayout() {
       void handleSend(promptMessage.content, options);
     },
     [activeConversationId, handleSend]
+  );
+
+  // Truncate a conversation to its first `keepCount` messages (Wave 1
+  // feature 1: edit/regenerate drop everything from the edited turn
+  // on). The ref is written synchronously FIRST: handleSend snapshots
+  // history from messagesByIdRef, and the useEffect syncing the ref
+  // from state has not run yet in the same tick — without this,
+  // historyForRequest would see the untruncated list. State is set
+  // to the same array so ref and state agree.
+  const truncateMessages = useCallback(
+    (conversationId: string, keepCount: number) => {
+      const kept = (
+        messagesByIdRef.current[conversationId] ?? []
+      ).slice(0, keepCount);
+      messagesByIdRef.current = {
+        ...messagesByIdRef.current,
+        [conversationId]: kept,
+      };
+      setMessagesById((prev) => ({ ...prev, [conversationId]: kept }));
+    },
+    []
+  );
+
+  // Switch the displayed variant of an assistant answer (Wave 1
+  // feature 1). Pure swap of content/index — no server call; the
+  // next send's history uses the displayed variant.
+  const handleSwitchVariant = useCallback(
+    (assistantMessageId: string, index: number) => {
+      if (!activeConversationId) return;
+      setMessagesById((prev) => ({
+        ...prev,
+        [activeConversationId]: (prev[activeConversationId] ?? []).map(
+          (message) =>
+            message.id === assistantMessageId
+              ? switchVariant(message, index)
+              : message
+        ),
+      }));
+    },
+    [activeConversationId]
+  );
+
+  // Edit a sent user message (Wave 1 feature 1): drop the message
+  // and everything after it, then resend the edited text through the
+  // existing send path. No-op while a stream is in flight — the
+  // resend would be refused and the truncated messages lost. Edited
+  // resends drop the original attachments (name-only metadata; the
+  // file bytes are gone).
+  const handleEditMessage = useCallback(
+    (userMessageId: string, nextText: string) => {
+      if (!activeConversationId) return;
+      if (activeRequestRef.current) return;
+      const list =
+        messagesByIdRef.current[activeConversationId] ?? [];
+      const index = list.findIndex(
+        (message) => message.id === userMessageId
+      );
+      if (index < 0) return;
+      const message = list[index];
+      if (message.role !== "user" || !nextText.trim()) return;
+      const followingAssistant = list[index + 1];
+      const options = resolveResendOptions(
+        followingAssistant?.role === "assistant"
+          ? followingAssistant.id
+          : null,
+        sendOptionsByAssistantIdRef.current,
+        lastSendOptionsRef.current,
+        activeConversationId
+      );
+      for (const removed of list.slice(index)) {
+        if (removed.role === "assistant") {
+          sendOptionsByAssistantIdRef.current.delete(removed.id);
+        }
+      }
+      truncateMessages(activeConversationId, index);
+      void handleSend(nextText, options);
+    },
+    [activeConversationId, handleSend, truncateMessages]
+  );
+
+  // Regenerate an assistant answer (Wave 1 feature 1): drop the turn
+  // (user message + answer) and resend the same prompt through the
+  // existing send path, seeding the new answer with the prior ones
+  // as variants. Capped at 5 per conversation per session. No-op
+  // while a stream is in flight, same reason as edit.
+  const handleRegenerateMessage = useCallback(
+    (assistantMessageId: string) => {
+      if (!activeConversationId) return;
+      if (activeRequestRef.current) return;
+      const list =
+        messagesByIdRef.current[activeConversationId] ?? [];
+      const index = list.findIndex(
+        (message) => message.id === assistantMessageId
+      );
+      if (index <= 0) return;
+      const assistantMessage = list[index];
+      const promptMessage = list[index - 1];
+      if (
+        assistantMessage.role !== "assistant" ||
+        promptMessage.role !== "user" ||
+        !promptMessage.content.trim()
+      ) {
+        return;
+      }
+      const count = regenerateCounts[activeConversationId] ?? 0;
+      if (!isRegenerateAllowed(count)) return;
+      const options = resolveResendOptions(
+        assistantMessageId,
+        sendOptionsByAssistantIdRef.current,
+        lastSendOptionsRef.current,
+        activeConversationId
+      );
+      setRegenerateCounts((prev) => ({
+        ...prev,
+        [activeConversationId]: (prev[activeConversationId] ?? 0) + 1,
+      }));
+      const seedVariants = seedVariantsForRegenerate(assistantMessage);
+      for (const removed of list.slice(index - 1)) {
+        if (removed.role === "assistant") {
+          sendOptionsByAssistantIdRef.current.delete(removed.id);
+        }
+      }
+      truncateMessages(activeConversationId, index - 1);
+      void handleSend(promptMessage.content, options, { seedVariants });
+    },
+    [
+      activeConversationId,
+      handleSend,
+      regenerateCounts,
+      truncateMessages,
+    ]
   );
 
   return (
