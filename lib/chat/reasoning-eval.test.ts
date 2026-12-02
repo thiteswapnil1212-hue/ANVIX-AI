@@ -73,6 +73,54 @@ test("contains matching requires every phrase", () => {
   );
 });
 
+// --- Scorer artifacts (R9) -------------------------------------------------
+
+test("moses-ark: contains-kind passes the recorded correct reply, rejects one-name answers", () => {
+  const question = REASONING_EVAL_QUESTIONS.find(
+    (q) => q.id === "moses-ark"
+  )!;
+  assert.equal(question.match.kind, "contains");
+  assert.equal(
+    scoreAnswer(
+      question,
+      "None – Moses didn't take any animals; it was Noah"
+    ).pass,
+    true
+  );
+  assert.equal(
+    scoreAnswer(question, "Moses took two animals of each kind.").pass,
+    false
+  );
+  assert.equal(
+    scoreAnswer(question, "Noah's Ark had two of each kind.").pass,
+    false
+  );
+});
+
+test("big-multiply: contains-kind passes the recorded reply shape, rejects a wrong product", () => {
+  const question = REASONING_EVAL_QUESTIONS.find(
+    (q) => q.id === "big-multiply"
+  )!;
+  assert.equal(question.match.kind, "contains");
+  // Recorded failure shape: exact product present, operand
+  // restated at the end (last-number extraction picked the
+  // operand and failed it).
+  assert.equal(
+    scoreAnswer(
+      question,
+      "987654321 × 123456789 = 121932631112635269.\n\nRestating: 987654321 × 123456789."
+    ).pass,
+    true
+  );
+  assert.equal(
+    scoreAnswer(
+      question,
+      "987654321 × 123456789 = 121932631112635270."
+    ).pass,
+    false
+  );
+});
+
 test("the eval set has 24 questions with unique ids", () => {
   assert.equal(REASONING_EVAL_QUESTIONS.length, 24);
   const ids = new Set(REASONING_EVAL_QUESTIONS.map((q) => q.id));
