@@ -942,7 +942,7 @@ function SettingsPageContent() {
                 onChange={(event) =>
                   setCustomInstructions(event.target.value)
                 }
-                placeholder="e.g. Always reply in Hinglish. Prefer short answers with code examples. I am a second-year AI & DS student."
+                placeholder="e.g. Always reply in Hinglish. Prefer short answers with code examples."
                 rows={4}
                 maxLength={4000}
                 className="w-full rounded-lg border border-white/[0.08] bg-[#0D0D0D] px-3 py-2 text-sm leading-6 text-zinc-100 outline-none placeholder:text-zinc-600 focus:border-[#D4AF37]/40"
