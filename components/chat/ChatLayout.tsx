@@ -30,8 +30,10 @@ import {
   deleteCloudConversation,
   fetchConversationList,
   fetchConversationMessages,
+  fetchProfile,
   syncConversation,
   syncConversationMeta,
+  updateProfilePersonalisation,
   type CloudConversation as CloudConversationShape,
 } from "@/lib/supabase/cloud";
 import {
@@ -99,6 +101,15 @@ import {
   freshRank,
   labelsForMessage,
 } from "@/lib/personalisation";
+import { mergeInferredLabels } from "@/lib/personalisation-inference";
+import {
+  cacheInferredLabels,
+  readCachedInferredLabels,
+  readCachedInferredUpdatedAt,
+  shouldTriggerInference,
+  syncPersonalisationCounts,
+  triggerPersonalisationInference,
+} from "@/lib/personalisation-profile";
 import {
   dismissedIdList,
   readSignalStore,
@@ -107,6 +118,7 @@ import {
   recordShownIds,
   recordTemplateTap,
   recordTopicHits,
+  seedSignalCounts,
   topTopicLabels,
 } from "@/lib/personalisation-signals";
 import {
@@ -407,6 +419,14 @@ export default function ChatLayout() {
   // stable within a session and different on the next open.
   const [signalVersion, setSignalVersion] = useState(0);
   const [feedSeed] = useState(() => Date.now());
+
+  // Personalisation (P3): the last inference run, as cached locally
+  // (seeded from the previous session so the trigger gate works
+  // before the profile fetch returns; refreshed from the profile
+  // row when it loads). Drives the background inference trigger.
+  const [inferredUpdatedAt, setInferredUpdatedAt] = useState<
+    string | null
+  >(() => readCachedInferredUpdatedAt());
 
   // Record the topics of one user message — the message's own words
   // (rules level: stopwords removed, spelling variants folded).
@@ -725,6 +745,98 @@ export default function ChatLayout() {
     };
   }, [user]);
 
+  // Personalisation (P3): profile load, once per sign-in, alongside
+  // the Spaces / user-templates loads. The model-inferred labels
+  // refresh the ranking cache (the home chips re-rank when they
+  // differ from the cached ones), and the durable counts seed an
+  // empty local store (a fresh device picks its counts up). Before
+  // the 0022 live apply the profile carries none of these keys and
+  // this effect is a no-op — the general set shows, never an error.
+  useEffect(() => {
+    if (!user) return;
+    let cancelled = false;
+    const userId = user.id;
+    void (async () => {
+      const profile = await fetchProfile(userId);
+      if (cancelled || !profile) return;
+      if (profile.personalisationCounts) {
+        seedSignalCounts(profile.personalisationCounts);
+      }
+      if (profile.inferredInterests !== undefined) {
+        const before = readCachedInferredLabels();
+        cacheInferredLabels(
+          profile.inferredInterests ?? [],
+          profile.interestsUpdatedAt ?? null
+        );
+        setInferredUpdatedAt(profile.interestsUpdatedAt ?? null);
+        if (
+          JSON.stringify(before) !==
+          JSON.stringify(profile.inferredInterests)
+        ) {
+          setSignalVersion((version) => version + 1);
+        }
+      } else if (profile.interestsUpdatedAt) {
+        setInferredUpdatedAt(profile.interestsUpdatedAt);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [user]);
+
+  // How many user messages are loaded so far (across every loaded
+  // conversation) — the background inference trigger needs 5+.
+  const totalUserMessages = useMemo(() => {
+    let count = 0;
+    for (const messages of Object.values(messagesById)) {
+      for (const message of messages) {
+        if (message.role === "user") count += 1;
+      }
+    }
+    return count;
+  }, [messagesById]);
+
+  // Personalisation (P3): background-only inference trigger. Fires
+  // the infer route when the chat section loads AND the last run is
+  // null or older than 24h AND the user has 5+ messages — and never
+  // otherwise. Fire-and-forget (the module guards once per session);
+  // when fresh labels land, the chips re-rank. No awaited UI, no
+  // spinner, no error surface — a failed trigger just retries next
+  // session.
+  useEffect(() => {
+    if (!user) return;
+    if (!shouldTriggerInference(inferredUpdatedAt, totalUserMessages)) {
+      return;
+    }
+    void triggerPersonalisationInference().then((result) => {
+      if (!result) return;
+      setInferredUpdatedAt(result.updatedAt);
+      setSignalVersion((version) => version + 1);
+    });
+  }, [user, inferredUpdatedAt, totalUserMessages]);
+
+  // Personalisation (P3): durable counts sync. On page-hide, the
+  // local signal counts are written to the profile row — the sync
+  // itself is change-guarded (at most one write per session with new
+  // signals). No polling, no timer; a failed write or a missing
+  // column just keeps the counts local-only.
+  useEffect(() => {
+    if (!user) return;
+    const userId = user.id;
+    const sync = () => {
+      void syncPersonalisationCounts(userId, updateProfilePersonalisation);
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "hidden") sync();
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    window.addEventListener("pagehide", sync);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      window.removeEventListener("pagehide", sync);
+    };
+  }, [user]);
+
   // Debounced cloud sync: upsert changed conversations, delete removed
   // ones. The cloud is the only persistence now — there is no local
   // mirror anymore, so a tab closed before this flush loses at most
@@ -886,6 +998,10 @@ export default function ChatLayout() {
   // dismissal and the dismissed ids are filtered out of the
   // rendered set: a dismissed chip sinks out of the next render
   // and never resurfaces above the general set.
+  //
+  // Inference (P3): the model-inferred labels (profile row, cached
+  // locally) lead the label list, then the local topic labels —
+  // deduped, inferred first.
   const rankedHomeTemplates = useMemo(() => {
     const store = readSignalStore();
     const dismissedIds = dismissedIdList(store);
@@ -895,7 +1011,10 @@ export default function ChatLayout() {
         ...template,
         text: `${template.title} ${template.description}`,
       })),
-      labels: topTopicLabels(store),
+      labels: mergeInferredLabels(
+        readCachedInferredLabels(),
+        topTopicLabels(store)
+      ),
       taps: store.templateTaps,
       hotLabels: recentTopicLabels(store),
       dismissedIds,
