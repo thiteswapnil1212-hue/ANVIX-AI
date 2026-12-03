@@ -1,0 +1,232 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+
+import {
+  PERSONALISATION_COUNTS_KEY,
+  clearSignalStore,
+  dismissedIdList,
+  emptySignalStore,
+  isDismissed,
+  readSignalStore,
+  recordDismissed,
+  recordShownIds,
+  recordTemplateTap,
+  recordTopicHit,
+} from "./personalisation-signals.ts";
+import {
+  freshRank,
+  freshScore,
+  rankItems,
+  scoreItem,
+} from "./personalisation.ts";
+
+// P2 dismiss + transparency (2026-12-03): a dismissed suggestion
+// sinks below the general set and stays there until the store is
+// cleared. Fixtures use everyday non-profession topics (gardening,
+// cricket) on purpose — the machinery must work for ANY topic.
+
+const NOW = 1_800_000_000_000;
+
+/** Install an in-memory localStorage stub; returns the uninstaller. */
+function installStorageStub() {
+  const data = new Map<string, string>();
+  const stub = {
+    getItem: (key: string) => data.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      data.set(key, value);
+    },
+    removeItem: (key: string) => {
+      data.delete(key);
+    },
+  };
+  const holder = globalThis as unknown as { window?: unknown };
+  const prev = holder.window;
+  holder.window = { localStorage: stub };
+  return {
+    raw: () => data.get(PERSONALISATION_COUNTS_KEY) ?? null,
+    writeRawJson: (json: string) =>
+      data.set(PERSONALISATION_COUNTS_KEY, json),
+    uninstall: () => {
+      if (prev === undefined) delete holder.window;
+      else holder.window = prev;
+    },
+  };
+}
+
+test("dismissed ids round-trip through localStorage", () => {
+  const storage = installStorageStub();
+  try {
+    const after = recordDismissed("cold-email", NOW);
+    assert.equal(isDismissed(after, "cold-email"), true);
+    assert.equal(isDismissed(after, "explain-code"), false);
+    assert.deepEqual(dismissedIdList(after), ["cold-email"]);
+
+    const reread = readSignalStore();
+    assert.equal(isDismissed(reread, "cold-email"), true);
+    assert.deepEqual(reread.dismissedIds, {
+      "cold-email": { at: NOW },
+    });
+
+    // A second dismissal appends; the first stays dismissed.
+    recordDismissed("explain-code", NOW + 1000);
+    assert.deepEqual(dismissedIdList(readSignalStore()), [
+      "cold-email",
+      "explain-code",
+    ]);
+    // Dismissing again only moves the timestamp, it never undoes.
+    recordDismissed("cold-email", NOW + 2000);
+    const again = readSignalStore();
+    assert.equal(isDismissed(again, "cold-email"), true);
+    assert.equal(again.dismissedIds["cold-email"].at, NOW + 2000);
+  } finally {
+    storage.uninstall();
+  }
+});
+
+test("dismiss helpers never throw without localStorage", () => {
+  // Plain node: no window at all.
+  const dismissed = recordDismissed("cold-email", NOW);
+  assert.equal(isDismissed(dismissed, "cold-email"), true);
+  assert.deepEqual(dismissedIdList(dismissed), ["cold-email"]);
+  assert.deepEqual(isDismissed(emptySignalStore(), "cold-email"), false);
+  assert.deepEqual(dismissedIdList(emptySignalStore()), []);
+  const cleared = clearSignalStore();
+  assert.deepEqual(cleared.templateTaps, {});
+  assert.deepEqual(cleared.dismissedIds, {});
+  // A fresh read still finds nothing persisted.
+  assert.deepEqual(readSignalStore().dismissedIds, {});
+});
+
+test("a dismissed item scores below an equal untapped item", () => {
+  const plain = scoreItem({
+    id: "explain-code",
+    text: "Explain code gardening",
+    labels: ["gardening"],
+    now: NOW,
+  });
+  const dismissed = scoreItem({
+    id: "cold-email",
+    text: "Write a cold email gardening",
+    labels: ["gardening"],
+    dismissedIds: ["cold-email"],
+    now: NOW,
+  });
+  // Same label match, same (zero) usage — the dismiss penalty alone
+  // puts the dismissed item below the untapped one.
+  assert.ok(dismissed < plain);
+  // And below the general set: a cold-start item scores 0.
+  assert.ok(dismissed < 0);
+
+  // rankItems keeps the dismissed item last even when it matches.
+  const ranked = rankItems(
+    [
+      { id: "cold-email", text: "Write a cold email gardening" },
+      { id: "explain-code", text: "Explain code gardening" },
+      { id: "dsa-practice", text: "Practise cricket drills" },
+    ],
+    ["gardening"],
+    {},
+    ["cold-email"],
+    NOW
+  );
+  assert.equal(ranked[ranked.length - 1].id, "cold-email");
+});
+
+test("a dismissed chip never makes the fresh top 6", () => {
+  // Six untapped items + one dismissed: the dismissed one must not
+  // take a slot in the fresh mix. The scorer penalty alone does not
+  // guarantee that — freshRank's exploration picks favour unseen
+  // items, and a dismissed untapped item is unseen — so the home
+  // chips rank one extra slot and filter dismissed ids out of the
+  // rendered set (the display rule ChatLayout implements).
+  const items = Array.from({ length: 7 }, (_, i) => ({
+    id: `template-${i}`,
+    text: `Template ${i} gardening`,
+  }));
+  const dismissedIds = ["template-3"];
+  const dismissedSet = new Set(dismissedIds);
+  const shown = freshRank({
+    items,
+    labels: ["gardening"],
+    taps: {},
+    dismissedIds,
+    limit: 6 + dismissedIds.length,
+    seed: 42,
+    now: NOW,
+  })
+    .filter((item) => !dismissedSet.has(item.id))
+    .slice(0, 6);
+  assert.equal(shown.length, 6);
+  assert.ok(!shown.some((item) => item.id === "template-3"));
+  // The penalty still orders the dismissed item below the general
+  // set in the fresh score, so it sinks rather than merely hiding.
+  const dismissedScore = freshScore(
+    { id: "template-3", text: "Template 3 gardening" },
+    ["gardening"],
+    {},
+    { dismissedIds, now: NOW }
+  );
+  const plainScore = freshScore(
+    { id: "template-0", text: "Template 0 gardening" },
+    ["gardening"],
+    {},
+    { dismissedIds, now: NOW }
+  );
+  assert.ok(dismissedScore < plainScore);
+  assert.ok(dismissedScore < 0);
+});
+
+test("clear wipes taps, topics, shown-memory AND dismissed ids", () => {
+  const storage = installStorageStub();
+  try {
+    recordTemplateTap("cold-email", NOW);
+    recordTopicHit("cricket", NOW);
+    recordShownIds(["cold-email", "explain-code"], NOW);
+    recordDismissed("cold-email", NOW);
+    const before = readSignalStore();
+    assert.equal(before.templateTaps["cold-email"].count, 1);
+    assert.equal(before.topicHits["cricket"].count, 1);
+    assert.deepEqual(before.lastShownIds, [
+      "cold-email",
+      "explain-code",
+    ]);
+    assert.equal(isDismissed(before, "cold-email"), true);
+
+    const cleared = clearSignalStore();
+    assert.deepEqual(cleared, readSignalStore());
+    assert.deepEqual(cleared.templateTaps, {});
+    assert.deepEqual(cleared.topicHits, {});
+    assert.deepEqual(cleared.lastShownIds, []);
+    assert.equal(cleared.lastShownAt, 0);
+    assert.deepEqual(cleared.dismissedIds, {});
+    // The persisted bytes are the empty store, not a deleted key —
+    // a later read finds the empty store either way.
+    assert.ok(storage.raw()?.includes('"dismissedIds":{}'));
+  } finally {
+    storage.uninstall();
+  }
+});
+
+test("stored JSON from before P2 (no dismissedIds) still reads", () => {
+  const storage = installStorageStub();
+  try {
+    storage.writeRawJson(
+      JSON.stringify({
+        templateTaps: { "cold-email": { count: 2, lastAt: NOW } },
+        topicHits: { cricket: { count: 1, lastAt: NOW } },
+        lastShownIds: ["cold-email"],
+        lastShownAt: NOW,
+        updatedAt: new Date(NOW).toISOString(),
+      })
+    );
+    const store = readSignalStore();
+    assert.equal(store.templateTaps["cold-email"].count, 2);
+    assert.deepEqual(store.dismissedIds, {});
+    assert.equal(isDismissed(store, "cold-email"), false);
+    // Dismissing into the migrated store works.
+    const after = recordDismissed("cold-email", NOW);
+    assert.equal(isDismissed(after, "cold-email"), true);
+  } finally {
+    storage.uninstall();
+  }
+});
