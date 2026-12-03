@@ -215,7 +215,10 @@ test("a long title shortens to content words, prompt keeps the full phrase", () 
   });
   assert.equal(chips.length, 1);
   // Was the live 69-char clipped label; now 34 chars, readable.
-  assert.equal(chips[0].label, "Continue: ghar tulsi paudha lagaye");
+  // Stacking note (F4+F5): F5's Hindi-verb stopwords drop "lagaye",
+  // so the label is "… paudha simple" on the combined tree — better,
+  // not worse: the verb is gone from the label too.
+  assert.equal(chips[0].label, "Continue: ghar tulsi paudha simple");
   assert.ok(chips[0].label.length <= DYNAMIC_CHIP_LABEL_MAX_CHARS);
   assert.ok(!chips[0].label.includes("…"));
   assert.ok(chips[0].prompt.includes(phrase));
