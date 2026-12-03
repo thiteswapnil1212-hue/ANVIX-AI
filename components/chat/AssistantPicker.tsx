@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, ChevronDown } from "lucide-react";
 import AssistantAvatar, {
   AssistantIcon,
@@ -11,6 +11,12 @@ import {
   STARTER_ASSISTANTS,
   type AssistantRecord,
 } from "@/lib/assistants";
+import { freshRank } from "@/lib/personalisation";
+import {
+  readSignalStore,
+  recentTopicLabels,
+  topTopicLabels,
+} from "@/lib/personalisation-signals";
 
 /**
  * Assistant picker (P2 rebuild) — replaces the native <select> that
@@ -87,6 +93,59 @@ export default function AssistantPicker({
     onSelect(next);
     setOpen(false);
   };
+
+  // Fresh feed (P1, v5): starters + saved assistants ordered by the
+  // same fresh-mix ranking as the home chips (top-scored + seeded
+  // exploration, 24h-topic boost, rotation), computed fresh from
+  // the live store each time the menu opens. `feedSeed` is fixed at
+  // mount so the mix is stable while the menu is open and different
+  // on the next open. Assistant picks are not recorded in P1 (the
+  // store has no assistant-tap field) — ordering here comes from
+  // chat-topic labels only.
+  const [feedSeed] = useState(() => Date.now());
+  const rankedStarters = useMemo(() => {
+    const store = readSignalStore();
+    return freshRank({
+      items: STARTER_ASSISTANTS.map((starter) => ({
+        ...starter,
+        id: `starter:${starter.name}`,
+        text: `${starter.name} ${starter.description}`,
+      })),
+      labels: topTopicLabels(store),
+      taps: store.templateTaps,
+      hotLabels: recentTopicLabels(store),
+      lastShownIds: store.lastShownIds,
+      lastShownAt: store.lastShownAt,
+      seed: feedSeed,
+    });
+    // `open` is an invalidation trigger only: the memo reads the live
+    // store, and the menu opening is what says "re-read it".
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    open,
+    feedSeed,
+  ]);
+  const rankedSaved = useMemo(() => {
+    const store = readSignalStore();
+    return freshRank({
+      items: savedAssistants.map((assistant) => ({
+        ...assistant,
+        text: `${assistant.name} ${assistant.description}`,
+      })),
+      labels: topTopicLabels(store),
+      taps: store.templateTaps,
+      hotLabels: recentTopicLabels(store),
+      lastShownIds: store.lastShownIds,
+      lastShownAt: store.lastShownAt,
+      seed: feedSeed,
+    });
+    // Same invalidation trigger as above.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    open,
+    savedAssistants,
+    feedSeed,
+  ]);
 
   // No `relative` on the wrapper on purpose: the menu anchors to the
   // composer's Row 1 (relative) so it opens from the row's left edge
@@ -173,7 +232,7 @@ export default function AssistantPicker({
               <p className="px-2.5 pb-1 pt-2 text-[10px] font-medium uppercase tracking-[0.1em] text-zinc-500">
                 Your assistants
               </p>
-              {savedAssistants.map((assistant) => {
+              {rankedSaved.map((assistant) => {
                 const optionValue = `saved:${assistant.id}`;
                 return (
                   <button
@@ -210,7 +269,7 @@ export default function AssistantPicker({
           <p className="px-2.5 pb-1 pt-2 text-[10px] font-medium uppercase tracking-[0.1em] text-zinc-500">
             Starters
           </p>
-          {STARTER_ASSISTANTS.map((starter) => {
+          {rankedStarters.map((starter) => {
             const optionValue = `starter:${starter.name}`;
             return (
               <button
