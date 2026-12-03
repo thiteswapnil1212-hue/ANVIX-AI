@@ -38,6 +38,8 @@ import {
   type PromptTemplateIcon,
 } from "@/lib/prompt-templates";
 import { freshRank } from "@/lib/personalisation";
+import { mergeInferredLabels } from "@/lib/personalisation-inference";
+import { readCachedInferredLabels } from "@/lib/personalisation-profile";
 import {
   dismissedIdList,
   readSignalStore,
@@ -168,7 +170,10 @@ export default function TemplatePicker({
           ...template,
           text: `${template.title} ${template.description}`,
         })),
-        labels: topTopicLabels(store),
+        labels: mergeInferredLabels(
+          readCachedInferredLabels(),
+          topTopicLabels(store)
+        ),
         taps: store.templateTaps,
         hotLabels: recentTopicLabels(store),
         dismissedIds,
@@ -191,7 +196,10 @@ export default function TemplatePicker({
           ...template,
           text: `${template.title} ${template.description}`,
         })),
-        labels: topTopicLabels(store),
+        labels: mergeInferredLabels(
+          readCachedInferredLabels(),
+          topTopicLabels(store)
+        ),
         taps: store.templateTaps,
         hotLabels: recentTopicLabels(store),
         dismissedIds,
