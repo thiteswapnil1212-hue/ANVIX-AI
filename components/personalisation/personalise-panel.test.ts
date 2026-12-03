@@ -26,6 +26,18 @@ const templatePicker = readFileSync(
   new URL("../chat/TemplatePicker.tsx", import.meta.url),
   "utf8"
 );
+const assistantPicker = readFileSync(
+  new URL("../chat/AssistantPicker.tsx", import.meta.url),
+  "utf8"
+);
+const profileGlue = readFileSync(
+  new URL("../../lib/personalisation-profile.ts", import.meta.url),
+  "utf8"
+);
+const inferRoute = readFileSync(
+  new URL("../../app/api/personalisation/infer/route.ts", import.meta.url),
+  "utf8"
+);
 
 test("Personalise panel shows the user's own labels", () => {
   assert.ok(
@@ -155,5 +167,141 @@ test("template picker dismisses in both lists and sinks dismissed last", () => {
   assert.ok(
     templatePicker.includes("recordDismissed(templateId)"),
     "the picker dismiss handler must record the dismissal"
+  );
+});
+
+// P3 — model inference + migration (2026-12-03): inferred labels
+// feed the same ranking, the panel shows them labelled as inferred,
+// and Clear wipes the profile columns too (tolerantly).
+
+test("P3: panel shows the model-inferred labels in their own labelled section", () => {
+  assert.ok(
+    panel.includes("readCachedInferredLabels()"),
+    "the panel must read the inferred labels from the ranking cache"
+  );
+  assert.ok(
+    panel.includes("Inferred from your chats"),
+    "the inferred labels must be labelled as inferred, not mixed in silently"
+  );
+  assert.ok(
+    panel.includes('aria-label="Model-inferred topics"'),
+    "the inferred list must be labelled for assistive tech"
+  );
+  assert.ok(
+    panel.includes("inferredLabels.length > 0"),
+    "the inferred section must show only when there are inferred labels"
+  );
+});
+
+test("P3: Clear wipes local + profile, and counts inferred labels as signals", () => {
+  assert.ok(
+    panel.includes("clearPersonalisationData(user.id, updateProfilePersonalisation)"),
+    "Clear must wipe the profile columns through the targeted updater"
+  );
+  assert.ok(
+    panel.includes("clearCachedInferredLabels()"),
+    "Clear must also drop the cached inferred labels"
+  );
+  assert.ok(
+    panel.includes("inferredLabels.length > 0"),
+    "Clear must stay enabled while inferred labels exist"
+  );
+  assert.ok(
+    panel.includes(
+      'import { updateProfilePersonalisation } from "@/lib/supabase/cloud"'
+    ),
+    "the panel must import the targeted updater for the profile clear"
+  );
+});
+
+test("P3: inferred labels lead ranking at every call site", () => {
+  for (const [name, source] of [
+    ["ChatLayout", chatLayout],
+    ["TemplatePicker", templatePicker],
+    ["AssistantPicker", assistantPicker],
+  ] as const) {
+    assert.ok(
+      source.includes("mergeInferredLabels("),
+      `${name} must merge inferred labels into the ranking`
+    );
+    assert.ok(
+      source.includes("readCachedInferredLabels()"),
+      `${name} must read the inferred labels from the cache`
+    );
+  }
+  const pickerMerges = templatePicker.match(/mergeInferredLabels\(/g);
+  assert.ok(
+    pickerMerges && pickerMerges.length >= 2,
+    "both template lists must merge inferred labels"
+  );
+  const assistantMerges = assistantPicker.match(/mergeInferredLabels\(/g);
+  assert.ok(
+    assistantMerges && assistantMerges.length >= 2,
+    "both assistant lists must merge inferred labels"
+  );
+});
+
+test("P3: ChatLayout loads the profile, triggers inference in the background, and syncs counts on hide", () => {
+  assert.ok(
+    chatLayout.includes("fetchProfile(userId)"),
+    "chat load must read the profile row for inferred labels + counts"
+  );
+  assert.ok(
+    chatLayout.includes("seedSignalCounts(profile.personalisationCounts)"),
+    "durable counts must seed an empty local store"
+  );
+  assert.ok(
+    chatLayout.includes("shouldTriggerInference(inferredUpdatedAt, totalUserMessages)"),
+    "the trigger must gate on staleness AND 5+ messages"
+  );
+  assert.ok(
+    chatLayout.includes("triggerPersonalisationInference()"),
+    "chat load must fire the background inference trigger"
+  );
+  assert.ok(
+    chatLayout.includes('document.visibilityState === "hidden"'),
+    "counts must sync on page-hide, never on a timer"
+  );
+  assert.ok(
+    chatLayout.includes(
+      "syncPersonalisationCounts(userId, updateProfilePersonalisation)"
+    ),
+    "the counts sync must use the targeted profile updater"
+  );
+  assert.ok(
+    !chatLayout.includes("/api/personalisation/infer"),
+    "ChatLayout must never call the infer route directly — only the background trigger does"
+  );
+});
+
+test("P3: infer route is authed, cheap-model only, and never in the send path", () => {
+  assert.ok(
+    inferRoute.includes("requireAuthedServerContext(request)"),
+    "the route must use the same fail-closed auth gate as the chat route"
+  );
+  assert.ok(
+    inferRoute.includes("CHAT_MODEL_ID"),
+    "the route must reuse the existing cheap Fast-path model id, never hard-code one"
+  );
+  assert.ok(
+    inferRoute.includes("model: CHAT_MODEL_ID"),
+    "the model call must use the shared CHAT_MODEL_ID constant"
+  );
+  assert.ok(
+    !inferRoute.includes('model: "gemini'),
+    "no model id may be hard-coded in the model call"
+  );
+  assert.ok(
+    inferRoute.includes("runPersonalisationInference("),
+    "the route must run through the tested inference core"
+  );
+  assert.ok(
+    profileGlue.includes('fetch("/api/personalisation/infer"'),
+    "only the background trigger module may call the infer route"
+  );
+  assert.ok(
+    !chatLayout.includes("handleSend") ||
+      !chatLayout.match(/handleSend[\s\S]{0,2000}\/api\/personalisation\/infer/),
+    "the send path must never call inference"
   );
 });
