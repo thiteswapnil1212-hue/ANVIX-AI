@@ -1,4 +1,5 @@
 
+import { Brain, Hammer, MessageSquareText } from "lucide-react";
 import Navbar from "@/components/layout/Navbar";
 import Hero from "@/features/landing/Hero";
 import PromptEditor from "@/components/ai/PromptEditor";
@@ -9,18 +10,21 @@ const capabilities = [
   {
     number: "01",
     title: "Understand",
+    icon: MessageSquareText,
     description:
       "Describe your idea naturally. ANVIX helps turn your intent into a clear starting point.",
   },
   {
     number: "02",
     title: "Reason",
+    icon: Brain,
     description:
       "Work through your request with an AI-powered workflow designed around your task.",
   },
   {
     number: "03",
     title: "Build",
+    icon: Hammer,
     description:
       "Move from an initial idea toward useful outputs, workflows, and software experiences.",
   },
@@ -148,7 +152,32 @@ export default function Home() {
                   />
                 </div>
 
-                <h3 className="relative mt-6 text-base font-semibold tracking-tight text-zinc-100">
+                {/* Step icon */}
+                <div
+                  aria-hidden="true"
+                  className="
+                    relative
+                    mt-6
+                    flex
+                    h-10
+                    w-10
+                    items-center
+                    justify-center
+                    rounded-xl
+                    border
+                    border-[#D4AF37]/20
+                    bg-[#D4AF37]/[0.08]
+                    text-[#D4AF37]
+                    transition-all
+                    duration-300
+                    group-hover:border-[#D4AF37]/40
+                    group-hover:bg-[#D4AF37]/[0.12]
+                  "
+                >
+                  <item.icon className="h-5 w-5" />
+                </div>
+
+                <h3 className="relative mt-4 text-base font-semibold tracking-tight text-zinc-100">
                   {item.title}
                 </h3>
 
