@@ -483,8 +483,8 @@ function ChatSidebar({
       className={`
         relative flex h-full min-h-0 min-w-0
         shrink-0 flex-col overflow-hidden
-        border-r border-[#2A2A2E]
-        bg-[#18181B] text-white
+        border-r border-[#D4AF37]/15
+        bg-[#1D1D20] text-white
         transition-[width] duration-200 ease-in-out
         ${
           collapsed
@@ -539,16 +539,18 @@ function ChatSidebar({
               onClick={toggleCollapse}
               className="
               tap-target
-              flex h-8 w-8 shrink-0 items-center
-              justify-center rounded-lg text-zinc-500
-              transition hover:bg-[#27272A] hover:text-zinc-200
+              flex h-11 w-11 shrink-0 items-center
+              justify-center rounded-xl border border-white/[0.06]
+              bg-white/[0.02] text-zinc-400
+              transition hover:border-[#D4AF37]/30
+              hover:bg-[#27272A] hover:text-zinc-100
               focus-visible:outline-none
               focus-visible:ring-1
               focus-visible:ring-[#D4AF37]/60
             "
             >
               <PanelLeft
-                className={`h-4 w-4 transition-transform ${
+                className={`h-5 w-5 transition-transform ${
                   collapsed ? "rotate-180" : ""
                 }`}
               />
@@ -718,8 +720,8 @@ function ChatSidebar({
               </button>
             </div>
           ) : (
-            <div className="px-2 py-12 text-center">
-              <div className="relative mx-auto flex h-20 w-20 items-center justify-center">
+            <div className="rounded-xl border border-white/[0.06] bg-[#151518] px-3 py-5 text-center">
+              <div className="relative mx-auto flex h-24 w-24 items-center justify-center">
                 <svg
                   viewBox="0 0 80 80"
                   aria-hidden="true"
@@ -767,15 +769,15 @@ function ChatSidebar({
                     fillOpacity="0.3"
                   />
                 </svg>
-                <div className="relative z-10 flex h-11 w-11 items-center justify-center rounded-2xl border border-[#D4AF37]/15 bg-[#D4AF37]/[0.04]">
-                  <Sparkles className="h-5 w-5 text-[#D4AF37]/80" />
+                <div className="relative z-10 flex h-12 w-12 items-center justify-center rounded-2xl border border-[#D4AF37]/15 bg-[#D4AF37]/[0.04]">
+                  <Sparkles className="h-6 w-6 text-[#D4AF37]/80" />
                 </div>
               </div>
-              <p className="mt-3 text-xs font-medium text-zinc-400">
-                Your chats live here
+              <p className="mt-3 text-sm font-medium text-zinc-300">
+                No chats yet
               </p>
-              <p className="mx-auto mt-1 max-w-[170px] text-[10px] leading-4 text-zinc-500">
-                Start a conversation and it will appear in this list.
+              <p className="mx-auto mt-1 max-w-[190px] text-[11px] leading-4 text-zinc-500">
+                Start a new chat to see it here.
               </p>
               <button
                 type="button"
