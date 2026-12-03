@@ -100,8 +100,10 @@ import {
   labelsForMessage,
 } from "@/lib/personalisation";
 import {
+  dismissedIdList,
   readSignalStore,
   recentTopicLabels,
+  recordDismissed,
   recordShownIds,
   recordTemplateTap,
   recordTopicHits,
@@ -424,6 +426,16 @@ export default function ChatLayout() {
       text: template.prompt,
       nonce: Date.now(),
     });
+  }, []);
+
+  // Personalisation (P2): "not interested" on a home chip — the
+  // dismissal is recorded and the chips re-rank from the fresh
+  // store, so the chip sinks out of the next render. The × is a
+  // separate button from the chip, so dismissing never fills the
+  // composer.
+  const handleDismissTemplate = useCallback((templateId: string) => {
+    recordDismissed(templateId);
+    setSignalVersion((version) => version + 1);
   }, []);
 
   // Artifact open in the side panel (null = panel closed).
@@ -865,8 +877,19 @@ export default function ChatLayout() {
   // the GENERAL neutral set shows in default order, varied only by
   // the seeded exploration picks. Never a cached order: the memo
   // re-runs from the live store whenever a tap lands.
+  //
+  // Dismiss (P2): the dismissed ids go into freshRank so the
+  // scorer's dismiss penalty applies — but the penalty alone cannot
+  // keep a dismissed chip out of the mix, because freshRank's
+  // exploration picks favour unseen items and a dismissed untapped
+  // item is unseen. So the rank asks for one extra slot per
+  // dismissal and the dismissed ids are filtered out of the
+  // rendered set: a dismissed chip sinks out of the next render
+  // and never resurfaces above the general set.
   const rankedHomeTemplates = useMemo(() => {
     const store = readSignalStore();
+    const dismissedIds = dismissedIdList(store);
+    const dismissedSet = new Set(dismissedIds);
     return freshRank({
       items: PROMPT_TEMPLATES.map((template) => ({
         ...template,
@@ -875,11 +898,17 @@ export default function ChatLayout() {
       labels: topTopicLabels(store),
       taps: store.templateTaps,
       hotLabels: recentTopicLabels(store),
+      dismissedIds,
       lastShownIds: store.lastShownIds,
       lastShownAt: store.lastShownAt,
-      limit: 6,
+      limit: Math.min(
+        PROMPT_TEMPLATES.length,
+        6 + dismissedIds.length
+      ),
       seed: feedSeed,
-    });
+    })
+      .filter((template) => !dismissedSet.has(template.id))
+      .slice(0, 6);
     // `signalVersion` is an invalidation trigger only: the memo reads
     // the live store, and the version bump is what says "re-read it".
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -3074,13 +3103,23 @@ export default function ChatLayout() {
                           EMPTY_STATE_TEMPLATE_ICONS[template.id] ??
                           LayoutTemplate;
                         return (
-                          <button
+                          // Dismiss (P2): the × sits on the chip's
+                          // corner as its own button — tapping it
+                          // records "not interested" and never
+                          // triggers the chip underneath. Discreet:
+                          // it appears on hover/focus, and is
+                          // always visible on touch-size screens
+                          // (no hover there).
+                          <span
                             key={template.id}
-                            type="button"
-                            onClick={() =>
-                              handleUseTemplate(template.id)
-                            }
-                            className="
+                            className="group relative inline-flex"
+                          >
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleUseTemplate(template.id)
+                              }
+                              className="
                               inline-flex items-center gap-1.5
                               rounded-full border border-white/10
                               bg-white/[0.04] px-3.5 py-2
@@ -3093,13 +3132,43 @@ export default function ChatLayout() {
                               focus-visible:ring-2
                               focus-visible:ring-[#D4AF37]/60
                             "
-                          >
-                            <Icon
-                              className="h-3.5 w-3.5 text-[#D4AF37]/80"
-                              aria-hidden="true"
-                            />
-                            {template.title}
-                          </button>
+                            >
+                              <Icon
+                                className="h-3.5 w-3.5 text-[#D4AF37]/80"
+                                aria-hidden="true"
+                              />
+                              {template.title}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleDismissTemplate(template.id)
+                              }
+                              aria-label={`Not interested in ${template.title}`}
+                              title="Not interested"
+                              className="
+                              absolute -right-1.5 -top-1.5
+                              inline-flex h-5 w-5 items-center
+                              justify-center rounded-full
+                              border border-white/10 bg-[#18181B]
+                              text-zinc-500 opacity-0 transition
+                              hover:border-[#D4AF37]/40
+                              hover:text-[#E9C96B]
+                              focus-visible:opacity-100
+                              focus-visible:outline-none
+                              focus-visible:ring-2
+                              focus-visible:ring-[#D4AF37]/60
+                              group-hover:opacity-100
+                              group-focus-within:opacity-100
+                              max-sm:opacity-100
+                            "
+                            >
+                              <X
+                                className="h-3 w-3"
+                                aria-hidden="true"
+                              />
+                            </button>
+                          </span>
                         );
                       })}
                     </div>
