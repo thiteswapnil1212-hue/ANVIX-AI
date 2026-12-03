@@ -14,6 +14,12 @@ import type { CloudProfile } from "@/lib/supabase/cloud";
 import GitHubPanel from "@/components/github/GitHubPanel";
 import ApiKeysPanel from "@/components/settings/ApiKeysPanel";
 import DeleteAccountSection from "@/components/settings/DeleteAccountSection";
+import {
+  AccountAvatar,
+  EmptyStateArt,
+  GoogleCalendarMark,
+  GoogleMark,
+} from "@/components/settings/SettingsArt";
 import PastResearchRuns from "@/components/settings/PastResearchRuns";
 import RagDocumentsSection from "@/components/settings/RagDocumentsSection";
 import ScheduledTasksSection from "@/components/settings/ScheduledTasksSection";
@@ -455,7 +461,11 @@ function SettingsPageContent() {
                   "
                 >
                   <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#D4AF37]/15 bg-[#D4AF37]/[0.06] transition-colors group-hover:bg-[#D4AF37]/[0.1]">
-                    <Icon className="h-4 w-4 text-[#D4AF37]" />
+                    {section.title === "Google Calendar" ? (
+                      <GoogleCalendarMark className="h-5 w-5" />
+                    ) : (
+                      <Icon className="h-4 w-4 text-[#D4AF37]" />
+                    )}
                   </div>
 
                   <div className="min-w-0 flex-1">
@@ -508,6 +518,12 @@ function SettingsPageContent() {
               </p>
             ) : (
               <div className="space-y-4">
+                <div className="flex items-start gap-4">
+                  <AccountAvatar
+                    displayName={displayName}
+                    email={user?.email}
+                  />
+                  <div className="min-w-0 flex-1 space-y-4">
                 <div>
                   <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-zinc-500">
                     Email
@@ -534,6 +550,8 @@ function SettingsPageContent() {
                     </p>
                   </div>
                 )}
+                  </div>
+                </div>
 
                 <div>
                   <label
@@ -665,9 +683,13 @@ function SettingsPageContent() {
             </h2>
 
             <p className="mt-1 text-sm text-zinc-500">
-              Optional. Get a free key from Google AI Studio (no card
-              needed) and your chats run on your own quota instead of the
-              shared one. The shared key stays the default — nothing
+              Optional. Get a free key from{" "}
+              <span className="inline-flex items-center gap-1 align-middle">
+                <GoogleMark className="h-3.5 w-3.5" />
+                Google AI Studio
+              </span>{" "}
+              (no card needed) and your chats run on your own quota instead
+              of the shared one. The shared key stays the default — nothing
               changes unless you turn this on.
             </p>
           </div>
@@ -961,10 +983,13 @@ function SettingsPageContent() {
                 applied on this deployment yet.
               </p>
             ) : memories.length === 0 ? (
-              <p className="mt-4 text-sm leading-6 text-zinc-400">
-                No memories yet. Chat a little — after every 6th message
-                in a chat, ANVIX may save a fact worth remembering.
-              </p>
+              <>
+                <EmptyStateArt kind="memories" />
+                <p className="mt-2 text-sm leading-6 text-zinc-400">
+                  No memories yet. Chat a little — after every 6th message
+                  in a chat, ANVIX may save a fact worth remembering.
+                </p>
+              </>
             ) : (
               <ul className="mt-4 space-y-2">
                 {memories.map((memory) => (
