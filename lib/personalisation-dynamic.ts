@@ -28,6 +28,8 @@
  */
 
 import {
+  canonicalWord,
+  labelsForMessage,
   matchScore,
   normalizeInterestLabel,
 } from "./personalisation.ts";
@@ -48,6 +50,23 @@ export const DYNAMIC_CHIP_ID_PREFIX = "dynamic:";
 export const DYNAMIC_DEDUPE_THRESHOLD = 0.5;
 /** Placeholder titles carry no topic signal — never a chip. */
 export const DYNAMIC_GENERIC_TITLE = "New chat";
+/**
+ * At most this many content words in a dynamic chip label — the
+ * label names the topic, it does not restate the title.
+ */
+export const DYNAMIC_CHIP_LABEL_MAX_WORDS = 4;
+/**
+ * At most this many characters in a dynamic chip label, prefix
+ * included. Sizing: the chip is text-xs in a max-w-2xl row inside
+ * an overflow-hidden empty state, so a much longer label spills
+ * past a phone-width viewport and is clipped at the edge — the
+ * live "Continue: ghar me tulsi ka paudha kaise lagaye, simple
+ * steps me batao" chip (69 chars). 36 chars ≈ 36 × ~6px + ~48px
+ * of icon/padding ≈ 265px: fits a 320px phone with room to
+ * spare, and two such chips fit the 672px desktop row side by
+ * side. Whole words only — never a mid-word cut.
+ */
+export const DYNAMIC_CHIP_LABEL_MAX_CHARS = 36;
 
 /** One topic a dynamic chip can be built from, in the user's own words. */
 export interface DynamicTopic {
@@ -88,15 +107,66 @@ export function dynamicChipId(phrase: string): string {
 }
 
 /**
+ * The topic's content words, in the user's own words and casing,
+ * first-appearance order: the shared stopword filter from
+ * `labelsForMessage` drops the filler ("me", "ka", "kaise",
+ * "batao", "to", "in", …) and folds spelling variants, and each
+ * surviving word is shown as the user actually typed it — the
+ * label reads like their topic, not a lowercased keyword list.
+ * [] when the phrase carries no content word at all (only
+ * stopwords). Words are kept whole or dropped whole, never cut.
+ */
+export function shortTopicWords(phrase: string): string[] {
+  const content = labelsForMessage(phrase);
+  if (content.length === 0) return [];
+  // Display form per content word: the phrase's own casing, first
+  // occurrence. Keys are canonical (so "dukaan" in the phrase
+  // matches the folded content word "dukan"); a word with no raw
+  // match (e.g. split on an apostrophe) falls back to the content
+  // word itself.
+  const display = new Map<string, string>();
+  for (const raw of phrase.split(/\s+/)) {
+    const word = raw.replace(/^[^a-zA-Z0-9]+|[^a-zA-Z0-9]+$/g, "");
+    if (!word) continue;
+    const key = canonicalWord(word.toLowerCase());
+    if (!display.has(key)) display.set(key, word);
+  }
+  return content.map((word) => display.get(word) ?? word);
+}
+
+/**
  * Follow-up-style label for one topic, in the user's own words.
  * A recent chat is picked up where it left off; an inferred label
  * is an invitation to go deeper. NEVER a fixed template title.
+ *
+ * SHORTENED (F4): the label is NOT the full title — a long title
+ * used to render clipped at the screen edge ("Continue: ghar me
+ * tulsi ka paudha kaise lagaye, simple steps me batao", 69
+ * chars). The label keeps at most 4 content words and 36
+ * characters total, dropping whole words only, never mid-word;
+ * a title already that short is shown in full. ONLY the label
+ * shortens: the prompt sent on tap (`dynamicChipPrompt`) still
+ * carries the FULL phrase, so nothing about the topic is lost.
  */
 export function dynamicChipLabel(topic: DynamicTopic): string {
   const phrase = topic.phrase.trim();
-  return topic.source === "recent-chat"
-    ? `Continue: ${phrase}`
-    : `More on ${phrase}`;
+  const prefix =
+    topic.source === "recent-chat" ? "Continue: " : "More on ";
+  const words = shortTopicWords(phrase);
+  if (words.length === 0) return `${prefix}${phrase}`;
+  let label = prefix;
+  let kept = 0;
+  for (const word of words) {
+    if (kept >= DYNAMIC_CHIP_LABEL_MAX_WORDS) break;
+    const next = kept === 0 ? `${prefix}${word}` : `${label} ${word}`;
+    // Always keep the first content word whole (never a mid-word
+    // cut, even if it alone is long); further words only when the
+    // whole label still fits the chip.
+    if (kept > 0 && next.length > DYNAMIC_CHIP_LABEL_MAX_CHARS) break;
+    label = next;
+    kept += 1;
+  }
+  return label;
 }
 
 /**
