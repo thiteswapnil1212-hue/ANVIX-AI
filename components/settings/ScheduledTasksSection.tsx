@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { BellRing, Pause, Play, Plus, Trash2 } from "lucide-react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { getAuthHeaders } from "@/lib/api/auth-headers";
+import { EmptyStateArt } from "@/components/settings/SettingsArt";
 
 interface ScheduledTask {
   id: string;
@@ -207,7 +208,10 @@ export default function ScheduledTasksSection() {
       </p>
 
       {tasks.length === 0 ? (
-        <p className="text-sm text-zinc-500">No scheduled tasks yet.</p>
+        <>
+          <EmptyStateArt kind="tasks" />
+          <p className="text-sm text-zinc-500">No scheduled tasks yet.</p>
+        </>
       ) : (
         <ul className="space-y-3">
           {tasks.map((task) => (
