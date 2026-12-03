@@ -12,6 +12,8 @@ import {
   type AssistantRecord,
 } from "@/lib/assistants";
 import { freshRank } from "@/lib/personalisation";
+import { mergeInferredLabels } from "@/lib/personalisation-inference";
+import { readCachedInferredLabels } from "@/lib/personalisation-profile";
 import {
   readSignalStore,
   recentTopicLabels,
@@ -111,7 +113,10 @@ export default function AssistantPicker({
         id: `starter:${starter.name}`,
         text: `${starter.name} ${starter.description}`,
       })),
-      labels: topTopicLabels(store),
+      labels: mergeInferredLabels(
+        readCachedInferredLabels(),
+        topTopicLabels(store)
+      ),
       taps: store.templateTaps,
       hotLabels: recentTopicLabels(store),
       lastShownIds: store.lastShownIds,
@@ -132,7 +137,10 @@ export default function AssistantPicker({
         ...assistant,
         text: `${assistant.name} ${assistant.description}`,
       })),
-      labels: topTopicLabels(store),
+      labels: mergeInferredLabels(
+        readCachedInferredLabels(),
+        topTopicLabels(store)
+      ),
       taps: store.templateTaps,
       hotLabels: recentTopicLabels(store),
       lastShownIds: store.lastShownIds,
