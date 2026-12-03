@@ -142,7 +142,7 @@ export const PROMPT_TEMPLATES: PromptTemplate[] = [
     icon: "message-circle-question",
     description: "Learn how to answer a common interview question.",
     prompt:
-      "Explain how to answer the interview question: '{{question}}'. Give a short structure I can follow, one example answer for a second-year student with no work experience, and one common mistake to avoid.",
+      "Explain how to answer the interview question: '{{question}}'. Give a short structure I can follow, one example answer for someone with no work experience, and one common mistake to avoid.",
     placeholders: ["question"],
   },
   {
@@ -163,7 +163,7 @@ export const PROMPT_TEMPLATES: PromptTemplate[] = [
     icon: "mail",
     description: "A short, polite outreach email for an opportunity.",
     prompt:
-      "Write a short cold email (under 120 words) to {{recipient}} at {{company}} asking about {{opportunity}}. I am a second-year {{field}} student. Keep it polite, specific, and human — no exaggerated claims about my experience.",
+      "Write a short cold email (under 120 words) to {{recipient}} at {{company}} asking about {{opportunity}}. My background is in {{field}}. Keep it polite, specific, and human — no exaggerated claims about my experience.",
     placeholders: ["recipient", "company", "opportunity", "field"],
   },
   {
@@ -193,7 +193,7 @@ export const PROMPT_TEMPLATES: PromptTemplate[] = [
     icon: "contact",
     description: "A short About section based only on real facts.",
     prompt:
-      "Draft a short LinkedIn About section (under 100 words) for a second-year {{field}} student who is learning {{skills}} and building {{project}}. Use only the facts I gave you — do not add jobs, awards or results I did not mention.",
+      "Draft a short LinkedIn About section (under 100 words) for someone in {{field}} who is learning {{skills}} and building {{project}}. Use only the facts I gave you — do not add jobs, awards or results I did not mention.",
     placeholders: ["field", "skills", "project"],
   },
   // ---------------------------------------------------------------- code
@@ -235,7 +235,7 @@ export const PROMPT_TEMPLATES: PromptTemplate[] = [
     icon: "book-open",
     description: "A clear explanation with an example and a check.",
     prompt:
-      "Explain {{topic}} to me like I am a second-year student seeing it for the first time. Use one everyday analogy, one worked example, and finish with 2 questions I can use to test myself.",
+      "Explain {{topic}} to me like I am seeing it for the first time. Use one everyday analogy, one worked example, and finish with 2 questions I can use to test myself.",
     placeholders: ["topic"],
   },
   {
@@ -297,7 +297,7 @@ export const PROMPT_TEMPLATES: PromptTemplate[] = [
     icon: "lightbulb",
     description: "Turn an idea into a buildable project plan.",
     prompt:
-      "Turn this project idea into a buildable plan: {{idea}}. Give me: the core feature (just one), the simplest tech approach, the data I will need, and the first 3 steps. Keep the scope small enough for one student to build in a week.",
+      "Turn this project idea into a buildable plan: {{idea}}. Give me: the core feature (just one), the simplest tech approach, the data I will need, and the first 3 steps. Keep the scope small enough for one person to build in a week.",
     placeholders: ["idea"],
   },
 ];
