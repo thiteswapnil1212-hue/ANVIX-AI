@@ -341,3 +341,58 @@ export function clearSignalStore(): SignalStore {
     return emptySignalStore();
   }
 }
+
+/**
+ * The profile row's durable counts (P3): the store's ranking inputs
+ * only — template taps + topic hits. Rotation memory (lastShownIds)
+ * and dismissals are per-device / local corrections and are never
+ * synced to the profile row.
+ */
+export function signalCountsForProfile(store: SignalStore): {
+  templateTaps: Record<string, SignalEntry>;
+  topicHits: Record<string, SignalEntry>;
+} {
+  return {
+    templateTaps: { ...store.templateTaps },
+    topicHits: { ...store.topicHits },
+  };
+}
+
+/**
+ * Seed the local store from the profile row's counts (P3 restore
+ * path): only when the local store holds NO taps and NO topic hits
+ * yet — a fresh device or cleared storage. When the local store
+ * already has signals, the profile counts are left alone (no merge:
+ * last-write-wins across devices would silently drop the other
+ * device's newer taps). Returns true when it seeded. Never throws.
+ */
+export function seedSignalCounts(counts: {
+  templateTaps?: Record<string, SignalEntry>;
+  topicHits?: Record<string, SignalEntry>;
+}): boolean {
+  try {
+    const store = readSignalStore();
+    if (
+      Object.keys(store.templateTaps).length > 0 ||
+      Object.keys(store.topicHits).length > 0
+    ) {
+      return false;
+    }
+    const templateTaps = asEntryRecord(counts.templateTaps);
+    const topicHits = asEntryRecord(counts.topicHits);
+    if (
+      Object.keys(templateTaps).length === 0 &&
+      Object.keys(topicHits).length === 0
+    ) {
+      return false;
+    }
+    writeRaw({
+      ...emptySignalStore(),
+      templateTaps,
+      topicHits,
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
