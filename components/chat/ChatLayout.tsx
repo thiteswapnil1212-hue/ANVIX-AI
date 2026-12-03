@@ -91,7 +91,22 @@ import VoiceChatButton from "@/components/voice/VoiceChatButton";
 import AppShell from "@/components/layout/AppShell";
 import { parseChatEvents, type ChatEvent } from "@/lib/chat-events";
 import { advanceDisplayedContent } from "@/lib/chat/paced-reveal";
-import { getPromptTemplate } from "@/lib/prompt-templates";
+import {
+  PROMPT_TEMPLATES,
+  getPromptTemplate,
+} from "@/lib/prompt-templates";
+import {
+  freshRank,
+  labelsForMessage,
+} from "@/lib/personalisation";
+import {
+  readSignalStore,
+  recentTopicLabels,
+  recordShownIds,
+  recordTemplateTap,
+  recordTopicHits,
+  topTopicLabels,
+} from "@/lib/personalisation-signals";
 import {
   forkConversation,
   normalizeFolderName,
@@ -382,9 +397,29 @@ export default function ChatLayout() {
     nonce: number;
   } | null>(null);
 
+  // Personalisation (P1, fresh feed v5): the local signal store is
+  // the ranking input — taps + chat topics, observed only, never
+  // asked. `signalVersion` bumps after a tap so the empty-state
+  // chips re-rank from the fresh store; `feedSeed` is fixed at
+  // mount (one session = one seed) so the exploration picks are
+  // stable within a session and different on the next open.
+  const [signalVersion, setSignalVersion] = useState(0);
+  const [feedSeed] = useState(() => Date.now());
+
+  // Record the topics of one user message — the message's own words
+  // (rules level: stopwords removed, spelling variants folded).
+  // Storage-safe (never throws); the send/save path never waits.
+  const recordMessageTopics = useCallback((text: string) => {
+    recordTopicHits(labelsForMessage(text));
+  }, []);
+
   const handleUseTemplate = useCallback((templateId: string) => {
     const template = getPromptTemplate(templateId);
     if (!template) return;
+    // Personalisation (P1): observe the tap — the empty-state chips
+    // re-rank from the fresh store (signalVersion bumps below).
+    recordTemplateTap(templateId);
+    setSignalVersion((version) => version + 1);
     setComposerSeed({
       text: template.prompt,
       nonce: Date.now(),
@@ -822,6 +857,44 @@ export default function ChatLayout() {
         : message
     );
   }, [activeConversation, streamingSnapshot]);
+
+  // Fresh feed (P1, v5): home chips are the top 6 of ALL 18
+  // templates, re-ranked fresh on every signal change — 4 top-scored
+  // + 2 exploration, with a 24h-topic boost and rotation (shown-
+  // without-tap chips demoted). Cold start: all scores tie at 0, so
+  // the GENERAL neutral set shows in default order, varied only by
+  // the seeded exploration picks. Never a cached order: the memo
+  // re-runs from the live store whenever a tap lands.
+  const rankedHomeTemplates = useMemo(() => {
+    const store = readSignalStore();
+    return freshRank({
+      items: PROMPT_TEMPLATES.map((template) => ({
+        ...template,
+        text: `${template.title} ${template.description}`,
+      })),
+      labels: topTopicLabels(store),
+      taps: store.templateTaps,
+      hotLabels: recentTopicLabels(store),
+      lastShownIds: store.lastShownIds,
+      lastShownAt: store.lastShownAt,
+      limit: 6,
+      seed: feedSeed,
+    });
+    // `signalVersion` is an invalidation trigger only: the memo reads
+    // the live store, and the version bump is what says "re-read it".
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    signalVersion,
+    feedSeed,
+  ]);
+
+  // Rotation memory: record the shown set once the empty state
+  // renders, so the next render can demote chips that were shown
+  // but not tapped. Gated on the empty state actually showing.
+  useEffect(() => {
+    if (messages.length !== 0 || isTyping) return;
+    recordShownIds(rankedHomeTemplates.map((template) => template.id));
+  }, [rankedHomeTemplates, messages.length, isTyping]);
 
   // Stop the current generation and cancel its reader.
   const handleStop = useCallback(() => {
@@ -1656,6 +1729,11 @@ export default function ChatLayout() {
       return false;
     }
 
+    // Personalisation (P1): observe the topic — the message's own
+    // words. Runs before the research branch (a research prompt is
+    // still a chat topic) and never blocks the send.
+    recordMessageTopics(trimmedPrompt);
+
     // Deep research takes a different path: no chat stream, a run in
     // the side panel instead.
     if (options.research) {
@@ -2177,6 +2255,7 @@ export default function ChatLayout() {
     activeSpaceId,
     handleStartResearch,
     maybeExtractMemories,
+    recordMessageTopics,
   ]);
 
   // Follow-up chips (Wave 2): fetch 3 suggested next prompts for
@@ -2296,8 +2375,11 @@ export default function ChatLayout() {
       setSavedTemplateMessageIds(
         (prev) => new Set(prev).add(messageId)
       );
+      // Personalisation (P1): saving a prompt is a strong topic
+      // signal — observe it like a send.
+      recordMessageTopics(message.content);
     },
-    [user, activeConversationId, savedTemplateMessageIds]
+    [user, activeConversationId, savedTemplateMessageIds, recordMessageTopics]
   );
 
   const handleDeleteUserTemplate = useCallback(
@@ -2983,20 +3065,14 @@ export default function ChatLayout() {
                       Built for thinking. Designed for building.
                     </p>
 
-                    {/* Starter templates — one tap fills the composer. */}
+                    {/* Starter templates — one tap fills the composer.
+                        Fresh feed (P1, v5): the top 6 of all 18, ranked
+                        fresh per session — not a fixed six. */}
                     <div className="mx-auto mt-8 flex max-w-2xl flex-wrap items-center justify-center gap-2">
-                      {[
-                        "cold-email",
-                        "explain-code",
-                        "dsa-practice",
-                        "explain-topic",
-                        "study-plan",
-                        "landing-page",
-                      ].map((templateId) => {
-                        const template = getPromptTemplate(templateId);
-                        if (!template) return null;
+                      {rankedHomeTemplates.map((template) => {
                         const Icon =
-                          EMPTY_STATE_TEMPLATE_ICONS[template.id];
+                          EMPTY_STATE_TEMPLATE_ICONS[template.id] ??
+                          LayoutTemplate;
                         return (
                           <button
                             key={template.id}
