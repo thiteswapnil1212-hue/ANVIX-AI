@@ -48,6 +48,41 @@ const STOPWORDS: ReadonlySet<string> = new Set([
   "bahut", "zyada", "thoda", "accha", "acha", "nahi", "nahin",
   "kyun", "kaise", "kab", "kahan", "kisko", "kis", "jo", "jab",
   "phir", "abhi", "bas", "sirf", "ya", "yaar",
+  // Hinglish verb forms (F5): imperatives, infinitives and common
+  // conjugations of everyday request verbs. Without these, a verb
+  // like "lagaye" ("how to plant") survives frequency counting and
+  // becomes a nonsense label ("More on lagaye"). Deliberately NOT
+  // here: bare stems that double as real topics — "sun" (the sun),
+  // "aata" (flour), "jati" (caste). "liye" already sits above.
+  "lagaye", "lagana", "lagao", "lagayein", "lagayen", "lagaya",
+  "lagayi", "lagta", "lagti", "lagte",
+  "jao", "jaana", "jana", "jaaye", "jaayein", "jaayen", "gaya",
+  "gayi", "gaye", "jata", "jate",
+  "aao", "aana", "ana", "aaye", "aayein", "aayen", "aaya", "aayi",
+  "aati", "aate",
+  "likho", "likhna", "likha", "likhe", "likhen", "likh",
+  "padho", "padhna", "padha", "padhe", "padhen", "padh",
+  "samjhao", "samajhna", "samjha", "samjhe", "samjho", "samajh",
+  "suno", "sunna", "suna", "sune",
+  "dekho", "dekhna", "dekha", "dekhe", "dekh",
+  "kholo", "kholna", "khola", "khole", "khol",
+  "kare", "karen", "kiya", "kiye", "karta", "karti", "karte",
+  "karunga", "karungi",
+  "bataye", "batana", "batayein", "batayen", "bataya", "batayi",
+  "bolo", "bolna", "bola", "bole", "bol",
+  "lo", "lena", "liya", "le",
+  "dena", "diya", "diye", "de",
+  "banao", "banana", "bana", "banaye", "banayein", "banayen",
+  "banaya", "banayi",
+  "dikhao", "dikhana", "dikha", "dikhe", "dikhai",
+  "sikhao", "sikhana", "sikhna", "sikha", "sikhe", "seekho",
+  "seekhna", "seekha",
+  "chalao", "chalana", "chalaye", "chalaya",
+  "bhejo", "bhejna", "bheja", "bheje",
+  "lao", "lana", "laya", "layi", "laaye",
+  "dhoondo", "dhoondhna",
+  "socho", "sochna", "socha", "soche",
+  "hota", "hoti", "hote", "hua", "hui", "hue",
 ]);
 
 /** Lowercase word tokens minus stopwords, digits and 1-letter bits,
