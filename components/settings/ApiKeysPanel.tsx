@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/components/auth/AuthProvider";
+import { EmptyStateArt } from "@/components/settings/SettingsArt";
 
 /**
  * Public API keys (anvix_live_...) — list, create, revoke.
@@ -226,10 +227,13 @@ export default function ApiKeysPanel() {
       {keys === null ? (
         <p className="text-sm leading-6 text-zinc-400">Loading your keys…</p>
       ) : keys.length === 0 ? (
-        <p className="text-sm leading-6 text-zinc-400">
-          No API keys yet. Each key is limited to 30 requests per minute
-          and 100 per day on the shared quota.
-        </p>
+        <>
+          <EmptyStateArt kind="api-keys" />
+          <p className="text-sm leading-6 text-zinc-400">
+            No API keys yet. Each key is limited to 30 requests per minute
+            and 100 per day on the shared quota.
+          </p>
+        </>
       ) : (
         <ul className="space-y-3">
           {keys.map((key) => (
