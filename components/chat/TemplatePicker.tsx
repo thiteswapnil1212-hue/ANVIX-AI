@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import {
   BookOpen,
   Bookmark,
@@ -39,11 +39,31 @@ import {
 } from "@/lib/prompt-templates";
 import { freshRank } from "@/lib/personalisation";
 import {
+  dismissedIdList,
   readSignalStore,
   recentTopicLabels,
+  recordDismissed,
   recordTemplateTap,
   topTopicLabels,
 } from "@/lib/personalisation-signals";
+
+/**
+ * Dismiss (P2): a dismissed template sinks to the bottom of its
+ * list. The scorer penalty orders it below every non-dismissed
+ * item in the base score — but freshRank's exploration interleave
+ * can still lift a low-scored item into the middle of the output,
+ * so the list is stably partitioned after ranking: non-dismissed
+ * in fresh order first, dismissed in fresh order last.
+ */
+function orderDismissedLast<T extends { id: string }>(
+  items: readonly T[],
+  dismissedIds: ReadonlySet<string>
+): T[] {
+  return [
+    ...items.filter((item) => !dismissedIds.has(item.id)),
+    ...items.filter((item) => dismissedIds.has(item.id)),
+  ];
+}
 
 export type TemplateCategoryFilter =
   | "all"
@@ -135,37 +155,65 @@ export default function TemplatePicker({
   // changes — top-scored + seeded exploration, 24h-topic boost,
   // rotation. `feedSeed` is fixed at mount (one picker open = one
   // seed) so typing a search does not reshuffle the list.
+  // `signalVersion` bumps on a dismiss so both lists re-rank from
+  // the fresh store (P2).
   const [feedSeed] = useState(() => Date.now());
+  const [signalVersion, setSignalVersion] = useState(0);
   const rankedTemplates = useMemo(() => {
     const store = readSignalStore();
-    return freshRank({
-      items: visibleTemplates.map((template) => ({
-        ...template,
-        text: `${template.title} ${template.description}`,
-      })),
-      labels: topTopicLabels(store),
-      taps: store.templateTaps,
-      hotLabels: recentTopicLabels(store),
-      lastShownIds: store.lastShownIds,
-      lastShownAt: store.lastShownAt,
-      seed: feedSeed,
-    });
-  }, [visibleTemplates, feedSeed]);
+    const dismissedIds = dismissedIdList(store);
+    return orderDismissedLast(
+      freshRank({
+        items: visibleTemplates.map((template) => ({
+          ...template,
+          text: `${template.title} ${template.description}`,
+        })),
+        labels: topTopicLabels(store),
+        taps: store.templateTaps,
+        hotLabels: recentTopicLabels(store),
+        dismissedIds,
+        lastShownIds: store.lastShownIds,
+        lastShownAt: store.lastShownAt,
+        seed: feedSeed,
+      }),
+      new Set(dismissedIds)
+    );
+    // `signalVersion` is an invalidation trigger only: the memo reads
+    // the live store, and the bump is what says "re-read it".
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visibleTemplates, feedSeed, signalVersion]);
   const rankedUserTemplates = useMemo(() => {
     const store = readSignalStore();
-    return freshRank({
-      items: userTemplates.map((template) => ({
-        ...template,
-        text: `${template.title} ${template.description}`,
-      })),
-      labels: topTopicLabels(store),
-      taps: store.templateTaps,
-      hotLabels: recentTopicLabels(store),
-      lastShownIds: store.lastShownIds,
-      lastShownAt: store.lastShownAt,
-      seed: feedSeed,
-    });
-  }, [userTemplates, feedSeed]);
+    const dismissedIds = dismissedIdList(store);
+    return orderDismissedLast(
+      freshRank({
+        items: userTemplates.map((template) => ({
+          ...template,
+          text: `${template.title} ${template.description}`,
+        })),
+        labels: topTopicLabels(store),
+        taps: store.templateTaps,
+        hotLabels: recentTopicLabels(store),
+        dismissedIds,
+        lastShownIds: store.lastShownIds,
+        lastShownAt: store.lastShownAt,
+        seed: feedSeed,
+      }),
+      new Set(dismissedIds)
+    );
+    // `signalVersion` is an invalidation trigger only: the memo reads
+    // the live store, and the bump is what says "re-read it".
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userTemplates, feedSeed, signalVersion]);
+
+  // Dismiss (P2): "not interested" on a template row — recorded,
+  // then both lists re-rank so the row sinks to the bottom of its
+  // list. The × is its own button, so dismissing never applies
+  // the template.
+  const handleDismiss = useCallback((templateId: string) => {
+    recordDismissed(templateId);
+    setSignalVersion((version) => version + 1);
+  }, []);
   return (
     <div
       className="
@@ -286,6 +334,25 @@ export default function TemplatePicker({
                     </span>
                   </span>
                 </button>
+                {/* Dismiss (P2): its own ×, gold on hover — next to
+                    the delete × (zinc on hover), which removes the
+                    template entirely. Dismissing only sinks the row
+                    to the bottom of this list. */}
+                <button
+                  type="button"
+                  onClick={() => handleDismiss(template.id)}
+                  aria-label={`Not interested in ${template.title}`}
+                  title="Not interested"
+                  className="
+                      mt-2 mr-1 inline-flex h-7 w-7 shrink-0 items-center
+                      justify-center rounded-md text-zinc-500 transition
+                      hover:bg-white/[0.06] hover:text-[#E9C96B]
+                      focus-visible:outline-none focus-visible:ring-2
+                      focus-visible:ring-[#D4AF37]/60
+                    "
+                >
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
                 {onDeleteUserTemplate && (
                   <button
                     type="button"
@@ -309,36 +376,55 @@ export default function TemplatePicker({
         )}
 
         {rankedTemplates.map((template) => (
-          <button
+          <div
             key={template.id}
-            type="button"
             role="option"
             aria-selected={false}
-            onClick={() => {
-              // Personalisation (P1): observe the tap.
-              recordTemplateTap(template.id);
-              onApply(template.prompt);
-            }}
-            className="
-              flex w-full items-start gap-2.5
-              rounded-lg px-2.5 py-2.5
-              text-left transition-colors
-              hover:bg-zinc-800/70
-            "
+            className="flex w-full items-start gap-1 rounded-lg transition-colors hover:bg-zinc-800/70"
           >
-            <PickerIcon
-              iconKey={template.icon ?? "bookmark"}
-              className="mt-0.5 h-4 w-4 shrink-0 text-[#D4AF37]/80"
-            />
-            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <span className="text-sm font-medium text-zinc-100">
-                {template.title}
+            <button
+              type="button"
+              onClick={() => {
+                // Personalisation (P1): observe the tap.
+                recordTemplateTap(template.id);
+                onApply(template.prompt);
+              }}
+              className="
+              flex min-w-0 flex-1 items-start gap-2.5
+              rounded-lg px-2.5 py-2.5
+              text-left
+            "
+            >
+              <PickerIcon
+                iconKey={template.icon ?? "bookmark"}
+                className="mt-0.5 h-4 w-4 shrink-0 text-[#D4AF37]/80"
+              />
+              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <span className="text-sm font-medium text-zinc-100">
+                  {template.title}
+                </span>
+                <span className="text-[11px] leading-4 text-zinc-500">
+                  {template.description}
+                </span>
               </span>
-              <span className="text-[11px] leading-4 text-zinc-500">
-                {template.description}
-              </span>
-            </span>
-          </button>
+            </button>
+            {/* Dismiss (P2): its own × — never applies the template. */}
+            <button
+              type="button"
+              onClick={() => handleDismiss(template.id)}
+              aria-label={`Not interested in ${template.title}`}
+              title="Not interested"
+              className="
+                      mt-2 mr-1 inline-flex h-7 w-7 shrink-0 items-center
+                      justify-center rounded-md text-zinc-500 transition
+                      hover:bg-white/[0.06] hover:text-[#E9C96B]
+                      focus-visible:outline-none focus-visible:ring-2
+                      focus-visible:ring-[#D4AF37]/60
+                    "
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </div>
         ))}
 
         {visibleTemplates.length === 0 && userTemplates.length === 0 && (
