@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { GitBranch, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
+import { GitHubMark } from "@/components/settings/SettingsArt";
 
 interface GitHubStatus {
   configured: boolean;
@@ -147,8 +148,8 @@ export default function GitHubPanel() {
   return (
     <div className="rounded-2xl border border-white/[0.07] bg-[#111113] p-5 sm:p-6">
       <div className="flex items-start gap-3">
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#D4AF37]/15 bg-[#D4AF37]/[0.07] text-[#D4AF37]">
-          <GitBranch className="h-5 w-5" />
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#D4AF37]/15 bg-[#D4AF37]/[0.07] text-white">
+          <GitHubMark className="h-5 w-5" />
         </div>
         <div className="min-w-0">
           <h3 className="text-sm font-semibold text-white">GitHub</h3>
@@ -201,7 +202,7 @@ export default function GitHubPanel() {
             href="/api/github/auth"
             className="inline-flex items-center gap-2 rounded-lg bg-[#D4AF37] px-4 py-2 text-xs font-semibold text-black transition hover:bg-[#E2C259]"
           >
-            <GitBranch className="h-3.5 w-3.5" />
+            <GitHubMark className="h-3.5 w-3.5" />
             Connect GitHub
           </a>
         )}
