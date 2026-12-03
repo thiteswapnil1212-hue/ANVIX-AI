@@ -90,6 +90,75 @@ test("extractInterestLabels returns [] when there is no topic signal", () => {
   assert.deepEqual(extractInterestLabels(["what is this", "how are you"]), []);
 });
 
+// ------------------------------------------------------- F5: Hindi verb forms
+
+// Regression: the user's own tulsi message once produced the dynamic
+// chip "More on lagaye" — "lagaye" survived as a top-frequency word.
+// The verb must never become a label; the topic ("tulsi") must.
+test("extractInterestLabels never returns 'lagaye' for the tulsi message (F5)", () => {
+  const tulsi = "ghar me tulsi ka paudha kaise lagaye, simple steps me batao";
+  const labels = extractInterestLabels([tulsi, tulsi, tulsi]);
+  assert.ok(!labels.includes("lagaye"), `lagaye leaked: ${labels}`);
+  assert.ok(labels.includes("tulsi"), `tulsi lost: ${labels}`);
+  assert.deepEqual(labelsForMessage(tulsi), [
+    "ghar",
+    "tulsi",
+    "paudha",
+    "simple",
+    "steps",
+  ]);
+});
+
+// Every verb form added in F5, asserted one by one: none may ever
+// surface as a label. Keep this list in sync with the F5 block in
+// STOPWORDS (lib/personalisation.ts).
+const F5_VERB_FORMS = [
+  "lagaye", "lagana", "lagao", "lagayein", "lagayen", "lagaya",
+  "lagayi", "lagta", "lagti", "lagte",
+  "jao", "jaana", "jana", "jaaye", "jaayein", "jaayen", "gaya",
+  "gayi", "gaye", "jata", "jate",
+  "aao", "aana", "ana", "aaye", "aayein", "aayen", "aaya", "aayi",
+  "aati", "aate",
+  "likho", "likhna", "likha", "likhe", "likhen", "likh",
+  "padho", "padhna", "padha", "padhe", "padhen", "padh",
+  "samjhao", "samajhna", "samjha", "samjhe", "samjho", "samajh",
+  "suno", "sunna", "suna", "sune",
+  "dekho", "dekhna", "dekha", "dekhe", "dekh",
+  "kholo", "kholna", "khola", "khole", "khol",
+  "kare", "karen", "kiya", "kiye", "karta", "karti", "karte",
+  "karunga", "karungi",
+  "bataye", "batana", "batayein", "batayen", "bataya", "batayi",
+  "bolo", "bolna", "bola", "bole", "bol",
+  "lo", "lena", "liya", "le",
+  "dena", "diya", "diye", "de",
+  "banao", "banana", "bana", "banaye", "banayein", "banayen",
+  "banaya", "banayi",
+  "dikhao", "dikhana", "dikha", "dikhe", "dikhai",
+  "sikhao", "sikhana", "sikhna", "sikha", "sikhe", "seekho",
+  "seekhna", "seekha",
+  "chalao", "chalana", "chalaye", "chalaya",
+  "bhejo", "bhejna", "bheja", "bheje",
+  "lao", "lana", "laya", "layi", "laaye",
+  "dhoondo", "dhoondhna",
+  "socho", "sochna", "socha", "soche",
+  "hota", "hoti", "hote", "hua", "hui", "hue",
+];
+
+test("labelsForMessage never returns any added Hindi verb form (F5)", () => {
+  assert.equal(F5_VERB_FORMS.length, 137);
+  for (const form of F5_VERB_FORMS) {
+    const labels = labelsForMessage(`tulsi ${form} karo`);
+    assert.ok(
+      !labels.includes(form),
+      `"${form}" leaked as a label: ${labels}`
+    );
+    assert.ok(
+      labels.includes("tulsi"),
+      `tulsi lost for "${form}": ${labels}`
+    );
+  }
+});
+
 test("labelsForMessage returns the message's own words", () => {
   assert.deepEqual(labelsForMessage("How do I grow tomatoes in pots"), [
     "grow",
