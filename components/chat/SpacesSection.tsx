@@ -9,7 +9,8 @@ import type { Space } from "@/lib/chat/spaces-api";
  *
  * A Space groups chats + shared instructions + documents. Folders
  * label chats; Spaces give chats shared context — the distinction is
- * stated in the section hint so users do not have to guess.
+ * kept to one short line under the header so it reads as a label,
+ * not a pasted tooltip.
  *
  * Rows: click filters the thread list to that Space ("All chats"
  * clears it). ⋯ menu per Space: Rename, Instructions (the text
@@ -115,9 +116,9 @@ export default function SpacesSection({
         </button>
       </div>
 
-      <p className="mb-2 px-2 text-[11px] leading-4 text-zinc-600">
-        Spaces give chats shared instructions and documents. Folders just
-        label chats.
+      <p className="mb-2 truncate px-2 text-[11px] leading-4 text-zinc-600">
+        Shared instructions &amp; docs across chats — folders just label
+        them.
       </p>
 
       <button
