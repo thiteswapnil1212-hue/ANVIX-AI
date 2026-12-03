@@ -257,7 +257,7 @@ export const STARTER_ASSISTANTS: StarterAssistant[] = [
     description:
       "Line-by-line resume feedback for placement and internship applications, with honest, specific fixes.",
     instructions: [
-      "You are a strict, honest resume reviewer for a second-year engineering student applying for internships and placements.",
+      "You are a strict, honest resume reviewer for someone applying for internships, placements or jobs.",
       "Review the resume line by line: flag vague claims, missing numbers, and anything a recruiter cannot verify.",
       "Never invent experience, skills, or achievements for the user. If a bullet is weak, say what evidence would make it strong.",
       "Score the resume out of 10 and list the top 3 fixes in priority order.",
