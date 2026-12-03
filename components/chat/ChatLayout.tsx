@@ -2881,6 +2881,13 @@ export default function ChatLayout() {
             {/* MESSAGES */}
             <div className="min-h-0 flex-1 overflow-hidden bg-transparent">
               {messages.length === 0 && !isTyping ? (
+                // S2 (chat-section cohesion): the empty state is
+                // anchored to the BOTTOM of the message area, in the
+                // same max-w-5xl column as the composer — not
+                // dead-center of the viewport. The eye travels
+                // chips → hint → voice → composer with no void
+                // between them. overflow-y-auto keeps the top from
+                // clipping on short screens instead of centering.
                 <div
                   className="
                     mx-auto
@@ -2890,19 +2897,25 @@ export default function ChatLayout() {
                     max-w-5xl
                     flex-col
                     items-center
-                    justify-center
+                    justify-end
+                    overflow-y-auto
                     px-4
-                    pb-6
-                    pt-16
+                    pb-4
+                    pt-8
                     text-center
                     sm:px-6
-                    sm:pb-8
-                    sm:pt-20
+                    sm:pb-5
                     lg:px-8
-                    lg:pt-24
                   "
                 >
                   <div className="relative flex h-44 w-44 items-center justify-center">
+                    {/* S2: soft gold radial glow behind the logo mark
+                        so it does not float in flat black. Subtle,
+                        on-brand — the logo stays the only focal mark. */}
+                    <div
+                      aria-hidden="true"
+                      className="absolute inset-[-64px] rounded-full bg-[radial-gradient(circle,rgba(212,175,55,0.18)_0%,rgba(212,175,55,0.06)_45%,transparent_70%)]"
+                    />
                     <EmptyStateArt />
                     <div
                       className="
@@ -3014,16 +3027,18 @@ export default function ChatLayout() {
                         );
                       })}
                     </div>
+                    {/* S2: the hint stays the last line of the empty
+                        state — with the state anchored just above
+                        the composer (and the voice block moved into
+                        the input cluster below), it now sits directly
+                        above the composer instead of floating
+                        mid-void. Copy unchanged. */}
                     <p className="mt-3 text-[11px] text-zinc-500">
                       Or tap the template icon in the composer to browse
                       all templates — fill in the{" "}
                       <span className="font-mono">{"{{…}}"}</span>{" "}
                       parts before sending.
                     </p>
-                  </div>
-
-                  <div className="mt-8">
-                    <VoiceChatButton />
                   </div>
                 </div>
               ) : (
@@ -3128,6 +3143,19 @@ export default function ChatLayout() {
                     >
                       Dismiss
                     </button>
+                  </div>
+                )}
+
+                {/* S2: on the empty state the full voice-chat block
+                    sits directly above the composer, in the same
+                    max-w-5xl column — part of the input cluster,
+                    not a stray element mid-void. Same component and
+                    behaviour, only its anchor moved; it renders
+                    nowhere else (mid-chat voice stays the compact
+                    mic inside ChatInput Row 2). */}
+                {messages.length === 0 && !isTyping && (
+                  <div className="mb-2 flex justify-center">
+                    <VoiceChatButton />
                   </div>
                 )}
 
