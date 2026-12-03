@@ -1,17 +1,26 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { ChevronRight, Download, Settings } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  ChevronRight,
+  Download,
+  LogOut,
+  Settings,
+  User,
+} from "lucide-react";
+import { useAuth } from "@/components/auth/AuthProvider";
 import { fetchUsage, type UsageStatus } from "@/lib/byok/client";
 import { accountInitials } from "@/lib/account-initials";
 
 /**
  * Sidebar footer — extracted render-only from ChatSidebar (P1 split)
- * plus the NEW usage chip (D5: yes). The chip shows today's chat
- * quota while chatting, fetched from /api/usage. Honest states only:
- * own key → "Own key" (shared limits don't bind); meter down →
- * a greyed "Usage unavailable" chip (P5 #7), never a 0 that
- * pretends no usage happened, and never vanishing. Refreshes when
+ * plus the usage chip (D5: yes). The chip shows today's chat quota
+ * while chatting, fetched from /api/usage. Honest states only:
+ * own key → "Own key" (shared limits don't bind); loading → a
+ * neutral skeleton, never an error flash; meter down → a muted
+ * label with a Retry button (S1 redesign — the old permanent
+ * "Usage unavailable" pill is gone), never a 0 that pretends no
+ * usage happened, and never vanishing. Refreshes when
  * usageRefreshKey changes (ChatSidebar passes
  * `activeThread:nonce`, so the chip is fresh after every send).
  */
@@ -39,24 +48,70 @@ interface SidebarFooterProps {
   exportingAllChats?: boolean;
 }
 
-/** P5 #7: greyed chip for a down meter — same layout, muted, no number. */
-function UsageUnavailable({ collapsed }: { collapsed: boolean }) {
+/** S1: neutral skeleton while the first fetch is in flight — the
+    chip must never flash an error before the numbers arrive. */
+function UsageLoading({ collapsed }: { collapsed: boolean }) {
   if (collapsed) {
     return (
-      <div title="Usage unavailable" className="mb-2 px-1">
-        <div className="h-1 w-full overflow-hidden rounded-full bg-[#2A2A2E]" />
+      <div aria-label="Loading usage" className="mb-2 px-1">
+        <div className="h-1 w-full animate-pulse overflow-hidden rounded-full bg-[#2A2A2E]" />
       </div>
     );
   }
 
   return (
     <div
-      title="Usage unavailable"
+      aria-label="Loading usage"
       className="mb-2 rounded-xl border border-white/[0.06] bg-white/[0.02] px-2.5 py-2"
     >
+      <div className="flex items-center justify-between gap-2">
+        <div className="h-3 w-16 animate-pulse rounded bg-[#2A2A2E]" />
+        <div className="h-3 w-10 animate-pulse rounded bg-[#2A2A2E]" />
+      </div>
+      <div className="mt-1.5 h-1 w-full animate-pulse overflow-hidden rounded-full bg-[#2A2A2E]" />
+    </div>
+  );
+}
+
+/**
+ * S1: the meter is down — a muted label plus an inline Retry that
+ * refetches, never a permanent dead pill. In the collapsed rail
+ * there is no room for a label, so the bar itself is the retry
+ * button.
+ */
+function UsageFailed({
+  collapsed,
+  onRetry,
+}: {
+  collapsed: boolean;
+  onRetry: () => void;
+}) {
+  if (collapsed) {
+    return (
+      <div className="mb-2 px-1">
+        <button
+          type="button"
+          onClick={onRetry}
+          title="Usage unavailable — retry"
+          aria-label="Retry loading usage"
+          className="block h-1 w-full overflow-hidden rounded-full bg-[#2A2A2E] transition hover:bg-[#3F3F46]"
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div className="mb-2 flex items-center justify-between gap-2 rounded-xl border border-white/[0.06] bg-white/[0.02] px-2.5 py-2">
       <p className="text-[11px] font-medium text-zinc-500">
         Usage unavailable
       </p>
+      <button
+        type="button"
+        onClick={onRetry}
+        className="shrink-0 rounded-md px-1.5 py-0.5 text-[11px] font-medium text-[#D4AF37] transition hover:text-yellow-300 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#D4AF37]/60"
+      >
+        Retry
+      </button>
     </div>
   );
 }
@@ -73,6 +128,10 @@ function UsageChip({
   // unavailable. Without this the chip would flash "Usage
   // unavailable" on every mount before the numbers arrive.
   const [loaded, setLoaded] = useState(false);
+  // S1: bumped by the Retry button — refetches without waiting
+  // for the next send (usageRefreshKey is untouched, so the P5
+  // nonce refresh still works exactly as before).
+  const [retryCount, setRetryCount] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -87,11 +146,17 @@ function UsageChip({
     return () => {
       cancelled = true;
     };
-  }, [usageRefreshKey]);
+  }, [usageRefreshKey, retryCount]);
 
-  if (loaded && !usage) return <UsageUnavailable collapsed={collapsed} />;
+  const retry = useCallback(() => {
+    setUsage(null);
+    setLoaded(false);
+    setRetryCount((count) => count + 1);
+  }, []);
 
-  if (!usage) return null;
+  if (!loaded) return <UsageLoading collapsed={collapsed} />;
+
+  if (!usage) return <UsageFailed collapsed={collapsed} onRetry={retry} />;
 
   if (usage.byokActive) {
     return (
@@ -111,7 +176,7 @@ function UsageChip({
   }
 
   const chatMeter = usage.meters.find((meter) => meter.scope === "chat");
-  if (!chatMeter) return <UsageUnavailable collapsed={collapsed} />;
+  if (!chatMeter) return <UsageFailed collapsed={collapsed} onRetry={retry} />;
 
   const label = `Chat today: ${chatMeter.used}/${chatMeter.limit}`;
 
@@ -168,8 +233,76 @@ export default function SidebarFooter({
   onExportAllChats,
   exportingAllChats = false,
 }: SidebarFooterProps) {
+  // S1: the account row shows the display name first, email second.
+  // ChatLayout passes only the email as `userName`, so read the
+  // profile from the same AuthProvider the Navbar uses (display_name
+  // → full_name → name, same order). Falls back to the prop when
+  // there is no display name, so the row never goes blank.
+  const { user, signOut } = useAuth();
+  const displayName = [
+    user?.user_metadata?.display_name,
+    user?.user_metadata?.full_name,
+    user?.user_metadata?.name,
+  ].find(
+    (value): value is string =>
+      typeof value === "string" && value.trim().length > 0
+  );
+  const email = user?.email ?? userName;
+  const nameLine = displayName ?? email;
+  // A second line for the email only when it differs from the name
+  // line; otherwise the row is exactly what it was (plan/sync).
+  const showEmailLine = displayName != null && displayName !== email;
+
+  // S1: the chevron opens a real menu instead of navigating.
+  // Sign out reuses the existing AuthProvider flow (Navbar's
+  // handleSignOut shape: report failure, never pretend; on success
+  // land on /auth with a full reload so no signed-in state lingers).
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+  const [signOutFailed, setSignOutFailed] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  const handleSignOut = useCallback(async () => {
+    if (signingOut) return;
+    setSignOutFailed(false);
+    setSigningOut(true);
+    const ok = await signOut();
+    setSigningOut(false);
+    if (!ok) {
+      setSignOutFailed(true);
+      return;
+    }
+    setMenuOpen(false);
+    window.location.assign("/auth");
+  }, [signOut, signingOut]);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+
+    function handlePointerDown(event: MouseEvent) {
+      if (
+        menuRef.current &&
+        !menuRef.current.contains(event.target as Node)
+      ) {
+        setMenuOpen(false);
+      }
+    }
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") setMenuOpen(false);
+    }
+
+    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [menuOpen]);
+
   return (
-    <div className="shrink-0 border-t border-[#2A2A2E] bg-[#18181B] px-3 py-3">
+    <div className="shrink-0 border-t border-[#D4AF37]/10 bg-[#1D1D20] px-3 py-3">
       <UsageChip collapsed={collapsed} usageRefreshKey={usageRefreshKey} />
 
       {/* Wave 1 feature 2: export all chats listed in the sidebar as
@@ -225,65 +358,127 @@ export default function SidebarFooter({
         {!collapsed && "Settings"}
       </button>
 
-      <button
-        type="button"
-        title={collapsed ? userName : undefined}
-        aria-label="Account"
-        onClick={onOpenAccount}
-        className={`
-          group/account mt-1 flex w-full
-          items-center gap-2.5 rounded-xl
-          px-2.5 py-2.5 text-left transition
-          hover:bg-[#222225]
-          focus-visible:outline-none
-          focus-visible:ring-1
-          focus-visible:ring-[#D4AF37]/60
-          ${collapsed ? "justify-center" : ""}
-        `}
-      >
-        {/* P8 (pictorial): initials monogram in place of the generic
-            person glyph. userName is the account email here
-            (ChatLayout passes user?.email), so this monograms from
-            the email's local part. */}
-        <div
-          aria-hidden="true"
-          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[#D4AF37]/40 bg-[#D4AF37]/15 text-[11px] font-semibold text-[#E2C259]"
+      <div ref={menuRef} className="relative mt-1">
+        <button
+          type="button"
+          title={collapsed ? userName : undefined}
+          aria-label="Account"
+          aria-haspopup="menu"
+          aria-expanded={menuOpen}
+          onClick={() => setMenuOpen((open) => !open)}
+          className={`
+            group/account flex w-full
+            items-center gap-2.5 rounded-xl
+            px-2.5 py-2.5 text-left transition
+            hover:bg-[#222225]
+            focus-visible:outline-none
+            focus-visible:ring-1
+            focus-visible:ring-[#D4AF37]/60
+            ${collapsed ? "justify-center" : ""}
+          `}
         >
-          {accountInitials(userName)}
-        </div>
+          {/* P8 (pictorial): initials monogram in place of the generic
+              person glyph. Prefers the display name when one exists;
+              falls back to the email's local part (ChatLayout passes
+              user?.email as userName). */}
+          <div
+            aria-hidden="true"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[#D4AF37]/40 bg-[#D4AF37]/15 text-[11px] font-semibold text-[#E2C259]"
+          >
+            {accountInitials(nameLine)}
+          </div>
 
-        {!collapsed && (
-          <>
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-xs font-medium text-zinc-300">
-                {userName}
+          {!collapsed && (
+            <>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-xs font-medium text-zinc-300">
+                  {nameLine}
+                </p>
+                {showEmailLine && (
+                  <p className="mt-0.5 truncate text-[10px] text-zinc-500">
+                    {email}
+                  </p>
+                )}
+                {/* P6 #11: a real plan name when one exists; otherwise
+                    the sync status with its dot — never a fake plan. */}
+                {plan ? (
+                  <p className="mt-0.5 truncate text-[10px] text-zinc-500">
+                    {plan}
+                  </p>
+                ) : syncLabel ? (
+                  <p className="mt-0.5 flex items-center gap-1.5 truncate text-[10px] text-zinc-500">
+                    <span
+                      aria-hidden="true"
+                      className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                        syncTone === "ok"
+                          ? "bg-emerald-400"
+                          : syncTone === "warn"
+                            ? "bg-amber-400"
+                            : "bg-zinc-500"
+                      }`}
+                    />
+                    {syncLabel}
+                  </p>
+                ) : null}
+              </div>
+              <ChevronRight
+                className={`h-3.5 w-3.5 shrink-0 text-zinc-500 transition group-hover/account:translate-x-0.5 group-hover/account:text-zinc-400 ${
+                  menuOpen ? "rotate-90" : ""
+                }`}
+              />
+            </>
+          )}
+        </button>
+
+        {menuOpen && (
+          <div
+            role="menu"
+            aria-label="Account menu"
+            className="absolute bottom-full left-0 z-50 mb-2 w-48 rounded-xl border border-white/[0.08] bg-[#202023] p-1.5 shadow-lg shadow-black/40"
+          >
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setMenuOpen(false);
+                onOpenAccount();
+              }}
+              className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs text-zinc-300 transition hover:bg-white/[0.06] hover:text-white focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#D4AF37]/60"
+            >
+              <User className="h-4 w-4 shrink-0 text-zinc-500" />
+              Account
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setMenuOpen(false);
+                onOpenSettings();
+              }}
+              className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs text-zinc-300 transition hover:bg-white/[0.06] hover:text-white focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#D4AF37]/60"
+            >
+              <Settings className="h-4 w-4 shrink-0 text-zinc-500" />
+              Settings
+            </button>
+            <div className="my-1 h-px bg-white/[0.06]" />
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => void handleSignOut()}
+              disabled={signingOut}
+              className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs text-zinc-300 transition hover:bg-white/[0.06] hover:text-white focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#D4AF37]/60 disabled:opacity-50"
+            >
+              <LogOut className="h-4 w-4 shrink-0 text-zinc-500" />
+              {signingOut ? "Signing out…" : "Sign out"}
+            </button>
+            {signOutFailed && (
+              <p role="alert" className="px-2.5 pb-1 pt-1 text-[11px] text-red-300">
+                Couldn&apos;t sign out — try again.
               </p>
-              {/* P6 #11: a real plan name when one exists; otherwise
-                  the sync status with its dot — never a fake plan. */}
-              {plan ? (
-                <p className="mt-0.5 truncate text-[10px] text-zinc-500">
-                  {plan}
-                </p>
-              ) : syncLabel ? (
-                <p className="mt-0.5 flex items-center gap-1.5 truncate text-[10px] text-zinc-500">
-                  <span
-                    aria-hidden="true"
-                    className={`h-1.5 w-1.5 shrink-0 rounded-full ${
-                      syncTone === "ok"
-                        ? "bg-emerald-400"
-                        : syncTone === "warn"
-                          ? "bg-amber-400"
-                          : "bg-zinc-500"
-                    }`}
-                  />
-                  {syncLabel}
-                </p>
-              ) : null}
-            </div>
-            <ChevronRight className="h-3.5 w-3.5 text-zinc-500 transition group-hover/account:translate-x-0.5 group-hover/account:text-zinc-400" />
-          </>
+            )}
+          </div>
         )}
-      </button>
+      </div>
     </div>
   );
 }
