@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ChevronRight, Download, Settings, User } from "lucide-react";
+import { ChevronRight, Download, Settings } from "lucide-react";
 import { fetchUsage, type UsageStatus } from "@/lib/byok/client";
+import { accountInitials } from "@/lib/account-initials";
 
 /**
  * Sidebar footer — extracted render-only from ChatSidebar (P1 split)
@@ -240,8 +241,15 @@ export default function SidebarFooter({
           ${collapsed ? "justify-center" : ""}
         `}
       >
-        <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-white/[0.06] bg-[#27272A] text-zinc-400">
-          <User className="h-3.5 w-3.5" />
+        {/* P8 (pictorial): initials monogram in place of the generic
+            person glyph. userName is the account email here
+            (ChatLayout passes user?.email), so this monograms from
+            the email's local part. */}
+        <div
+          aria-hidden="true"
+          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[#D4AF37]/40 bg-[#D4AF37]/15 text-[11px] font-semibold text-[#E2C259]"
+        >
+          {accountInitials(userName)}
         </div>
 
         {!collapsed && (
