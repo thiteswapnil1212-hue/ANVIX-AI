@@ -23,6 +23,7 @@ import {
   RotateCcw,
 } from "lucide-react";
 import { CHAT_MODELS } from "@/lib/chat-models";
+import ProviderMark from "./ProviderMark";
 
 type ModelGuideProps = {
   onClose: () => void;
@@ -140,10 +141,7 @@ const PROVIDERS = [
 ];
 
 // No logo files ship in public/ (there is only /logo.png), so provider
-// marks are initial tiles instead of <Image> tags that 404.
-function providerInitial(provider: string): string {
-  return provider.charAt(0).toUpperCase();
-}
+// marks are inline SVG from ./ProviderMark — no <Image> tags that 404.
 
 function getProvider(provider: string) {
   const normalized = provider.toLowerCase();
@@ -349,9 +347,9 @@ export default function ModelGuide({ onClose }: ModelGuideProps) {
       <div className="flex items-start gap-3">
         <div
           aria-hidden="true"
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/[0.07] bg-[#1B1B21] text-sm font-semibold text-[#D4AF37]"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/[0.07] bg-[#1B1B21]"
         >
-          {providerInitial(provider)}
+          <ProviderMark provider={provider} className="h-6 w-6" />
         </div>
 
         <div className="min-w-0 flex-1">
@@ -520,7 +518,13 @@ export default function ModelGuide({ onClose }: ModelGuideProps) {
                         : "border-transparent text-zinc-400 hover:border-white/[0.06] hover:bg-white/[0.04] hover:text-white"
                     }`}
                   >
-                    <span>{provider}</span>
+                    <span className="flex min-w-0 items-center gap-2.5">
+                      <ProviderMark
+                        provider={provider}
+                        className="h-4 w-4 shrink-0"
+                      />
+                      <span className="truncate">{provider}</span>
+                    </span>
 
                     <span
                       className={`rounded-md px-2 py-0.5 text-[10px] tabular-nums ${
@@ -643,14 +647,18 @@ export default function ModelGuide({ onClose }: ModelGuideProps) {
                       type="button"
                       onClick={() => setSelectedProvider(provider)}
                       aria-pressed={active}
-                      className={`shrink-0 rounded-full border px-3.5 py-2 text-xs font-medium transition ${
+                      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-medium transition ${
                         active
                           ? "border-[#D4AF37]/35 bg-[#D4AF37]/10 text-[#D4AF37]"
                           : "border-white/[0.08] bg-white/[0.025] text-zinc-400 hover:text-white"
                       }`}
                     >
+                      <ProviderMark
+                        provider={provider}
+                        className="h-3.5 w-3.5 shrink-0"
+                      />
                       {provider}
-                      <span className="ml-1.5 text-[10px] opacity-60">
+                      <span className="text-[10px] opacity-60">
                         {providerCounts[provider] ?? 0}
                       </span>
                     </button>
