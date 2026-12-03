@@ -132,15 +132,29 @@ test("P5 #7: usage chip refetches after a send via the nonce", () => {
   );
 });
 
-// #7 — "Usage unavailable" instead of vanishing
-test("P5 #7: a down meter renders 'Usage unavailable', never null", () => {
+// #7 — S1 redesign: a down meter gets a muted label + Retry, and
+// loading gets a skeleton — never a permanent dead pill, never an
+// error flash before the first fetch answers.
+test("P5 #7: a down meter renders a retryable failure, loading a skeleton", () => {
   assert.ok(
     sidebarFooter.includes("Usage unavailable"),
-    "the chip must render the unavailable text"
+    "the failure state must keep the muted unavailable label"
   );
   assert.ok(
-    sidebarFooter.includes("if (loaded && !usage)"),
-    "the unavailable chip must only render after the fetch answered"
+    sidebarFooter.includes("Retry"),
+    "the failure state must offer an inline retry"
+  );
+  assert.ok(
+    sidebarFooter.includes("onRetry={retry}"),
+    "the retry button must be wired to a refetch"
+  );
+  assert.ok(
+    sidebarFooter.includes("if (!loaded)"),
+    "the skeleton must render while the first fetch is in flight"
+  );
+  assert.ok(
+    sidebarFooter.includes("animate-pulse"),
+    "the loading state must be a shimmer/skeleton, not error text"
   );
   assert.ok(
     sidebarFooter.includes("setLoaded(true)"),
@@ -148,9 +162,13 @@ test("P5 #7: a down meter renders 'Usage unavailable', never null", () => {
   );
   assert.ok(
     sidebarFooter.includes(
-      "if (!chatMeter) return <UsageUnavailable collapsed={collapsed} />;"
+      "if (!chatMeter) return <UsageFailed collapsed={collapsed} onRetry={retry} />;"
     ),
-    "a missing chat meter must get the same chip"
+    "a missing chat meter must get the same retryable failure"
+  );
+  assert.ok(
+    !sidebarFooter.includes("UsageUnavailable"),
+    "the old permanent dead-pill component must be gone"
   );
 });
 
