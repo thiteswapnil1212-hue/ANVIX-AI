@@ -10,12 +10,12 @@ import {
   LogOut,
   Menu,
   Settings,
-  UserRound,
   X,
   ChevronRight,
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/components/auth/AuthProvider";
+import { accountInitials } from "@/lib/account-initials";
 
 const links = [
   { href: "/generate", label: "Generate" },
@@ -31,6 +31,20 @@ export default function Navbar() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const { user, loading: authLoading, signOut } = useAuth();
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+
+  // P8 (pictorial): initials monogram for the header Account button.
+  // Display name first (email sign-up stores display_name in user
+  // metadata, GitHub OAuth stores full_name/name), email as the
+  // fallback — the menu below still shows the full email text.
+  const metadataName = [
+    user?.user_metadata?.display_name,
+    user?.user_metadata?.full_name,
+    user?.user_metadata?.name,
+  ].find(
+    (value): value is string =>
+      typeof value === "string" && value.trim().length > 0
+  );
+  const initials = accountInitials(metadataName ?? user?.email ?? "");
   const [signingOut, setSigningOut] = useState(false);
   const [signOutFailed, setSignOutFailed] = useState(false);
 
@@ -224,7 +238,14 @@ export default function Navbar() {
               aria-label={`Account menu for ${user.email ?? "your account"}`}
               className="flex items-center gap-2 rounded-lg border border-[#D4AF37]/40 bg-[#D4AF37]/10 px-4 py-2 text-[13px] font-semibold text-[#E2C259] transition-colors hover:bg-[#D4AF37]/20 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF37]/70 focus-visible:ring-offset-2 focus-visible:ring-offset-black"
             >
-              <UserRound className="h-4 w-4" aria-hidden="true" strokeWidth={1.8} />
+              {/* P8 (pictorial): initials monogram in place of the
+                  generic person glyph. */}
+              <span
+                aria-hidden="true"
+                className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#D4AF37] text-[10px] font-bold text-black"
+              >
+                {initials}
+              </span>
               <span>Account</span>
               <ChevronDown
                 className={`h-4 w-4 transition-transform ${accountMenuOpen ? "rotate-180" : ""}`}
@@ -379,11 +400,14 @@ export default function Navbar() {
                       className="flex min-h-12 items-center justify-between rounded-xl bg-[#D4AF37]/10 px-4 text-sm font-semibold text-[#D4AF37] transition-colors hover:bg-[#D4AF37]/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#D4AF37]/70"
                     >
                       <span className="flex items-center gap-2.5">
-                        <UserRound
+                        {/* P8 (pictorial): same initials monogram as the
+                            desktop Account button. */}
+                        <span
                           aria-hidden="true"
-                          className="h-4 w-4"
-                          strokeWidth={1.8}
-                        />
+                          className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#D4AF37] text-[10px] font-bold text-black"
+                        >
+                          {initials}
+                        </span>
                         Account
                       </span>
 
