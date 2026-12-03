@@ -1,15 +1,91 @@
 "use client";
 
-import { X } from "lucide-react";
+import {
+  BookOpen,
+  Bookmark,
+  Brain,
+  Bug,
+  Calculator,
+  CalendarDays,
+  ClipboardCheck,
+  Code,
+  Contact,
+  Feather,
+  FileSearch,
+  FileText,
+  GraduationCap,
+  Hammer,
+  LayoutGrid,
+  LayoutTemplate,
+  Lightbulb,
+  ListChecks,
+  Mail,
+  MailOpen,
+  MessageCircleQuestion,
+  MessagesSquare,
+  Mic,
+  NotebookPen,
+  PenLine,
+  Terminal,
+  X,
+  type LucideIcon,
+} from "lucide-react";
 import {
   PROMPT_TEMPLATE_CATEGORIES,
   type PromptTemplate,
   type PromptTemplateCategory,
+  type PromptTemplateIcon,
 } from "@/lib/prompt-templates";
 
 export type TemplateCategoryFilter =
   | "all"
   | PromptTemplateCategory;
+
+/**
+ * Pictorial icons for the picker — one lucide line icon per icon key
+ * from lib/prompt-templates. "bookmark" is the fallback for the
+ * user's own saved templates, which carry no icon key.
+ */
+const TEMPLATE_ICONS: Record<PromptTemplateIcon, LucideIcon> = {
+  "book-open": BookOpen,
+  bookmark: Bookmark,
+  brain: Brain,
+  bug: Bug,
+  calculator: Calculator,
+  "calendar-days": CalendarDays,
+  "clipboard-check": ClipboardCheck,
+  code: Code,
+  contact: Contact,
+  feather: Feather,
+  "file-search": FileSearch,
+  "file-text": FileText,
+  "graduation-cap": GraduationCap,
+  hammer: Hammer,
+  "layout-grid": LayoutGrid,
+  "layout-template": LayoutTemplate,
+  lightbulb: Lightbulb,
+  "list-checks": ListChecks,
+  mail: Mail,
+  "mail-open": MailOpen,
+  "message-circle-question": MessageCircleQuestion,
+  "messages-square": MessagesSquare,
+  mic: Mic,
+  "notebook-pen": NotebookPen,
+  "pen-line": PenLine,
+  terminal: Terminal,
+};
+
+/** Small gold-tinted line icon for one icon key. */
+function PickerIcon({
+  iconKey,
+  className,
+}: {
+  iconKey: PromptTemplateIcon;
+  className?: string;
+}) {
+  const Icon = TEMPLATE_ICONS[iconKey];
+  return <Icon className={className} aria-hidden="true" />;
+}
 
 /**
  * Prompt template picker popup (P2 split) — search + category chips
@@ -87,7 +163,7 @@ export default function TemplatePicker({
             onClick={() => onCategoryChange("all")}
             aria-pressed={category === "all"}
             className={`
-              rounded-full border px-2.5 py-1
+              inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1
               text-[11px] font-medium transition-colors
               ${
                 category === "all"
@@ -96,6 +172,7 @@ export default function TemplatePicker({
               }
             `}
           >
+            <PickerIcon iconKey="layout-grid" className="h-3 w-3 shrink-0" />
             All
           </button>
           {PROMPT_TEMPLATE_CATEGORIES.map((templateCategory) => (
@@ -106,7 +183,7 @@ export default function TemplatePicker({
                 aria-pressed={category === templateCategory.id}
                 title={templateCategory.hint}
                 className={`
-                  rounded-full border px-2.5 py-1
+                  inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1
                   text-[11px] font-medium transition-colors
                   ${
                     category === templateCategory.id
@@ -115,6 +192,10 @@ export default function TemplatePicker({
                   }
                 `}
               >
+                <PickerIcon
+                  iconKey={templateCategory.icon}
+                  className="h-3 w-3 shrink-0"
+                />
                 {templateCategory.label}
               </button>
             )
@@ -142,13 +223,19 @@ export default function TemplatePicker({
                 <button
                   type="button"
                   onClick={() => onApply(template.prompt)}
-                  className="flex min-w-0 flex-1 flex-col gap-0.5 rounded-lg px-2.5 py-2.5 text-left"
+                  className="flex min-w-0 flex-1 items-start gap-2.5 rounded-lg px-2.5 py-2.5 text-left"
                 >
-                  <span className="truncate text-sm font-medium text-zinc-100">
-                    {template.title}
-                  </span>
-                  <span className="text-[11px] leading-4 text-zinc-500">
-                    {template.description}
+                  <PickerIcon
+                    iconKey={template.icon ?? "bookmark"}
+                    className="mt-0.5 h-4 w-4 shrink-0 text-[#D4AF37]/80"
+                  />
+                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <span className="truncate text-sm font-medium text-zinc-100">
+                      {template.title}
+                    </span>
+                    <span className="text-[11px] leading-4 text-zinc-500">
+                      {template.description}
+                    </span>
                   </span>
                 </button>
                 {onDeleteUserTemplate && (
@@ -181,17 +268,23 @@ export default function TemplatePicker({
             aria-selected={false}
             onClick={() => onApply(template.prompt)}
             className="
-              flex w-full flex-col gap-0.5
+              flex w-full items-start gap-2.5
               rounded-lg px-2.5 py-2.5
               text-left transition-colors
               hover:bg-zinc-800/70
             "
           >
-            <span className="text-sm font-medium text-zinc-100">
-              {template.title}
-            </span>
-            <span className="text-[11px] leading-4 text-zinc-500">
-              {template.description}
+            <PickerIcon
+              iconKey={template.icon ?? "bookmark"}
+              className="mt-0.5 h-4 w-4 shrink-0 text-[#D4AF37]/80"
+            />
+            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <span className="text-sm font-medium text-zinc-100">
+                {template.title}
+              </span>
+              <span className="text-[11px] leading-4 text-zinc-500">
+                {template.description}
+              </span>
             </span>
           </button>
         ))}
