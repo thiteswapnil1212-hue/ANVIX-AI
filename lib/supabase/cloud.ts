@@ -8,6 +8,7 @@ import {
   type CloudMessage,
   type CloudProfile,
   type MessageRow,
+  type ProfilePersonalisationCounts,
   type ProfileRow,
 } from "./cloud-mapping";
 
@@ -29,9 +30,10 @@ export type { CloudMessage, CloudProfile } from "./cloud-mapping";
  *
  * New `messages` / `profiles` columns (migration 0002: thinking,
  * sources, attachments, mode, custom_instructions, default_chat_mode,
- * default_thinking) are read and written when the deployment has them;
- * on an older schema the same calls retry without those columns, so
- * sync keeps working instead of failing the whole load.
+ * default_thinking; migration 0022: inferred_interests,
+ * interests_updated_at) are read and written when the deployment has
+ * them; on an older schema the same calls retry without those
+ * columns, so sync keeps working instead of failing the whole load.
  */
 
 export interface CloudConversation {
@@ -507,13 +509,16 @@ export async function fetchProfile(
 ): Promise<CloudProfile | null> {
   if (!supabase) return null;
 
-  // Migration-0002 columns first; retry without them on an older schema.
-  // provider + created_at come from the 20261130 provider migration;
-  // a deployment without it hits the same missing-column retry below.
+  // Migration-0002 + 0022 columns first; retry without them on an
+  // older schema. provider + created_at come from the 20261130
+  // provider migration; a deployment without it hits the same
+  // missing-column retry below. Before the 0022 live apply,
+  // inferred_interests / interests_updated_at / personalisation_counts
+  // read as null — the app shows the general set, never an error.
   const { data, error } = await supabase
     .from("profiles")
     .select(
-      "email, display_name, provider, created_at, custom_instructions, default_chat_mode, default_thinking"
+      "email, display_name, provider, created_at, custom_instructions, default_chat_mode, default_thinking, inferred_interests, interests_updated_at, personalisation_counts"
     )
     .eq("id", userId)
     .maybeSingle();
@@ -548,8 +553,17 @@ export async function upsertProfile(
     updated_at: new Date().toISOString(),
   };
 
-  // Try with the migration-0002 columns first; on an older schema
-  // retry with the base row so the profile save still lands.
+  // Try with the migration-0002 + 0022 columns first; on an older
+  // schema retry with the base row so the profile save still lands.
+  //
+  // The 0022 columns are written ONLY when the caller passed them:
+  // this upsert is also called with a partial profile (settings
+  // saves just `{ email, displayName }`), and writing
+  // `?? null` for a column the caller never carried would wipe the
+  // stored inferred labels / counts on every display-name save.
+  // The targeted `updateProfilePersonalisation` below is the write
+  // path for the personalisation columns; this upsert preserves
+  // them when it does not carry them.
   const { error: extendedError } = await supabase
     .from("profiles")
     .upsert(
@@ -558,6 +572,15 @@ export async function upsertProfile(
         custom_instructions: profile.customInstructions ?? null,
         default_chat_mode: profile.defaultChatMode ?? "smart",
         default_thinking: profile.defaultThinking ?? "fast",
+        ...(profile.inferredInterests !== undefined
+          ? { inferred_interests: profile.inferredInterests }
+          : {}),
+        ...(profile.interestsUpdatedAt !== undefined
+          ? { interests_updated_at: profile.interestsUpdatedAt }
+          : {}),
+        ...(profile.personalisationCounts !== undefined
+          ? { personalisation_counts: profile.personalisationCounts }
+          : {}),
       },
       { onConflict: "id" }
     );
@@ -579,4 +602,59 @@ export async function upsertProfile(
   }
 
   return true;
+}
+
+/**
+ * Targeted personalisation write (P3) — updates ONLY the migration-0022
+ * columns on the caller's own profile row, without touching any other
+ * profile field.
+ *
+ * The full `upsertProfile` is wrong for this: it is called with partial
+ * profiles (settings saves just `{ email, displayName }`), so writing
+ * the personalisation columns through it would either wipe them
+ * (`?? null`) or need the caller to re-supply values it never loaded.
+ * This updater takes exactly the columns to change — a key left out is
+ * left alone, a key set to null clears that column (Clear).
+ *
+ * Tolerant by design: when Supabase is unconfigured, the row does not
+ * exist, or the 0022 columns are not applied live yet, it returns
+ * false and logs nothing the user must act on — callers treat false
+ * as "kept local only", never as an error surface. (An `.update()` on
+ * a missing row succeeds with zero rows matched, so a false here
+ * means the write really did not land.)
+ */
+export async function updateProfilePersonalisation(
+  userId: string,
+  patch: {
+    inferredInterests?: string[] | null;
+    interestsUpdatedAt?: string | null;
+    personalisationCounts?: ProfilePersonalisationCounts | null;
+  }
+): Promise<boolean> {
+  if (!supabase) return false;
+
+  const row: Record<string, unknown> = {
+    updated_at: new Date().toISOString(),
+  };
+  if (patch.inferredInterests !== undefined) {
+    row.inferred_interests = patch.inferredInterests;
+  }
+  if (patch.interestsUpdatedAt !== undefined) {
+    row.interests_updated_at = patch.interestsUpdatedAt;
+  }
+  if (patch.personalisationCounts !== undefined) {
+    row.personalisation_counts = patch.personalisationCounts;
+  }
+
+  const { error } = await supabase
+    .from("profiles")
+    .update(row)
+    .eq("id", userId);
+
+  if (!error) return true;
+
+  if (isMissingColumnError(error)) return false;
+
+  console.warn("Unable to save personalisation data.", error);
+  return false;
 }
