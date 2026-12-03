@@ -75,6 +75,22 @@ function mapMemoryRow(row: MemoryRow): MemoryRecord {
   };
 }
 
+// --------------------------------------------------------------- reads
+/**
+ * Bound for every read in this file (10 s): a hung PostgREST request
+ * resolves to null instead of hanging the caller forever. The Settings
+ * load effect couples fetchMemories with fetchCustomInstructions in one
+ * Promise.all, so a throw in either used to kill setMemories outright —
+ * every read here now catches its own throw and returns null.
+ */
+const FETCH_TIMEOUT_MS = 10_000;
+
+function timeoutSignal(): { signal: AbortSignal; cancel: () => void } {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+  return { signal: controller.signal, cancel: () => clearTimeout(timer) };
+}
+
 // --------------------------------------------------------------- assistants
 
 export async function fetchAssistants(
@@ -82,20 +98,31 @@ export async function fetchAssistants(
 ): Promise<AssistantRecord[] | null> {
   if (!supabase) return null;
 
-  const { data, error } = await supabase
-    .from("assistants")
-    .select(
-      "id, owner_id, name, description, instructions, file_ids, tools_enabled, mode, is_public, share_token, created_at, updated_at"
-    )
-    .eq("owner_id", userId)
-    .order("updated_at", { ascending: false });
+  const { signal, cancel } = timeoutSignal();
+  try {
+    const { data, error } = await supabase
+      .from("assistants")
+      .select(
+        "id, owner_id, name, description, instructions, file_ids, tools_enabled, mode, is_public, share_token, created_at, updated_at"
+      )
+      .eq("owner_id", userId)
+      .order("updated_at", { ascending: false })
+      .abortSignal(signal);
 
-  if (error || !data) {
-    console.warn("Unable to load assistants.", error);
+    if (error || !data) {
+      console.warn("Unable to load assistants.", error?.code, error);
+      return null;
+    }
+
+    return (data as AssistantRow[]).map(mapAssistantRow);
+  } catch (caught) {
+    // Network throw or the 10 s abort: null means "unavailable",
+    // never an empty list the caller could mistake for "none".
+    console.warn("Unable to load assistants.", caught);
     return null;
+  } finally {
+    cancel();
   }
-
-  return (data as AssistantRow[]).map(mapAssistantRow);
 }
 
 export async function createAssistant(
@@ -195,21 +222,31 @@ export async function fetchPublicAssistantByShareToken(
 ): Promise<AssistantRecord | null> {
   if (!supabase || !shareToken) return null;
 
-  const { data, error } = await supabase
-    .from("assistants")
-    .select(
-      "id, owner_id, name, description, instructions, file_ids, tools_enabled, mode, is_public, share_token, created_at, updated_at"
-    )
-    .eq("share_token", shareToken)
-    .eq("is_public", true)
-    .maybeSingle();
+  const { signal, cancel } = timeoutSignal();
+  try {
+    const { data, error } = await supabase
+      .from("assistants")
+      .select(
+        "id, owner_id, name, description, instructions, file_ids, tools_enabled, mode, is_public, share_token, created_at, updated_at"
+      )
+      .eq("share_token", shareToken)
+      .eq("is_public", true)
+      .maybeSingle()
+      .abortSignal(signal);
 
-  if (error || !data) {
-    if (error) console.warn("Unable to load shared assistant.", error);
+    if (error || !data) {
+      if (error)
+        console.warn("Unable to load shared assistant.", error.code, error);
+      return null;
+    }
+
+    return mapAssistantRow(data as AssistantRow);
+  } catch (caught) {
+    console.warn("Unable to load shared assistant.", caught);
     return null;
+  } finally {
+    cancel();
   }
-
-  return mapAssistantRow(data as AssistantRow);
 }
 
 // ----------------------------------------------------------------- memories
@@ -219,19 +256,30 @@ export async function fetchMemories(
 ): Promise<MemoryRecord[] | null> {
   if (!supabase) return null;
 
-  const { data, error } = await supabase
-    .from("memories")
-    .select("id, user_id, fact, source_chat_id, confidence, created_at, updated_at")
-    .eq("user_id", userId)
-    .order("created_at", { ascending: false })
-    .limit(100);
+  const { signal, cancel } = timeoutSignal();
+  try {
+    const { data, error } = await supabase
+      .from("memories")
+      .select("id, user_id, fact, source_chat_id, confidence, created_at, updated_at")
+      .eq("user_id", userId)
+      .order("created_at", { ascending: false })
+      .limit(100)
+      .abortSignal(signal);
 
-  if (error || !data) {
-    console.warn("Unable to load memories.", error);
+    if (error || !data) {
+      console.warn("Unable to load memories.", error?.code, error);
+      return null;
+    }
+
+    return (data as MemoryRow[]).map(mapMemoryRow);
+  } catch (caught) {
+    // Network throw or the 10 s abort: null means "unavailable",
+    // never an empty list the caller could mistake for "none".
+    console.warn("Unable to load memories.", caught);
     return null;
+  } finally {
+    cancel();
   }
-
-  return (data as MemoryRow[]).map(mapMemoryRow);
 }
 
 export async function updateMemory(
@@ -289,19 +337,35 @@ export async function fetchCustomInstructions(
 ): Promise<string | null> {
   if (!supabase) return null;
 
-  const { data, error } = await supabase
-    .from("profiles")
-    .select("custom_instructions")
-    .eq("id", userId)
-    .maybeSingle();
+  const { signal, cancel } = timeoutSignal();
+  try {
+    const { data, error } = await supabase
+      .from("profiles")
+      .select("custom_instructions")
+      .eq("id", userId)
+      .maybeSingle()
+      .abortSignal(signal);
 
-  if (error || !data) {
-    if (error) console.warn("Unable to load custom instructions.", error);
+    if (error || !data) {
+      if (error)
+        console.warn(
+          "Unable to load custom instructions.",
+          error.code,
+          error
+        );
+      return null;
+    }
+
+    const text = data.custom_instructions as string | null;
+    return typeof text === "string" ? text : null;
+  } catch (caught) {
+    // A throw here used to reject the Settings load effect's shared
+    // Promise.all and kill the memories load with it.
+    console.warn("Unable to load custom instructions.", caught);
     return null;
+  } finally {
+    cancel();
   }
-
-  const text = data.custom_instructions as string | null;
-  return typeof text === "string" ? text : null;
 }
 
 export async function saveCustomInstructions(
