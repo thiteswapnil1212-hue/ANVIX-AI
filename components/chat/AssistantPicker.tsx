@@ -1,7 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Bot, Check, ChevronDown } from "lucide-react";
+import { Check, ChevronDown } from "lucide-react";
+import AssistantAvatar, {
+  AssistantIcon,
+  NO_ASSISTANT_ICON,
+  assistantIconForName,
+} from "@/components/assistants/AssistantAvatar";
 import {
   STARTER_ASSISTANTS,
   type AssistantRecord,
@@ -73,6 +78,11 @@ export default function AssistantPicker({
     return "No assistant";
   })();
 
+  const CurrentIcon =
+    value === "none"
+      ? NO_ASSISTANT_ICON
+      : assistantIconForName(currentName);
+
   const pick = (next: string) => {
     onSelect(next);
     setOpen(false);
@@ -108,7 +118,7 @@ export default function AssistantPicker({
           focus-visible:ring-[#D4AF37]/60
         "
       >
-        <Bot className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+        <AssistantIcon icon={CurrentIcon} size={14} />
         <span className="truncate">{currentName}</span>
         <ChevronDown
           className={`
@@ -146,7 +156,10 @@ export default function AssistantPicker({
               hover:bg-zinc-800/70
             "
           >
-            <span className="text-zinc-200">No assistant</span>
+            <span className="flex min-w-0 flex-1 items-center gap-2.5">
+              <AssistantAvatar name={null} size={32} />
+              <span className="truncate text-zinc-200">No assistant</span>
+            </span>
             {value === "none" && (
               <Check
                 className="h-4 w-4 shrink-0 text-[#D4AF37]"
@@ -176,8 +189,11 @@ export default function AssistantPicker({
                       hover:bg-zinc-800/70
                     "
                   >
-                    <span className="truncate text-zinc-200">
-                      {assistant.name}
+                    <span className="flex min-w-0 flex-1 items-center gap-2.5">
+                      <AssistantAvatar name={assistant.name} size={32} />
+                      <span className="truncate text-zinc-200">
+                        {assistant.name}
+                      </span>
                     </span>
                     {value === optionValue && (
                       <Check
@@ -210,8 +226,11 @@ export default function AssistantPicker({
                   hover:bg-zinc-800/70
                 "
               >
-                <span className="truncate text-zinc-200">
-                  {starter.name}
+                <span className="flex min-w-0 flex-1 items-center gap-2.5">
+                  <AssistantAvatar name={starter.name} size={32} />
+                  <span className="truncate text-zinc-200">
+                    {starter.name}
+                  </span>
                 </span>
                 {value === optionValue && (
                   <Check
