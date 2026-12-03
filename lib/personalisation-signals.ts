@@ -4,7 +4,7 @@
  * hints, not user data that must survive — losing them only resets
  * the order to the general/inferred set, never breaks anything.
  *
- * Shape: `{ templateTaps, topicHits, updatedAt }` under key
+ * Shape: `{ templateTaps, topicHits, dismissedIds, updatedAt }` under key
  * `anvix-personalisation-counts-v1`. Every helper is safe when
  * localStorage is unavailable (private mode, SSR, tests): reads
  * return an empty store, writes no-op, nothing ever throws.
@@ -31,6 +31,14 @@ export interface SignalStore {
   /** Chat-topic hits by free-text label. */
   topicHits: Record<string, SignalEntry>;
   /**
+   * Dismissed suggestion ids (P2 "not interested"): template id →
+   * when it was dismissed. A dismissed id scores far below every
+   * non-dismissed one (the scorer's dismiss penalty) and never
+   * resurfaces above the general set. Dismissing is the implicit
+   * correction — no form, no questions.
+   */
+  dismissedIds: Record<string, { at: number }>;
+  /**
    * Ids shown on the last empty-state render, in shown order
    * (rotation memory, fresh feed v5). An id here that was NOT
    * tapped since is an ignored chip — demoted next render.
@@ -46,6 +54,7 @@ export function emptySignalStore(): SignalStore {
   return {
     templateTaps: {},
     topicHits: {},
+    dismissedIds: {},
     lastShownIds: [],
     lastShownAt: 0,
     updatedAt: new Date().toISOString(),
@@ -78,6 +87,29 @@ function asEntryRecord(value: unknown): Record<string, SignalEntry> {
   return out;
 }
 
+function isDismissedEntry(value: unknown): value is { at: number } {
+  if (!value || typeof value !== "object") return false;
+  const entry = value as Record<string, unknown>;
+  return typeof entry.at === "number" && entry.at >= 0;
+}
+
+function asDismissedRecord(
+  value: unknown
+): Record<string, { at: number }> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return {};
+  }
+  const out: Record<string, { at: number }> = {};
+  for (const [key, entry] of Object.entries(
+    value as Record<string, unknown>
+  )) {
+    if (key && isDismissedEntry(entry)) {
+      out[key] = { at: entry.at };
+    }
+  }
+  return out;
+}
+
 /** Raw read: null when absent, malformed, or storage unavailable. */
 function readRaw(): SignalStore | null {
   try {
@@ -94,6 +126,8 @@ function readRaw(): SignalStore | null {
     return {
       templateTaps: asEntryRecord(record.templateTaps),
       topicHits: asEntryRecord(record.topicHits),
+      // Dismissals are new in P2: older stored JSON lacks them.
+      dismissedIds: asDismissedRecord(record.dismissedIds),
       // Rotation memory is new in v5: older stored JSON lacks it.
       lastShownIds: Array.isArray(record.lastShownIds)
         ? record.lastShownIds.filter(
@@ -257,4 +291,53 @@ export function recordShownIds(
   store.updatedAt = new Date(now).toISOString();
   writeRaw(store);
   return store;
+}
+
+/**
+ * Record one "not interested" dismissal. The id stays dismissed
+ * until the store is cleared — re-tapping the same suggestion does
+ * not undismiss it; only Clear wipes it. Returns the updated
+ * store. Never throws.
+ */
+export function recordDismissed(
+  id: string,
+  now: number = Date.now()
+): SignalStore {
+  const store = readSignalStore();
+  if (!id) return store;
+  store.dismissedIds = {
+    ...(store.dismissedIds ?? {}),
+    [id]: { at: now },
+  };
+  store.updatedAt = new Date(now).toISOString();
+  writeRaw(store);
+  return store;
+}
+
+/** True when the id was dismissed (and not cleared since). */
+export function isDismissed(store: SignalStore, id: string): boolean {
+  if (!id) return false;
+  return Boolean(store.dismissedIds?.[id]);
+}
+
+/** Dismissed ids, in dismissal order (insertion order). */
+export function dismissedIdList(store: SignalStore): string[] {
+  return Object.keys(store.dismissedIds ?? {});
+}
+
+/**
+ * Wipe the whole local signal store — taps, topics, shown-memory
+ * AND dismissed ids — and persist the empty store. The ranking
+ * falls back to the general set; nothing inferred remains on this
+ * device. Returns the empty store. Never throws, including when
+ * localStorage is unavailable.
+ */
+export function clearSignalStore(): SignalStore {
+  try {
+    const empty = emptySignalStore();
+    writeRaw(empty);
+    return empty;
+  } catch {
+    return emptySignalStore();
+  }
 }
