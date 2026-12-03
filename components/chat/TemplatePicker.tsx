@@ -1,5 +1,6 @@
 "use client";
 
+import { useMemo, useState } from "react";
 import {
   BookOpen,
   Bookmark,
@@ -36,6 +37,13 @@ import {
   type PromptTemplateCategory,
   type PromptTemplateIcon,
 } from "@/lib/prompt-templates";
+import { freshRank } from "@/lib/personalisation";
+import {
+  readSignalStore,
+  recentTopicLabels,
+  recordTemplateTap,
+  topTopicLabels,
+} from "@/lib/personalisation-signals";
 
 export type TemplateCategoryFilter =
   | "all"
@@ -122,6 +130,42 @@ export default function TemplatePicker({
   userTemplates = [],
   onDeleteUserTemplate,
 }: TemplatePickerProps) {
+  // Fresh feed (P1, v5): the same fresh-mix ranking as the home
+  // chips, computed fresh from the live store each time the list
+  // changes — top-scored + seeded exploration, 24h-topic boost,
+  // rotation. `feedSeed` is fixed at mount (one picker open = one
+  // seed) so typing a search does not reshuffle the list.
+  const [feedSeed] = useState(() => Date.now());
+  const rankedTemplates = useMemo(() => {
+    const store = readSignalStore();
+    return freshRank({
+      items: visibleTemplates.map((template) => ({
+        ...template,
+        text: `${template.title} ${template.description}`,
+      })),
+      labels: topTopicLabels(store),
+      taps: store.templateTaps,
+      hotLabels: recentTopicLabels(store),
+      lastShownIds: store.lastShownIds,
+      lastShownAt: store.lastShownAt,
+      seed: feedSeed,
+    });
+  }, [visibleTemplates, feedSeed]);
+  const rankedUserTemplates = useMemo(() => {
+    const store = readSignalStore();
+    return freshRank({
+      items: userTemplates.map((template) => ({
+        ...template,
+        text: `${template.title} ${template.description}`,
+      })),
+      labels: topTopicLabels(store),
+      taps: store.templateTaps,
+      hotLabels: recentTopicLabels(store),
+      lastShownIds: store.lastShownIds,
+      lastShownAt: store.lastShownAt,
+      seed: feedSeed,
+    });
+  }, [userTemplates, feedSeed]);
   return (
     <div
       className="
@@ -208,12 +252,12 @@ export default function TemplatePicker({
             their own section above the static list. Each row has a ×
             to delete it (v1's only manage spot — there is no
             edit/rename UI). */}
-        {userTemplates.length > 0 && (
+        {rankedUserTemplates.length > 0 && (
           <>
             <p className="px-2.5 pb-1 pt-1 text-[10px] font-medium uppercase tracking-[0.1em] text-[#D4AF37]/80">
               My templates
             </p>
-            {userTemplates.map((template) => (
+            {rankedUserTemplates.map((template) => (
               <div
                 key={template.id}
                 role="option"
@@ -222,7 +266,11 @@ export default function TemplatePicker({
               >
                 <button
                   type="button"
-                  onClick={() => onApply(template.prompt)}
+                  onClick={() => {
+                    // Personalisation (P1): observe the tap.
+                    recordTemplateTap(template.id);
+                    onApply(template.prompt);
+                  }}
                   className="flex min-w-0 flex-1 items-start gap-2.5 rounded-lg px-2.5 py-2.5 text-left"
                 >
                   <PickerIcon
@@ -260,13 +308,17 @@ export default function TemplatePicker({
           </>
         )}
 
-        {visibleTemplates.map((template) => (
+        {rankedTemplates.map((template) => (
           <button
             key={template.id}
             type="button"
             role="option"
             aria-selected={false}
-            onClick={() => onApply(template.prompt)}
+            onClick={() => {
+              // Personalisation (P1): observe the tap.
+              recordTemplateTap(template.id);
+              onApply(template.prompt);
+            }}
             className="
               flex w-full items-start gap-2.5
               rounded-lg px-2.5 py-2.5
