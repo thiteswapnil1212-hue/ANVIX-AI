@@ -10,7 +10,18 @@ import {
 } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { Menu, Search, X } from "lucide-react";
+import {
+  BookOpen,
+  Brain,
+  CalendarDays,
+  Code2,
+  LayoutTemplate,
+  Mail,
+  Menu,
+  Search,
+  X,
+  type LucideIcon,
+} from "lucide-react";
 
 import { useAuth } from "@/components/auth/AuthProvider";
 import { getAuthHeaders } from "@/lib/api/auth-headers";
@@ -98,6 +109,73 @@ import {
 } from "@/lib/research";
 
 type Message = ChatMessage;
+
+/**
+ * Pictorial (P4): one line icon per starter-template chip on the
+ * chat empty state. Copy and behaviour unchanged — icons only.
+ */
+const EMPTY_STATE_TEMPLATE_ICONS: Record<string, LucideIcon> = {
+  "cold-email": Mail,
+  "explain-code": Code2,
+  "dsa-practice": Brain,
+  "explain-topic": BookOpen,
+  "study-plan": CalendarDays,
+  "landing-page": LayoutTemplate,
+};
+
+/**
+ * Pictorial (P4): gold-on-black orbit art behind the empty-state
+ * logo. Concentric rings + a tilted orbit + a small triangle
+ * echoing the ANVIX mark, in thin gold strokes. Decorative only.
+ */
+function EmptyStateArt() {
+  return (
+    <svg
+      viewBox="0 0 200 200"
+      aria-hidden="true"
+      className="absolute inset-0 h-full w-full"
+    >
+      <circle
+        cx="100"
+        cy="100"
+        r="96"
+        fill="none"
+        stroke="#D4AF37"
+        strokeOpacity="0.18"
+        strokeDasharray="2 6"
+      />
+      <circle
+        cx="100"
+        cy="100"
+        r="78"
+        fill="none"
+        stroke="#FFFFFF"
+        strokeOpacity="0.07"
+      />
+      <ellipse
+        cx="100"
+        cy="100"
+        rx="96"
+        ry="38"
+        fill="none"
+        stroke="#D4AF37"
+        strokeOpacity="0.25"
+        transform="rotate(-25 100 100)"
+      />
+      <path
+        d="M100 22 L112 44 L88 44 Z"
+        fill="none"
+        stroke="#D4AF37"
+        strokeOpacity="0.5"
+        strokeWidth="1.5"
+        strokeLinejoin="round"
+      />
+      <circle cx="172" cy="62" r="3" fill="#D4AF37" fillOpacity="0.6" />
+      <circle cx="28" cy="138" r="2" fill="#D4AF37" fillOpacity="0.4" />
+      <circle cx="140" cy="170" r="2" fill="#FFFFFF" fillOpacity="0.3" />
+    </svg>
+  );
+}
 
 // Resolve the send options for an edit/regenerate resend (Wave 1
 // feature 1): (1) the turn's own options, when this session still
@@ -2824,27 +2902,32 @@ export default function ChatLayout() {
                     lg:pt-24
                   "
                 >
-                  <div
-                    className="
-                      flex
-                      h-16
-                      w-16
-                      items-center
-                      justify-center
-                      rounded-2xl
-                      border
-                      border-white/10
-                      bg-transparent
-                    "
-                  >
-                    <Image
-                      src="/logo.png"
-                      alt="ANVIX AI"
-                      width={64}
-                      height={64}
-                      className="h-full w-full rounded-2xl object-contain"
-                      priority
-                    />
+                  <div className="relative flex h-44 w-44 items-center justify-center">
+                    <EmptyStateArt />
+                    <div
+                      className="
+                        relative
+                        z-10
+                        flex
+                        h-16
+                        w-16
+                        items-center
+                        justify-center
+                        rounded-2xl
+                        border
+                        border-white/10
+                        bg-transparent
+                      "
+                    >
+                      <Image
+                        src="/logo.png"
+                        alt="ANVIX AI"
+                        width={64}
+                        height={64}
+                        className="h-full w-full rounded-2xl object-contain"
+                        priority
+                      />
+                    </div>
                   </div>
 
                   <div className="mt-8">
@@ -2899,6 +2982,8 @@ export default function ChatLayout() {
                       ].map((templateId) => {
                         const template = getPromptTemplate(templateId);
                         if (!template) return null;
+                        const Icon =
+                          EMPTY_STATE_TEMPLATE_ICONS[template.id];
                         return (
                           <button
                             key={template.id}
@@ -2907,6 +2992,7 @@ export default function ChatLayout() {
                               handleUseTemplate(template.id)
                             }
                             className="
+                              inline-flex items-center gap-1.5
                               rounded-full border border-white/10
                               bg-white/[0.04] px-3.5 py-2
                               text-xs font-medium text-zinc-300
@@ -2919,6 +3005,10 @@ export default function ChatLayout() {
                               focus-visible:ring-[#D4AF37]/60
                             "
                           >
+                            <Icon
+                              className="h-3.5 w-3.5 text-[#D4AF37]/80"
+                              aria-hidden="true"
+                            />
                             {template.title}
                           </button>
                         );
