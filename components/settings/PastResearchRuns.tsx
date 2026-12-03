@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { useAuth } from "@/components/auth/AuthProvider";
+import { EmptyStateArt } from "@/components/settings/SettingsArt";
 import {
   researchProgress,
   researchReportExport,
@@ -140,10 +141,13 @@ export default function PastResearchRuns() {
 
   if (runs.length === 0) {
     return (
-      <p className="text-sm leading-6 text-zinc-400">
-        No research runs yet. Start one from chat: open the mode menu and
-        turn on Deep research (1 run per day).
-      </p>
+      <>
+        <EmptyStateArt kind="research" />
+        <p className="text-sm leading-6 text-zinc-400">
+          No research runs yet. Start one from chat: open the mode menu
+          and turn on Deep research (1 run per day).
+        </p>
+      </>
     );
   }
 
