@@ -6,7 +6,8 @@ import {
   Terminal,
   Zap,
   Bot,
-  } from "lucide-react";
+  Send,
+} from "lucide-react";
 
 export default function Hero() {
   return (
@@ -615,6 +616,109 @@ export default function Hero() {
                       </p>
                     </div>
 
+                  </div>
+
+                  {/* Chat preview — static mockup of a workspace
+                      conversation: user request, ANVIX reply, and a
+                      mini composer. Decorative only; the real
+                      builder link below stays the interactive path. */}
+                  <div
+                    aria-hidden="true"
+                    className="mt-4 space-y-2.5"
+                  >
+                    {/* User message */}
+                    <div className="flex justify-end">
+                      <p
+                        className="
+                          max-w-[85%]
+                          rounded-2xl
+                          rounded-br-md
+                          border
+                          border-[#D4AF37]/20
+                          bg-[#D4AF37]/[0.12]
+                          px-3
+                          py-2
+                          text-[11px]
+                          leading-5
+                          text-zinc-200
+                        "
+                      >
+                        Build me a SaaS CRM with customer pipelines.
+                      </p>
+                    </div>
+
+                    {/* ANVIX reply */}
+                    <div className="flex items-start gap-2">
+                      <div
+                        className="
+                          flex
+                          h-6
+                          w-6
+                          shrink-0
+                          items-center
+                          justify-center
+                          rounded-md
+                          border
+                          border-[#D4AF37]/20
+                          bg-[#D4AF37]/10
+                        "
+                      >
+                        <Bot className="h-3.5 w-3.5 text-[#D4AF37]" />
+                      </div>
+
+                      <p
+                        className="
+                          max-w-[85%]
+                          rounded-2xl
+                          rounded-tl-md
+                          border
+                          border-zinc-800
+                          bg-[#0D0D0F]
+                          px-3
+                          py-2
+                          text-[11px]
+                          leading-5
+                          text-zinc-300
+                        "
+                      >
+                        Blueprint ready — auth, pipelines, and analytics
+                        included.
+                      </p>
+                    </div>
+
+                    {/* Mini composer */}
+                    <div
+                      className="
+                        flex
+                        items-center
+                        gap-2
+                        rounded-xl
+                        border
+                        border-zinc-800
+                        bg-[#0D0D0F]
+                        px-3
+                        py-2.5
+                      "
+                    >
+                      <span className="flex-1 text-[11px] text-zinc-600">
+                        Describe your idea…
+                      </span>
+
+                      <span
+                        className="
+                          flex
+                          h-6
+                          w-6
+                          shrink-0
+                          items-center
+                          justify-center
+                          rounded-lg
+                          bg-[#D4AF37]
+                        "
+                      >
+                        <Send className="h-3.5 w-3.5 text-[#09090B]" />
+                      </span>
+                    </div>
                   </div>
 
                   {/* Open the real builder */}
