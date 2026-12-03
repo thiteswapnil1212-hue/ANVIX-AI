@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import AppShell from "@/components/layout/AppShell";
 import AuthGate from "@/components/auth/AuthGate";
+import AssistantAvatar from "@/components/assistants/AssistantAvatar";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { getAuthHeaders } from "@/lib/api/auth-headers";
 import {
@@ -55,6 +56,86 @@ const emptyEditor: EditorState = {
   mode: "",
   isPublic: false,
 };
+
+/**
+ * Pictorial (P6): gold-on-black orbit art for the hero — the three
+ * assistant tiles (the two starters + plain chat) on orbit rings
+ * echoing the ANVIX mark. Decorative only; copy and layout unchanged.
+ */
+function AssistantsHeroArt() {
+  return (
+    <div
+      aria-hidden="true"
+      className="pointer-events-none absolute right-8 top-1/2 hidden -translate-y-1/2 lg:block"
+    >
+      <div className="relative h-44 w-60">
+        <svg
+          viewBox="0 0 240 176"
+          className="absolute inset-0 h-full w-full"
+        >
+          <circle
+            cx="120"
+            cy="88"
+            r="82"
+            fill="none"
+            stroke="#D4AF37"
+            strokeOpacity="0.18"
+            strokeDasharray="2 6"
+          />
+          <ellipse
+            cx="120"
+            cy="88"
+            rx="82"
+            ry="34"
+            fill="none"
+            stroke="#D4AF37"
+            strokeOpacity="0.25"
+            transform="rotate(-18 120 88)"
+          />
+          <circle cx="206" cy="34" r="3" fill="#D4AF37" fillOpacity="0.6" />
+          <circle cx="30" cy="140" r="2" fill="#FFFFFF" fillOpacity="0.3" />
+        </svg>
+        <div className="absolute left-3 top-2">
+          <AssistantAvatar name="DSA Interview Coach" size={44} />
+        </div>
+        <div className="absolute right-2 top-10">
+          <AssistantAvatar name="Resume Reviewer" size={44} />
+        </div>
+        <div className="absolute bottom-1 left-24">
+          <AssistantAvatar name={null} size={44} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Pictorial (P6): empty-state art for "Your assistants" — a dashed
+ * gold ring around the plain-chat tile. Decorative only.
+ */
+function EmptyAssistantsArt() {
+  return (
+    <div
+      aria-hidden="true"
+      className="relative flex h-20 w-20 items-center justify-center"
+    >
+      <svg viewBox="0 0 80 80" className="absolute inset-0 h-full w-full">
+        <circle
+          cx="40"
+          cy="40"
+          r="38"
+          fill="none"
+          stroke="#D4AF37"
+          strokeOpacity="0.25"
+          strokeDasharray="2 5"
+        />
+        <circle cx="66" cy="14" r="2" fill="#D4AF37" fillOpacity="0.7" />
+        <circle cx="12" cy="58" r="2" fill="#FFFFFF" fillOpacity="0.3" />
+      </svg>
+      <AssistantAvatar name={null} size={44} />
+    </div>
+  );
+}
 
 function AssistantsPageContent() {
   const { configured, user, loading } = useAuth();
@@ -235,6 +316,7 @@ function AssistantsPageContent() {
               message in chat for now.
             </p>
           </div>
+          <AssistantsHeroArt />
         </section>
 
         {/* SHARED ASSISTANT PREVIEW */}
@@ -282,12 +364,17 @@ function AssistantsPageContent() {
                 key={starter.name}
                 className="rounded-2xl border border-white/[0.07] bg-[#111113] p-5"
               >
-                <h3 className="text-sm font-semibold text-zinc-100">
-                  {starter.name}
-                </h3>
-                <p className="mt-1.5 text-xs leading-5 text-zinc-500">
-                  {starter.description}
-                </p>
+                <div className="flex items-start gap-3">
+                  <AssistantAvatar name={starter.name} size={36} />
+                  <div className="min-w-0">
+                    <h3 className="text-sm font-semibold text-zinc-100">
+                      {starter.name}
+                    </h3>
+                    <p className="mt-1.5 text-xs leading-5 text-zinc-500">
+                      {starter.description}
+                    </p>
+                  </div>
+                </div>
                 <div className="mt-4 flex flex-wrap gap-2">
                   <Link
                     href="/chat"
@@ -357,9 +444,12 @@ function AssistantsPageContent() {
               {loadError}
             </p>
           ) : assistants && assistants.length === 0 ? (
-            <p className="mt-4 rounded-2xl border border-white/[0.07] bg-[#111113] p-5 text-sm leading-6 text-zinc-400">
-              No assistants yet. Create one, or save a copy of a starter.
-            </p>
+            <div className="mt-4 flex flex-col items-center rounded-2xl border border-white/[0.07] bg-[#111113] p-8 text-center">
+              <EmptyAssistantsArt />
+              <p className="mt-4 text-sm leading-6 text-zinc-400">
+                No assistants yet. Create one, or save a copy of a starter.
+              </p>
+            </div>
           ) : (
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
               {(assistants ?? []).map((assistant) => (
@@ -368,9 +458,12 @@ function AssistantsPageContent() {
                   className="rounded-2xl border border-white/[0.07] bg-[#111113] p-5"
                 >
                   <div className="flex items-start justify-between gap-3">
-                    <h3 className="text-sm font-semibold text-zinc-100">
-                      {assistant.name}
-                    </h3>
+                    <div className="flex min-w-0 items-start gap-3">
+                      <AssistantAvatar name={assistant.name} size={36} />
+                      <h3 className="text-sm font-semibold text-zinc-100">
+                        {assistant.name}
+                      </h3>
+                    </div>
                     <span className="shrink-0 rounded-full border border-white/[0.07] px-2 py-1 text-[9px] text-zinc-500">
                       {assistant.isPublic ? "Public" : "Private"}
                       {assistant.mode ? ` · ${assistant.mode}` : ""}
