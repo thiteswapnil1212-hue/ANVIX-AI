@@ -2854,8 +2854,8 @@ export default function ChatLayout() {
   // (always visible on mobile) and the desktop header (only while
   // the rail is collapsed; when the sidebar is open its own
   // collapse control is the way back). 44px target, gold on
-  black, PanelLeftOpen icon: a panel with an arrow pointing into
-  it — an explicit arrow, not a second hamburger.
+  // black, PanelLeftOpen icon: a panel with an arrow pointing into
+  // it — an explicit arrow, not a second hamburger.
   const openSidebarButton = (
     <button
       type="button"
