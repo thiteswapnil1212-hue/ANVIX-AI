@@ -15,6 +15,7 @@ import {
   Brain,
   CalendarDays,
   Code2,
+  History,
   LayoutTemplate,
   Mail,
   Menu,
@@ -101,6 +102,11 @@ import {
   freshRank,
   labelsForMessage,
 } from "@/lib/personalisation";
+import {
+  buildDynamicChips,
+  recentChatTopics,
+  type DynamicChip,
+} from "@/lib/personalisation-dynamic";
 import { mergeInferredLabels } from "@/lib/personalisation-inference";
 import {
   cacheInferredLabels,
@@ -1036,13 +1042,57 @@ export default function ChatLayout() {
     feedSeed,
   ]);
 
+  // Dynamic chips (P4): follow-ups on the user's OWN recent
+  // topics — their recent conversation titles first, then the
+  // model-inferred + local topic labels as the exploration pool —
+  // rendered ALONGSIDE the static top 6, same fresh-feed rules
+  // (fresh per render, rotation via lastShownIds, dismiss sinks).
+  // Deterministic: no model call, no new fetch — the titles are
+  // already loaded in conversationList and the labels are the
+  // P1–P3 ranking inputs. Cold start (no titles, no labels):
+  // zero dynamic chips — the static general set only, no filler.
+  const dynamicChips = useMemo(() => {
+    const store = readSignalStore();
+    return buildDynamicChips({
+      topics: [
+        ...recentChatTopics(conversationList),
+        ...mergeInferredLabels(
+          readCachedInferredLabels(),
+          topTopicLabels(store)
+        ).map((label) => ({
+          phrase: label,
+          source: "inferred-label" as const,
+          lastAt: store.topicHits[label]?.lastAt ?? 0,
+        })),
+      ],
+      staticTexts: rankedHomeTemplates.map(
+        (template) => `${template.title} ${template.description}`
+      ),
+      dismissedIds: dismissedIdList(store),
+      lastShownIds: store.lastShownIds,
+    });
+    // `signalVersion` is an invalidation trigger only: the memo reads
+    // the live store, and the version bump is what says "re-read it".
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    signalVersion,
+    feedSeed,
+    rankedHomeTemplates,
+    conversationList,
+  ]);
+
   // Rotation memory: record the shown set once the empty state
   // renders, so the next render can demote chips that were shown
   // but not tapped. Gated on the empty state actually showing.
+  // Dynamic ids ride along with the static ones, so rotation and
+  // the ignored-chip demotion cover both sets.
   useEffect(() => {
     if (messages.length !== 0 || isTyping) return;
-    recordShownIds(rankedHomeTemplates.map((template) => template.id));
-  }, [rankedHomeTemplates, messages.length, isTyping]);
+    recordShownIds([
+      ...rankedHomeTemplates.map((template) => template.id),
+      ...dynamicChips.map((chip) => chip.id),
+    ]);
+  }, [rankedHomeTemplates, dynamicChips, messages.length, isTyping]);
 
   // Stop the current generation and cancel its reader.
   const handleStop = useCallback(() => {
@@ -2490,6 +2540,22 @@ export default function ChatLayout() {
     [activeConversationId, handleSend]
   );
 
+  // Personalisation (P4): a dynamic chip sends its follow-up prompt
+  // straight down the existing send path (smart/fast default — the
+  // empty state has no composer options to reuse), and the tap is
+  // recorded with the SAME counting as a static chip tap: the chip
+  // id is stable and namespaced (`dynamic:<slug>`), so there is no
+  // second counting system. The send itself records the prompt's
+  // topics (handleSend), so the follow-up feeds the next ranking.
+  const handleUseDynamicChip = useCallback(
+    (chip: DynamicChip) => {
+      recordTemplateTap(chip.id);
+      setSignalVersion((version) => version + 1);
+      void handleSend(chip.prompt, defaultResendOptions());
+    },
+    [handleSend]
+  );
+
   // Save prompt as template (Wave 2): save one user message as a
   // reusable template. Title is auto-derived (first 40 chars);
   // category defaults to 'study'. On failure the button stays
@@ -3291,6 +3357,83 @@ export default function ChatLayout() {
                         );
                       })}
                     </div>
+                    {/* Dynamic chips (P4): follow-ups on the user's
+                        OWN recent topics, alongside the static top
+                        6. Same pill, same × (the P2 dismiss handler
+                        takes any id) — visually distinct only by
+                        the caption line above them, gold + black,
+                        no new colour. Cold start: this block does
+                        not render at all — no filler chips. */}
+                    {dynamicChips.length > 0 && (
+                      <div className="mx-auto mt-4 max-w-2xl">
+                        <p className="text-[11px] tracking-wide text-zinc-500">
+                          Based on your recent chats
+                        </p>
+                        <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
+                          {dynamicChips.map((chip) => (
+                            <span
+                              key={chip.id}
+                              className="group relative inline-flex"
+                            >
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleUseDynamicChip(chip)
+                                }
+                                className="
+                              inline-flex items-center gap-1.5
+                              rounded-full border border-white/10
+                              bg-white/[0.04] px-3.5 py-2
+                              text-xs font-medium text-zinc-300
+                              transition-colors
+                              hover:border-[#D4AF37]/40
+                              hover:bg-[#D4AF37]/[0.08]
+                              hover:text-[#E9C96B]
+                              focus-visible:outline-none
+                              focus-visible:ring-2
+                              focus-visible:ring-[#D4AF37]/60
+                            "
+                              >
+                                <History
+                                  className="h-3.5 w-3.5 text-[#D4AF37]/80"
+                                  aria-hidden="true"
+                                />
+                                {chip.label}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleDismissTemplate(chip.id)
+                                }
+                                aria-label={`Not interested in ${chip.label}`}
+                                title="Not interested"
+                                className="
+                              absolute -right-1.5 -top-1.5
+                              inline-flex h-5 w-5 items-center
+                              justify-center rounded-full
+                              border border-white/10 bg-[#18181B]
+                              text-zinc-500 opacity-0 transition
+                              hover:border-[#D4AF37]/40
+                              hover:text-[#E9C96B]
+                              focus-visible:opacity-100
+                              focus-visible:outline-none
+                              focus-visible:ring-2
+                              focus-visible:ring-[#D4AF37]/60
+                              group-hover:opacity-100
+                              group-focus-within:opacity-100
+                              max-sm:opacity-100
+                            "
+                              >
+                                <X
+                                  className="h-3 w-3"
+                                  aria-hidden="true"
+                                />
+                              </button>
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                     {/* S2: the hint stays the last line of the empty
                         state — with the state anchored just above
                         the composer (and the voice block moved into
