@@ -1,0 +1,184 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { Sparkles, X } from "lucide-react";
+import {
+  clearSignalStore,
+  readSignalStore,
+  topTopicLabels,
+} from "@/lib/personalisation-signals";
+
+/**
+ * Personalise panel (P2) — TRANSPARENCY ONLY.
+ *
+ * It shows the user's OWN inferred labels ("why am I seeing
+ * this") — in P2 these come from the local signal store (topics
+ * from the user's own chats + template taps); model-inferred
+ * labels arrive in P3 and will be merged in then. There are NO
+ * forms, NO free-text interest entry, NO questions: the only
+ * action is Clear, which wipes the local signal store. Small and
+ * dismissible: Esc, the ×, or tapping outside closes it.
+ */
+
+interface PersonalisePanelProps {
+  open: boolean;
+  onClose: () => void;
+}
+
+export default function PersonalisePanel({
+  open,
+  onClose,
+}: PersonalisePanelProps) {
+  const [cleared, setCleared] = useState(false);
+
+  // Every close path goes through here so the "Cleared" note resets
+  // for the next open.
+  const handleClose = useCallback(() => {
+    setCleared(false);
+    onClose();
+  }, [onClose]);
+
+  useEffect(() => {
+    if (!open) return;
+    function handleKey(event: KeyboardEvent) {
+      if (event.key === "Escape") handleClose();
+    }
+    document.addEventListener("keydown", handleKey);
+    return () => {
+      document.removeEventListener("keydown", handleKey);
+    };
+  }, [open, handleClose]);
+
+  if (!open) return null;
+
+  // The store is read fresh on every render while the panel is open
+  // — a pure localStorage read, never an effect (loading it in an
+  // effect trips react-hooks/set-state-in-effect). Clear re-renders
+  // via setCleared, so the next render already reads the wiped
+  // store. readSignalStore guards SSR itself; the early return
+  // above means a closed panel never reads at all.
+  const store = readSignalStore();
+  const labels = topTopicLabels(store);
+  const hasSignals =
+    Object.keys(store.templateTaps).length > 0 ||
+    Object.keys(store.topicHits).length > 0 ||
+    Object.keys(store.dismissedIds ?? {}).length > 0 ||
+    store.lastShownIds.length > 0;
+
+  const handleClear = () => {
+    clearSignalStore();
+    setCleared(true);
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-[10000]"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Personalise"
+    >
+      <button
+        type="button"
+        aria-label="Close personalise panel"
+        onClick={handleClose}
+        className="absolute inset-0 h-full w-full cursor-default bg-black/60"
+      />
+      <div
+        className="
+          absolute bottom-3 left-3 right-3
+          rounded-xl border border-[#D4AF37]/25
+          bg-[#18181B] p-4
+          shadow-[0_16px_45px_rgba(0,0,0,0.55)]
+          sm:left-3 sm:right-auto sm:w-[340px]
+        "
+      >
+        <div className="flex items-start justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2">
+            <Sparkles
+              className="h-4 w-4 shrink-0 text-[#D4AF37]"
+              aria-hidden="true"
+            />
+            <h2 className="text-sm font-semibold text-zinc-100">
+              Why am I seeing this?
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={handleClose}
+            aria-label="Close"
+            title="Close"
+            className="
+              inline-flex h-7 w-7 shrink-0 items-center justify-center
+              rounded-md text-zinc-500 transition
+              hover:bg-white/[0.06] hover:text-zinc-200
+              focus-visible:outline-none focus-visible:ring-2
+              focus-visible:ring-[#D4AF37]/60
+            "
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
+
+        <p className="mt-2 text-xs leading-5 text-zinc-400">
+          Suggestions are ranked from what you&apos;ve tapped and talked
+          about — never from a form. These are the topics picked up so
+          far, in your own words:
+        </p>
+
+        {labels.length > 0 ? (
+          <ul className="mt-3 flex flex-wrap gap-1.5" aria-label="Inferred topics">
+            {labels.map((label) => (
+              <li
+                key={label}
+                className="
+                  rounded-full border border-[#D4AF37]/30
+                  bg-[#D4AF37]/[0.08] px-2.5 py-1
+                  text-[11px] font-medium text-[#E9C96B]
+                "
+              >
+                {label}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="mt-3 rounded-lg border border-zinc-800 bg-[#151518] px-3 py-2.5 text-xs leading-5 text-zinc-400">
+            Nothing inferred yet — it learns as you chat.
+          </p>
+        )}
+
+        <p className="mt-3 text-[11px] leading-4 text-zinc-500">
+          Not interested in a suggestion? Tap its × and it sinks to
+          the bottom — or out of the home chips entirely.
+        </p>
+
+        <div className="mt-4 flex items-center gap-2">
+          <button
+            type="button"
+            onClick={handleClear}
+            disabled={!hasSignals}
+            className="
+              rounded-lg border border-[#D4AF37]/30
+              bg-[#D4AF37]/[0.08] px-3 py-2
+              text-xs font-medium text-[#E9C96B] transition
+              hover:bg-[#D4AF37]/[0.15]
+              disabled:cursor-not-allowed disabled:opacity-40
+              focus-visible:outline-none focus-visible:ring-2
+              focus-visible:ring-[#D4AF37]/60
+            "
+          >
+            Clear suggestions data
+          </button>
+          {cleared ? (
+            <p className="text-[11px] text-zinc-400">
+              Cleared — suggestions start fresh.
+            </p>
+          ) : !hasSignals ? (
+            <p className="text-[11px] text-zinc-500">
+              Nothing to clear yet.
+            </p>
+          ) : null}
+        </div>
+      </div>
+    </div>
+  );
+}
