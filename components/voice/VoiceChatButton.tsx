@@ -10,6 +10,11 @@ import {
   LIVE_SYSTEM_INSTRUCTION,
   type LiveModelId,
 } from "@/lib/live/live-models";
+import {
+  LIVE_CONNECT_TIMEOUT_MS,
+  LIVE_TOKEN_TIMEOUT_MS,
+  withTimeout,
+} from "@/lib/live/voice-timeout";
 
 /**
  * Voice chat (beta) — Gemini Live, experimental.
@@ -128,6 +133,11 @@ export default function VoiceChatButton({
   const nextPlayTimeRef = useRef(0);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const mountedRef = useRef(true);
+  // F1: each connect attempt gets an id. A connect that only
+  // resolves AFTER its timeout (or after the flow gave up) must not
+  // flip a dead session back to "live" — its callbacks are ignored
+  // once a newer attempt started or the flow retired all attempts.
+  const connectAttemptRef = useRef(0);
 
   const stopSession = useCallback(async () => {
     if (timerRef.current) {
@@ -161,6 +171,15 @@ export default function VoiceChatButton({
       void stopSession();
     };
   }, [stopSession]);
+
+  /**
+   * F1: retire every in-flight connect attempt — called when the
+   * flow gives up, so a late-resolving connect can never resurrect
+   * a dead session into "Listening — speak now" with no mic wired.
+   */
+  const invalidateConnectAttempts = useCallback(() => {
+    connectAttemptRef.current += 1;
+  }, []);
 
   const startTimer = useCallback(() => {
     setSecondsLeft(LIVE_SESSION_CAP_SECONDS);
@@ -200,6 +219,7 @@ export default function VoiceChatButton({
 
   const connectWithModel = useCallback(
     async (token: string, model: LiveModelId): Promise<Session> => {
+      const attempt = ++connectAttemptRef.current;
       const ai = new GoogleGenAI({
         apiKey: token,
         httpOptions: { apiVersion: "v1alpha" },
@@ -213,11 +233,13 @@ export default function VoiceChatButton({
         callbacks: {
           onopen: () => {
             if (!mountedRef.current) return;
+            if (attempt !== connectAttemptRef.current) return;
             setState("live");
             setStatus("Listening — speak now.");
             startTimer();
           },
           onmessage: (message) => {
+            if (attempt !== connectAttemptRef.current) return;
             const serverContent = (
               message as {
                 serverContent?: {
@@ -249,6 +271,7 @@ export default function VoiceChatButton({
           },
           onerror: () => {
             if (!mountedRef.current) return;
+            if (attempt !== connectAttemptRef.current) return;
             setStatus(
               "Voice connection error. Try again — if it keeps failing, the Live model may be unavailable for this key."
             );
@@ -256,6 +279,7 @@ export default function VoiceChatButton({
           },
           onclose: () => {
             if (!mountedRef.current) return;
+            if (attempt !== connectAttemptRef.current) return;
             setState((prev) => (prev === "live" ? "ended" : prev));
           },
         },
@@ -284,11 +308,13 @@ export default function VoiceChatButton({
 
   const startMic = useCallback(async (session: Session, stream: MediaStream) => {
     streamRef.current = stream;
-    const inputContext = new AudioContext({
-      sampleRate: INPUT_SAMPLE_RATE,
-    });
-    inputContextRef.current = inputContext;
-    const source = inputContext.createMediaStreamSource(stream);
+    let inputContext: AudioContext | null = null;
+    try {
+      inputContext = new AudioContext({
+        sampleRate: INPUT_SAMPLE_RATE,
+      });
+      inputContextRef.current = inputContext;
+      const source = inputContext.createMediaStreamSource(stream);
       // ScriptProcessor is deprecated but needs no extra worklet file and
       // works in every modern browser; the chunks are small (4096 frames).
       const processor = inputContext.createScriptProcessor(4096, 1, 1);
@@ -310,18 +336,42 @@ export default function VoiceChatButton({
       processor.connect(inputContext.destination);
       outputContextRef.current = new AudioContext();
       nextPlayTimeRef.current = 0;
-    },
-    []
-  );
+    } catch (error) {
+      // F1: audio setup failed mid-way (e.g. the output context
+      // could not be created) — close the input context we opened
+      // so it does not leak, then report the failure to the caller.
+      if (inputContext) {
+        try {
+          await inputContext.close();
+        } catch {
+          // Already closed.
+        }
+        inputContextRef.current = null;
+      }
+      throw error;
+    }
+  }, []);
 
   const fetchToken = useCallback(
     async (model?: LiveModelId): Promise<TokenResponse | null> => {
-      const headers = await getAuthHeaders();
-      const response = await fetch("/api/live/token", {
-        method: "POST",
-        headers: { ...headers, "Content-Type": "application/json" },
-        body: JSON.stringify(model ? { model } : {}),
-      });
+      let response: Response;
+      try {
+        // F1: the token fetch used to have no timeout and no catch —
+        // a stalled /api/live/token left the button on "Starting
+        // voice chat…" forever AND leaked the held mic stream (the
+        // throw escaped startSession past every releaseMic). 15s,
+        // then a plain message and a clean idle state.
+        const headers = await getAuthHeaders();
+        response = await fetch("/api/live/token", {
+          method: "POST",
+          headers: { ...headers, "Content-Type": "application/json" },
+          body: JSON.stringify(model ? { model } : {}),
+          signal: AbortSignal.timeout(LIVE_TOKEN_TIMEOUT_MS),
+        });
+      } catch {
+        setStatus("Voice chat is not available right now. Please try again.");
+        return null;
+      }
       if (response.status === 401) {
         setStatus("Sign in to use voice chat.");
         return null;
@@ -392,11 +442,19 @@ export default function VoiceChatButton({
       return;
     }
 
+    // F1: connect is the only step that may burn a fallback token.
+    // A connect that never settles is a failure, not a wait: 20s,
+    // then the fallback gets one try. startMic runs AFTER the
+    // connect is won — a local audio failure is not a model failure
+    // and must not mint a second token chasing it.
+    let session: Session | null = null;
+    let connectedModel: LiveModelId = first.model;
     try {
-      const session = await connectWithModel(first.token, first.model);
-      sessionRef.current = session;
-      setModelUsed(first.model);
-      await startMic(session, stream);
+      session = await withTimeout(
+        connectWithModel(first.token, first.model),
+        LIVE_CONNECT_TIMEOUT_MS,
+        "Voice connect timed out."
+      );
     } catch {
       // Primary model failed — one retry with the fallback model.
       setStatus(
@@ -404,27 +462,56 @@ export default function VoiceChatButton({
       );
       const fallback = await fetchToken(LIVE_MODEL_FALLBACK);
       if (!fallback) {
+        invalidateConnectAttempts();
         releaseMic();
         setState("idle");
         return;
       }
       try {
-        const session = await connectWithModel(
-          fallback.token,
-          fallback.model
+        session = await withTimeout(
+          connectWithModel(fallback.token, fallback.model),
+          LIVE_CONNECT_TIMEOUT_MS,
+          "Voice connect timed out."
         );
-        sessionRef.current = session;
-        setModelUsed(fallback.model);
-        await startMic(session, stream);
+        connectedModel = fallback.model;
       } catch {
+        invalidateConnectAttempts();
         releaseMic();
         setState("idle");
         setStatus(
           "Voice chat could not connect. The Live models may be unavailable for this API key right now — text chat still works."
         );
+        return;
       }
     }
-  }, [state, connectWithModel, fetchToken, requestMicStream, startMic]);
+
+    sessionRef.current = session;
+    setModelUsed(connectedModel);
+    try {
+      await startMic(session, stream);
+    } catch {
+      // Local audio setup failed after a live session was won — a
+      // mic/audio problem, not a model problem. No second token, no
+      // fallback: close the session, stop the timer, release the
+      // mic and say so.
+      if (timerRef.current) {
+        clearInterval(timerRef.current);
+        timerRef.current = null;
+      }
+      try {
+        session.close();
+      } catch {
+        // Already closed.
+      }
+      sessionRef.current = null;
+      invalidateConnectAttempts();
+      releaseMic();
+      setState("idle");
+      setStatus(
+        "Could not start the microphone — check it and try again."
+      );
+    }
+  }, [state, connectWithModel, fetchToken, invalidateConnectAttempts, requestMicStream, startMic]);
 
   if (compact) {
     const live = state === "live" || state === "starting";
