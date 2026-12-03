@@ -52,7 +52,6 @@ import {
 import { fetchAssistants } from "@/lib/supabase/assistants-memory";
 import { searchPromptTemplates, promptPlaceholders } from "@/lib/prompt-templates";
 import type { UserTemplate } from "@/lib/supabase/user-templates";
-import VoiceChatButton from "@/components/voice/VoiceChatButton";
 import DictationButton from "./DictationButton";
 import { appendDictation } from "@/lib/chat/dictation";
 
@@ -1054,16 +1053,14 @@ function ChatInput({
                 "
               />
 
-              {/* Voice chat, mid-chat (compact mic) */}
-              <div className="mb-0.5 shrink-0">
-                <VoiceChatButton compact />
-              </div>
-
-              {/* Dictation (Wave 2): browser speech recognition into
-                  the composer. A separate button from Live voice
-                  (different feature, no token/model/session) — it
-                  renders nothing where SpeechRecognition is
-                  unsupported (e.g. Firefox). */}
+              {/* Dictation (F1): THE composer mic — browser speech
+                  recognition into the composer. No token, no model,
+                  no session (unlike the Gemini Live voice button,
+                  which lives on the empty state only: Live cannot
+                  connect for this API key, and its compact error was
+                  truncated unreadably). Where SpeechRecognition is
+                  unsupported the button still renders and says so
+                  on tap instead of vanishing. */}
               <div className="mb-0.5 shrink-0">
                 <DictationButton
                   disabled={isSubmitting || isGenerating}
