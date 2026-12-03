@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { MessageCircle, Send, Unlink } from "lucide-react";
+import { Send, Unlink } from "lucide-react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { getAuthHeaders } from "@/lib/api/auth-headers";
+import { TelegramMark } from "@/components/settings/SettingsArt";
 
 /**
  * Telegram notification settings card.
@@ -143,9 +144,7 @@ export default function TelegramSettings() {
   return (
     <div className="rounded-2xl border border-white/[0.07] bg-[#111113] p-5 sm:p-6">
       <div className="flex items-start gap-3">
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/[0.08] bg-black/20">
-          <MessageCircle className="h-4 w-4 text-[#D4AF37]" />
-        </div>
+        <TelegramMark className="h-10 w-10 shrink-0" />
         <div>
           <h3 className="text-sm font-semibold text-white">
             Telegram notifications
