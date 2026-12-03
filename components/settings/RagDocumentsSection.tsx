@@ -5,6 +5,7 @@ import { FileText, Trash2, Upload } from "lucide-react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { getAuthHeaders } from "@/lib/api/auth-headers";
 import { fetchSpaces, type Space } from "@/lib/chat/spaces-api";
+import { EmptyStateArt } from "@/components/settings/SettingsArt";
 
 interface RagDocument {
   id: string;
@@ -216,7 +217,10 @@ export default function RagDocumentsSection() {
       </div>
 
       {documents.length === 0 ? (
-        <p className="text-sm text-zinc-500">No documents yet.</p>
+        <>
+          <EmptyStateArt kind="documents" />
+          <p className="text-sm text-zinc-500">No documents yet.</p>
+        </>
       ) : (
         <ul className="space-y-3">
           {documents.map((document) => (
