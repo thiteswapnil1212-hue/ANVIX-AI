@@ -19,6 +19,7 @@ import {
   LayoutTemplate,
   Mail,
   Menu,
+  PanelLeftOpen,
   Search,
   X,
   type LucideIcon,
@@ -1130,6 +1131,17 @@ export default function ChatLayout() {
     setOpenArtifact(null);
     setSidePanel(null);
   }, [handleStop]);
+
+  // F3 (mic polish): one explicit arrow opens the side section —
+  // the mobile drawer AND the desktop collapsed rail both. The
+  // Menu button keeps working; the arrow is the primary, obvious
+  // affordance. The drawer state is mobile-only (its aside is
+  // md:hidden) and the collapse state is desktop-only (its aside
+  // is hidden below md), so setting both is safe on either size.
+  const handleOpenSidebar = useCallback(() => {
+    setSidebarOpen(true);
+    setSidebarCollapsed(false);
+  }, []);
 
   // Select a conversation. Messages load on demand (cloud page)
   // the first time it is opened. The side panel belongs
@@ -2837,6 +2849,43 @@ export default function ChatLayout() {
     }
   }, [user, exportingAllChats]);
 
+  // F3 (mic polish): the arrow that opens the side section. One
+  // element, rendered in both headers below — the mobile header
+  // (always visible on mobile) and the desktop header (only while
+  // the rail is collapsed; when the sidebar is open its own
+  // collapse control is the way back). 44px target, gold on
+  black, PanelLeftOpen icon: a panel with an arrow pointing into
+  it — an explicit arrow, not a second hamburger.
+  const openSidebarButton = (
+    <button
+      type="button"
+      onClick={handleOpenSidebar}
+      className="
+        flex
+        h-11
+        w-11
+        items-center
+        justify-center
+        rounded-xl
+        border
+        border-[#D4AF37]/40
+        bg-[#D4AF37]/10
+        text-[#E9C96B]
+        transition
+        hover:border-[#D4AF37]/60
+        hover:bg-[#D4AF37]/20
+        hover:text-[#F2CA50]
+        focus-visible:outline-none
+        focus-visible:ring-2
+        focus-visible:ring-[#D4AF37]/60
+      "
+      aria-label="Open sidebar"
+      title="Open sidebar"
+    >
+      <PanelLeftOpen className="h-5 w-5" aria-hidden="true" />
+    </button>
+  );
+
   return (
     <AppShell>
       {/* Full viewport height at every size — the global Navbar is
@@ -3101,10 +3150,13 @@ export default function ChatLayout() {
                 </div>
               </div>
 
-              <button
-                type="button"
-                onClick={() => setSidebarOpen(true)}
-                className="
+              <div className="flex items-center gap-2">
+                {openSidebarButton}
+
+                <button
+                  type="button"
+                  onClick={() => setSidebarOpen(true)}
+                  className="
                   flex
                   h-10
                   w-10
@@ -3119,11 +3171,37 @@ export default function ChatLayout() {
                   hover:border-white/[0.2]
                   hover:text-white
                 "
-                aria-label="Open sidebar"
-              >
-                <Menu className="h-5 w-5" />
-              </button>
+                  aria-label="Open sidebar"
+                >
+                  <Menu className="h-5 w-5" />
+                </button>
+              </div>
             </header>
+
+            {/* DESKTOP HEADER — only while the sidebar rail is
+                collapsed. The global Navbar is hidden on /chat, so
+                this slim bar is the arrow's home on desktop: it
+                expands the 68px rail back to the full sidebar.
+                When the sidebar is open there is no bar (and no
+                layout cost) — the sidebar's own collapse control
+                is the way back. */}
+            {sidebarCollapsed && (
+              <header
+                className="
+                  hidden
+                  h-11
+                  shrink-0
+                  items-center
+                  border-b
+                  border-white/[0.08]
+                  bg-transparent
+                  px-4
+                  md:flex
+                "
+              >
+                {openSidebarButton}
+              </header>
+            )}
 
             {/* MESSAGES + INPUT with the artifact side panel */}
             <div className="flex min-h-0 flex-1 overflow-hidden">
