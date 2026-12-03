@@ -1,0 +1,260 @@
+/**
+ * Personalisation signal store — the local cache mirror for instant
+ * ranking (sketch v3 §2). localStorage-first: counts are ranking
+ * hints, not user data that must survive — losing them only resets
+ * the order to the general/inferred set, never breaks anything.
+ *
+ * Shape: `{ templateTaps, topicHits, updatedAt }` under key
+ * `anvix-personalisation-counts-v1`. Every helper is safe when
+ * localStorage is unavailable (private mode, SSR, tests): reads
+ * return an empty store, writes no-op, nothing ever throws.
+ */
+
+import {
+  normalizeInterestLabel,
+  recencyFactor,
+} from "./personalisation.ts";
+
+export const PERSONALISATION_COUNTS_KEY =
+  "anvix-personalisation-counts-v1";
+
+/** One counted signal: how often + how recently. */
+export interface SignalEntry {
+  count: number;
+  /** Epoch ms of the last hit (0 = never). */
+  lastAt: number;
+}
+
+export interface SignalStore {
+  /** Template/chip taps by template id (`user:<id>` for mine). */
+  templateTaps: Record<string, SignalEntry>;
+  /** Chat-topic hits by free-text label. */
+  topicHits: Record<string, SignalEntry>;
+  /**
+   * Ids shown on the last empty-state render, in shown order
+   * (rotation memory, fresh feed v5). An id here that was NOT
+   * tapped since is an ignored chip — demoted next render.
+   */
+  lastShownIds: string[];
+  /** Epoch ms the last set was shown. */
+  lastShownAt: number;
+  /** ISO timestamp of the last write. */
+  updatedAt: string;
+}
+
+export function emptySignalStore(): SignalStore {
+  return {
+    templateTaps: {},
+    topicHits: {},
+    lastShownIds: [],
+    lastShownAt: 0,
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+function isSignalEntry(value: unknown): value is SignalEntry {
+  if (!value || typeof value !== "object") return false;
+  const entry = value as Record<string, unknown>;
+  return (
+    typeof entry.count === "number" &&
+    entry.count >= 0 &&
+    typeof entry.lastAt === "number" &&
+    entry.lastAt >= 0
+  );
+}
+
+function asEntryRecord(value: unknown): Record<string, SignalEntry> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return {};
+  }
+  const out: Record<string, SignalEntry> = {};
+  for (const [key, entry] of Object.entries(
+    value as Record<string, unknown>
+  )) {
+    if (key && isSignalEntry(entry)) {
+      out[key] = { count: entry.count, lastAt: entry.lastAt };
+    }
+  }
+  return out;
+}
+
+/** Raw read: null when absent, malformed, or storage unavailable. */
+function readRaw(): SignalStore | null {
+  try {
+    if (typeof window === "undefined" || !window.localStorage) {
+      return null;
+    }
+    const raw = window.localStorage.getItem(PERSONALISATION_COUNTS_KEY);
+    if (!raw) return null;
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return null;
+    }
+    const record = parsed as Record<string, unknown>;
+    return {
+      templateTaps: asEntryRecord(record.templateTaps),
+      topicHits: asEntryRecord(record.topicHits),
+      // Rotation memory is new in v5: older stored JSON lacks it.
+      lastShownIds: Array.isArray(record.lastShownIds)
+        ? record.lastShownIds.filter(
+            (id): id is string => typeof id === "string" && id.length > 0
+          )
+        : [],
+      lastShownAt:
+        typeof record.lastShownAt === "number" && record.lastShownAt >= 0
+          ? record.lastShownAt
+          : 0,
+      updatedAt:
+        typeof record.updatedAt === "string"
+          ? record.updatedAt
+          : new Date().toISOString(),
+    };
+  } catch {
+    // Corrupt JSON / blocked storage: treat as no signals.
+    return null;
+  }
+}
+
+/** Read the store, or an empty store when there is nothing to read. */
+export function readSignalStore(): SignalStore {
+  return readRaw() ?? emptySignalStore();
+}
+
+function writeRaw(store: SignalStore): void {
+  try {
+    if (typeof window === "undefined" || !window.localStorage) return;
+    window.localStorage.setItem(
+      PERSONALISATION_COUNTS_KEY,
+      JSON.stringify(store)
+    );
+  } catch {
+    // Full / blocked storage: ranking just doesn't persist.
+  }
+}
+
+function bump(
+  record: Record<string, SignalEntry>,
+  key: string,
+  now: number
+): void {
+  const prev = record[key];
+  record[key] = { count: (prev?.count ?? 0) + 1, lastAt: now };
+}
+
+/** Record one template/chip tap. Returns the updated store. */
+export function recordTemplateTap(
+  templateId: string,
+  now: number = Date.now()
+): SignalStore {
+  const store = readSignalStore();
+  if (!templateId) return store;
+  bump(store.templateTaps, templateId, now);
+  store.updatedAt = new Date(now).toISOString();
+  writeRaw(store);
+  return store;
+}
+
+/** Record one topic hit (label is normalised first). */
+export function recordTopicHit(
+  label: string,
+  now: number = Date.now()
+): SignalStore {
+  const store = readSignalStore();
+  const normalized = normalizeInterestLabel(label);
+  if (!normalized) return store;
+  bump(store.topicHits, normalized, now);
+  store.updatedAt = new Date(now).toISOString();
+  writeRaw(store);
+  return store;
+}
+
+/** Record one hit per label (single read + write). */
+export function recordTopicHits(
+  labels: string[],
+  now: number = Date.now()
+): SignalStore {
+  const store = readSignalStore();
+  let changed = false;
+  for (const label of labels) {
+    const normalized = normalizeInterestLabel(label);
+    if (!normalized) continue;
+    bump(store.topicHits, normalized, now);
+    changed = true;
+  }
+  if (!changed) return store;
+  store.updatedAt = new Date(now).toISOString();
+  writeRaw(store);
+  return store;
+}
+
+/**
+ * Top topic labels by signal strength: log-scaled count + recency,
+ * so a much-discussed topic outranks a once-mentioned one and an
+ * old topic fades. Ties break alphabetically (stable). At most
+ * `limit` labels (default 5). These are the labels P1 ranks with —
+ * model-inferred labels (P3) feed the same scorer.
+ */
+export function topTopicLabels(
+  store: SignalStore,
+  limit = 5,
+  now: number = Date.now()
+): string[] {
+  return Object.entries(store.topicHits)
+    .map(([label, entry]) => ({
+      label,
+      score:
+        Math.log1p(entry.count) + recencyFactor(entry.lastAt, now),
+    }))
+    .sort(
+      (a, b) =>
+        b.score - a.score || (a.label < b.label ? -1 : a.label > b.label ? 1 : 0)
+    )
+    .slice(0, Math.max(1, Math.min(limit, 10)))
+    .map((entry) => entry.label);
+}
+
+/**
+ * Labels with a topic hit inside the last `windowMs` (default 24h),
+ * most recent first. The fresh-feed recency boost applies to these
+ * labels only — a topic from yesterday still lifts its items, a
+ * topic from last month does not.
+ */
+export function recentTopicLabels(
+  store: SignalStore,
+  windowMs: number = 24 * 60 * 60 * 1000,
+  now: number = Date.now()
+): string[] {
+  return Object.entries(store.topicHits)
+    .filter(([, entry]) => entry.lastAt > 0 && now - entry.lastAt <= windowMs)
+    .sort(
+      (a, b) =>
+        b[1].lastAt - a[1].lastAt ||
+        (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)
+    )
+    .map(([label]) => label);
+}
+
+/**
+ * Record the set of chips shown on one empty-state render
+ * (rotation memory). No-op when the set is unchanged — the store
+ * is written only when the shown set actually moves. Returns the
+ * (possibly updated) store. Never throws.
+ */
+export function recordShownIds(
+  ids: string[],
+  now: number = Date.now()
+): SignalStore {
+  const store = readSignalStore();
+  const deduped = [...new Set(ids.filter((id) => id.length > 0))];
+  if (
+    deduped.length === store.lastShownIds.length &&
+    deduped.every((id, i) => id === store.lastShownIds[i])
+  ) {
+    return store;
+  }
+  store.lastShownIds = deduped;
+  store.lastShownAt = now;
+  store.updatedAt = new Date(now).toISOString();
+  writeRaw(store);
+  return store;
+}
