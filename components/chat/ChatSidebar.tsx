@@ -29,6 +29,7 @@ import FolderChips from "./FolderChips";
 import SidebarFooter from "./SidebarFooter";
 import SidebarSearch from "./SidebarSearch";
 import SpacesSection from "./SpacesSection";
+import PersonalisePanel from "../personalisation/PersonalisePanel";
 import ThreadRow, { type SidebarThread } from "./ThreadRow";
 import type { Space } from "@/lib/chat/spaces-api";
 
@@ -183,6 +184,9 @@ function ChatSidebar({
   const [menuOpenFor, setMenuOpenFor] = useState<string | null>(null);
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState("");
+  // Personalisation (P2): the in-chat Personalise control opens the
+  // transparency-only panel (own inferred labels + Clear).
+  const [personaliseOpen, setPersonaliseOpen] = useState(false);
   // Organization (gated: shown only once the user has 10+ chats).
   const [folderFilter, setFolderFilter] = useState<string | null>(null);
   const [tagFilter, setTagFilter] = useState<string | null>(null);
@@ -834,6 +838,45 @@ function ChatSidebar({
         </div>
       )}
 
+      {/* Personalisation (P2): a subtle row above the footer — the
+          in-chat Personalise entry point. It opens the
+          transparency-only panel (own labels + Clear), never a
+          settings page and never a form. Icon-only when collapsed. */}
+      <div className="shrink-0 px-3 pb-2">
+        <button
+          type="button"
+          onClick={() => setPersonaliseOpen(true)}
+          aria-label="Personalise — why am I seeing these suggestions?"
+          title={collapsed ? "Personalise" : undefined}
+          className={`
+            flex w-full items-center gap-2.5
+            rounded-xl border border-white/[0.06]
+            bg-white/[0.02] px-3 py-2
+            text-left transition-colors
+            hover:border-[#D4AF37]/30 hover:bg-[#27272A]
+            focus-visible:outline-none
+            focus-visible:ring-1
+            focus-visible:ring-[#D4AF37]/60
+            ${collapsed ? "justify-center px-0" : ""}
+          `}
+        >
+          <Sparkles
+            className="h-4 w-4 shrink-0 text-[#D4AF37]/80"
+            aria-hidden="true"
+          />
+          {!collapsed && (
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="text-xs font-medium text-zinc-300">
+                Personalise
+              </span>
+              <span className="truncate text-[10px] text-zinc-500">
+                Why am I seeing this?
+              </span>
+            </span>
+          )}
+        </button>
+      </div>
+
       <SidebarFooter
         collapsed={collapsed}
         userName={userName}
@@ -845,6 +888,10 @@ function ChatSidebar({
         onOpenAccount={onOpenAccount}
         onExportAllChats={onExportAllChats}
         exportingAllChats={exportingAllChats}
+      />
+      <PersonalisePanel
+        open={personaliseOpen}
+        onClose={() => setPersonaliseOpen(false)}
       />
     </aside>
   );
