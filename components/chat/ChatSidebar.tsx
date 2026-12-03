@@ -719,8 +719,57 @@ function ChatSidebar({
             </div>
           ) : (
             <div className="px-2 py-12 text-center">
-              <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-2xl border border-[#D4AF37]/15 bg-[#D4AF37]/[0.04]">
-                <Sparkles className="h-4 w-4 text-[#D4AF37]/70" />
+              <div className="relative mx-auto flex h-20 w-20 items-center justify-center">
+                <svg
+                  viewBox="0 0 80 80"
+                  aria-hidden="true"
+                  className="absolute inset-0 h-full w-full"
+                >
+                  <circle
+                    cx="40"
+                    cy="40"
+                    r="38"
+                    fill="none"
+                    stroke="#D4AF37"
+                    strokeOpacity="0.2"
+                    strokeDasharray="2 5"
+                  />
+                  <circle
+                    cx="40"
+                    cy="40"
+                    r="29"
+                    fill="none"
+                    stroke="#FFFFFF"
+                    strokeOpacity="0.08"
+                  />
+                  <ellipse
+                    cx="40"
+                    cy="40"
+                    rx="38"
+                    ry="15"
+                    fill="none"
+                    stroke="#D4AF37"
+                    strokeOpacity="0.25"
+                    transform="rotate(-25 40 40)"
+                  />
+                  <circle
+                    cx="68"
+                    cy="24"
+                    r="2"
+                    fill="#D4AF37"
+                    fillOpacity="0.6"
+                  />
+                  <circle
+                    cx="14"
+                    cy="56"
+                    r="1.5"
+                    fill="#FFFFFF"
+                    fillOpacity="0.3"
+                  />
+                </svg>
+                <div className="relative z-10 flex h-11 w-11 items-center justify-center rounded-2xl border border-[#D4AF37]/15 bg-[#D4AF37]/[0.04]">
+                  <Sparkles className="h-5 w-5 text-[#D4AF37]/80" />
+                </div>
               </div>
               <p className="mt-3 text-xs font-medium text-zinc-400">
                 Your chats live here
