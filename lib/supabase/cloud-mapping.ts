@@ -74,6 +74,31 @@ export interface CloudProfile {
   defaultChatMode?: string;
   /** Default thinking choice ("off" | "fast" | "deep"). */
   defaultThinking?: string;
+  /**
+   * Model-inferred interest labels (migration 0022, open vocabulary).
+   * Absent before the live apply — the app shows the general set.
+   */
+  inferredInterests?: string[] | null;
+  /** Last inference run, ISO timestamp (migration 0022). */
+  interestsUpdatedAt?: string | null;
+  /**
+   * Durable usage counts (migration 0022, P3): the local signal
+   * store's ranking inputs, mirrored so a cleared device can seed
+   * from the profile row. Absent before the live apply.
+   */
+  personalisationCounts?: ProfilePersonalisationCounts | null;
+}
+
+/**
+ * Usage counts on the profile row (migration 0022
+ * `personalisation_counts jsonb`, P3). Mirrors the local signal
+ * store's durable inputs only — `{ templateTaps, topicHits }`,
+ * each entry `{ count, lastAt }`. Rotation memory and dismissals
+ * stay local-only in v1 and are never stored here.
+ */
+export interface ProfilePersonalisationCounts {
+  templateTaps: Record<string, { count: number; lastAt: number }>;
+  topicHits: Record<string, { count: number; lastAt: number }>;
 }
 
 /** A `messages` row as PostgREST returns it (jsonb comes back untyped). */
@@ -101,6 +126,9 @@ export interface ProfileRow {
   custom_instructions?: string | null;
   default_chat_mode?: string | null;
   default_thinking?: string | null;
+  inferred_interests?: string[] | null;
+  interests_updated_at?: string | null;
+  personalisation_counts?: unknown;
 }
 
 /** DESIGN.md §3.2: sources are capped in code, not in SQL. */
@@ -158,6 +186,72 @@ function asMappedArray<T>(
   return out;
 }
 
+/** Map a text[] column: non-empty string entries only, capped. */
+function asStringArray(value: unknown, limit = 20): string[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const out: string[] = [];
+  for (const entry of value) {
+    if (typeof entry === "string" && entry) out.push(entry);
+    if (out.length >= limit) break;
+  }
+  return out;
+}
+
+/** One validated `{ count, lastAt }` entry of the counts column. */
+function asCountEntry(value: unknown):
+  | { count: number; lastAt: number }
+  | undefined {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return undefined;
+  }
+  const entry = value as Record<string, unknown>;
+  if (
+    typeof entry.count !== "number" ||
+    entry.count < 0 ||
+    typeof entry.lastAt !== "number" ||
+    entry.lastAt < 0
+  ) {
+    return undefined;
+  }
+  return { count: entry.count, lastAt: entry.lastAt };
+}
+
+/** One validated `{ key: { count, lastAt } }` map of the counts column. */
+function asCountRecord(
+  value: unknown
+): Record<string, { count: number; lastAt: number }> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return {};
+  }
+  const out: Record<string, { count: number; lastAt: number }> = {};
+  for (const [key, entry] of Object.entries(
+    value as Record<string, unknown>
+  )) {
+    if (!key) continue;
+    const valid = asCountEntry(entry);
+    if (valid) out[key] = valid;
+  }
+  return out;
+}
+
+/**
+ * Map the `personalisation_counts` jsonb column: only the two
+ * known keys survive, each entry validated; anything malformed
+ * reads as an empty map instead of throwing.
+ */
+export function asPersonalisationCounts(
+  value: unknown
+): ProfilePersonalisationCounts | undefined {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return undefined;
+  }
+  const record = value as Record<string, unknown>;
+  return {
+    templateTaps: asCountRecord(record.templateTaps),
+    topicHits: asCountRecord(record.topicHits),
+  };
+}
+
 /** Map one `messages` row to the app's `CloudMessage` shape. */
 export function mapMessageRow(row: MessageRow): CloudMessage {
   const message: CloudMessage = {
@@ -208,6 +302,16 @@ export function mapProfileRow(row: ProfileRow): CloudProfile {
   if (typeof row.default_thinking === "string" && row.default_thinking) {
     profile.defaultThinking = row.default_thinking;
   }
+  const inferred = asStringArray(row.inferred_interests);
+  if (inferred !== undefined) profile.inferredInterests = inferred;
+  if (
+    typeof row.interests_updated_at === "string" &&
+    row.interests_updated_at
+  ) {
+    profile.interestsUpdatedAt = row.interests_updated_at;
+  }
+  const counts = asPersonalisationCounts(row.personalisation_counts);
+  if (counts !== undefined) profile.personalisationCounts = counts;
   return profile;
 }
 
