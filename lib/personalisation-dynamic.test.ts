@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import {
+  DYNAMIC_CHIP_LABEL_MAX_CHARS,
+  DYNAMIC_CHIP_LABEL_MAX_WORDS,
   MAX_DYNAMIC_CHIPS,
   buildDynamicChips,
   dynamicChipId,
@@ -31,7 +33,9 @@ test("dynamic chips derive from recent-chat titles, in the user's own words", ()
     staticTexts: [],
   });
   assert.equal(chips.length, 2);
-  assert.equal(chips[0].label, "Continue: Best time to water plants");
+  // F4: the label drops the stopword ("to") — it is a shortened
+  // label, not the full title — while the prompt keeps the title.
+  assert.equal(chips[0].label, "Continue: Best time water plants");
   assert.ok(chips[0].prompt.includes("Best time to water plants"));
   assert.equal(chips[0].source, "recent-chat");
   assert.equal(chips[1].label, "Continue: Cricket batting tips");
@@ -195,4 +199,77 @@ test("labels and prompts never need a profession example to make sense", () => {
     assert.equal(dynamicChipLabel(topic), `More on ${phrase}`);
     assert.ok(dynamicChipPrompt(topic).includes(phrase));
   }
+});
+
+// F4 — shortened dynamic chip labels (2026-12-03): a long title
+// used to render as the full "Continue: <title>" label and clip
+// at the screen edge. The label now keeps at most 4 content
+// words / 36 chars, whole words only; ONLY the label shortens —
+// the prompt sent on tap still carries the FULL phrase.
+
+test("a long title shortens to content words, prompt keeps the full phrase", () => {
+  const phrase = "ghar me tulsi ka paudha kaise lagaye, simple steps me batao";
+  const chips = buildDynamicChips({
+    topics: [recent(phrase)],
+    staticTexts: [],
+  });
+  assert.equal(chips.length, 1);
+  // Was the live 69-char clipped label; now 34 chars, readable.
+  assert.equal(chips[0].label, "Continue: ghar tulsi paudha lagaye");
+  assert.ok(chips[0].label.length <= DYNAMIC_CHIP_LABEL_MAX_CHARS);
+  assert.ok(!chips[0].label.includes("…"));
+  assert.ok(chips[0].prompt.includes(phrase));
+  assert.equal(
+    chips[0].prompt,
+    `We were talking about "${phrase}". Help me take it further — what's the next step?`
+  );
+});
+
+test("a short title is shown in full — shortening only kicks in when needed", () => {
+  assert.equal(
+    dynamicChipLabel(recent("Cricket batting tips")),
+    "Continue: Cricket batting tips"
+  );
+  assert.equal(
+    dynamicChipLabel(inferred("gardening")),
+    "More on gardening"
+  );
+});
+
+test("the label keeps at most four content words", () => {
+  const label = dynamicChipLabel(
+    recent("Grow tulsi mint coriander curry leaves daily")
+  );
+  assert.equal(label, "Continue: Grow tulsi mint coriander");
+  assert.equal(
+    label.replace("Continue: ", "").split(" ").length,
+    DYNAMIC_CHIP_LABEL_MAX_WORDS
+  );
+  assert.ok(!label.includes("curry"));
+});
+
+test("the label trims whole words to fit — never a mid-word cut", () => {
+  const phrase = "Complete guide to quantum computing basics";
+  const label = dynamicChipLabel(recent(phrase));
+  assert.equal(label, "Continue: Complete guide quantum");
+  assert.ok(label.length <= DYNAMIC_CHIP_LABEL_MAX_CHARS);
+  assert.ok(!label.includes("…"));
+  // "computing" is dropped whole, not cut to "comput…".
+  assert.ok(!label.includes("comput"));
+  assert.ok(dynamicChipPrompt(recent(phrase)).includes(phrase));
+});
+
+test("a phrase of only stopwords falls back to the full phrase", () => {
+  assert.equal(
+    dynamicChipLabel(recent("how are you")),
+    "Continue: how are you"
+  );
+});
+
+test("the shortened label keeps the user's own spelling and casing", () => {
+  // "dukaan"/"colour" are folded for filtering but shown as typed.
+  assert.equal(
+    dynamicChipLabel(recent("My dukaan needs a new colour scheme")),
+    "Continue: dukaan needs new colour"
+  );
 });
