@@ -159,6 +159,11 @@ function SettingsPageContent() {
   const [customStatus, setCustomStatus] = useState("");
   // Memory v2: user-visible, editable, deletable.
   const [memories, setMemories] = useState<MemoryRecord[] | null>(null);
+  // Loading is its own state: memories === null means both "still
+  // loading" and "failed to load", so the error text must only render
+  // after the load settles — otherwise a slow fetch looks identical
+  // to a failure.
+  const [memoriesLoading, setMemoriesLoading] = useState(true);
   const [memoriesStatus, setMemoriesStatus] = useState("");
   const [editingMemoryId, setEditingMemoryId] = useState<string | null>(null);
   const [editingMemoryText, setEditingMemoryText] = useState("");
@@ -269,13 +274,18 @@ function SettingsPageContent() {
     let cancelled = false;
 
     void (async () => {
-      const [instructions, rows] = await Promise.all([
-        fetchCustomInstructions(user.id),
-        fetchMemories(user.id),
-      ]);
-      if (cancelled) return;
-      if (instructions !== null) setCustomInstructions(instructions);
-      setMemories(rows);
+      setMemoriesLoading(true);
+      try {
+        const [instructions, rows] = await Promise.all([
+          fetchCustomInstructions(user.id),
+          fetchMemories(user.id),
+        ]);
+        if (cancelled) return;
+        if (instructions !== null) setCustomInstructions(instructions);
+        setMemories(rows);
+      } finally {
+        if (!cancelled) setMemoriesLoading(false);
+      }
     })();
 
     return () => {
@@ -296,7 +306,12 @@ function SettingsPageContent() {
 
   const reloadMemories = async () => {
     if (!user) return;
-    setMemories(await fetchMemories(user.id));
+    setMemoriesLoading(true);
+    try {
+      setMemories(await fetchMemories(user.id));
+    } finally {
+      setMemoriesLoading(false);
+    }
   };
 
   const saveMemoryEdit = async (id: string) => {
@@ -977,7 +992,11 @@ function SettingsPageContent() {
               chats.
             </p>
 
-            {memories === null ? (
+            {memoriesLoading ? (
+              <p className="mt-4 text-sm leading-6 text-zinc-400">
+                Loading memories…
+              </p>
+            ) : memories === null ? (
               <p className="mt-4 text-sm leading-6 text-zinc-400">
                 Could not load memories. The memories table may not be
                 applied on this deployment yet.
