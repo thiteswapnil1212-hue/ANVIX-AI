@@ -231,8 +231,8 @@ export async function fetchPublicAssistantByShareToken(
       )
       .eq("share_token", shareToken)
       .eq("is_public", true)
-      .maybeSingle()
-      .abortSignal(signal);
+      .abortSignal(signal)
+      .maybeSingle();
 
     if (error || !data) {
       if (error)
@@ -343,8 +343,8 @@ export async function fetchCustomInstructions(
       .from("profiles")
       .select("custom_instructions")
       .eq("id", userId)
-      .maybeSingle()
-      .abortSignal(signal);
+      .abortSignal(signal)
+      .maybeSingle();
 
     if (error || !data) {
       if (error)
