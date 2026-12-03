@@ -12,9 +12,11 @@
 // - Anthropic: eight-ray starburst in Anthropic coral (#D97757).
 // - DeepSeek: simplified whale silhouette in DeepSeek blue (#4D6BFE).
 // - xAI: bold "X" in near-white.
-// - Groq: monogram "G" in Groq orange (#F55036) — Groq's swoosh-G logo
-//   does not reduce to a simple geometric mark, so this one is a
-//   monogram in the brand colour by design.
+// - Groq: lightning bolt in Groq orange (#F55036) — Groq's mark is
+//   speed (fast inference), and a bolt reads as Groq at 24px where the
+//   old monogram "G" was indistinguishable from Google's "G". Deliberately
+//   NOT a letter: no other provider mark is a bolt, so it cannot be
+//   confused with Google's four-colour "G" or xAI's "X".
 // - All: neutral 2x2 grid of squares.
 // - Unknown provider: gold monogram of its first letter (safe fallback).
 
@@ -123,17 +125,11 @@ function XaiMark() {
 
 function GroqMark() {
   return (
-    <text
-      x="12"
-      y="17"
-      textAnchor="middle"
-      fontSize="14"
-      fontWeight="700"
+    <path
+      d="M13 2.5 L4.5 13.5 H10 L9 21.5 L19.5 10.5 H14 Z"
       fill="#F55036"
-      fontFamily="inherit"
-    >
-      G
-    </text>
+      strokeLinejoin="round"
+    />
   );
 }
 
