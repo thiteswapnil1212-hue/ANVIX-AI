@@ -2,22 +2,31 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Sparkles, X } from "lucide-react";
+import { useAuth } from "@/components/auth/AuthProvider";
+import {
+  clearCachedInferredLabels,
+  clearPersonalisationData,
+  readCachedInferredLabels,
+} from "@/lib/personalisation-profile";
 import {
   clearSignalStore,
   readSignalStore,
   topTopicLabels,
 } from "@/lib/personalisation-signals";
+import { updateProfilePersonalisation } from "@/lib/supabase/cloud";
 
 /**
- * Personalise panel (P2) — TRANSPARENCY ONLY.
+ * Personalise panel (P2 + P3) — TRANSPARENCY ONLY.
  *
  * It shows the user's OWN inferred labels ("why am I seeing
- * this") — in P2 these come from the local signal store (topics
- * from the user's own chats + template taps); model-inferred
- * labels arrive in P3 and will be merged in then. There are NO
- * forms, NO free-text interest entry, NO questions: the only
- * action is Clear, which wipes the local signal store. Small and
- * dismissible: Esc, the ×, or tapping outside closes it.
+ * this") — the local topic labels from taps + chats, and (P3) the
+ * model-inferred labels from the profile row, shown in their own
+ * labelled section. There are NO forms, NO free-text interest
+ * entry, NO questions: the only action is Clear, which wipes the
+ * local signal store, the cached inferred labels, AND the profile
+ * columns (tolerantly — before the 0022 live apply the profile
+ * part is a silent no-op). Small and dismissible: Esc, the ×, or
+ * tapping outside closes it.
  */
 
 interface PersonalisePanelProps {
@@ -30,6 +39,7 @@ export default function PersonalisePanel({
   onClose,
 }: PersonalisePanelProps) {
   const [cleared, setCleared] = useState(false);
+  const { user } = useAuth();
 
   // Every close path goes through here so the "Cleared" note resets
   // for the next open.
@@ -56,17 +66,32 @@ export default function PersonalisePanel({
   // effect trips react-hooks/set-state-in-effect). Clear re-renders
   // via setCleared, so the next render already reads the wiped
   // store. readSignalStore guards SSR itself; the early return
-  // above means a closed panel never reads at all.
+  // above means a closed panel never reads at all. The inferred
+  // labels come from the same cache the ranking reads (refreshed
+  // from the profile row when chat loads, and by the background
+  // trigger when a fresh run lands).
   const store = readSignalStore();
   const labels = topTopicLabels(store);
+  const inferredLabels = readCachedInferredLabels();
   const hasSignals =
+    inferredLabels.length > 0 ||
     Object.keys(store.templateTaps).length > 0 ||
     Object.keys(store.topicHits).length > 0 ||
     Object.keys(store.dismissedIds ?? {}).length > 0 ||
     store.lastShownIds.length > 0;
 
+  // Clear wipes everything personalisation knows: the local signal
+  // store, the cached inferred labels, AND the profile columns
+  // (tolerantly — before the 0022 live apply the profile part is a
+  // silent no-op and the local clear still succeeds). Fire-and-
+  // forget: the "Cleared" note shows immediately, never a spinner.
   const handleClear = () => {
-    clearSignalStore();
+    if (user) {
+      void clearPersonalisationData(user.id, updateProfilePersonalisation);
+    } else {
+      clearSignalStore();
+      clearCachedInferredLabels();
+    }
     setCleared(true);
   };
 
@@ -125,6 +150,31 @@ export default function PersonalisePanel({
           far, in your own words:
         </p>
 
+        {inferredLabels.length > 0 ? (
+          <div className="mt-3">
+            <p className="text-[11px] font-medium text-zinc-500">
+              Inferred from your chats
+            </p>
+            <ul
+              className="mt-1.5 flex flex-wrap gap-1.5"
+              aria-label="Model-inferred topics"
+            >
+              {inferredLabels.map((label) => (
+                <li
+                  key={label}
+                  className="
+                    rounded-full border border-[#D4AF37]/30
+                    bg-[#D4AF37]/[0.08] px-2.5 py-1
+                    text-[11px] font-medium text-[#E9C96B]
+                  "
+                >
+                  {label}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+
         {labels.length > 0 ? (
           <ul className="mt-3 flex flex-wrap gap-1.5" aria-label="Inferred topics">
             {labels.map((label) => (
@@ -140,11 +190,11 @@ export default function PersonalisePanel({
               </li>
             ))}
           </ul>
-        ) : (
+        ) : inferredLabels.length === 0 ? (
           <p className="mt-3 rounded-lg border border-zinc-800 bg-[#151518] px-3 py-2.5 text-xs leading-5 text-zinc-400">
             Nothing inferred yet — it learns as you chat.
           </p>
-        )}
+        ) : null}
 
         <p className="mt-3 text-[11px] leading-4 text-zinc-500">
           Not interested in a suggestion? Tap its × and it sinks to
