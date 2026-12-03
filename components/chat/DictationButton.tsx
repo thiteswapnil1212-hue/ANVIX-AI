@@ -13,9 +13,11 @@ import { mapSpeechError } from "@/lib/chat/dictation";
  * is involved (unlike the Gemini Live voice button next to it).
  *
  * - Feature-detects `SpeechRecognition` / `webkitSpeechRecognition`;
- *   when unsupported (e.g. Firefox) it renders NOTHING — no dead
- *   button. HTTPS + a user gesture are required by the API; the tap
- *   is the gesture.
+ *   when unsupported (e.g. Firefox, iOS Safari) the mic still
+ *   renders, muted — tapping it says so instead of silently doing
+ *   nothing (F1: the composer mic must never be a silent no-op).
+ *   HTTPS + a user gesture are required by the API; the tap is the
+ *   gesture.
  * - `continuous: true, interimResults: true, lang: "en-IN"` with a
  *   one-time `en-US` fallback if the engine rejects the language.
  * - Interim results stream as a live "Listening…" line under the
@@ -115,8 +117,27 @@ export default function DictationButton({
 
   const startRecognition = () => {
     const Constructor = getRecognitionConstructor();
-    if (!Constructor) return;
-    const recognition = new Constructor();
+    // Unreachable from the button (toggle reports it first), but a
+    // constructor that vanishes between render and tap must still
+    // explain itself instead of leaving a pulsing "listening" state
+    // over a recognition that never started.
+    if (!Constructor) {
+      callbacksRef.current.onError(
+        "Dictation isn't supported in this browser — try Chrome on desktop or Android."
+      );
+      stopRecognition();
+      return;
+    }
+    let recognition: DictationRecognition;
+    try {
+      recognition = new Constructor();
+    } catch {
+      // F1: constructing the engine can throw (e.g. a start racing
+      // another start) — report it, don't silently stop.
+      callbacksRef.current.onError("Dictation did not work — try again.");
+      stopRecognition();
+      return;
+    }
     recognition.continuous = true;
     recognition.interimResults = true;
     recognition.lang = langRef.current;
@@ -178,7 +199,9 @@ export default function DictationButton({
     try {
       recognition.start();
     } catch {
-      // start() throws if called twice in a row — treat as stopped.
+      // start() throws if called twice in a row — F1: that used to
+      // stop silently with the mic showing nothing. Say so.
+      callbacksRef.current.onError("Dictation did not work — try again.");
       stopRecognition();
     }
   };
@@ -187,6 +210,15 @@ export default function DictationButton({
     if (disabled) return;
     if (listening) {
       stopRecognition();
+      return;
+    }
+    // F1: no working engine here (Firefox, iOS Safari) — say so
+    // under the composer instead of rendering nothing / doing
+    // nothing. The mic is never a silent no-op.
+    if (!getRecognitionConstructor()) {
+      callbacksRef.current.onError(
+        "Dictation isn't supported in this browser — try Chrome on desktop or Android."
+      );
       return;
     }
     callbacksRef.current.onError(null);
@@ -214,19 +246,30 @@ export default function DictationButton({
     };
   }, []);
 
-  if (!getRecognitionConstructor()) return null;
+  // F1: the mic always renders. Where dictation is unsupported the
+  // button stays tappable and reports it (see toggle) — a missing
+  // mic left the user with no mic and no explanation.
+  const supported = getRecognitionConstructor() !== null;
 
   return (
     <button
       type="button"
       disabled={disabled}
       onClick={toggle}
-      aria-label={listening ? "Stop dictation" : "Dictate with your voice"}
+      aria-label={
+        listening
+          ? "Stop dictation"
+          : supported
+            ? "Dictate with your voice"
+            : "Dictation is not supported in this browser"
+      }
       aria-pressed={listening}
       title={
         listening
           ? "Stop dictation"
-          : "Dictate — speak and your words appear in the composer"
+          : supported
+            ? "Dictate — speak and your words appear in the composer"
+            : "Dictation isn't supported in this browser — try Chrome on desktop or Android"
       }
       className={`
         tap-target
@@ -241,7 +284,9 @@ export default function DictationButton({
         ${
           listening
             ? "bg-red-500/15 text-red-300 hover:bg-red-500/25"
-            : "text-zinc-400 hover:bg-zinc-800/70 hover:text-zinc-200"
+            : supported
+              ? "text-zinc-400 hover:bg-zinc-800/70 hover:text-zinc-200"
+              : "text-zinc-600 opacity-60 hover:bg-zinc-800/70 hover:text-zinc-400"
         }
       `}
     >
