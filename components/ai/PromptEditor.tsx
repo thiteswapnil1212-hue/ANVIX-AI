@@ -7,11 +7,13 @@ import dynamic from "next/dynamic";
 import {
   Sparkles,
   Command,
-  ArrowUpRight,
   Check,
   Lightbulb,
   RotateCcw,
   WandSparkles,
+  LayoutDashboard,
+  FileText,
+  HeartPulse,
 } from "lucide-react";
 
 import GenerateButton from "@/features/landing/GenerateButton";
@@ -43,18 +45,21 @@ type Status = "idle" | "loading" | "success" | "error";
 const examples = [
   {
     title: "SaaS CRM",
+    icon: LayoutDashboard,
     description: "Manage customers and sales",
     prompt:
       "Build a SaaS CRM using Next.js and Supabase with authentication, customer management, sales pipelines, analytics dashboard, and a responsive UI.",
   },
   {
     title: "AI Resume Builder",
+    icon: FileText,
     description: "Create smarter resumes",
     prompt:
       "Create an AI Resume Builder with Next.js, user authentication, AI-powered resume suggestions, editable templates, PDF export, and Stripe subscriptions.",
   },
   {
     title: "Hospital Dashboard",
+    icon: HeartPulse,
     description: "Organize hospital operations",
     prompt:
       "Design a Hospital Management Dashboard with patient records, doctor schedules, appointment booking, billing, analytics, and role-based access.",
@@ -426,7 +431,7 @@ Describe your product, who it's for, the features you need, and any preferred te
                     {active ? (
                       <Check className="h-4 w-4 text-[#D4AF37]" />
                     ) : (
-                      <ArrowUpRight className="h-4 w-4" />
+                      <example.icon className="h-4 w-4" />
                     )}
                   </div>
 
