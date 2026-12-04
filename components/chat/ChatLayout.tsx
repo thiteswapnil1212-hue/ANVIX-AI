@@ -334,6 +334,10 @@ export default function ChatLayout() {
   // "Synced" while the change is still unsynced. This flag persists
   // until a flush fully succeeds, so the footer stays honest.
   const [syncFailed, setSyncFailed] = useState(false);
+  // P1-20: true from the moment a change lands until its flush
+  // completes — the footer shows "Syncing…" in that window, never
+  // "Synced" for unflushed state.
+  const [syncPending, setSyncPending] = useState(false);
 
   // In-chat find (Wave 2): the toolbar button toggles the bar;
   // MessageList owns the query and the active match.
@@ -528,13 +532,17 @@ export default function ChatLayout() {
       ? "Saved on this device"
       : syncError || syncFailed
         ? "Sync failed"
-        : "Synced";
+        : syncPending
+          ? "Syncing…"
+          : "Synced";
   const footerSyncTone: "ok" | "warn" | "idle" =
     authLoading || !user
       ? "idle"
       : syncError || syncFailed
         ? "warn"
-        : "ok";
+        : syncPending
+          ? "idle"
+          : "ok";
 
   // Cloud sync bookkeeping: which conversation snapshots are already in
   // Supabase, and which ids existed there (so deletions propagate).
@@ -574,15 +582,18 @@ export default function ChatLayout() {
   }, [messagesById]);
   // Cloud rows need a concrete timestamp on every message; local
   // messages may omit it, so fall back to the conversation's.
-  const toCloudConversation = (
-    conversation: ChatConversation
-  ): CloudConversationShape => ({
-    ...conversation,
-    messages: conversation.messages.map((message) => ({
-      ...message,
-      createdAt: message.createdAt ?? conversation.updatedAt,
-    })),
-  });
+  // Stable identity (P1-20): the extracted flushCloudSync closes
+  // over it.
+  const toCloudConversation = useCallback(
+    (conversation: ChatConversation): CloudConversationShape => ({
+      ...conversation,
+      messages: conversation.messages.map((message) => ({
+        ...message,
+        createdAt: message.createdAt ?? conversation.updatedAt,
+      })),
+    }),
+    []
+  );
 
 
   // Load one conversation's messages on demand from the cloud.
@@ -735,7 +746,7 @@ export default function ChatLayout() {
     return () => {
       cancelled = true;
     };
-  }, [user]);
+  }, [user, toCloudConversation]);
 
   // Spaces load (Wave 2): once per sign-in, alongside the cloud
   // list. A failure is non-fatal — the sidebar simply shows no
@@ -871,32 +882,32 @@ export default function ChatLayout() {
     };
   }, [user]);
 
-  // Debounced cloud sync: upsert changed conversations, delete removed
-  // ones. The cloud is the only persistence now — there is no local
-  // mirror anymore, so a tab closed before this flush loses at most
-  // ~900 ms of the last change.
-  useEffect(() => {
-    if (!user || !cloudReadyRef.current) return;
-
-    if (cloudSyncTimerRef.current) {
-      clearTimeout(cloudSyncTimerRef.current);
-    }
-
-    const userId = user.id;
-    const snapshotList = conversationList;
-    const snapshotMessages = messagesById;
-
-    cloudSyncTimerRef.current = setTimeout(() => {
-      void (async () => {
+  // Cloud sync flush (P1-20): upsert changed conversations, delete
+  // removed ones. One function for both callers — the debounced
+  // timer below, and the pagehide/visibility flush — so a tab
+  // closed mid-debounce still attempts the write instead of
+  // silently dropping up to ~900 ms of the last change. The
+  // personalisation counts sync uses the same fire-and-forget
+  // pagehide pattern; a flush racing tab teardown is best-effort
+  // by nature, and the footer never claims "Synced" while a flush
+  // is still pending (see syncPending).
+  const flushCloudSync = useCallback(
+    async (
+      list: ChatMeta[],
+      messagesByConversation: Record<string, ChatMessage[]>
+    ) => {
+      if (!user) return;
+      const userId = user.id;
+      try {
         const currentIds = new Set<string>();
         // P1-19: any upsert/delete failure in this flush keeps the
         // footer on "Sync failed" until a later flush fully
         // succeeds — the banner alone auto-clears after 10 s.
         let flushFailed = false;
 
-        for (const meta of snapshotList) {
+        for (const meta of list) {
           currentIds.add(meta.id);
-          const messages = snapshotMessages[meta.id];
+          const messages = messagesByConversation[meta.id];
           const full: ChatConversation = {
             ...meta,
             messages: messages ?? [],
@@ -981,9 +992,70 @@ export default function ChatLayout() {
         if (!flushFailed) {
           setSyncFailed(false);
         }
-      })();
+      } finally {
+        // Only clear "Syncing…" when no newer flush is scheduled:
+        // a change that landed mid-flush re-arms the timer, and
+        // the footer must keep showing the pending flush.
+        if (cloudSyncTimerRef.current === null) {
+          setSyncPending(false);
+        }
+      }
+    },
+    [user, toCloudConversation]
+  );
+
+  // Debounced cloud sync: the flush runs ~900 ms after the last
+  // change, so a burst of edits (e.g. streaming) upserts once.
+  // The footer shows "Syncing…" from the moment a change lands
+  // until this flush completes — never "Synced" for unflushed
+  // state (P1-20). The cloud is the only persistence now — there
+  // is no local mirror anymore.
+  useEffect(() => {
+    if (!user || !cloudReadyRef.current) return;
+
+    if (cloudSyncTimerRef.current) {
+      clearTimeout(cloudSyncTimerRef.current);
+    }
+
+    const snapshotList = conversationList;
+    const snapshotMessages = messagesById;
+
+    setSyncPending(true);
+    cloudSyncTimerRef.current = setTimeout(() => {
+      cloudSyncTimerRef.current = null;
+      void flushCloudSync(snapshotList, snapshotMessages);
     }, 900);
-  }, [conversationList, messagesById, user]);
+  }, [conversationList, messagesById, user, flushCloudSync]);
+
+  // P1-20: tab-close flush for chat sync (same pattern as the
+  // personalisation counts sync). The debounce timer is cleared
+  // and the pending state flushed immediately from the ref-held
+  // lists — a tab closed within the ~900 ms window no longer
+  // silently drops the last change. Fire-and-forget, like the
+  // counts sync: the flush runs without awaiting.
+  useEffect(() => {
+    if (!user) return;
+    const flush = () => {
+      if (cloudSyncTimerRef.current) {
+        clearTimeout(cloudSyncTimerRef.current);
+        cloudSyncTimerRef.current = null;
+      }
+      if (!cloudReadyRef.current) return;
+      void flushCloudSync(
+        conversationListRef.current,
+        messagesByIdRef.current
+      );
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "hidden") flush();
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    window.addEventListener("pagehide", flush);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      window.removeEventListener("pagehide", flush);
+    };
+  }, [user, flushCloudSync]);
 
   const activeRequestRef = useRef<ActiveRequest | null>(null);
 
