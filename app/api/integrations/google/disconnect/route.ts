@@ -44,9 +44,12 @@ export async function POST(request: Request) {
 
   const deleted = await deleteGoogleConnection(caller.client, caller.userId);
   if (!deleted) {
+    // P2-32: a failed delete is the service being unavailable (the
+    // database write failed), not a client error — 503 with the
+    // same honest message, not a bare 500.
     return NextResponse.json(
       { error: "Could not disconnect Google Calendar." },
-      { status: 500 }
+      { status: 503 }
     );
   }
   return NextResponse.json({ disconnected: true });

@@ -83,6 +83,10 @@ export async function POST(request: Request) {
       sessionCapSeconds: LIVE_SESSION_CAP_SECONDS,
     });
   } catch (error) {
+    // P2-31: the raw message classifies the failure only (quota vs
+    // other) — it is logged server-side here and never returned; the
+    // client gets one of the two generic messages below.
+    console.error("[ANVIX LIVE TOKEN] Voice token request failed:", error);
     const message =
       error instanceof Error ? error.message : "Voice token request failed.";
     const quota = /quota|429|resource.?exhausted/i.test(message);

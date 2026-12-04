@@ -40,11 +40,13 @@ export async function GET(req: Request) {
     const repos = await listUserRepos(token);
     return NextResponse.json({ repos });
   } catch (error) {
+    // P2-31: never return the upstream (GitHub) error text — log it
+    // server-side and answer with a generic message.
+    console.error("[ANVIX GITHUB REPOS] List failed:", error);
     return NextResponse.json(
       {
         error: "github_error",
-        message:
-          error instanceof Error ? error.message : "Could not list repos.",
+        message: "Could not list repos.",
       },
       { status: 502 }
     );
