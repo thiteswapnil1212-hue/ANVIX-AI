@@ -624,7 +624,11 @@ export async function runAgentService(
           ? "AI service is currently unavailable. Please try again shortly."
         : isPlanValidationError(message)
           ? "The AI returned an invalid plan for this project. Please rephrase the request and try again."
-          : message,
+          : // P2-31: the raw upstream message used to fall through
+            // here and reach the client via the route's
+            // `response.error`. The detail is already in the server
+            // log above — the client gets a generic message.
+            "Agent request failed. Please try again.",
     };
   }
 }

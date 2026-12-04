@@ -172,9 +172,9 @@ export async function POST(req: Request) {
       toolCalls: response.toolCalls,
     });
   } catch (error) {
-    const message =
-      error instanceof Error ? error.message : "Agent request failed";
-
-    return jsonError(message, 400);
+    // P2-31: never return the upstream error text — log it
+    // server-side and answer with a generic message.
+    console.error("[ANVIX AGENT] Request failed:", error);
+    return jsonError("Agent request failed. Please try again.", 400);
   }
 }

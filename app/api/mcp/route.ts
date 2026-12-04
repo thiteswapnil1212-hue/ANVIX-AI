@@ -97,8 +97,12 @@ export async function POST(request: Request) {
     } catch {
       // already closed
     }
-    const message =
-      error instanceof Error ? error.message : "MCP request failed.";
-    return NextResponse.json({ error: message }, { status: 500 });
+    // P2-31: never return the upstream error text — log it
+    // server-side and answer with a generic message.
+    console.error("[ANVIX MCP] Request failed:", error);
+    return NextResponse.json(
+      { error: "MCP request failed. Please try again." },
+      { status: 500 }
+    );
   }
 }
