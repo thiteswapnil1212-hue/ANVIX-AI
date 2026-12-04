@@ -32,11 +32,19 @@ import { updateProfilePersonalisation } from "@/lib/supabase/cloud";
 interface PersonalisePanelProps {
   open: boolean;
   onClose: () => void;
+  /**
+   * P1-4: fired after Clear wipes the store/cache/profile, so the
+   * owner can re-rank the on-screen chips immediately — otherwise
+   * the panel says "suggestions start fresh" while the home chips
+   * keep the old personalised order until the next tap/send/reload.
+   */
+  onClear?: () => void;
 }
 
 export default function PersonalisePanel({
   open,
   onClose,
+  onClear,
 }: PersonalisePanelProps) {
   const [cleared, setCleared] = useState(false);
   const { user } = useAuth();
@@ -93,6 +101,9 @@ export default function PersonalisePanel({
       clearCachedInferredLabels();
     }
     setCleared(true);
+    // P1-4: the chips re-rank from the wiped store now, not on
+    // the next tap/send/reload.
+    onClear?.();
   };
 
   return (
