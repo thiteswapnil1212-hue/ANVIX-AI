@@ -364,7 +364,11 @@ export function signalCountsForProfile(store: SignalStore): {
  * yet — a fresh device or cleared storage. When the local store
  * already has signals, the profile counts are left alone (no merge:
  * last-write-wins across devices would silently drop the other
- * device's newer taps). Returns true when it seeded. Never throws.
+ * device's newer taps). Only the counts keys are seeded — a
+ * dismissal or rotation memory recorded locally before the (async)
+ * profile load resolves survives (P1-5): the old whole-store
+ * replace wiped a just-recorded dismissal and the chip resurfaced.
+ * Returns true when it seeded. Never throws.
  */
 export function seedSignalCounts(counts: {
   templateTaps?: Record<string, SignalEntry>;
@@ -387,9 +391,10 @@ export function seedSignalCounts(counts: {
       return false;
     }
     writeRaw({
-      ...emptySignalStore(),
+      ...store,
       templateTaps,
       topicHits,
+      updatedAt: new Date().toISOString(),
     });
     return true;
   } catch {
