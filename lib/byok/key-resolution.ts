@@ -66,6 +66,18 @@ export function resolveApiKeySource(options: {
       return { key: decrypted, source: "byok", userId: null };
     }
     // Stored key undecryptable: fall through to the shared key.
+    // The fallback itself is deliberate (a rotated secret must not
+    // break the user's chat), but it used to be SILENT — a stored
+    // key that never decrypts looks exactly like "no key stored",
+    // so a broken BYOK setup is invisible in the logs. Log it
+    // server-side (no key material, no user id) so a deployment
+    // with undecryptable stored keys shows up in Vercel logs.
+    // Decrypt behaviour is unchanged: shared key, never an error.
+    // (P2-20.)
+    console.warn(
+      "[ANVIX BYOK] Stored own key could not be decrypted; " +
+        "falling back to the shared key."
+    );
   }
 
   if (options.sharedKey) {

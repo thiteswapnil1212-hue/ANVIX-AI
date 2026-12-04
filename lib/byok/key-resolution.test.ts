@@ -33,6 +33,64 @@ test("resolveApiKeySource prefers the stored key when asked for it", () => {
   );
 });
 
+test("resolveApiKeySource logs the fallback when a stored key fails to decrypt (P2-20)", () => {
+  // The fallback itself is deliberate (rotated secret must not break
+  // chat), but it used to be silent — a stored key that never
+  // decrypts was indistinguishable from "no key stored". The log
+  // carries no key material and no user id.
+  const warnings: unknown[] = [];
+  const originalWarn = console.warn;
+  console.warn = (...args: unknown[]) => {
+    warnings.push(args.join(" "));
+  };
+  try {
+    // Undecryptable stored key (secret rotated): shared + one warn.
+    const fallback = resolveApiKeySource({
+      useOwnKey: true,
+      encryptedKey: ENCRYPTED_OWN,
+      sharedKey: SHARED_KEY,
+      secret: "a-different-long-enough-secret-1",
+    });
+    assert.equal(fallback.source, "shared");
+    assert.equal(warnings.length, 1);
+    assert.match(
+      String(warnings[0]),
+      /Stored own key could not be decrypted/
+    );
+    assert.ok(
+      !String(warnings[0]).includes(OWN_KEY),
+      "the fallback log must never carry key material"
+    );
+
+    // No stored key at all: shared, no warn — nothing is broken.
+    warnings.length = 0;
+    assert.equal(
+      resolveApiKeySource({
+        useOwnKey: true,
+        encryptedKey: null,
+        sharedKey: SHARED_KEY,
+        secret: SECRET,
+      }).source,
+      "shared"
+    );
+    assert.equal(warnings.length, 0);
+
+    // BYOK decrypts fine: no warn.
+    assert.equal(
+      resolveApiKeySource({
+        useOwnKey: true,
+        encryptedKey: ENCRYPTED_OWN,
+        sharedKey: SHARED_KEY,
+        secret: SECRET,
+      }).source,
+      "byok"
+    );
+    assert.equal(warnings.length, 0);
+  } finally {
+    console.warn = originalWarn;
+  }
+});
+
 test("resolveApiKeySource falls back to shared when not asked, absent, or undecryptable", () => {
   const base = {
     encryptedKey: ENCRYPTED_OWN,

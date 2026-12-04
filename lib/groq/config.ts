@@ -103,7 +103,7 @@ export const GROQ_API_KEY_ENV_VAR = "GROQ_API_KEY";
 /**
  * Overall stream timeout for one Groq call. Groq is fast (sub-second
  * time to first token normally); the chat route also enforces its own
- * 8 s first-token deadline per attempt before trying the next model,
+ * 3 s first-token deadline per attempt before trying the next model,
  * so this is only a backstop against a hung stream inside maxDuration
  * (120 s).
  */

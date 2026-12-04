@@ -1041,7 +1041,7 @@ export async function POST(request: Request) {
       // whole-answer dump. Live reasoning changes two contracts,
       // both handled here: (1) the first-token deadline counts
       // reasoning as output, so a working reasoning attempt is
-      // never aborted at 8 s; (2) a thinking-only failure retracts
+      // never aborted at 3 s; (2) a thinking-only failure retracts
       // the shown reasoning (thinking-clear) before the next
       // attempt, and `emittedAnything` resets with it — the client
       // never keeps reasoning for an answer it did not get, and the
@@ -1206,7 +1206,7 @@ export async function POST(request: Request) {
 
       // One buffered Groq call: collects the full text instead of
       // streaming it (vote samples, verify calls, trap candidates).
-      // Same 8 s first-token deadline as runGroqAttempt — reasoning
+      // Same 3 s first-token deadline as runGroqAttempt — reasoning
       // counts as output — and null on any failure or empty text.
       // `onThinkingLive` forwards reasoning live (trap candidates
       // only); without it the call is fully silent.
@@ -1810,7 +1810,7 @@ export async function POST(request: Request) {
 
       const first = startAttempt(orderedChain[0]);
 
-      // Wait for the first attempt to emit, finish, or hit the 8 s
+      // Wait for the first attempt to emit, finish, or hit the 5 s
       // first-token deadline.
       const firstPhase = await Promise.race([
         firstEmitPromise.then(() => "emitted" as const),
