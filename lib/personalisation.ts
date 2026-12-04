@@ -54,24 +54,28 @@ const STOPWORDS: ReadonlySet<string> = new Set([
   // becomes a nonsense label ("More on lagaye"). Deliberately NOT
   // here: bare stems that double as real topics — "sun" (the sun),
   // "aata" (flour), "jati" (caste). "liye" already sits above.
+  // P2-1: the same collision class, excluded the same way —
+  // "gaya" (Bodh Gaya), "diya" (lamp / a name), "khol" (drum);
+  // weaker, but still real words first: "lana", "liya", "aaya",
+  // "hota", "gaye". Filtering them would eat the topic itself.
   "lagaye", "lagana", "lagao", "lagayein", "lagayen", "lagaya",
   "lagayi", "lagta", "lagti", "lagte",
-  "jao", "jaana", "jana", "jaaye", "jaayein", "jaayen", "gaya",
-  "gayi", "gaye", "jata", "jate",
-  "aao", "aana", "ana", "aaye", "aayein", "aayen", "aaya", "aayi",
+  "jao", "jaana", "jana", "jaaye", "jaayein", "jaayen",
+  "gayi", "jata", "jate",
+  "aao", "aana", "ana", "aaye", "aayein", "aayen", "aayi",
   "aati", "aate",
   "likho", "likhna", "likha", "likhe", "likhen", "likh",
   "padho", "padhna", "padha", "padhe", "padhen", "padh",
   "samjhao", "samajhna", "samjha", "samjhe", "samjho", "samajh",
   "suno", "sunna", "suna", "sune",
   "dekho", "dekhna", "dekha", "dekhe", "dekh",
-  "kholo", "kholna", "khola", "khole", "khol",
+  "kholo", "kholna", "khola", "khole",
   "kare", "karen", "kiya", "kiye", "karta", "karti", "karte",
   "karunga", "karungi",
   "bataye", "batana", "batayein", "batayen", "bataya", "batayi",
   "bolo", "bolna", "bola", "bole", "bol",
-  "lo", "lena", "liya", "le",
-  "dena", "diya", "diye", "de",
+  "lo", "lena", "le",
+  "dena", "diye", "de",
   "banao", "banana", "bana", "banaye", "banayein", "banayen",
   "banaya", "banayi",
   "dikhao", "dikhana", "dikha", "dikhe", "dikhai",
@@ -79,10 +83,10 @@ const STOPWORDS: ReadonlySet<string> = new Set([
   "seekhna", "seekha",
   "chalao", "chalana", "chalaye", "chalaya",
   "bhejo", "bhejna", "bheja", "bheje",
-  "lao", "lana", "laya", "layi", "laaye",
+  "lao", "laya", "layi", "laaye",
   "dhoondo", "dhoondhna",
   "socho", "sochna", "socha", "soche",
-  "hota", "hoti", "hote", "hua", "hui", "hue",
+  "hoti", "hote", "hua", "hui", "hue",
 ]);
 
 /** Lowercase word tokens minus stopwords, digits and 1-letter bits,

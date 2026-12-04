@@ -111,26 +111,29 @@ test("extractInterestLabels never returns 'lagaye' for the tulsi message (F5)", 
 
 // Every verb form added in F5, asserted one by one: none may ever
 // surface as a label. Keep this list in sync with the F5 block in
-// STOPWORDS (lib/personalisation.ts).
+// STOPWORDS (lib/personalisation.ts). P2-1: eight forms left the
+// list — "gaya", "gaye", "aaya", "khol", "liya", "diya", "lana",
+// "hota" double as real topic words (Bodh Gaya, diya the lamp,
+// khol the drum) and are pinned as labels in the P2-1 test below.
 const F5_VERB_FORMS = [
   "lagaye", "lagana", "lagao", "lagayein", "lagayen", "lagaya",
   "lagayi", "lagta", "lagti", "lagte",
-  "jao", "jaana", "jana", "jaaye", "jaayein", "jaayen", "gaya",
-  "gayi", "gaye", "jata", "jate",
-  "aao", "aana", "ana", "aaye", "aayein", "aayen", "aaya", "aayi",
+  "jao", "jaana", "jana", "jaaye", "jaayein", "jaayen",
+  "gayi", "jata", "jate",
+  "aao", "aana", "ana", "aaye", "aayein", "aayen", "aayi",
   "aati", "aate",
   "likho", "likhna", "likha", "likhe", "likhen", "likh",
   "padho", "padhna", "padha", "padhe", "padhen", "padh",
   "samjhao", "samajhna", "samjha", "samjhe", "samjho", "samajh",
   "suno", "sunna", "suna", "sune",
   "dekho", "dekhna", "dekha", "dekhe", "dekh",
-  "kholo", "kholna", "khola", "khole", "khol",
+  "kholo", "kholna", "khola", "khole",
   "kare", "karen", "kiya", "kiye", "karta", "karti", "karte",
   "karunga", "karungi",
   "bataye", "batana", "batayein", "batayen", "bataya", "batayi",
   "bolo", "bolna", "bola", "bole", "bol",
-  "lo", "lena", "liya", "le",
-  "dena", "diya", "diye", "de",
+  "lo", "lena", "le",
+  "dena", "diye", "de",
   "banao", "banana", "bana", "banaye", "banayein", "banayen",
   "banaya", "banayi",
   "dikhao", "dikhana", "dikha", "dikhe", "dikhai",
@@ -138,14 +141,14 @@ const F5_VERB_FORMS = [
   "seekhna", "seekha",
   "chalao", "chalana", "chalaye", "chalaya",
   "bhejo", "bhejna", "bheja", "bheje",
-  "lao", "lana", "laya", "layi", "laaye",
+  "lao", "laya", "layi", "laaye",
   "dhoondo", "dhoondhna",
   "socho", "sochna", "socha", "soche",
-  "hota", "hoti", "hote", "hua", "hui", "hue",
+  "hoti", "hote", "hua", "hui", "hue",
 ];
 
 test("labelsForMessage never returns any added Hindi verb form (F5)", () => {
-  assert.equal(F5_VERB_FORMS.length, 137);
+  assert.equal(F5_VERB_FORMS.length, 129);
   for (const form of F5_VERB_FORMS) {
     const labels = labelsForMessage(`tulsi ${form} karo`);
     assert.ok(
@@ -155,6 +158,43 @@ test("labelsForMessage never returns any added Hindi verb form (F5)", () => {
     assert.ok(
       labels.includes("tulsi"),
       `tulsi lost for "${form}": ${labels}`
+    );
+  }
+});
+
+// ------------------------------------------------------- P2-1: verb-stem collisions
+
+// The F5 verb list over-filtered real topic words that double as
+// verb stems: "gaya" (Bodh Gaya), "diya" (the lamp / a name),
+// "khol" (the drum), and the weaker "lana", "liya", "aaya",
+// "hota", "gaye". Same collision class as the documented
+// sun/aata/jati exclusions — the topic must survive.
+test("excluded verb stems survive as labels (P2-1)", () => {
+  // Fixture from the audit: "Bodh Gaya" yields "gaya" as a label.
+  assert.deepEqual(labelsForMessage("Bodh Gaya trip plan"), [
+    "bodh",
+    "gaya",
+    "trip",
+    "plan",
+  ]);
+  assert.ok(
+    extractInterestLabels(["Bodh Gaya", "Bodh Gaya trip", "Gaya visit"]).includes("gaya"),
+    "gaya must be extractable from Bodh Gaya chats"
+  );
+  assert.deepEqual(labelsForMessage("diya decoration ideas"), [
+    "diya",
+    "decoration",
+    "ideas",
+  ]);
+  assert.deepEqual(labelsForMessage("khol drum lessons"), [
+    "khol",
+    "drum",
+    "lessons",
+  ]);
+  for (const word of ["lana", "liya", "aaya", "hota", "gaye"]) {
+    assert.ok(
+      labelsForMessage(`tulsi ${word} karo`).includes(word),
+      `"${word}" must survive as a label`
     );
   }
 });

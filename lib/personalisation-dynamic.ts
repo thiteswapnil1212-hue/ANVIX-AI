@@ -41,6 +41,13 @@ export const MAX_DYNAMIC_RECENT_CONVERSATIONS = 5;
 /** Chip id namespace — stable per topic, never collides with a template id. */
 export const DYNAMIC_CHIP_ID_PREFIX = "dynamic:";
 /**
+ * At most this many slug characters in a dynamic chip id. Longer
+ * slugs are truncated AND gain a hash of the full slug (P2-7) —
+ * the id stays short while two long titles sharing a prefix can
+ * no longer collide.
+ */
+export const DYNAMIC_CHIP_ID_MAX_SLUG_CHARS = 40;
+/**
  * Dedupe threshold: a candidate counts as the same topic as a
  * static chip (or another candidate) when at least half of its
  * tokens appear in the other text. Single-word topics need an exact
@@ -92,18 +99,45 @@ export interface DynamicChip {
 }
 
 /**
+ * Short deterministic hash of a slug (FNV-1a, 32-bit, 8 hex
+ * chars): lets a truncated chip id stay unique when two long
+ * titles share a prefix — the hash is over the FULL slug, so
+ * titles that differ only past the truncation point still get
+ * different ids (P2-7).
+ */
+function slugHash(slug: string): string {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < slug.length; i++) {
+    hash ^= slug.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return (hash >>> 0).toString(16).padStart(8, "0");
+}
+
+/**
  * Stable namespaced id for a topic phrase: the phrase normalised
  * to a kebab slug. Same phrase → same id, every render, so taps
  * and dismissals count against one stable key. "" when the phrase
- * carries no usable slug (blank / punctuation-only).
+ * carries no usable slug (blank / punctuation-only). A slug longer
+ * than DYNAMIC_CHIP_ID_MAX_SLUG_CHARS is truncated to that length
+ * and gains an 8-hex-char hash of the FULL slug, so two long titles
+ * sharing a prefix no longer collide (P2-7). Short slugs keep
+ * their plain id, so every id minted before P2-7 still counts
+ * against the same key.
  */
 export function dynamicChipId(phrase: string): string {
   const slug = normalizeInterestLabel(phrase)
     .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 40)
+    .replace(/^-+|-+$/g, "");
+  if (!slug) return "";
+  if (slug.length <= DYNAMIC_CHIP_ID_MAX_SLUG_CHARS) {
+    return `${DYNAMIC_CHIP_ID_PREFIX}${slug}`;
+  }
+  const hash = slugHash(slug);
+  const base = slug
+    .slice(0, DYNAMIC_CHIP_ID_MAX_SLUG_CHARS - hash.length - 1)
     .replace(/-+$/, "");
-  return slug ? `${DYNAMIC_CHIP_ID_PREFIX}${slug}` : "";
+  return `${DYNAMIC_CHIP_ID_PREFIX}${base}-${hash}`;
 }
 
 /**
@@ -135,6 +169,41 @@ export function shortTopicWords(phrase: string): string[] {
 }
 
 /**
+ * Content words that open a title without naming the topic
+ * ("Understanding …", "Complete guide to …"): meta-descriptions
+ * of the content, not the topic itself. When a label built from
+ * them alone would carry no topic word, they are shed from the
+ * front so the topic word gets the space (P2-2).
+ */
+const GENERIC_TOPIC_OPENERS: ReadonlySet<string> = new Set([
+  "understanding",
+  "introduction",
+  "intro",
+  "overview",
+  "guide",
+  "tutorial",
+  "basics",
+  "beginner",
+  "complete",
+  "ultimate",
+  "mastering",
+  "learn",
+  "learning",
+  "explained",
+  "explanation",
+  "explore",
+  "exploring",
+  "crash",
+  "course",
+  "notes",
+  "summary",
+  "getting",
+  "started",
+  "handbook",
+  "primer",
+]);
+
+/**
  * Follow-up-style label for one topic, in the user's own words.
  * A recent chat is picked up where it left off; an inferred label
  * is an invitation to go deeper. NEVER a fixed template title.
@@ -149,6 +218,15 @@ export function shortTopicWords(phrase: string): string[] {
  * carries the FULL phrase, so nothing about the topic is lost.
  * A phrase with no content word at all yields "" (no chip) — the
  * raw phrase is never echoed as a label (P1-6: "More on lagaye").
+ *
+ * P2-2: the 36-char cap is now absolute — the old code added the
+ * first content word unconditionally, so one long first word blew
+ * the cap, and a generic opener ("Continue: Understanding") could
+ * crowd the topic noun out entirely. A word is added only when
+ * the whole label still fits; a lone over-long first word is
+ * skipped for the next word; and when everything kept so far is a
+ * generic opener, openers are shed from the front until the topic
+ * word fits.
  */
 export function dynamicChipLabel(topic: DynamicTopic): string {
   const phrase = topic.phrase.trim();
@@ -156,19 +234,46 @@ export function dynamicChipLabel(topic: DynamicTopic): string {
     topic.source === "recent-chat" ? "Continue: " : "More on ";
   const words = shortTopicWords(phrase);
   if (words.length === 0) return "";
-  let label = prefix;
-  let kept = 0;
+  const labelWith = (kept: readonly string[]): string =>
+    `${prefix}${kept.join(" ")}`;
+  const fits = (kept: readonly string[]): boolean =>
+    labelWith(kept).length <= DYNAMIC_CHIP_LABEL_MAX_CHARS;
+  const kept: string[] = [];
   for (const word of words) {
-    if (kept >= DYNAMIC_CHIP_LABEL_MAX_WORDS) break;
-    const next = kept === 0 ? `${prefix}${word}` : `${label} ${word}`;
-    // Always keep the first content word whole (never a mid-word
-    // cut, even if it alone is long); further words only when the
-    // whole label still fits the chip.
-    if (kept > 0 && next.length > DYNAMIC_CHIP_LABEL_MAX_CHARS) break;
-    label = next;
-    kept += 1;
+    if (kept.length >= DYNAMIC_CHIP_LABEL_MAX_WORDS) break;
+    if (fits([...kept, word])) {
+      kept.push(word);
+      continue;
+    }
+    // The word does not fit. When everything kept so far is a
+    // generic opener, shed openers from the front until it fits —
+    // a label naming only the opener ("Continue: Understanding")
+    // carries no topic, so the topic word wins the space.
+    let placed = false;
+    if (
+      kept.length > 0 &&
+      kept.every((keptWord) =>
+        GENERIC_TOPIC_OPENERS.has(keptWord.toLowerCase())
+      )
+    ) {
+      for (let drop = 1; drop <= kept.length; drop++) {
+        const rest = kept.slice(drop);
+        if (fits([...rest, word])) {
+          kept.splice(0, kept.length, ...rest, word);
+          placed = true;
+          break;
+        }
+      }
+    }
+    if (placed) continue;
+    // Nothing makes this word fit: a word that fits nowhere is
+    // skipped only when nothing is kept yet (a lone over-long
+    // first word); otherwise stop, so later words do not jump
+    // ahead of a word that did not fit and phrase order is kept.
+    if (kept.length === 0) continue;
+    break;
   }
-  return label;
+  return kept.length === 0 ? "" : labelWith(kept);
 }
 
 /**

@@ -176,7 +176,8 @@ export function shouldTriggerInference(
  */
 export async function triggerPersonalisationInference(): Promise<{
   labels: string[];
-  updatedAt: string;
+  /** Server-stamped run time (null = the server did not say). */
+  updatedAt: string | null;
 } | null> {
   if (triggeredThisSession) return null;
   triggeredThisSession = true;
@@ -192,22 +193,98 @@ export async function triggerPersonalisationInference(): Promise<{
       return null;
     }
     const body = data as Record<string, unknown>;
-    const updatedAt = new Date().toISOString();
+    // P2-8: the run time is the SERVER's stamp, never this client's
+    // clock. A "cached" reply replays labels inferred up to 24h
+    // ago — stamping now would pretend a fresh run just happened
+    // and push the next inference a full day past the true run.
+    // The route returns its updatedAt; when it is absent (an
+    // older deployment), the cached time is unknown (null), not now.
+    const serverUpdatedAt =
+      typeof body.updatedAt === "string" ? body.updatedAt : null;
     if (body.source === "model" || body.source === "cached") {
       const labels = Array.isArray(body.labels)
         ? body.labels.filter(
             (entry): entry is string => typeof entry === "string"
           )
         : [];
-      cacheInferredLabels(labels, updatedAt);
-      return { labels, updatedAt };
+      cacheInferredLabels(labels, serverUpdatedAt);
+      return { labels, updatedAt: serverUpdatedAt };
     }
     // Deterministic fallback (or anything else): gate the next
     // trigger, but do not present extractor labels as inferred.
-    cacheInferredRunAt(updatedAt);
+    cacheInferredRunAt(serverUpdatedAt);
     return null;
   } catch {
     return null;
+  }
+}
+
+/**
+ * Options for the keepalive counts flush (P2-5). Everything
+ * defaults to the live configuration (env vars + this session's
+ * token); the fields exist so tests can pin the call path with a
+ * stub fetch instead of a real Supabase project.
+ */
+export interface PersonalisationCountsKeepaliveOptions {
+  /** Supabase project URL (default: NEXT_PUBLIC_SUPABASE_URL). */
+  supabaseUrl?: string;
+  /** Supabase anon key (default: NEXT_PUBLIC_SUPABASE_ANON_KEY). */
+  supabaseAnonKey?: string;
+  /** Signed-in user's access token (default: this session's token). */
+  accessToken?: string;
+  /** Injectable fetch (tests pin the call path with a stub). */
+  fetchImpl?: typeof fetch;
+}
+
+/**
+ * Write the signal counts with a keepalive fetch (P2-5): a direct
+ * REST PATCH to the caller's own profiles row, same columns the
+ * injected updater writes. The Supabase JS client's `.update()` is
+ * a plain async fetch with no keepalive, so a tab closed
+ * mid-request can drop the write; a keepalive fetch is allowed to
+ * outlive the page, so the page-hide flush actually lands.
+ * Returns false when anything is missing (no env, no token) or
+ * the write does not land — callers fall back to the injected
+ * updater. Never throws.
+ */
+export async function sendPersonalisationCountsKeepalive(
+  userId: string,
+  counts: ProfilePersonalisationCounts,
+  options: PersonalisationCountsKeepaliveOptions = {}
+): Promise<boolean> {
+  try {
+    const supabaseUrl =
+      options.supabaseUrl ?? process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const anonKey =
+      options.supabaseAnonKey ?? process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    if (!supabaseUrl || !anonKey) return false;
+    const headers = await getAuthHeaders();
+    const headerToken = headers.Authorization;
+    const accessToken =
+      options.accessToken ??
+      (headerToken ? headerToken.replace(/^Bearer\s+/, "") : undefined);
+    if (!accessToken) return false;
+    const doFetch = options.fetchImpl ?? globalThis.fetch;
+    const response = await doFetch(
+      `${supabaseUrl.replace(/\/+$/, "")}/rest/v1/profiles?id=eq.${encodeURIComponent(userId)}`,
+      {
+        method: "PATCH",
+        headers: {
+          apikey: anonKey,
+          Authorization: `Bearer ${accessToken}`,
+          "Content-Type": "application/json",
+          Prefer: "return=minimal",
+        },
+        body: JSON.stringify({
+          personalisation_counts: counts,
+          updated_at: new Date().toISOString(),
+        }),
+        keepalive: true,
+      }
+    );
+    return response.ok;
+  } catch {
+    return false;
   }
 }
 
@@ -217,6 +294,10 @@ export async function triggerPersonalisationInference(): Promise<{
  * no-op, and empty counts are never written — so this costs at most
  * one profile write per session with new signals. Called on
  * page-hide from ChatLayout; never on a timer, never a poll.
+ * With `overrides.keepalive` (ChatLayout passes `true`), the write
+ * goes out as a keepalive REST PATCH first (P2-5), so it can land
+ * after the tab closes; a failed or unavailable keepalive falls
+ * back to the injected updater (the old best-effort path).
  * Returns false when the columns are not applied live yet (kept
  * local only). Never throws.
  */
@@ -225,6 +306,7 @@ export async function syncPersonalisationCounts(
   updateProfile: PersonalisationUpdater,
   overrides?: {
     store?: SignalStore;
+    keepalive?: boolean | PersonalisationCountsKeepaliveOptions;
   }
 ): Promise<boolean> {
   try {
@@ -238,6 +320,18 @@ export async function syncPersonalisationCounts(
     }
     const json = JSON.stringify(counts);
     if (json === lastSyncedCountsJson) return true;
+    if (overrides?.keepalive !== undefined && overrides.keepalive !== false) {
+      const flushed = await sendPersonalisationCountsKeepalive(
+        userId,
+        counts,
+        overrides.keepalive === true ? {} : overrides.keepalive
+      );
+      if (flushed) {
+        lastSyncedCountsJson = json;
+        return true;
+      }
+      // Fall through to the injected updater.
+    }
     const ok = await updateProfile(userId, {
       personalisationCounts: counts,
     });

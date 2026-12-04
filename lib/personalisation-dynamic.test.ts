@@ -291,3 +291,91 @@ test("the shortened label keeps the user's own spelling and casing", () => {
     "Continue: dukaan needs new colour"
   );
 });
+
+// P2-2 — the 36-char cap is absolute, and a generic opener must
+// not crowd the topic noun out of the label.
+test("a generic opener sheds so the topic noun fits (P2-2)", () => {
+  // The confirmed "Continue: Understanding" edge: the topic noun
+  // never appeared. Now the opener is shed for the topic word.
+  // (Casing is the phrase's own — "photosynthesis" stays lowercase.)
+  assert.equal(
+    dynamicChipLabel(recent("Understanding photosynthesis")),
+    "Continue: photosynthesis"
+  );
+  assert.equal(
+    dynamicChipLabel(recent("Understanding the basics of photosynthesis")),
+    "Continue: basics photosynthesis"
+  );
+  // A label that already names a topic word keeps its opener —
+  // shedding only fires when the label would carry no topic.
+  assert.equal(
+    dynamicChipLabel(recent("Complete guide to quantum computing basics")),
+    "Continue: Complete guide quantum"
+  );
+});
+
+test("a lone over-long first word is skipped, never blown past the cap (P2-2)", () => {
+  const label = dynamicChipLabel(
+    recent("Antidisestablishmentarianism cricket tips")
+  );
+  assert.equal(label, "Continue: cricket tips");
+  assert.ok(label.length <= DYNAMIC_CHIP_LABEL_MAX_CHARS);
+});
+
+test("the label never exceeds 36 chars on a long title (P2-2)", () => {
+  const label = dynamicChipLabel(
+    recent("Understanding quantum computing basics for beginners")
+  );
+  assert.ok(label.length <= DYNAMIC_CHIP_LABEL_MAX_CHARS);
+  assert.ok(label.includes("quantum"), `topic lost: ${label}`);
+  assert.ok(!label.includes("…"));
+});
+
+// P2-6 — the recent-topic window: recentChatTopics must be able
+// to look past the first page (20) when the caller asks for it —
+// ChatLayout passes all loaded conversations, so topics beyond
+// position 20 feed the chips instead of being cut off with the
+// first page.
+test("recentChatTopics looks past the first page when asked (P2-6)", () => {
+  const conversations = Array.from({ length: 25 }, (_, i) => ({
+    title: `Gardening note ${i}`,
+    updatedAt: `2026-12-03T10:${String(i).padStart(2, "0")}:00.000Z`,
+  }));
+  const topics = recentChatTopics(conversations, conversations.length);
+  assert.equal(topics.length, 25);
+  // The oldest five — positions 21–25, past the first page — are in.
+  for (const i of [0, 1, 2, 3, 4]) {
+    assert.ok(
+      topics.some((topic) => topic.phrase === `Gardening note ${i}`),
+      `note ${i} past the first page is missing`
+    );
+  }
+  // Newest first still holds across the wider window.
+  assert.equal(topics[0].phrase, "Gardening note 24");
+});
+
+// P2-7 — long titles sharing a prefix must not collide on the
+// 40-char truncated slug.
+test("two long titles sharing a prefix get different chip ids (P2-7)", () => {
+  const one =
+    "A very long conversation title about growing tomatoes in the summer garden one";
+  const two =
+    "A very long conversation title about growing tomatoes in the summer garden two";
+  const idOne = dynamicChipId(one);
+  const idTwo = dynamicChipId(two);
+  assert.notEqual(idOne, idTwo);
+  assert.ok(idOne.startsWith("dynamic:"));
+  assert.ok(idTwo.startsWith("dynamic:"));
+  // The id stays within the 40-char slug budget (plus namespace).
+  assert.ok(idOne.length <= "dynamic:".length + 40);
+  assert.ok(idTwo.length <= "dynamic:".length + 40);
+  // Same phrase → same id, every time (stable tap/dismiss key).
+  assert.equal(dynamicChipId(one), idOne);
+});
+
+test("short chip ids are unchanged by the hash (P2-7)", () => {
+  assert.equal(
+    dynamicChipId("Cricket batting tips"),
+    "dynamic:cricket-batting-tips"
+  );
+});
