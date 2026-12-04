@@ -585,7 +585,25 @@ export async function POST(request: Request) {
       const emitGroundingDegraded = () => {
         const first = !groundingDegraded;
         groundingDegraded = true;
-        if (!eventsEnabled || !first) return;
+        if (!first) return;
+        // Plain-text clients get no event: put the disclosure in
+        // the text stream itself, ahead of the answer — same
+        // bracketed-note style as the plain-text error lines, so a
+        // degraded answer is never silently ungrounded there
+        // either. Events clients get the `grounding-degraded`
+        // event below instead.
+        if (!eventsEnabled) {
+          try {
+            controller.enqueue(
+              encoder.encode(
+                "\n\n[Note: web grounding was unavailable — this answer is from model knowledge, not live web results.]"
+              )
+            );
+          } catch {
+            // Client may have disconnected.
+          }
+          return;
+        }
         try {
           controller.enqueue(
             encoder.encode(encodeChatEvent({ t: "grounding-degraded" }))
@@ -1067,6 +1085,14 @@ export async function POST(request: Request) {
             emitThinking(text);
           },
           onText: (text) => {
+            // Web-ON: Groq runs WITHOUT grounding tools (it has
+            // none), so the first answer chunk discloses the
+            // degrade — exactly as the Gemini leg does when it
+            // falls back tool-less. Idempotent: the event fires
+            // once per stream, and only when the attempt actually
+            // answers (a thinking-only failure that falls through
+            // to grounded Gemini discloses nothing).
+            if (webEnabled) emitGroundingDegraded();
             groqOutputted = true;
             groqEmitted = true;
             emitText(text);
@@ -1282,6 +1308,17 @@ export async function POST(request: Request) {
         controller.close();
       };
 
+      // Same, for an answer served by the Groq leg: Groq has no
+      // grounding tools, so a Web-ON request answered here is
+      // ungrounded — disclose it before the text, mirroring the
+      // Gemini leg's grounding-degrade. The deterministic trap
+      // answer is NOT Groq-served (the loop computed it), so it
+      // keeps plain finishWithText.
+      const finishWithGroqText = (text: string) => {
+        if (webEnabled) emitGroundingDegraded();
+        finishWithText(text);
+      };
+
       // Independent verify (#1): re-derive from scratch, compare
       // final numbers. A verify that produces no usable number
       // (failed call, or a reply with no number) is NOT a
@@ -1343,7 +1380,7 @@ export async function POST(request: Request) {
           if (clearThinking) emitThinkingClear();
           return "gemini";
         }
-        finishWithText(verifyText);
+        finishWithGroqText(verifyText);
         return "finished";
       };
 
@@ -1565,7 +1602,7 @@ export async function POST(request: Request) {
               return handleDisagreement(check.verifyText, true);
             }
           }
-          finishWithText(buffered.text);
+          finishWithGroqText(buffered.text);
           return "finished";
         }
 
@@ -1617,7 +1654,7 @@ export async function POST(request: Request) {
             GROQ_DEEP_MODEL_CHAIN[0]
           );
           if (check.outcome === "agree") {
-            finishWithText(candidate);
+            finishWithGroqText(candidate);
             return "finished";
           }
           return handleDisagreement(check.verifyText, false);
@@ -1665,7 +1702,7 @@ export async function POST(request: Request) {
           verifyNumbers
         );
         if (disagreeIndex === null) {
-          finishWithText(buffered.text);
+          finishWithGroqText(buffered.text);
           return "finished";
         }
         console.info("[ANVIX CHAT] Reasoning verify disagreed", {
@@ -1678,7 +1715,7 @@ export async function POST(request: Request) {
           // Unreachable by construction (the index points at a
           // verifier that produced a number) — keep the candidate
           // rather than emitting an empty answer.
-          finishWithText(buffered.text);
+          finishWithGroqText(buffered.text);
           return "finished";
         }
         // The loop fallback gets a forced trap step so it settles
