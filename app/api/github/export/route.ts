@@ -10,6 +10,7 @@ import {
   slugifyRepoName,
   validateRepoName,
 } from "@/lib/github/github";
+import { requireAuthedServerContext } from "@/lib/supabase/server-auth";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -17,14 +18,20 @@ export const dynamic = "force-dynamic";
 /**
  * Push a generated app to GitHub: POST /api/github/export
  *
+ * ANVIX auth required (401 without a valid session) — the GitHub
+ * token alone is not an ANVIX identity. The authorising credential
+ * is the user's own OAuth token (cookie set by the GitHub OAuth
+ * flow) — the app never holds a shared deploy token. 401 when
+ * GitHub is not connected; 503 when the OAuth app is not configured.
+ *
  * Body: { name?, description?, private?, files: [{path, content}] }.
  * Creates a repo under the user's own account and pushes each file
- * with the contents API. The authorising credential is the user's
- * own OAuth token (cookie set by the GitHub OAuth flow) — the app
- * never holds a shared deploy token. 401 when GitHub is not
- * connected; 503 when the OAuth app is not configured.
+ * with the contents API.
  */
 export async function POST(req: Request) {
+  const authed = await requireAuthedServerContext(req);
+  if (authed instanceof Response) return authed;
+
   if (!process.env.GITHUB_OAUTH_CLIENT_ID) {
     return NextResponse.json(
       {
