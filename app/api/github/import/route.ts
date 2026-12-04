@@ -5,6 +5,7 @@ import {
   importGitHubRepo,
 } from "@/lib/github/server";
 import { parseGitHubRepoUrl } from "@/lib/github/github";
+import { requireAuthedServerContext } from "@/lib/supabase/server-auth";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -12,14 +13,21 @@ export const dynamic = "force-dynamic";
 /**
  * Import a repo into the workspace: POST /api/github/import
  *
+ * ANVIX auth required (401 without a valid session) — without it
+ * this route was an unauthenticated public-repo proxy. The GitHub
+ * token itself stays optional: public repos import without a
+ * connection; private repos need the user's GitHub token (cookie).
+ * The client writes the files into the workspace itself; nothing
+ * is stored server-side.
+ *
  * Body: { repoUrl } (or { owner, repo }). Reads the repo tree and
  * returns the importable source files (capped: 100 files, 1 MB
  * total, 200 KB per file, text files only — see lib/github/github.ts).
- * Public repos work without a connection; private repos need the
- * user's GitHub token (cookie). The client writes the files into
- * the workspace itself; nothing is stored server-side.
  */
 export async function POST(req: Request) {
+  const authed = await requireAuthedServerContext(req);
+  if (authed instanceof Response) return authed;
+
   let body: { repoUrl?: unknown; owner?: unknown; repo?: unknown };
   try {
     body = (await req.json()) as {
