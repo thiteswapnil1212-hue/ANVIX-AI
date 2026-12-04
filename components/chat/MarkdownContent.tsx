@@ -59,7 +59,7 @@ export default function MarkdownContent({
   const rehypePlugins = useMemo(() => {
     const query = findQuery?.trim();
     return query
-      ? [...markdownRehypePlugins, rehypeFindHighlight(query)]
+      ? [...(markdownRehypePlugins ?? []), rehypeFindHighlight(query)]
       : markdownRehypePlugins;
   }, [findQuery]);
 

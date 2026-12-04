@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { friendlyAuthError } from "./auth-errors.ts";
+import { friendlyAuthError, GENERIC_SIGNUP_MESSAGE, isAlreadyRegisteredError } from "./auth-errors.ts";
 
 test("wrong password maps to a plain-words mismatch message", () => {
   assert.equal(
@@ -17,11 +17,29 @@ test("unconfirmed email tells the user to check the inbox", () => {
   );
 });
 
-test("already-registered email points at sign-in", () => {
+test("P2-16: already-registered email gets the generic sign-up message, not a confirmation", () => {
   assert.equal(
     friendlyAuthError({ message: "User already registered" }),
-    "An account with this email already exists. Try signing in instead."
+    GENERIC_SIGNUP_MESSAGE
   );
+  assert.ok(
+    !friendlyAuthError({ message: "User already registered" })
+      .toLowerCase()
+      .includes("already exists"),
+    "the message must not say the account already exists"
+  );
+});
+
+test("P2-16: isAlreadyRegisteredError only matches the taken-email error", () => {
+  assert.equal(
+    isAlreadyRegisteredError({ message: "User already registered" }),
+    true
+  );
+  assert.equal(
+    isAlreadyRegisteredError({ message: "Invalid login credentials" }),
+    false
+  );
+  assert.equal(isAlreadyRegisteredError(undefined), false);
 });
 
 test("rate limiting asks the user to wait", () => {

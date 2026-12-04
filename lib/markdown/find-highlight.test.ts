@@ -27,7 +27,7 @@ function renderMarkdown(content: string, findQuery?: string): string {
       {
         remarkPlugins: markdownRemarkPlugins,
         rehypePlugins: needle
-          ? [...markdownRehypePlugins, rehypeFindHighlight(findQuery ?? "")]
+          ? [...(markdownRehypePlugins ?? []), rehypeFindHighlight(findQuery ?? "")]
           : markdownRehypePlugins,
       },
       content

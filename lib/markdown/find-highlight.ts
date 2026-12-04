@@ -1,4 +1,4 @@
-import type { Element, ElementContent, Root, Text } from "hast";
+import type { Element, ElementContent, Root, RootContent, Text } from "hast";
 
 /**
  * In-chat find (P2-9): inline `<mark>` highlighting inside assistant
@@ -82,7 +82,7 @@ function splitTextNode(node: Text, needle: string): ElementContent[] {
   return parts;
 }
 
-function visitChildren(children: ElementContent[], needle: string): void {
+function visitChildren(children: RootContent[], needle: string): void {
   for (let i = 0; i < children.length; i++) {
     const child = children[i];
     if (child.type === "text") {
