@@ -5,6 +5,7 @@ import { Check, GitBranch, X } from "lucide-react";
 
 import { slugifyRepoName } from "@/lib/github/github";
 import type { GeneratedProject } from "@/lib/project/project-schema";
+import { getAuthHeaders } from "@/lib/api/auth-headers";
 
 interface GitHubPushButtonProps {
   project: GeneratedProject;
@@ -59,7 +60,10 @@ export default function GitHubPushButton({ project }: GitHubPushButtonProps) {
     try {
       const response = await fetch("/api/github/export", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          ...(await getAuthHeaders()),
+        },
         body: JSON.stringify({
           name: repoName.trim() || slugifyRepoName(project.name),
           description: `Generated with ANVIX AI: ${project.name}`,
