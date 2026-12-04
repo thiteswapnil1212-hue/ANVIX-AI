@@ -556,11 +556,15 @@ export async function upsertProfile(
   // Try with the migration-0002 + 0022 columns first; on an older
   // schema retry with the base row so the profile save still lands.
   //
-  // The 0022 columns are written ONLY when the caller passed them:
+  // Every optional column is written ONLY when the caller passed it:
   // this upsert is also called with a partial profile (settings
-  // saves just `{ email, displayName }`), and writing
-  // `?? null` for a column the caller never carried would wipe the
-  // stored inferred labels / counts on every display-name save.
+  // saves just `{ email, displayName }`), and writing `?? null` /
+  // `?? "smart"` / `?? "fast"` for a column the caller never carried
+  // would wipe the stored value on every display-name save — P0-1:
+  // custom instructions came back NULL, and a stored "deep" mode /
+  // thinking was silently reset to the default. (The DB columns
+  // carry their own defaults, so a brand-new row still lands
+  // 'smart' / 'fast' when the caller omits them.)
   // The targeted `updateProfilePersonalisation` below is the write
   // path for the personalisation columns; this upsert preserves
   // them when it does not carry them.
@@ -569,9 +573,15 @@ export async function upsertProfile(
     .upsert(
       {
         ...baseRow,
-        custom_instructions: profile.customInstructions ?? null,
-        default_chat_mode: profile.defaultChatMode ?? "smart",
-        default_thinking: profile.defaultThinking ?? "fast",
+        ...(profile.customInstructions !== undefined
+          ? { custom_instructions: profile.customInstructions }
+          : {}),
+        ...(profile.defaultChatMode !== undefined
+          ? { default_chat_mode: profile.defaultChatMode }
+          : {}),
+        ...(profile.defaultThinking !== undefined
+          ? { default_thinking: profile.defaultThinking }
+          : {}),
         ...(profile.inferredInterests !== undefined
           ? { inferred_interests: profile.inferredInterests }
           : {}),
