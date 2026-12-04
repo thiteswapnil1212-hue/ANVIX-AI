@@ -14,13 +14,16 @@ import { accountInitials } from "@/lib/account-initials";
 
 /**
  * Sidebar footer — extracted render-only from ChatSidebar (P1 split)
- * plus the usage chip (D5: yes). The chip shows today's chat quota
- * while chatting, fetched from /api/usage. Honest states only:
- * own key → "Own key" (shared limits don't bind); loading → a
- * neutral skeleton, never an error flash; meter down → a muted
- * label with a Retry button (S1 redesign — the old permanent
- * "Usage unavailable" pill is gone), never a 0 that pretends no
- * usage happened, and never vanishing. Refreshes when
+ * plus the usage chip (D5: yes). The chip shows today's chat usage
+ * against the daily guide while chatting, fetched from /api/usage.
+ * Honest states only: the daily numbers are a usage guide, NOT an
+ * enforced cap — no chat route rejects a request for passing 100/day,
+ * so the chip never says "limit reached"; the binding limit is the
+ * 30 requests / 60 seconds rate limit. Own key → "Own key" (shared
+ * limits don't bind); loading → a neutral skeleton, never an error
+ * flash; meter down → a muted label with a Retry button (S1 redesign
+ * — the old permanent "Usage unavailable" pill is gone), never a 0
+ * that pretends no usage happened, and never vanishing. Refreshes when
  * usageRefreshKey changes (ChatSidebar passes
  * `activeThread:nonce`, so the chip is fresh after every send).
  */
@@ -178,7 +181,11 @@ function UsageChip({
   const chatMeter = usage.meters.find((meter) => meter.scope === "chat");
   if (!chatMeter) return <UsageFailed collapsed={collapsed} onRetry={retry} />;
 
-  const label = `Chat today: ${chatMeter.used}/${chatMeter.limit}`;
+  // P1-1: the daily numbers are a usage guide, not an enforced cap —
+  // no chat route rejects a request for passing the guide, so the
+  // label never presents the guide as a limit. The binding limit is
+  // the 30 requests / 60 seconds rate limit.
+  const label = `Chat today: ${chatMeter.used} of ${chatMeter.limit} (daily guide, not a limit)`;
 
   if (collapsed) {
     return (
@@ -212,11 +219,13 @@ function UsageChip({
           style={{ width: `${chatMeter.percentUsed}%` }}
         />
       </div>
-      {chatMeter.overLimit && (
-        <p className="mt-1.5 text-[10px] text-amber-400">
-          Daily chat limit reached — add your own key in Settings.
-        </p>
-      )}
+      {/* P1-1: never "limit reached" — passing the daily guide does
+          not stop sending; the binding limit is 30 requests/min. */}
+      <p className="mt-1.5 text-[10px] text-zinc-500">
+        {chatMeter.overLimit
+          ? `Past the ${chatMeter.limit}-chat daily guide — sending still works. Requests are limited to 30 per minute.`
+          : "Daily guide, not a hard limit — requests are limited to 30 per minute."}
+      </p>
     </div>
   );
 }
