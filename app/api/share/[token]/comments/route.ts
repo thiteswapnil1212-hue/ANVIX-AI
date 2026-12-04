@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { enforceRateLimit } from "@/lib/rate-limit";
 import { serviceSupabase } from "@/lib/supabase/server";
 import { addShareComment, findLiveShare } from "@/lib/share/store";
 import { isShareToken, validateCommentBody } from "@/lib/share/share";
@@ -21,6 +22,12 @@ export async function POST(
   { params }: { params: Promise<{ token: string }> }
 ) {
   const { token } = await params;
+
+  // Unauthenticated-by-design (the link is the invite), so this is
+  // IP-keyed: cap comment spam per IP. 10/minute is far above legit
+  // use on one shared link.
+  const limited = await enforceRateLimit(req, "share-comment", 10, 60_000);
+  if (limited) return limited;
 
   if (!isShareToken(token)) {
     return NextResponse.json({ error: "not_found" }, { status: 404 });
