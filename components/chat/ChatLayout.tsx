@@ -2554,21 +2554,24 @@ export default function ChatLayout() {
     [activeConversationId, handleSend]
   );
 
-  // Personalisation (P4): a dynamic chip sends its follow-up prompt
-  // straight down the existing send path (smart/fast default — the
-  // empty state has no composer options to reuse), and the tap is
+  // Personalisation (P4): a dynamic chip FILLS the composer like
+  // a static chip — a tap is fill-and-edit, never an unedited
+  // send. (It used to call handleSend here: the same-looking pill
+  // fired an auto-generated prompt with default options, ignoring
+  // the composer's mode/thinking/Web settings.) The tap is still
   // recorded with the SAME counting as a static chip tap: the chip
   // id is stable and namespaced (`dynamic:<slug>`), so there is no
-  // second counting system. The send itself records the prompt's
-  // topics (handleSend), so the follow-up feeds the next ranking.
-  const handleUseDynamicChip = useCallback(
-    (chip: DynamicChip) => {
-      recordTemplateTap(chip.id);
-      setSignalVersion((version) => version + 1);
-      void handleSend(chip.prompt, defaultResendOptions());
-    },
-    [handleSend]
-  );
+  // second counting system. The topics are recorded when the user
+  // actually sends the filled prompt (handleSend), so the follow-up
+  // still feeds the next ranking.
+  const handleUseDynamicChip = useCallback((chip: DynamicChip) => {
+    recordTemplateTap(chip.id);
+    setSignalVersion((version) => version + 1);
+    setComposerSeed({
+      text: chip.prompt,
+      nonce: Date.now(),
+    });
+  }, []);
 
   // Save prompt as template (Wave 2): save one user message as a
   // reusable template. Title is auto-derived (first 40 chars);
