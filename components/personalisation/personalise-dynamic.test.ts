@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 // No jsdom in this suite, so — like the P2/P3 panel tests — these
 // pin the mechanism in source; the live check verifies the
 // behaviour (a recent chat yields a "Continue: …" chip; tapping it
-// sends the follow-up; × sinks it; cold start shows none).
+// fills the composer; × sinks it; cold start shows none).
 const chatLayout = readFileSync(
   new URL("../chat/ChatLayout.tsx", import.meta.url),
   "utf8"
@@ -52,7 +52,7 @@ test("dynamic chips render alongside the static top 6, with a caption, never as 
   );
 });
 
-test("tapping a dynamic chip sends its follow-up and records the tap in the one counting system", () => {
+test("tapping a dynamic chip fills the composer like a static chip — never sends unedited", () => {
   assert.ok(
     chatLayout.includes("handleUseDynamicChip"),
     "dynamic chips need their own tap handler"
@@ -62,8 +62,12 @@ test("tapping a dynamic chip sends its follow-up and records the tap in the one 
     "the tap must reuse recordTemplateTap semantics (stable namespaced id)"
   );
   assert.ok(
-    chatLayout.includes("handleSend(chip.prompt, defaultResendOptions())"),
-    "the tap must send the follow-up prompt down the existing send path"
+    chatLayout.includes("text: chip.prompt,"),
+    "the tap must seed the composer with the follow-up prompt, like a static chip"
+  );
+  assert.ok(
+    !chatLayout.includes("handleSend(chip.prompt, defaultResendOptions())"),
+    "the tap must NOT send the follow-up unedited down the send path"
   );
 });
 
