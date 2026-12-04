@@ -17,10 +17,13 @@ export const dynamic = "force-dynamic";
  *   { "url": "https://<site>/api/telegram/webhook",
  *     "secret_token": "<TELEGRAM_WEBHOOK_SECRET>" }
  *
- * Security: when TELEGRAM_WEBHOOK_SECRET is set, calls without the
- * matching `X-Telegram-Bot-Api-Secret-Token` header are rejected — the
- * endpoint is otherwise callable by anyone who guesses the URL, and a
- * forged update must never be able to link an account. The link itself
+ * Security: TELEGRAM_WEBHOOK_SECRET is REQUIRED. Calls without the
+ * matching `X-Telegram-Bot-Api-Secret-Token` header are rejected, and
+ * when the secret is not configured the endpoint rejects EVERYTHING
+ * (fail-closed, P1-13) — the endpoint is otherwise callable by anyone
+ * who guesses the URL, and a forged update must never be able to link
+ * an account. Until TELEGRAM_WEBHOOK_SECRET is set in Vercel,
+ * Telegram notifications via webhook do not work. The link itself
  * goes through the SECURITY DEFINER `link_telegram_account()` RPC, which
  * only consumes a valid, unused, unexpired code; an invalid code links
  * nothing and the reply never says whether a code exists.
@@ -59,12 +62,21 @@ export async function POST(request: Request) {
     );
   }
 
+  // P1-13: fail CLOSED. When TELEGRAM_WEBHOOK_SECRET is not
+  // configured there is no way to tell a genuine Telegram delivery
+  // from a forged POST, so process nothing — a forged update must
+  // never reach /unlink or /start <code> linking. The webhook stays
+  // rejected (401) until the secret is set in Vercel.
   const secret = process.env.TELEGRAM_WEBHOOK_SECRET;
-  if (secret) {
-    const header = request.headers.get("x-telegram-bot-api-secret-token");
-    if (header !== secret) {
-      return NextResponse.json({ error: "Forbidden." }, { status: 401 });
-    }
+  if (!secret) {
+    return NextResponse.json(
+      { error: "Telegram webhook is not configured." },
+      { status: 401 }
+    );
+  }
+  const header = request.headers.get("x-telegram-bot-api-secret-token");
+  if (header !== secret) {
+    return NextResponse.json({ error: "Forbidden." }, { status: 401 });
   }
 
   let update: { message?: TelegramMessage };
