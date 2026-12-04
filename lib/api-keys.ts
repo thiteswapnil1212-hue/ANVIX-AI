@@ -7,7 +7,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
  * - Only the SHA-256 hash is ever stored (`api_keys.key_hash`); the
  *   plaintext key is shown to its owner exactly once, at creation.
  * - Verification runs through the `verify_api_key` SECURITY DEFINER
- *   function in `supabase/schema.sql`: an API call arrives with no
+ *   function in `supabase/migrations/0001_base.sql`: an API call arrives with no
  *   signed-in user, so RLS cannot see the row — the function takes a
  *   hash and returns only the owner id + limits, never the hash.
  *   If that function was never installed (SQL not run), verification
@@ -114,7 +114,7 @@ export async function createApiKey(
     return {
       success: false,
       error:
-        "Could not create an API key. The api_keys table may not be set up yet — run supabase/schema.sql first.",
+        "Could not create an API key. The api_keys table may not be set up yet — run supabase/migrations/0018_missing_schema_sections.sql first.",
     };
   }
   const row = data as Record<string, unknown>;

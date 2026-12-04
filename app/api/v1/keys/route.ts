@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
  * GET /api/v1/keys — list the caller's API keys (prefixes, never hashes).
  * POST /api/v1/keys — create one. The plaintext key is returned exactly
  * once in the response; ANVIX cannot show it again afterwards.
- * Signed-in users only; the `api_keys` table must exist (schema.sql).
+ * Signed-in users only; the `api_keys` table must exist (supabase/migrations/0018_missing_schema_sections.sql).
  */
 export async function GET(request: Request) {
   const caller = await getAuthedCaller(request);

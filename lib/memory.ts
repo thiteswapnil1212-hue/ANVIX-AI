@@ -14,7 +14,7 @@
  *
  * Retrieval: recency + keyword match. There is NO pgvector store in
  * this base, so there is no embedding-similarity retrieval yet.
- * Upgrade path (schema.sql documents it too): enable pgvector, add
+ * Upgrade path (`supabase/migrations/0001_base.sql` documents it too): enable pgvector, add
  * `memories.embedding vector(768)`, backfill embeddings, and replace
  * selectRelevantMemories() with a similarity query with recency as the
  * tiebreak. The table shape does not need to change.

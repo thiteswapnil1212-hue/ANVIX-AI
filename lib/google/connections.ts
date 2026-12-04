@@ -15,7 +15,7 @@ import {
  * "not connected" — the user reconnects, the route never crashes.
  *
  * All functions tolerate a missing table (e.g. the SQL in
- * `supabase/schema.sql` was never run): they return null / false and the
+ * `supabase/migrations/0001_base.sql` was never run): they return null / false and the
  * routes answer with an honest "not set up yet" message instead of a 500.
  */
 

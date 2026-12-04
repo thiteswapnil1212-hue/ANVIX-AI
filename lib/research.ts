@@ -10,7 +10,7 @@ import { CHAT_MODEL_ID } from "./gemini/model-config.ts";
  * codebase, so there is nothing to reuse. This is the honest scoped
  * version instead: a deterministic state machine driven by short,
  * sequential grounded calls, with state in the `research_runs` table
- * (see `supabase/migrations/20261122_research_runs.sql`):
+ * (see `supabase/migrations/0013_research_runs.sql`):
  *
  *   queued → planning → searching → synthesizing → done
  *                                        ↘ failed / cancelled
