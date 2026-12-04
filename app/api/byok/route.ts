@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { enforceRateLimit } from "@/lib/rate-limit";
 import {
   encryptApiKey,
   getByokEncryptionSecret,
@@ -81,6 +82,12 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+  // Each attempt verifies the pasted key against Google — cap it so a
+  // script cannot burn the shared verification path. 10/hour is far
+  // above legit use (paste, maybe a typo retry or two).
+  const limited = await enforceRateLimit(request, "byok-verify", 10, 3_600_000);
+  if (limited) return limited;
+
   const userId = await requireUserId(request);
   if (!userId) {
     return jsonError("Sign in to save your own API key.", 401);
