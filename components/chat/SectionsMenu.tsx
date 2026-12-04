@@ -58,7 +58,17 @@ function isCurrentSection(href: string, pathname: string): boolean {
   return pathname === href;
 }
 
-export default function SectionsMenu() {
+// The menu opens right-aligned under its button by default (the
+// button sits on the right in the mobile header, the drawer header
+// and the open-sidebar desktop bar). In the collapsed desktop bar
+// the button sits at the far LEFT — a right-aligned 256px menu
+// there would run off the left edge of the screen — so that usage
+// passes align="left". Caught by the standalone preview render.
+export default function SectionsMenu({
+  align = "right",
+}: {
+  align?: "left" | "right";
+}) {
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -127,7 +137,9 @@ export default function SectionsMenu() {
           <div
             role="menu"
             aria-label="Sections"
-            className="absolute right-0 top-full z-50 mt-2 w-64 rounded-xl border border-white/[0.09] bg-[#121214] p-2 shadow-[0_15px_40px_rgba(0,0,0,0.45)]"
+            className={`absolute top-full z-50 mt-2 w-64 rounded-xl border border-white/[0.09] bg-[#121214] p-2 shadow-[0_15px_40px_rgba(0,0,0,0.45)] ${
+              align === "left" ? "left-0" : "right-0"
+            }`}
           >
             {SECTIONS_NAV_ITEMS.map((item) => {
               const current = isCurrentSection(item.href, pathname);
