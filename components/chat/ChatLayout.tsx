@@ -9,6 +9,7 @@ import {
   useState,
 } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   BookOpen,
@@ -85,6 +86,7 @@ import {
 } from "@/lib/chat/chat-export";
 
 import ChatSidebar from "./ChatSidebar";
+import SectionsMenu from "./SectionsMenu";
 import ChatExportButton from "./ChatExportButton";
 import MessageList from "./MessageList";
 import ChatInput, { type ChatSendOptions } from "./ChatInput";
@@ -2997,7 +2999,13 @@ export default function ChatLayout() {
                   py-4
                 "
               >
-                <div className="flex items-center gap-3">
+                {/* F6: the drawer logo is a link home, like the
+                    global Navbar brand — one tap out of chat. */}
+                <Link
+                  href="/"
+                  aria-label="ANVIX AI home"
+                  className="flex items-center gap-3 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF37]/70"
+                >
                   <Image
                     src="/logo.png"
                     alt="ANVIX AI Logo"
@@ -3015,12 +3023,18 @@ export default function ChatLayout() {
                       Expert Partner
                     </p>
                   </div>
-                </div>
+                </Link>
 
-                <button
-                  type="button"
-                  onClick={() => setSidebarOpen(false)}
-                  className="
+                <div className="flex items-center gap-2">
+                  {/* F6: the sections arrow also lives in the drawer
+                      header — while the drawer covers the mobile
+                      header, this is the only visible header. */}
+                  <SectionsMenu />
+
+                  <button
+                    type="button"
+                    onClick={() => setSidebarOpen(false)}
+                    className="
                     flex
                     h-9
                     w-9
@@ -3033,10 +3047,11 @@ export default function ChatLayout() {
                     transition
                     hover:text-white
                   "
-                  aria-label="Close sidebar"
-                >
-                  <X className="h-4 w-4" />
-                </button>
+                    aria-label="Close sidebar"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
               </div>
 
               <div
@@ -3130,7 +3145,13 @@ export default function ChatLayout() {
                 md:hidden
               "
             >
-              <div className="flex items-center gap-3">
+              {/* F6: the header logo is a link home, like the global
+                  Navbar brand — one tap out of chat. */}
+              <Link
+                href="/"
+                aria-label="ANVIX AI home"
+                className="flex items-center gap-3 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF37]/70"
+              >
                 <Image
                   src="/logo.png"
                   alt="ANVIX AI Logo"
@@ -3148,10 +3169,14 @@ export default function ChatLayout() {
                     Expert Partner
                   </p>
                 </div>
-              </div>
+              </Link>
 
               <div className="flex items-center gap-2">
                 {openSidebarButton}
+
+                {/* F6: the sections arrow — after the F3 sidebar
+                    arrow, before the Menu button. */}
+                <SectionsMenu />
 
                 <button
                   type="button"
@@ -3192,6 +3217,7 @@ export default function ChatLayout() {
                   h-11
                   shrink-0
                   items-center
+                  gap-2
                   border-b
                   border-white/[0.08]
                   bg-transparent
@@ -3200,6 +3226,56 @@ export default function ChatLayout() {
                 "
               >
                 {openSidebarButton}
+
+                {/* F6: the sections arrow sits beside the F3 arrow
+                    while the rail is collapsed. */}
+                <SectionsMenu />
+              </header>
+            )}
+
+            {/* F6: DESKTOP BAR — SIDEBAR OPEN. F3's slim bar above
+                only renders while the rail is collapsed, so without
+                this bar the sections arrow would vanish the moment
+                the sidebar opens on desktop. This bar is the
+                arrow's home in that state: the ANVIX logo (a link
+                home) on the left, the sections arrow on the right.
+                It costs one 44px row while the sidebar is open —
+                the price of the arrow being reachable in all four
+                states. The F3 arrow is deliberately absent here:
+                the sidebar is already open. */}
+            {!sidebarCollapsed && (
+              <header
+                className="
+                  hidden
+                  h-11
+                  shrink-0
+                  items-center
+                  justify-between
+                  border-b
+                  border-white/[0.08]
+                  bg-transparent
+                  px-4
+                  md:flex
+                "
+              >
+                <Link
+                  href="/"
+                  aria-label="ANVIX AI home"
+                  className="flex items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF37]/70"
+                >
+                  <Image
+                    src="/logo.png"
+                    alt="ANVIX AI Logo"
+                    width={32}
+                    height={32}
+                    className="h-8 w-8 object-contain"
+                  />
+                  <span className="text-sm font-semibold text-white">
+                    ANVIX <span className="text-[#D4AF37]">AI</span>
+                  </span>
+                </Link>
+
+                <SectionsMenu />
               </header>
             )}
 
