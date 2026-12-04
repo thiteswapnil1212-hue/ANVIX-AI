@@ -59,6 +59,28 @@ test("P3: fetchConversationList selects folder and tags", () => {
   );
 });
 
+test("P1-18: fetchConversationList retries without the new columns on a missing-column error", () => {
+  const body = functionBody(cloud, "fetchConversationList");
+  assert.ok(
+    body.includes("if (error && isMissingColumnError(error))"),
+    "list must retry on a missing-column error, like fetchConversationMessages"
+  );
+  assert.ok(
+    body.includes(
+      `"id, title, preview, pinned, created_at, updated_at"`
+    ),
+    "legacy retry must drop folder/tags/fork columns"
+  );
+  // Unchanged: the full select still runs first, pagination and
+  // ordering untouched, null-on-error return kept.
+  assert.ok(
+    body.includes(
+      `"id, title, preview, pinned, folder, tags, forked_from, forked_at_message_id, created_at, updated_at"`
+    ),
+    "list must still select the new columns first"
+  );
+});
+
 test("P4 (0019): fetchConversationList selects and maps branch provenance", () => {
   const body = functionBody(cloud, "fetchConversationList");
   assert.ok(
