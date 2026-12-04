@@ -118,28 +118,47 @@ export async function fetchConversationList(
 ): Promise<CloudConversationMeta[] | null> {
   if (!supabase) return null;
 
+  // Narrowed once here: `supabase` is a module binding, so a closure
+  // cannot rely on the null check above — capture the narrowed value.
+  const db = supabase;
   const limit = options?.limit ?? 20;
 
-  let query = supabase
-    .from("conversations")
-    .select(
-      "id, title, preview, pinned, folder, tags, forked_from, forked_at_message_id, created_at, updated_at"
-    )
-    .eq("user_id", userId)
-    .order("updated_at", { ascending: false });
+  const runQuery = async (columns: string) => {
+    let query = db
+      .from("conversations")
+      .select(columns)
+      .eq("user_id", userId)
+      .order("updated_at", { ascending: false });
 
-  if (options?.before) {
-    query = query.lt("updated_at", options.before);
+    if (options?.before) {
+      query = query.lt("updated_at", options.before);
+    }
+
+    return query.range(0, limit - 1);
+  };
+
+  // Selects the migration-0012 columns (folder, tags) and the
+  // migration-0019 columns (forked_from, forked_at_message_id) and
+  // retries without them on an older schema — the same legacy retry
+  // as fetchConversationMessages, so sign-in still lists chats
+  // instead of failing the whole load when the deployment predates
+  // those columns.
+  let { data, error } = await runQuery(
+    "id, title, preview, pinned, folder, tags, forked_from, forked_at_message_id, created_at, updated_at"
+  );
+
+  if (error && isMissingColumnError(error)) {
+    ({ data, error } = await runQuery(
+      "id, title, preview, pinned, created_at, updated_at"
+    ));
   }
-
-  const { data, error } = await query.range(0, limit - 1);
 
   if (error || !data) {
     console.warn("Unable to load cloud conversation list.", error);
     return null;
   }
 
-  return (data as ConversationRow[]).map((row) => ({
+  return (data as unknown as ConversationRow[]).map((row) => ({
     id: row.id,
     title: row.title,
     preview: row.preview,
