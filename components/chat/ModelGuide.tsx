@@ -41,31 +41,31 @@ type SortOption = "default" | "name" | "provider";
 const MODEL_INFO: Record<string, ModelInfo> = {
   "gemini-3.5-flash-lite": {
     description:
-      "The Fast chat mode model — a general-purpose option for everyday questions, coding help, writing, and explanations. Fast mode falls back to Gemini 3.8 Flash if it fails; Smart mode uses 3.8 Flash first, and Deep mode uses GPT-OSS 120B reasoning via Groq when a Groq key is configured (Qwen 3.8 27B second, GPT-OSS 20B third, then Gemini 3.8 Flash with high thinking and a structured plan–solve–check reasoning prompt otherwise, and as the fallback if Groq fails). The thinking toggle sets Groq's reasoning effort (Off→low, Fast→medium, Deep→high). On the Gemini path, Deep is agentic: it plans the question, checks live sources and runs Python calculations when needed, verifies the results, then answers.",
+      "The Fast chat mode model — a general-purpose option for everyday questions, coding help, writing, and explanations. Fast mode falls back to Gemini 3.8 Flash if it fails; Smart mode uses 3.8 Flash first, and Deep mode uses GPT-OSS 120B reasoning via Groq when a Groq key is configured (GPT-OSS 20B second, Qwen 3.8 27B third, then Gemini 3.8 Flash with high thinking and a structured plan–solve–check reasoning prompt otherwise, and as the fallback if Groq fails). The thinking toggle sets Groq's reasoning effort (Off→low, Fast→medium, Deep→high). On the Gemini path, Deep is agentic: it plans the question, checks live sources and runs Python calculations when needed, verifies the results, then answers.",
     bestFor: ["Everyday questions", "Learning", "Coding", "Brainstorming"],
     example: "Explain React useEffect with a simple example.",
   },
   "gemini-3.8-flash": {
     description:
-      "The Smart and Deep primary — the stronger Gemini model behind Smart answers and Deep's Gemini fallback. Fast mode falls back to it if Flash-Lite fails; Deep tries Groq reasoning first when a Groq key is configured (GPT-OSS 120B, then Qwen 3.8 27B, then GPT-OSS 20B), and falls back to this model with high thinking and a structured plan–solve–check reasoning prompt. The thinking toggle sets the thinking level (Off→low, Fast→low, Deep→high on this model).",
+      "The Smart and Deep primary — the stronger Gemini model behind Smart answers and Deep's Gemini fallback. Fast mode falls back to it if Flash-Lite fails; Deep tries Groq reasoning first when a Groq key is configured (GPT-OSS 120B, then GPT-OSS 20B, then Qwen 3.8 27B), and falls back to this model with high thinking and a structured plan–solve–check reasoning prompt. The thinking toggle sets the thinking level (Off→low, Fast→low, Deep→high on this model).",
     bestFor: ["Balanced answers", "Deep reasoning", "Coding", "Explanations"],
     example: "Walk me through this algorithm's time complexity.",
   },
   "openai/gpt-oss-120b": {
     description:
-      "Available in Deep when a Groq key is configured. First in Deep's Groq reasoning chain — Deep tries this model first, then Qwen 3.8 27B, then GPT-OSS 20B, before falling back to Gemini 3.8 Flash.",
+      "Available in Deep when a Groq key is configured. First in Deep's Groq reasoning chain — Deep tries this model first, then GPT-OSS 20B, then Qwen 3.8 27B, before falling back to Gemini 3.8 Flash.",
     bestFor: ["Deep reasoning", "Hard questions", "Multi-step problems"],
     example: "Solve this riddle step by step and check your answer.",
   },
   "qwen/qwen3.8-27b": {
     description:
-      "Available in Deep when a Groq key is configured. Second in Deep's Groq reasoning chain, after GPT-OSS 120B and before GPT-OSS 20B, before falling back to Gemini 3.8 Flash.",
+      "Available in Deep when a Groq key is configured. Third in Deep's Groq reasoning chain, after GPT-OSS 120B and GPT-OSS 20B, before falling back to Gemini 3.8 Flash.",
     bestFor: ["Deep reasoning", "Hard questions", "Multi-step problems"],
     example: "Solve this riddle step by step and check your answer.",
   },
   "openai/gpt-oss-20b": {
     description:
-      "Available in Deep when a Groq key is configured. Third in Deep's Groq reasoning chain, after GPT-OSS 120B and Qwen 3.8 27B, before falling back to Gemini 3.8 Flash.",
+      "Available in Deep when a Groq key is configured. Second in Deep's Groq reasoning chain, after GPT-OSS 120B and before Qwen 3.8 27B, before falling back to Gemini 3.8 Flash.",
     bestFor: ["Deep reasoning", "Hard questions", "Multi-step problems"],
     example: "Solve this riddle step by step and check your answer.",
   },
@@ -571,8 +571,8 @@ export default function ModelGuide({ onClose }: ModelGuideProps) {
                   </h3>
 
                   <p className="mt-1 text-xs text-zinc-500">
-                    1 directly selectable — modes route to 3.8 Flash /
-                    Groq in Deep
+                    2 ready — nothing is directly selectable; modes
+                    route to 3.8 Flash / Groq in Deep
                   </p>
                 </div>
 
