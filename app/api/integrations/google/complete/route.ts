@@ -79,10 +79,13 @@ export async function POST(request: Request) {
     });
 
   if (error) {
+    // P2-32: a failed save is the service being unavailable (the
+    // database write failed — table missing or Supabase down), not a
+    // client error — 503 with the same honest message, not a bare 500.
     return clearCookie(
       NextResponse.json(
         { error: "Could not save the Google connection." },
-        { status: 500 }
+        { status: 503 }
       )
     );
   }

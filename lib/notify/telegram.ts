@@ -144,9 +144,12 @@ export async function sendTelegramMessage(
       error: "The bot was blocked or removed — unlink and link it again.",
     };
   }
+  // P2-31: never surface Telegram's upstream `description` — it is
+  // raw provider text and reaches the client via send-test's
+  // `result.error`. The client gets a generic message.
   return {
     ok: false,
-    error: body?.description ?? "Telegram could not send the message.",
+    error: "Telegram could not send the message.",
   };
 }
 

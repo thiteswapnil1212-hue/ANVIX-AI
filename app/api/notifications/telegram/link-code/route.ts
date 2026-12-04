@@ -68,9 +68,12 @@ export async function POST(request: Request) {
     if (!isMissingTableError(error)) {
       // Unique-violation on the code itself: retry with a fresh code.
       if ((error as { code?: string }).code === "23505") continue;
+      // P2-32: any other database failure is the service being
+      // unavailable — 503 with the same honest message (the
+      // missing-table branch below already returns 503).
       return NextResponse.json(
         { error: "Could not create a link code." },
-        { status: 500 }
+        { status: 503 }
       );
     }
     return NextResponse.json(
@@ -82,8 +85,10 @@ export async function POST(request: Request) {
     );
   }
 
+  // P2-32: three code collisions in a row means the service could
+  // not complete the request — 503 with the same honest message.
   return NextResponse.json(
     { error: "Could not create a link code — please try again." },
-    { status: 500 }
+    { status: 503 }
   );
 }

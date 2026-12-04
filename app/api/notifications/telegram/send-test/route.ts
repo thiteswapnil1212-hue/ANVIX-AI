@@ -59,9 +59,12 @@ export async function POST(request: Request) {
         { status: 503 }
       );
     }
+    // P2-32: any other failure is the service being unavailable —
+    // 503 with the same honest message (the missing-table branch
+    // above already returns 503).
     return NextResponse.json(
       { error: "Could not send the Telegram test message." },
-      { status: 500 }
+      { status: 503 }
     );
   }
 }
