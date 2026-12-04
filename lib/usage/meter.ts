@@ -16,11 +16,15 @@
  *
  * Individual requests are never stored: no prompts, no raw rows, one
  * counter per hour. "Today" is the UTC calendar day, and the allowance
- * is ANVIX's own daily allowance for the shared key — an app policy
- * number so one caller cannot eat the whole shared day, NOT a Google
- * published quota (Google does not publish a single RPD for these
- * models). Callers on their own key (BYOK) are not bound by the shared
- * allowance; the meter still shows their counts.
+ * is ANVIX's own daily usage guide for the shared key — an app policy
+ * number, NOT a Google published quota (Google does not publish a
+ * single RPD for these models) and NOT an enforced cap: no
+ * chat/build/agent/generate route rejects a request for passing it
+ * (P1-1 — backend enforcement is pending the caps-backend decision).
+ * The only binding limit on chat is the 30 requests / 60 seconds
+ * rate limit in app/api/chat/route.ts. Callers on their own key
+ * (BYOK) are not bound by the shared guide; the meter still shows
+ * their counts.
  */
 
 export const USAGE_SCOPES = ["chat", "build", "agent", "generate"] as const;
@@ -33,7 +37,8 @@ export function isUsageScope(value: unknown): value is UsageScope {
   );
 }
 
-/** Daily allowance per scope, for shared-key callers (app policy). */
+/** Daily usage guide per scope, for shared-key callers (app policy).
+ *  A display guide only — not an enforced cap (P1-1). */
 export const DAILY_FREE_ALLOWANCE: Record<UsageScope, number> = {
   chat: 100,
   build: 10,
