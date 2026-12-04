@@ -1,7 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { findLiveShare, listShareComments } from "./store.ts";
+import {
+  addShareComment,
+  findLiveShare,
+  listShareComments,
+  resolveShareCommentAuthor,
+} from "./store.ts";
 
 /**
  * Minimal in-memory stand-in for the Supabase query builder: only the
@@ -70,18 +75,29 @@ function fakeClient(tables: Record<string, Row[]>, missing: string[] = []) {
           }
           return { data: matched[0] ?? null, error: null };
         },
-        async insert(values: Row) {
+        insert(values: Row) {
+          // Like the real client, insert returns a builder (not a
+          // promise): the caller chains .select(...).single() on it.
           if (missing.includes(table)) {
             return {
-              data: null,
-              error: { code: "42P01", message: `relation "public.${table}" does not exist` },
+              select() {
+                return {
+                  async single() {
+                    return {
+                      data: null,
+                      error: {
+                        code: "42P01",
+                        message: `relation "public.${table}" does not exist`,
+                      },
+                    };
+                  },
+                };
+              },
             };
           }
           const inserted = { ...values, id: `id-${rows.length + 1}` };
           rows.push(inserted);
           return {
-            data: inserted,
-            error: null,
             select() {
               return {
                 async single() {
@@ -160,4 +176,49 @@ test("listShareComments returns comments oldest first, null when table missing",
 
   const missing = asClient(fakeClient({}, ["share_comments"]));
   assert.equal(await listShareComments(missing, "share-1"), null);
+});
+
+test("P2-15: resolveShareCommentAuthor binds a signed-in user to their profile display name", async () => {
+  const client = asClient(
+    fakeClient({
+      profiles: [{ id: "user-1", display_name: "Swapnil" }],
+    })
+  );
+  assert.deepEqual(await resolveShareCommentAuthor(client, "user-1"), {
+    authorUserId: "user-1",
+    authorName: "Swapnil",
+  });
+});
+
+test("P2-15: resolveShareCommentAuthor falls back to Anonymous without a session or a display name", async () => {
+  const noSession = asClient(fakeClient({ profiles: [] }));
+  assert.deepEqual(await resolveShareCommentAuthor(noSession, null), {
+    authorUserId: null,
+    authorName: "Anonymous",
+  });
+
+  const noName = asClient(
+    fakeClient({ profiles: [{ id: "user-1", display_name: "   " }] })
+  );
+  assert.deepEqual(await resolveShareCommentAuthor(noName, "user-1"), {
+    authorUserId: "user-1",
+    authorName: "Anonymous",
+  });
+
+  const noRow = asClient(fakeClient({ profiles: [] }));
+  assert.deepEqual(await resolveShareCommentAuthor(noRow, "user-1"), {
+    authorUserId: "user-1",
+    authorName: "Anonymous",
+  });
+});
+
+test("P2-15: addShareComment defaults a blank author name to Anonymous, not Guest", async () => {
+  const client = asClient(fakeClient({ share_comments: [] }));
+  const comment = await addShareComment(client, {
+    shareId: "share-1",
+    authorUserId: null,
+    authorName: "   ",
+    body: "hello",
+  });
+  assert.equal(comment?.author_name, "Anonymous");
 });

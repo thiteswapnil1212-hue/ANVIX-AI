@@ -4,10 +4,8 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
-// Logo via public URL, not a static import: the file used to be
-// imported from app/favicon.png, which moved to public/favicon.png
-// (see that commit) so /favicon.png serves. public/logo.png is
-// byte-identical to it, so the rendered logo is unchanged.
+// Logo via public URL, not a static import: /logo.png is served from
+// public/logo.png.
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -25,7 +23,7 @@ import {
 
 import { supabase } from "@/lib/supabase/client";
 import { resolveAuthNext } from "@/lib/auth/next-target";
-import { friendlyAuthError } from "@/lib/supabase/auth-errors";
+import { friendlyAuthError, GENERIC_SIGNUP_MESSAGE, isAlreadyRegisteredError } from "@/lib/supabase/auth-errors";
 import {
   updatePassword,
   validateNewPassword,
@@ -68,6 +66,13 @@ export default function AuthPage() {
     return resolveAuthNext(
       new URLSearchParams(window.location.search).get("next")
     );
+  });
+  // True when the user just deleted their account: DeleteAccountSection
+  // lands here as /auth?deleted=1 (P2-14). A plain neutral note, nothing
+  // more — no redirect, no countdown.
+  const [accountDeleted] = useState(() => {
+    if (typeof window === "undefined") return false;
+    return new URLSearchParams(window.location.search).get("deleted") === "1";
   });
   // True when this session came from a password-reset link: show the
   // set-a-new-password form instead of the sign-in form.
@@ -128,14 +133,21 @@ export default function AuthPage() {
         });
 
         if (error) {
+          // Already-registered must be indistinguishable from a fresh
+          // sign-up (P2-16): same message, same switch to sign-in —
+          // the form must not confirm whether an email has an account.
+          if (isAlreadyRegisteredError(error)) {
+            setMessage(GENERIC_SIGNUP_MESSAGE);
+            setPassword("");
+            setMode("signin");
+            return;
+          }
           setMessage(friendlyAuthError(error));
           return;
         }
 
         if (!data.session) {
-          setMessage(
-            "Account created — check your email to confirm it. Once confirmed, you'll be signed in automatically."
-          );
+          setMessage(GENERIC_SIGNUP_MESSAGE);
           setPassword("");
           setMode("signin");
           return;
@@ -469,6 +481,15 @@ export default function AuthPage() {
                       : "Enter your details to continue to your workspace."}
                 </p>
               </div>
+
+              {accountDeleted && (
+                <div
+                  role="status"
+                  className="mb-6 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm leading-5 text-white/70"
+                >
+                  Your account was deleted.
+                </div>
+              )}
 
               {isRecovery ? (
                 <form onSubmit={handleRecoverySubmit} className="space-y-5">

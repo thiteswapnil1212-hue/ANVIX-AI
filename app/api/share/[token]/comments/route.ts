@@ -1,8 +1,12 @@
 import { NextResponse } from "next/server";
 
 import { enforceRateLimit } from "@/lib/rate-limit";
-import { serviceSupabase } from "@/lib/supabase/server";
-import { addShareComment, findLiveShare } from "@/lib/share/store";
+import { getBearerToken, verifyAccessToken, serviceSupabase } from "@/lib/supabase/server";
+import {
+  addShareComment,
+  findLiveShare,
+  resolveShareCommentAuthor,
+} from "@/lib/share/store";
 import { isShareToken, validateCommentBody } from "@/lib/share/share";
 
 export const runtime = "nodejs";
@@ -14,8 +18,12 @@ export const dynamic = "force-dynamic";
  * The share link IS the invite: anyone holding it may comment, but
  * only when the owner created the share with comment access
  * (permission = "comment"). A view-only share answers 403.
- * The author name comes from the request body (default "Guest");
- * signed-in commenters pass their display name from the client.
+ *
+ * The author is bound server-side (P2-15): when the request carries
+ * a signed-in session, the name comes from that user's profile row —
+ * never from the request body, which anyone could fill with the
+ * owner's display name. Without a session the comment is explicitly
+ * "Anonymous". A client-supplied `name` field is ignored entirely.
  */
 export async function POST(
   req: Request,
@@ -40,9 +48,11 @@ export async function POST(
     );
   }
 
-  let body: { name?: unknown; body?: unknown };
+  // The `name` field, if present, is deliberately ignored: the author
+  // is resolved server-side from the session (P2-15).
+  let body: { body?: unknown };
   try {
-    body = (await req.json()) as { name?: unknown; body?: unknown };
+    body = (await req.json()) as { body?: unknown };
   } catch {
     return NextResponse.json(
       { error: "invalid_body", message: "Send a JSON body with a comment." },
@@ -76,15 +86,20 @@ export async function POST(
     );
   }
 
-  const authorName =
-    typeof body.name === "string" && body.name.trim()
-      ? body.name.trim().slice(0, 100)
-      : "Guest";
+  // Optional auth: a signed-in commenter is bound to their own
+  // profile name; anyone else posts as "Anonymous" (P2-15). A bad or
+  // missing token simply means anonymous — the link is the invite,
+  // so this never 401s.
+  const authorUserId = await verifyAccessToken(getBearerToken(req));
+  const author = await resolveShareCommentAuthor(
+    serviceSupabase,
+    authorUserId
+  );
 
   const comment = await addShareComment(serviceSupabase, {
     shareId: lookup.share.id,
-    authorUserId: null,
-    authorName,
+    authorUserId: author.authorUserId,
+    authorName: author.authorName,
     body: String(body.body),
   });
 

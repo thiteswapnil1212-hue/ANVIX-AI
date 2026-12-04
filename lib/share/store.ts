@@ -205,7 +205,7 @@ export async function addShareComment(
     .insert({
       share_id: input.shareId,
       author_user_id: input.authorUserId,
-      author_name: input.authorName.trim().slice(0, 100) || "Guest",
+      author_name: input.authorName.trim().slice(0, 100) || "Anonymous",
       body: input.body.trim(),
     })
     .select("id, share_id, author_user_id, author_name, body, created_at")
@@ -225,6 +225,42 @@ export async function addShareComment(
     body: String(row.body),
     created_at: String(row.created_at),
   };
+}
+
+/**
+ * Resolve a share comment's author server-side (P2-15).
+ *
+ * The author name used to come from the request body, so anyone
+ * holding a comment-access link could post as the owner's display
+ * name. Now the author is bound to the verified session: a signed-in
+ * commenter's name comes from their own profile row, and a visitor
+ * with no session is explicitly "Anonymous" — a client-supplied name
+ * is never trusted for either case. A signed-in user whose profile
+ * has no display name yet also reads "Anonymous", but their
+ * author_user_id is still bound, so the comment stays attributable.
+ */
+export async function resolveShareCommentAuthor(
+  client: SupabaseClient,
+  userId: string | null
+): Promise<{ authorUserId: string | null; authorName: string }> {
+  if (!userId) return { authorUserId: null, authorName: "Anonymous" };
+
+  const { data, error } = await client
+    .from("profiles")
+    .select("display_name")
+    .eq("id", userId)
+    .maybeSingle();
+
+  if (error) {
+    console.warn("Unable to load comment author profile.", error);
+    return { authorUserId: userId, authorName: "Anonymous" };
+  }
+
+  const displayName = (data as { display_name?: unknown } | null)
+    ?.display_name;
+  const name =
+    typeof displayName === "string" ? displayName.trim() : "";
+  return { authorUserId: userId, authorName: name || "Anonymous" };
 }
 
 /** True when the abuse report was stored. */
