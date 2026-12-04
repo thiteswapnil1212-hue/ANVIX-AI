@@ -18,6 +18,7 @@
 
 import {
   extractInterestLabels,
+  labelsForMessage,
   normalizeInterestLabels,
 } from "./personalisation.ts";
 
@@ -86,9 +87,13 @@ export function buildInferencePrompt(messageTexts: string[]): string {
 
 /**
  * Read the model's reply: the first `[...]` block, parsed as JSON,
- * string entries only, normalised and capped. Anything unparsable
- * (prose, empty array, non-string entries) reads as [] — the caller
- * falls back to the deterministic extractor, never throws.
+ * string entries only, normalised and capped. Each label also runs
+ * through the SAME stopword filter the deterministic extractor uses
+ * (`labelsForMessage`) — a label with no content word (e.g. a bare
+ * verb like "lagaye") is dropped, so it can never become a
+ * "More on <verb>" chip (P1-6). Anything unparsable (prose, empty
+ * array, non-string entries) reads as [] — the caller falls back
+ * to the deterministic extractor, never throws.
  */
 export function parseInferenceLabels(reply: string): string[] {
   const start = reply.indexOf("[");
@@ -105,7 +110,14 @@ export function parseInferenceLabels(reply: string): string[] {
     (entry): entry is string =>
       typeof entry === "string" && entry.trim().length > 0
   );
-  return normalizeInterestLabels(labels).slice(0, INFERENCE_LABEL_LIMIT);
+  const contentLabels = labels.flatMap((label) => {
+    const content = labelsForMessage(label);
+    return content.length > 0 ? [content.join(" ")] : [];
+  });
+  return normalizeInterestLabels(contentLabels).slice(
+    0,
+    INFERENCE_LABEL_LIMIT
+  );
 }
 
 /** What the route read from the profile row (null = unreadable). */
