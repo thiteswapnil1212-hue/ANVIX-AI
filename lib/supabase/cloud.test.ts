@@ -193,9 +193,13 @@ test("P3: sidebar signature rebuilds on a folder/tag/message change", () => {
   );
   assert.ok(
     chatLayout.includes(
-      "`|active:${activeConversationId ?? \"\"}|msgs:${hashMessages(activeMessages)}`"
+      "hashMessages(messagesById[conversation.id] ?? [])"
     ),
-    "signature must cover the active thread and its message text"
+    "signature must cover every loaded conversation's message text"
+  );
+  assert.ok(
+    chatLayout.includes("`|msgs:${loadedFingerprints}`"),
+    "signature must carry the joined message fingerprints"
   );
   assert.ok(
     chatLayout.includes("function hashMessages(messages: ChatMessage[])"),
@@ -218,9 +222,9 @@ test("P3: sidebarThreads pass folder, tags and the active messages through", () 
   );
   assert.ok(
     chatLayout.includes(
-      "{ messages: messagesById[conversation.id] ?? [] }"
+      "{ messages: messagesById[conversation.id] }"
     ),
-    "mapped threads must carry the active conversation's messages"
+    "mapped threads must carry a loaded conversation's messages"
   );
   assert.ok(
     chatLayout.includes("[sidebarSignature]"),
@@ -234,7 +238,7 @@ test("P3 (interim copy): empty-results text states the current search scope", ()
   // flows (folder/tag chips render and filter, message-body search
   // finds a chat). Update this test when the copy reverts.
   assert.ok(
-    chatSidebar.includes("Search covers titles and message previews."),
+    chatSidebar.includes("Search covers titles and message text in loaded chats"),
     "empty-results copy must be the interim accurate text"
   );
   assert.ok(

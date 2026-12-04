@@ -37,7 +37,7 @@ test("P2-9: MarkdownContent appends the highlight plugin for a query", () => {
   );
   assert.ok(
     markdownContent.includes(
-      "[...markdownRehypePlugins, rehypeFindHighlight(query)]"
+      "[...(markdownRehypePlugins ?? []), rehypeFindHighlight(query)]"
     ),
     "the plugin must run after the existing rehype plugins (after rehype-katex, so math is already KaTeX output)"
   );
