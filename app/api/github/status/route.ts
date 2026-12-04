@@ -4,12 +4,15 @@ import {
   GITHUB_TOKEN_COOKIE,
   getGitHubTokenFromRequest,
 } from "@/lib/github/server";
+import { requireAuthedServerContext } from "@/lib/supabase/server-auth";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /**
  * GitHub connection status: GET /api/github/status
+ *
+ * ANVIX auth required (401 without a valid session).
  *
  * `configured` is false when the deployment has no OAuth Client ID
  * — the Settings panel then says so instead of offering a dead
@@ -18,6 +21,9 @@ export const dynamic = "force-dynamic";
  * (and its cookie is cleared).
  */
 export async function GET(req: Request) {
+  const authed = await requireAuthedServerContext(req);
+  if (authed instanceof Response) return authed;
+
   const configured = Boolean(process.env.GITHUB_OAUTH_CLIENT_ID);
   const token = getGitHubTokenFromRequest(req);
 
