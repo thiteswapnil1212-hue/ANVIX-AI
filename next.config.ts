@@ -13,8 +13,10 @@ const securityHeaders = [
       "media-src 'self'",
       "font-src 'self' data:",
       // Auth calls go to Supabase from the browser — allow only our
-      // Supabase project origin (nothing else widened).
-      "connect-src 'self' https://blhmsgqggprlujkjkyke.supabase.co",
+      // Supabase project origin. Gemini Live connects direct from the
+      // browser (VoiceChatButton ai.live.connect, wss://) — allow only
+      // the Gemini API origin, both schemes.
+      "connect-src 'self' https://blhmsgqggprlujkjkyke.supabase.co https://generativelanguage.googleapis.com wss://generativelanguage.googleapis.com",
       "worker-src 'self' blob:",
       "frame-ancestors 'none'",
       "base-uri 'self'",
