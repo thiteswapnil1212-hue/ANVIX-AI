@@ -76,7 +76,7 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           error:
-            "Push notifications are not set up on this deployment yet — run supabase/notifications.sql in the Supabase SQL editor.",
+            "Push notifications are not set up on this deployment yet — run supabase/migrations/0015_notifications_reconciliation.sql in the Supabase SQL editor.",
         },
         { status: 503 }
       );
