@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { enforceRateLimit } from "@/lib/rate-limit";
 import {
   GITHUB_OAUTH_STATE_COOKIE,
 } from "@/lib/github/server";
@@ -18,6 +19,12 @@ export const dynamic = "force-dynamic";
  * httpOnly cookie and checked by the callback.
  */
 export async function GET(req: Request) {
+  // Starts the OAuth flow (state cookie + redirect). No server-side
+  // external call here, but unbounded starts churn state cookies —
+  // cap it. 10/minute is far above legit use (one click per connect).
+  const limited = await enforceRateLimit(req, "github-auth", 10, 60_000);
+  if (limited) return limited;
+
   const clientId = process.env.GITHUB_OAUTH_CLIENT_ID;
 
   if (!clientId) {
