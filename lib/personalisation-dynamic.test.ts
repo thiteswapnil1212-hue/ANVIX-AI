@@ -262,11 +262,26 @@ test("the label trims whole words to fit — never a mid-word cut", () => {
   assert.ok(dynamicChipPrompt(recent(phrase)).includes(phrase));
 });
 
-test("a phrase of only stopwords falls back to the full phrase", () => {
-  assert.equal(
-    dynamicChipLabel(recent("how are you")),
-    "Continue: how are you"
+test("a phrase of only stopwords yields no chip — never the raw phrase as a label (P1-6)", () => {
+  // Was the "More on lagaye" fallback: the raw phrase echoed as a
+  // chip label. Now there is no label and no chip at all.
+  assert.equal(dynamicChipLabel(recent("how are you")), "");
+  assert.equal(dynamicChipLabel(inferred("lagaye")), "");
+  assert.deepEqual(
+    buildDynamicChips({
+      topics: [inferred("lagaye"), recent("how are you")],
+      staticTexts: [],
+    }),
+    []
   );
+  // A bare-verb label next to a real one: the verb topic is skipped,
+  // the real topic still renders.
+  const chips = buildDynamicChips({
+    topics: [inferred("lagaye"), inferred("gardening")],
+    staticTexts: [],
+  });
+  assert.equal(chips.length, 1);
+  assert.equal(chips[0].label, "More on gardening");
 });
 
 test("the shortened label keeps the user's own spelling and casing", () => {
