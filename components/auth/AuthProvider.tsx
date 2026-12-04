@@ -11,6 +11,7 @@ import {
 } from "react";
 import type { Session, User } from "@supabase/supabase-js";
 import { isSupabaseConfigured, supabase } from "@/lib/supabase/client";
+import { getAuthHeaders } from "@/lib/api/auth-headers";
 
 interface AuthContextValue {
   /** True when this deployment has Supabase env vars set. */
@@ -99,6 +100,21 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async () => {
     if (!supabase) return false;
+    // Clear the GitHub token cookie first, while the session is
+    // still valid (the disconnect route requires ANVIX auth).
+    // Best-effort: sign-out must never fail because of it, and a
+    // failed Supabase sign-out below keeps the session — and the
+    // token — untouched. Without this, the `repo`-scope GitHub
+    // token survived sign-out and the next user of a shared browser
+    // inherited the previous user's GitHub identity.
+    try {
+      await fetch("/api/github/disconnect", {
+        method: "POST",
+        headers: await getAuthHeaders(),
+      });
+    } catch {
+      // Ignore: the cookie clear is best-effort.
+    }
     try {
       const { error } = await supabase.auth.signOut();
       if (error) return false;
