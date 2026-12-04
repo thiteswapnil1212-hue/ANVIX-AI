@@ -24,11 +24,16 @@ type CompareRequestBody = {
    */
   openRouterKey?: unknown;
   /**
-   * A blob from `encryptUserKey` — the same AES-GCM helper the BYOK
-   * builder uses for the `user_api_keys` table. MERGE POINT: when
-   * that table lands, this route should read the caller's stored key
-   * (decrypted server-side) instead of taking a key in the request,
-   * and this field becomes the handoff format between the two lanes.
+   * A blob from `encryptUserKey` in `lib/crypto/user-keys` — the
+   * compare lane's OWN AES-GCM helper. NOT interchangeable with the
+   * BYOK table's blobs (`lib/byok/crypto.ts`): the two formats
+   * cannot decrypt each other (envelope layout AND key derivation
+   * differ — see the header of `lib/crypto/user-keys.ts`, P2-20),
+   * so this field is NOT a handoff format between the two lanes.
+   * When the `user_api_keys` table lands, this route should read
+   * the caller's stored key (decrypted server-side with the BYOK
+   * module) instead of taking a key in the request, and this
+   * per-request `encryptedKey` field goes away.
    */
   encryptedKey?: unknown;
 };

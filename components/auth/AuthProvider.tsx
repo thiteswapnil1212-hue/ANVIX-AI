@@ -12,6 +12,18 @@ import {
 import type { Session, User } from "@supabase/supabase-js";
 import { isSupabaseConfigured, supabase } from "@/lib/supabase/client";
 import { getAuthHeaders } from "@/lib/api/auth-headers";
+import { USE_OWN_KEY_STORAGE_KEY } from "@/lib/byok/client";
+import { clearStoredOpenRouterKey } from "@/lib/compare-client";
+import { withTimeout } from "@/lib/live/voice-timeout";
+
+/**
+ * Bound for the initial session check (P2-19, P6's stated follow-up):
+ * getSession() has no timeout of its own, so a hung auth request
+ * left the gate on "Checking your session…" until the gate's own 5 s
+ * fallback link appeared. 10 s, then the gate resolves and
+ * onAuthStateChange still delivers the real session if it ever lands.
+ */
+const GET_SESSION_TIMEOUT_MS = 10_000;
 
 interface AuthContextValue {
   /** True when this deployment has Supabase env vars set. */
@@ -63,8 +75,11 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
 
     let cancelled = false;
 
-    supabase.auth
-      .getSession()
+    withTimeout(
+      supabase.auth.getSession(),
+      GET_SESSION_TIMEOUT_MS,
+      "Session check timed out."
+    )
       .then(({ data }) => {
         if (cancelled) return;
         setSession(data.session);
@@ -120,6 +135,19 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
       if (error) return false;
     } catch {
       return false;
+    }
+    // Clear the per-account local flags (P2-18): the BYOK "use own
+    // key" toggle and the compare key live in this browser, not in
+    // the account — without this the next user of a shared browser
+    // inherits the previous user's key choices. DeleteAccountSection
+    // clears the same two on deletion; sign-out must do the same.
+    // Only on success: a failed sign-out keeps the session, so the
+    // flags stay too.
+    try {
+      window.localStorage.removeItem(USE_OWN_KEY_STORAGE_KEY);
+      clearStoredOpenRouterKey();
+    } catch {
+      // Non-fatal: the flags are inert without the session.
     }
     setSession(null);
     return true;

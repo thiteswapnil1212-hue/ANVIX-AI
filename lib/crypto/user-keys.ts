@@ -1,16 +1,34 @@
 /**
- * AES-256-GCM encryption for per-user API keys (BYOK).
+ * AES-256-GCM encryption for per-user API keys (compare lane).
  *
- * MERGE NOTE (2026-11-22): the BYOK lane landed with its own crypto
- * module (lib/byok/crypto.ts) instead of importing these functions,
- * so the two helpers stay separate — but they now read the SAME env
- * var (`BYOK_ENCRYPTION_KEY`), so one server secret encrypts keys
- * for both lanes and a key encrypted by one lane decrypts in the
- * other. Until the `user_api_keys` table exists, `/api/compare`
+ * NOT cross-compatible with `lib/byok/crypto.ts` (corrected P2-20,
+ * 2026-12-04 — the old comment here claimed the two formats decrypt
+ * each other; that was FALSE, verified by a cross-decrypt probe:
+ * a blob from either module returns null in the other, while each
+ * module round-trips its own blobs). The two implementations differ
+ * in BOTH places that matter:
+ *
+ *   - Envelope layout: BYOK is base64(`iv[12] || tag[16] ||
+ *     ciphertext`); this module is base64url(`iv[12] || ciphertext
+ *     || tag[16]`) — WebCrypto appends the tag to the ciphertext,
+ *     Node's createCipheriv returns it separately, and each side
+ *     reads the tag from the opposite end of the blob.
+ *   - Key derivation: BYOK derives the key as SHA-256 of the env
+ *     secret string (any memorable string); this module uses the
+ *     env var as a base64-encoded 32-byte key directly.
+ *
+ * So a blob produced by one lane can NEVER be decrypted by the
+ * other, even though both read the same env var
+ * (`BYOK_ENCRYPTION_KEY`). Do NOT mix the formats: the compare
+ * route's `encryptedKey` blobs belong to this module only, and
+ * `user_api_keys` rows belong to `lib/byok/crypto.ts` only. Merging
+ * the two implementations needs its own plan + migration (merging
+ * without one orphans stored keys) — do not attempt it here.
+ *
+ * Until the `user_api_keys` table exists, `/api/compare`
  * accepts a caller-supplied key per request (used once, never stored
- * or logged) or an `encryptedKey` blob produced by `encryptUserKey` —
- * the route decrypts it with the same server key the BYOK table
- * will use.
+ * or logged) or an `encryptedKey` blob produced by `encryptUserKey`
+ * in THIS module — the route decrypts it with `decryptUserKey`.
  *
  * The encryption key comes from `BYOK_ENCRYPTION_KEY`: a
  * base64-encoded 32-byte key. It must be a server-only env var —

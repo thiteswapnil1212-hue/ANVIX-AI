@@ -37,6 +37,16 @@ export function saveStoredOpenRouterKey(key: string): void {
   }
 }
 
+/** Remove the stored compare key (sign-out / account deletion, P2-18). */
+export function clearStoredOpenRouterKey(): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.removeItem(OPENROUTER_KEY_STORAGE);
+  } catch {
+    // Private mode / full storage: nothing to clear.
+  }
+}
+
 export type CompareResult = {
   model: string;
   content: string;
