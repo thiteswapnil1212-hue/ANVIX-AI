@@ -265,3 +265,67 @@ test("P5 #6: the sync effect retries a failed delete on the next sync", () => {
     "the snapshot must only be forgotten with the id"
   );
 });
+
+test("P0-1: upsertProfile omits custom instructions / mode / thinking when the caller did not supply them", () => {
+  // The settings display-name save passes only { email, displayName }.
+  // Writing `custom_instructions: profile.customInstructions ?? null`
+  // NULLed the stored instructions on every save (silent data loss),
+  // and `?? "smart"` / `?? "fast"` reset a stored "deep" mode /
+  // thinking to the defaults. Like updateProfilePersonalisation, the
+  // upsert must write these columns ONLY when the caller carried them.
+  const body = functionBody(cloud, "upsertProfile");
+  assert.ok(
+    body.includes("profile.customInstructions !== undefined"),
+    "upsert must guard custom_instructions on undefined"
+  );
+  assert.ok(
+    body.includes("profile.defaultChatMode !== undefined"),
+    "upsert must guard default_chat_mode on undefined"
+  );
+  assert.ok(
+    body.includes("profile.defaultThinking !== undefined"),
+    "upsert must guard default_thinking on undefined"
+  );
+  // No unconditional write in the upsert path: every one of these keys
+  // sits inside a conditional spread (a bare `key:` line would be the
+  // old wipe).
+  assert.equal(
+    body.match(/^\s*custom_instructions:/m),
+    null,
+    "upsert must never write custom_instructions unconditionally"
+  );
+  assert.equal(
+    body.match(/^\s*default_chat_mode:/m),
+    null,
+    "upsert must never write default_chat_mode unconditionally"
+  );
+  assert.equal(
+    body.match(/^\s*default_thinking:/m),
+    null,
+    "upsert must never write default_thinking unconditionally"
+  );
+  // Base row untouched: a display-name save still writes id/email/name.
+  assert.ok(
+    body.includes("display_name: profile.displayName,"),
+    "display-name save must still write the name"
+  );
+});
+
+test("P0-1: upsertProfile still writes supplied values (full save unchanged)", () => {
+  // A caller that passes the fields must get exactly the old write:
+  // supplied custom instructions / mode / thinking land as before,
+  // and an explicit null still clears custom instructions.
+  const body = functionBody(cloud, "upsertProfile");
+  assert.ok(
+    body.includes("{ custom_instructions: profile.customInstructions }"),
+    "a supplied custom_instructions must still be written"
+  );
+  assert.ok(
+    body.includes("{ default_chat_mode: profile.defaultChatMode }"),
+    "a supplied default_chat_mode must still be written"
+  );
+  assert.ok(
+    body.includes("{ default_thinking: profile.defaultThinking }"),
+    "a supplied default_thinking must still be written"
+  );
+});
