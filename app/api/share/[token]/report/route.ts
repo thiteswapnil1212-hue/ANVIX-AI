@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { enforceRateLimit } from "@/lib/rate-limit";
 import { serviceSupabase } from "@/lib/supabase/server";
 import { addShareReport, findLiveShare } from "@/lib/share/store";
 import { isShareToken, validateReportReason } from "@/lib/share/share";
@@ -21,6 +22,13 @@ export async function POST(
   { params }: { params: Promise<{ token: string }> }
 ) {
   const { token } = await params;
+
+  // Unauthenticated-by-design (the link is the invite), so this is
+  // IP-keyed: cap report spam per IP. 5/minute matches the other
+  // abuse-report style limits (email/telegram sends) and is far above
+  // legit use — a real report is one tap per link.
+  const limited = await enforceRateLimit(req, "share-report", 5, 60_000);
+  if (limited) return limited;
 
   if (!isShareToken(token)) {
     return NextResponse.json({ error: "not_found" }, { status: 404 });
