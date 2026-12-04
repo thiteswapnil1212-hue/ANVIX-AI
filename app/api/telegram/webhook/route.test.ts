@@ -1,0 +1,75 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+// P1-13: the Telegram webhook must fail CLOSED when
+// TELEGRAM_WEBHOOK_SECRET is unset — an unconfigured secret used to
+// mean "no check runs", so any forged POST could reach /unlink and
+// /start <code> linking.
+//
+// No jsdom in this suite, so — like the P0b/P3/P5/P6 tests — these pin
+// the mechanism in source; the live check verifies the behaviour
+// (POST with no secret configured -> 401, wrong header -> 401,
+// matching header -> 200).
+const route = readFileSync(new URL("./route.ts", import.meta.url), "utf8");
+
+test("P1-13: webhook fails closed when TELEGRAM_WEBHOOK_SECRET is unset", () => {
+  // The unconfigured-secret branch must exist and reject.
+  assert.ok(
+    route.includes("if (!secret)"),
+    "the route must branch on a missing secret instead of skipping the check"
+  );
+  const unconfigured = route.indexOf("if (!secret)");
+  const unconfiguredBlock = route.slice(unconfigured, unconfigured + 300);
+  assert.ok(
+    unconfiguredBlock.includes('status: 401'),
+    "an unconfigured secret must return 401, not 200/503"
+  );
+  // The old fail-open shape must be gone.
+  assert.ok(
+    !route.includes("if (secret) {"),
+    "the old `if (secret)` wrapper left the endpoint fail-open when unset"
+  );
+  // The 401 must happen before any update is parsed or processed.
+  assert.ok(
+    unconfigured < route.indexOf("await request.json()"),
+    "the unconfigured-secret 401 must run before the update body is read"
+  );
+  assert.ok(
+    route.indexOf('text.trim() === "/unlink"') > unconfigured,
+    "the /unlink handler must sit after the fail-closed gate"
+  );
+  assert.ok(
+    route.indexOf('client.rpc("link_telegram_account"') > unconfigured,
+    "the /start <code> linking RPC must sit after the fail-closed gate"
+  );
+});
+
+test("P1-13: webhook rejects a mismatched secret token and passes a match", () => {
+  assert.ok(
+    route.includes('request.headers.get("x-telegram-bot-api-secret-token")'),
+    "the route must read the Telegram secret-token header"
+  );
+  const mismatch = route.indexOf("if (header !== secret)");
+  assert.ok(mismatch > -1, "a header/secret mismatch must be rejected");
+  const mismatchBlock = route.slice(mismatch, mismatch + 200);
+  assert.ok(
+    mismatchBlock.includes("status: 401"),
+    "a mismatched secret token must return 401"
+  );
+  // The mismatch gate must also run before the update is processed.
+  assert.ok(
+    mismatch < route.indexOf("await request.json()"),
+    "the mismatch 401 must run before the update body is read"
+  );
+  // Only a matching header reaches processing: both gates sit above
+  // the body parse, and nothing between them returns 200.
+  const gateRegion = route.slice(
+    route.indexOf("const secret = process.env.TELEGRAM_WEBHOOK_SECRET;"),
+    route.indexOf("await request.json()")
+  );
+  assert.ok(
+    !gateRegion.includes("NextResponse.json({ ok: true })"),
+    "no request may reach processing without passing both secret gates"
+  );
+});
