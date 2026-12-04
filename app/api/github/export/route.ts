@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { enforceRateLimit } from "@/lib/rate-limit";
 import {
   createGitHubRepo,
   getGitHubTokenFromRequest,
@@ -29,6 +30,12 @@ export const dynamic = "force-dynamic";
  * with the contents API.
  */
 export async function POST(req: Request) {
+  // Every call creates a repo and pushes files through the GitHub API
+  // — cap it so one caller cannot mint repos in a loop. 10/hour is
+  // far above legit use (a user exports a handful of apps per hour).
+  const limited = await enforceRateLimit(req, "github-export", 10, 3_600_000);
+  if (limited) return limited;
+
   const authed = await requireAuthedServerContext(req);
   if (authed instanceof Response) return authed;
 
