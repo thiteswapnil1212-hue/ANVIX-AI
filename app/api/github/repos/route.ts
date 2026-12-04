@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { enforceRateLimit } from "@/lib/rate-limit";
 import {
   getGitHubTokenFromRequest,
   listUserRepos,
@@ -16,6 +17,11 @@ export const dynamic = "force-dynamic";
  * token is also required (401 github_not_connected without one).
  */
 export async function GET(req: Request) {
+  // Each call hits the GitHub API with the user's token — cap it.
+  // 30/minute matches the calendar list limit; the picker loads once.
+  const limited = await enforceRateLimit(req, "github-repos", 30, 60_000);
+  if (limited) return limited;
+
   const authed = await requireAuthedServerContext(req);
   if (authed instanceof Response) return authed;
 
