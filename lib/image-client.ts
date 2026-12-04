@@ -80,9 +80,10 @@ export async function requestGeneratedImage(
 
 /**
  * The persistent form of a generated image: a blob URL is dead after
- * reload, so saved messages (localStorage) keep the Pollinations URL.
- * Cloud sync drops extra message fields today (same as thinking and
- * sources), so images persist in the local mirror only.
+ * reload, so saved messages keep the Pollinations URL. Since
+ * migration 0019 the cloud mapper preserves the image fields
+ * (`generated_image` / `compare_prompt` on messages), so images
+ * persist through cloud sync too — not in local storage only.
  */
 export function toPersistableImage(
   image: GeneratedImage

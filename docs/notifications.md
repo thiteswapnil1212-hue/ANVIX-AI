@@ -51,9 +51,7 @@ VAPID_PRIVATE_KEY=<private key>
 VAPID_SUBJECT=https://anvix-ai.vercel.app   # or a mailto: address
 ```
 
-Then run `supabase/notifications.sql` in the Supabase SQL editor (it
-creates `push_subscriptions` + the Telegram tables below). Without the
-table, subscribe/send answer 503 with a setup hint instead of a 500.
+Then run `supabase/migrations/0015_notifications_reconciliation.sql` in the Supabase SQL editor (it reconciles `push_subscriptions` + the Telegram tables below to the shapes the code uses; the base tables come from `0006_push_subscriptions.sql` and `0010_telegram_scheduled.sql`). Without the tables, subscribe/send answer 503 with a setup hint instead of a 500.
 
 Flow: Settings → Push notifications → Enable (browser permission +
 subscription) → Send test notification. `POST /api/push/send` sends to
@@ -74,11 +72,7 @@ TELEGRAM_BOT_USERNAME=<bot username, no @>   # optional, enables the one-tap lin
 TELEGRAM_WEBHOOK_SECRET=<random string>      # optional but recommended
 ```
 
-3. Run `supabase/notifications.sql` (creates `telegram_links`,
-   `telegram_link_codes`, and the `link_telegram_account()` /
-   `unlink_telegram_account()` SECURITY DEFINER functions — the webhook
-   has no user token, so linking goes through those RPCs, never through
-   a service-role key).
+3. Run `supabase/migrations/0015_notifications_reconciliation.sql` (creates `telegram_link_codes` and the `link_telegram_account()` / `unlink_telegram_account()` SECURITY DEFINER functions, and reconciles `telegram_links` to the shape the code uses — the base table comes from `0010_telegram_scheduled.sql`). The webhook has no user token, so linking goes through those RPCs, never through a service-role key.
 4. Point the bot at the webhook (once, from anywhere):
 
 ```bash

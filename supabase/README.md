@@ -93,16 +93,11 @@ not clutter to delete in a tidy-up lane.
 
 ## Known follow-ups (NOT in this lane — app code was untouched)
 
-- Five routes + `lib/notify/auth.ts` still say "run
-  `supabase/notifications.sql`" in their 503 hints. That file is
-  deleted; the hints must be re-pointed at
-  `migrations/0015_notifications_reconciliation.sql`.
-- `app/settings/page.tsx` still says "run `supabase/byok-usage.sql`".
-  That file is deleted; re-point at `migrations/0017_usage_meter.sql`.
-- Comments in `lib/api-keys.ts`, `lib/google/connections.ts`,
-  `lib/memory.ts`, `lib/supabase/assistants-memory.ts` say
-  "schema.sql" — they mean `migrations/0001_base.sql` now.
 - Two AES-256-GCM implementations (`lib/byok/crypto.ts` vs
   `lib/crypto/user-keys.ts`) claim cross-compat in a header; the claim
   is false. Merging without a migration orphans stored compare keys —
   needs its own plan.
+- (Fixed 2026-12-04, P2 lane: the 503 hints now point at
+  `migrations/0015_notifications_reconciliation.sql`,
+  `app/settings/page.tsx` at `migrations/0017_usage_meter.sql`, and
+  the `schema.sql` comments at `migrations/0001_base.sql`.)
