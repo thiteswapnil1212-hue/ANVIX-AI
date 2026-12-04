@@ -67,6 +67,7 @@ import {
   isDeepQuotaLatched,
   isGroqDisabledForEval,
   isQuotaUnhealthyForced,
+  isR6BufferedDeepDisabled,
   majorityVoteFinalNumber,
   numbersAgree,
   recordDeep429,
@@ -1539,8 +1540,13 @@ export async function POST(request: Request) {
           // verify must never block an answer. Trade-off, recorded:
           // the Deep fast path becomes buffered, so answer text
           // arrives whole instead of streaming token-by-token
-          // (thinking still streams live). Needs the eval A/B
-          // before this becomes the default.
+          // (thinking still streams live). Gated behind
+          // ANVIX_DISABLE_R6_BUFFERED_DEEP=1 (see
+          // lib/chat/reasoning-quality.ts): set it and this branch
+          // falls through to the streaming fast path, so the eval
+          // A/B can compare buffered vs streaming. The default
+          // stays buffered until that A/B lands.
+          if (isR6BufferedDeepDisabled()) return "groq";
           const buffered = await collectBufferedAttempt();
           if (buffered === null) return "groq";
           const answerNumber = extractFinalNumberText(buffered.text);
