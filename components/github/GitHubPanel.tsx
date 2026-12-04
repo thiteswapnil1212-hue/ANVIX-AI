@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { GitHubMark } from "@/components/settings/SettingsArt";
+import { getAuthHeaders } from "@/lib/api/auth-headers";
 
 interface GitHubStatus {
   configured: boolean;
@@ -62,14 +63,23 @@ export default function GitHubPanel() {
     let cancelled = false;
     void (async () => {
       try {
-        const response = await fetch("/api/github/status");
+        const response = await fetch("/api/github/status", {
+          headers: await getAuthHeaders(),
+        });
+        if (!response.ok) {
+          if (!cancelled)
+            setStatusError("Could not check the GitHub connection.");
+          return;
+        }
         const data = (await response.json()) as GitHubStatus;
         if (cancelled) return;
         setStatus(data);
         if (!data.connected) return;
         setLoadingRepos(true);
         try {
-          const reposResponse = await fetch("/api/github/repos");
+          const reposResponse = await fetch("/api/github/repos", {
+            headers: await getAuthHeaders(),
+          });
           const reposData =
             (await reposResponse.json()) as { repos?: RepoSummary[] };
           if (!cancelled) setRepos(reposData.repos ?? []);
@@ -90,7 +100,10 @@ export default function GitHubPanel() {
   async function handleDisconnect() {
     setDisconnecting(true);
     try {
-      await fetch("/api/github/disconnect", { method: "POST" });
+      await fetch("/api/github/disconnect", {
+        method: "POST",
+        headers: await getAuthHeaders(),
+      });
       setStatus((current) =>
         current ? { ...current, connected: false, login: null } : current
       );
@@ -109,17 +122,23 @@ export default function GitHubPanel() {
     try {
       const response = await fetch("/api/github/import", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          ...(await getAuthHeaders()),
+        },
         body: JSON.stringify(body),
       });
       const data = (await response.json()) as {
         owner?: string;
         repo?: string;
         files?: Array<{ path: string; content: string; language: string }>;
+        error?: string;
         message?: string;
       };
       if (!response.ok || !data.files) {
-        setImportError(data.message ?? "Could not import that repo.");
+        setImportError(
+          data.message ?? data.error ?? "Could not import that repo."
+        );
         return;
       }
       const name = data.repo ?? "imported-repo";
