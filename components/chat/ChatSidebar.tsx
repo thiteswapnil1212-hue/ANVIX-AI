@@ -65,6 +65,13 @@ interface ChatSidebarProps {
   onOpenAccount?: () => void;
   /** Download all listed chats as a .zip (Wave 1 feature 2). */
   onExportAllChats?: () => void;
+  /**
+   * P1-4: fired when Personalise → Clear wipes the signal store,
+   * so ChatLayout can bump the ranking invalidation and the
+   * on-screen home chips re-rank immediately. The panel lives here;
+   * the chips live in ChatLayout.
+   */
+  onPersonalisationCleared?: () => void;
   /** True while the export is being assembled. */
   exportingAllChats?: boolean;
   /** Spaces (Wave 2): list, active filter, and handlers. */
@@ -168,6 +175,7 @@ function ChatSidebar({
   syncLabel,
   syncTone,
   hideCollapse = false,
+  onPersonalisationCleared,
 }: ChatSidebarProps) {
   const [query, setQuery] = useState("");
   const [collapsed, setCollapsed] = useState(false);
@@ -892,6 +900,7 @@ function ChatSidebar({
       <PersonalisePanel
         open={personaliseOpen}
         onClose={() => setPersonaliseOpen(false)}
+        onClear={onPersonalisationCleared}
       />
     </aside>
   );
