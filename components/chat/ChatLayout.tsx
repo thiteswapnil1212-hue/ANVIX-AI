@@ -329,6 +329,11 @@ export default function ChatLayout() {
   // carries it, and the id stays in knownCloudIdsRef so the next
   // sync retries the delete.
   const [syncError, setSyncError] = useState<string | null>(null);
+  // P1-19: the banner error above auto-clears after 10 s, so the
+  // footer must NOT derive from it alone — it would flip back to
+  // "Synced" while the change is still unsynced. This flag persists
+  // until a flush fully succeeds, so the footer stays honest.
+  const [syncFailed, setSyncFailed] = useState(false);
 
   // In-chat find (Wave 2): the toolbar button toggles the bar;
   // MessageList owns the query and the active match.
@@ -521,11 +526,15 @@ export default function ChatLayout() {
     ? "Checking your account…"
     : !user
       ? "Saved on this device"
-      : syncError
+      : syncError || syncFailed
         ? "Sync failed"
         : "Synced";
   const footerSyncTone: "ok" | "warn" | "idle" =
-    authLoading || !user ? "idle" : syncError ? "warn" : "ok";
+    authLoading || !user
+      ? "idle"
+      : syncError || syncFailed
+        ? "warn"
+        : "ok";
 
   // Cloud sync bookkeeping: which conversation snapshots are already in
   // Supabase, and which ids existed there (so deletions propagate).
@@ -880,6 +889,10 @@ export default function ChatLayout() {
     cloudSyncTimerRef.current = setTimeout(() => {
       void (async () => {
         const currentIds = new Set<string>();
+        // P1-19: any upsert/delete failure in this flush keeps the
+        // footer on "Sync failed" until a later flush fully
+        // succeeds — the banner alone auto-clears after 10 s.
+        let flushFailed = false;
 
         for (const meta of snapshotList) {
           currentIds.add(meta.id);
@@ -928,6 +941,17 @@ export default function ChatLayout() {
                   // Non-fatal: see above.
                 }
               }
+            } else {
+              // P1-19: a failed upsert used to fail silently — the
+              // snapshot just stayed unmarked and the footer kept
+              // saying "Synced" while the change existed only in
+              // memory. Surface it and keep the footer failed
+              // until a later flush lands.
+              flushFailed = true;
+              setSyncFailed(true);
+              setSyncError(
+                "Couldn't sync your chats to the cloud — retrying…"
+              );
             }
           }
         }
@@ -945,11 +969,17 @@ export default function ChatLayout() {
               knownCloudIdsRef.current.delete(knownId);
               syncedSnapshotsRef.current.delete(knownId);
             } else {
+              flushFailed = true;
+              setSyncFailed(true);
               setSyncError(
                 "Couldn't delete a chat from the cloud — it will be retried on the next sync."
               );
             }
           }
+        }
+
+        if (!flushFailed) {
+          setSyncFailed(false);
         }
       })();
     }, 900);
