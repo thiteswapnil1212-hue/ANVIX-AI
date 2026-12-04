@@ -143,6 +143,10 @@ export async function POST(request: Request) {
     source: result.source,
     cached: result.cached,
     stored: result.stored,
+    // P2-8: the server-stamped run time — for a "cached" reply
+    // this is when the labels were actually inferred, so the
+    // client never stamps its own clock over it.
+    updatedAt: result.updatedAt,
     ...(result.reason ? { reason: result.reason } : {}),
   });
 }

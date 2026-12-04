@@ -6,7 +6,9 @@ import {
   clearCachedInferredLabels,
   clearPersonalisationData,
   readCachedInferredLabels,
+  readCachedInferredUpdatedAt,
   resetPersonalisationProfileSession,
+  sendPersonalisationCountsKeepalive,
   shouldTriggerInference,
   syncPersonalisationCounts,
   triggerPersonalisationInference,
@@ -125,6 +127,73 @@ test("trigger does not present deterministic fallback labels as inferred", async
   }
 });
 
+// P2-8 — the cached run time is the server's stamp, never the
+// client's clock. A "cached" reply replays labels inferred up to
+// 24h ago; stamping now would pretend a fresh run just happened.
+test("cached reply caches the server run time, never the client clock (P2-8)", async () => {
+  resetPersonalisationProfileSession();
+  clearCachedInferredLabels();
+  const serverTime = "2026-12-02T09:00:00.000Z";
+  const restore = stubFetch(async () =>
+    jsonResponse({
+      labels: ["gardening"],
+      source: "cached",
+      cached: true,
+      stored: true,
+      updatedAt: serverTime,
+    })
+  );
+  try {
+    const result = await triggerPersonalisationInference();
+    assert.equal(result?.updatedAt, serverTime);
+    assert.equal(readCachedInferredUpdatedAt(), serverTime);
+  } finally {
+    restore();
+  }
+});
+
+test("model reply uses the server run time too (P2-8)", async () => {
+  resetPersonalisationProfileSession();
+  clearCachedInferredLabels();
+  const serverTime = "2026-12-04T10:00:00.000Z";
+  const restore = stubFetch(async () =>
+    jsonResponse({
+      labels: ["gardening", "cricket"],
+      source: "model",
+      cached: false,
+      stored: true,
+      updatedAt: serverTime,
+    })
+  );
+  try {
+    const result = await triggerPersonalisationInference();
+    assert.equal(result?.updatedAt, serverTime);
+    assert.equal(readCachedInferredUpdatedAt(), serverTime);
+  } finally {
+    restore();
+  }
+});
+
+test("cached reply without a server time marks the run time unknown, not now (P2-8)", async () => {
+  resetPersonalisationProfileSession();
+  clearCachedInferredLabels();
+  const restore = stubFetch(async () =>
+    jsonResponse({
+      labels: ["gardening"],
+      source: "cached",
+      cached: true,
+      stored: true,
+    })
+  );
+  try {
+    const result = await triggerPersonalisationInference();
+    assert.equal(result?.updatedAt, null);
+    assert.equal(readCachedInferredUpdatedAt(), null);
+  } finally {
+    restore();
+  }
+});
+
 test("counts sync writes once, then skips identical counts", async () => {
   resetPersonalisationProfileSession();
   const store = emptySignalStore();
@@ -198,4 +267,117 @@ test("Clear clears local + profile, and a failing profile write is tolerated", a
   await clearPersonalisationData("user-1", (async () => {
     throw new Error("db down");
   }) as never);
+});
+
+// P2-5 — the page-hide counts flush must actually land: a plain
+// async Supabase .update() can die with the tab, so the keepalive
+// path sends a keepalive REST PATCH instead.
+test("counts sync with keepalive sends a keepalive PATCH, not the updater (P2-5)", async () => {
+  resetPersonalisationProfileSession();
+  const store = emptySignalStore();
+  store.templateTaps = { "plan-trip": { count: 2, lastAt: 1000 } };
+  const calls: { url: string; init: Record<string, unknown> }[] = [];
+  const fetchImpl = (async (
+    url: string,
+    init?: Record<string, unknown>
+  ) => {
+    calls.push({ url, init: init ?? {} });
+    return new Response(null, { status: 204 });
+  }) as typeof fetch;
+  const keepalive = {
+    supabaseUrl: "https://example.supabase.co",
+    supabaseAnonKey: "anon-key",
+    accessToken: "user-token",
+    fetchImpl,
+  };
+  let updaterCalls = 0;
+  const updater = (async () => {
+    updaterCalls += 1;
+    return true;
+  }) as never;
+  const ok = await syncPersonalisationCounts("user-1", updater, {
+    store,
+    keepalive,
+  });
+  assert.equal(ok, true);
+  assert.equal(calls.length, 1);
+  assert.equal(
+    calls[0].url,
+    "https://example.supabase.co/rest/v1/profiles?id=eq.user-1"
+  );
+  assert.equal(calls[0].init.method, "PATCH");
+  assert.equal(calls[0].init.keepalive, true);
+  const headers = calls[0].init.headers as Record<string, string>;
+  assert.equal(headers.Authorization, "Bearer user-token");
+  assert.equal(headers.apikey, "anon-key");
+  const body = JSON.parse(String(calls[0].init.body)) as Record<
+    string,
+    unknown
+  >;
+  assert.deepEqual(body.personalisation_counts, {
+    templateTaps: { "plan-trip": { count: 2, lastAt: 1000 } },
+    topicHits: {},
+  });
+  assert.equal(updaterCalls, 0, "keepalive success must not also call the updater");
+  // Change-guard: a second identical sync is a no-op (no second PATCH).
+  assert.equal(
+    await syncPersonalisationCounts("user-1", updater, { store, keepalive }),
+    true
+  );
+  assert.equal(calls.length, 1);
+});
+
+test("a failed keepalive flush falls back to the updater (P2-5)", async () => {
+  resetPersonalisationProfileSession();
+  const store = emptySignalStore();
+  store.topicHits = { gardening: { count: 1, lastAt: 2000 } };
+  const fetchImpl = (async () =>
+    new Response(null, { status: 500 })) as typeof fetch;
+  let updaterCalls = 0;
+  const ok = await syncPersonalisationCounts(
+    "user-1",
+    (async () => {
+      updaterCalls += 1;
+      return true;
+    }) as never,
+    {
+      store,
+      keepalive: {
+        supabaseUrl: "https://example.supabase.co",
+        supabaseAnonKey: "anon-key",
+        accessToken: "user-token",
+        fetchImpl,
+      },
+    }
+  );
+  assert.equal(ok, true);
+  assert.equal(updaterCalls, 1);
+});
+
+test("keepalive without Supabase config falls back to the updater (P2-5)", async () => {
+  resetPersonalisationProfileSession();
+  const store = emptySignalStore();
+  store.topicHits = { gardening: { count: 1, lastAt: 2000 } };
+  let updaterCalls = 0;
+  const ok = await syncPersonalisationCounts(
+    "user-1",
+    (async () => {
+      updaterCalls += 1;
+      return true;
+    }) as never,
+    { store, keepalive: true }
+  );
+  assert.equal(ok, true);
+  assert.equal(updaterCalls, 1);
+});
+
+test("keepalive send returns false with no Supabase config (P2-5)", async () => {
+  assert.equal(
+    await sendPersonalisationCountsKeepalive(
+      "user-1",
+      { templateTaps: {}, topicHits: {} },
+      {}
+    ),
+    false
+  );
 });

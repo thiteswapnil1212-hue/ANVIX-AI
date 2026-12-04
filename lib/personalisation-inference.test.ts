@@ -184,6 +184,9 @@ test("second call within 24h returns cached labels without calling the model", a
     source: "cached",
     cached: true,
     stored: true,
+    // P2-8: the cached reply carries the STORED run time (when the
+    // labels were actually inferred), not the time of this call.
+    updatedAt: "2026-12-03T09:59:00.000Z",
   });
   assert.equal(calls.model, 0);
   assert.equal(calls.storeLabels, 0);
@@ -197,6 +200,8 @@ test("model success stores labels and reports the model source", async () => {
   assert.equal(result.stored, true);
   assert.equal(calls.model, 1);
   assert.equal(calls.storeLabels, 1);
+  // P2-8: a fresh run stamps its own (server) run time.
+  assert.equal(result.updatedAt, "2026-12-03T10:00:00.000Z");
 });
 
 test("model failure falls back to the extractor and never throws", async () => {

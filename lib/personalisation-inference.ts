@@ -154,6 +154,13 @@ export interface InferenceRunResult {
   source: "cached" | "model" | "deterministic";
   cached: boolean;
   stored: boolean;
+  /**
+   * Server-stamped run time (P2-8): for a "cached" reply this is
+   * the STORED run time (when the labels were actually inferred),
+   * never now — the client must not stamp its own clock over it.
+   * For a fresh run it is this run's time.
+   */
+  updatedAt: string;
   reason?: string;
 }
 
@@ -207,6 +214,7 @@ export async function runPersonalisationInference(
       source: "deterministic",
       cached: false,
       stored: false,
+      updatedAt: updatedAtIso,
       reason: "not-enough-messages",
     };
   }
@@ -223,6 +231,9 @@ export async function runPersonalisationInference(
       source: "cached",
       cached: true,
       stored: true,
+      // P2-8: the stored run time, not now — these labels were
+      // inferred up to 24h ago.
+      updatedAt: profile.updatedAt,
     };
   }
 
@@ -239,7 +250,7 @@ export async function runPersonalisationInference(
               false
             )
           : false;
-        return { labels, source: "model", cached: false, stored };
+        return { labels, source: "model", cached: false, stored, updatedAt: updatedAtIso };
       }
       return await fallback(
         deps,
@@ -286,6 +297,7 @@ async function fallback(
     source: "deterministic",
     cached: false,
     stored: false,
+    updatedAt: updatedAtIso,
     reason,
   };
 }

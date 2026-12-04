@@ -868,8 +868,12 @@ export default function ChatLayout() {
   useEffect(() => {
     if (!user) return;
     const userId = user.id;
+    // P2-5: keepalive, so the flush can land after the tab closes
+    // — a plain async Supabase .update() may die with the page.
     const sync = () => {
-      void syncPersonalisationCounts(userId, updateProfilePersonalisation);
+      void syncPersonalisationCounts(userId, updateProfilePersonalisation, {
+        keepalive: true,
+      });
     };
     const onVisibilityChange = () => {
       if (document.visibilityState === "hidden") sync();
@@ -1176,7 +1180,11 @@ export default function ChatLayout() {
     const store = readSignalStore();
     return buildDynamicChips({
       topics: [
-        ...recentChatTopics(conversationList),
+        // P2-6: all loaded conversations, not just the newest few
+        // of the first page — the widening effect below loads more
+        // pages on the empty state, and topics past the first 20
+        // feed the chips through this window.
+        ...recentChatTopics(conversationList, conversationList.length),
         ...mergeInferredLabels(
           readCachedInferredLabels(),
           topTopicLabels(store)
@@ -1497,6 +1505,23 @@ export default function ChatLayout() {
       setLoadingMoreConversations(false);
     }
   }, [user, loadingMoreConversations]);
+
+  // P2-6: widen the dynamic-chip window on the empty state, where
+  // the chips actually render — the first page (20 conversations)
+  // is all the chips could ever see. Load up to two more pages in
+  // the background (60 conversations), once per session: the loaded
+  // conversations stay in the sidebar list, and the chips memo
+  // re-runs over the wider window.
+  const topicsWindowWidenedRef = useRef(false);
+  useEffect(() => {
+    if (!user || topicsWindowWidenedRef.current) return;
+    if (messages.length !== 0 || !hasMoreConversations) return;
+    topicsWindowWidenedRef.current = true;
+    void (async () => {
+      await handleLoadMoreConversations();
+      await handleLoadMoreConversations();
+    })();
+  }, [user, messages.length, hasMoreConversations, handleLoadMoreConversations]);
 
   // MessageList "load earlier messages": fetch the next 100-message
   // page older than the oldest loaded message and prepend it.
@@ -3338,6 +3363,10 @@ export default function ChatLayout() {
                     arrow, before the Menu button. */}
                 <SectionsMenu />
 
+                {/* P2-3: distinct from the F3 arrow's "Open
+                    sidebar" — this hamburger opens the mobile
+                    drawer only (the arrow also expands the
+                    desktop collapsed rail). */}
                 <button
                   type="button"
                   onClick={() => setSidebarOpen(true)}
@@ -3356,7 +3385,7 @@ export default function ChatLayout() {
                   hover:border-white/[0.2]
                   hover:text-white
                 "
-                  aria-label="Open sidebar"
+                  aria-label="Open menu"
                 >
                   <Menu className="h-5 w-5" />
                 </button>
@@ -3874,8 +3903,7 @@ export default function ChatLayout() {
                     max-w-5xl column — part of the input cluster,
                     not a stray element mid-void. Same component and
                     behaviour, only its anchor moved; it renders
-                    nowhere else (mid-chat voice stays the compact
-                    mic inside ChatInput Row 2). */}
+                    nowhere else. */}
                 {messages.length === 0 && !isTyping && (
                   <div className="mb-2 flex justify-center">
                     <VoiceChatButton />
