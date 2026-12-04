@@ -12,6 +12,7 @@ import {
   isDeepQuotaLatched,
   isGroqDisabledForEval,
   isQuotaUnhealthyForced,
+  isR6BufferedDeepDisabled,
   majorityVoteFinalNumber,
   nextDeepQuotaResetMs,
   numbersAgree,
@@ -538,21 +539,32 @@ test("check narration text is the probed string", () => {
 test("env seams: off by default, on only with the exact env value", () => {
   const prevDisable = process.env.ANVIX_DISABLE_GROQ;
   const prevForce = process.env.ANVIX_FORCE_QUOTA_UNHEALTHY;
+  const prevR6 = process.env.ANVIX_DISABLE_R6_BUFFERED_DEEP;
   try {
     delete process.env.ANVIX_DISABLE_GROQ;
     delete process.env.ANVIX_FORCE_QUOTA_UNHEALTHY;
+    delete process.env.ANVIX_DISABLE_R6_BUFFERED_DEEP;
     assert.equal(isGroqDisabledForEval(), false);
     assert.equal(isQuotaUnhealthyForced(), false);
+    assert.equal(isR6BufferedDeepDisabled(), false);
     process.env.ANVIX_DISABLE_GROQ = "1";
     process.env.ANVIX_FORCE_QUOTA_UNHEALTHY = "1";
+    process.env.ANVIX_DISABLE_R6_BUFFERED_DEEP = "1";
     assert.equal(isGroqDisabledForEval(), true);
     assert.equal(isQuotaUnhealthyForced(), true);
+    assert.equal(isR6BufferedDeepDisabled(), true);
+    // Any other value leaves the seam off.
+    process.env.ANVIX_DISABLE_R6_BUFFERED_DEEP = "true";
+    assert.equal(isR6BufferedDeepDisabled(), false);
   } finally {
     if (prevDisable === undefined) delete process.env.ANVIX_DISABLE_GROQ;
     else process.env.ANVIX_DISABLE_GROQ = prevDisable;
     if (prevForce === undefined) {
       delete process.env.ANVIX_FORCE_QUOTA_UNHEALTHY;
     } else process.env.ANVIX_FORCE_QUOTA_UNHEALTHY = prevForce;
+    if (prevR6 === undefined) {
+      delete process.env.ANVIX_DISABLE_R6_BUFFERED_DEEP;
+    } else process.env.ANVIX_DISABLE_R6_BUFFERED_DEEP = prevR6;
   }
 });
 
