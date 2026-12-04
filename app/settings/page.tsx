@@ -627,14 +627,16 @@ function SettingsPageContent() {
             </p>
 
             <h2 className="mt-2 text-xl font-semibold tracking-tight text-white">
-              Today&apos;s free allowance
+              Today&apos;s usage
             </h2>
 
             <p className="mt-1 text-sm text-zinc-500">
-              How much of today&apos;s shared allowance you have used.
+              Your usage today, against the shared daily guide. The guide
+              is not a hard limit — sending still works past it; requests
+              are limited to 30 per minute.
               {usage?.byokActive
-                ? " You are running on your own key, so the shared allowance doesn't bind you — these are still your counts for today."
-                : " Bring your own key below if you hit the limit."}
+                ? " You are running on your own key, so the shared guide doesn't bind you — these are still your counts for today."
+                : " Bring your own key below to run on your own quota instead of the shared key."}
             </p>
           </div>
 
@@ -657,8 +659,8 @@ function SettingsPageContent() {
                         {scopeLabels[meter.scope] ?? meter.scope}
                       </span>
                       <span className="text-xs text-zinc-500">
-                        {meter.used} of {meter.limit} used
-                        {meter.overLimit ? " — limit reached" : ""}
+                        {meter.used} of {meter.limit} (daily guide)
+                        {meter.overLimit ? " — past the guide" : ""}
                       </span>
                     </div>
                     <div
@@ -670,16 +672,16 @@ function SettingsPageContent() {
                       aria-label={`${scopeLabels[meter.scope] ?? meter.scope} usage today`}
                     >
                       <div
-                        className={`h-full rounded-full transition-all ${
-                          meter.overLimit ? "bg-red-400" : "bg-[#D4AF37]"
-                        }`}
+                        className="h-full rounded-full bg-[#D4AF37] transition-all"
                         style={{ width: `${meter.percentUsed}%` }}
                       />
                     </div>
                   </div>
                 ))}
                 <p className="text-[11px] leading-5 text-zinc-600">
-                  Counts from today&apos;s hourly totals (UTC day).
+                  Counts from today&apos;s hourly totals (UTC day). The
+                  daily numbers are a guide, not a hard cap — requests are
+                  limited to 30 per minute.
                 </p>
               </div>
             )}
