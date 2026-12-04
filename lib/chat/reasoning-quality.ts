@@ -135,6 +135,17 @@ export function isQuotaUnhealthyForced(): boolean {
   return process.env.ANVIX_FORCE_QUOTA_UNHEALTHY === "1";
 }
 
+/** A/B seam for the R6 buffered Deep fast path (P1-11):
+ *  `ANVIX_DISABLE_R6_BUFFERED_DEEP=1` skips the buffered branch
+ *  (`app/api/chat/route.ts`, `kind === "none"`) so the request
+ *  falls through to the streaming fast path — the eval A/B runs
+ *  the two arms against a local server with the flag off vs on.
+ *  Unset (the default) keeps the current buffered behaviour
+ *  until that A/B lands; never a request body field. */
+export function isR6BufferedDeepDisabled(): boolean {
+  return process.env.ANVIX_DISABLE_R6_BUFFERED_DEEP === "1";
+}
+
 // --- Classifier ----------------------------------------------------------
 
 const ALL_BUT_PATTERN = /\ball but\b/i;
