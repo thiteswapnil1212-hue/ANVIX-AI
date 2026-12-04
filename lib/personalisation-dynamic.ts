@@ -147,13 +147,15 @@ export function shortTopicWords(phrase: string): string[] {
  * a title already that short is shown in full. ONLY the label
  * shortens: the prompt sent on tap (`dynamicChipPrompt`) still
  * carries the FULL phrase, so nothing about the topic is lost.
+ * A phrase with no content word at all yields "" (no chip) — the
+ * raw phrase is never echoed as a label (P1-6: "More on lagaye").
  */
 export function dynamicChipLabel(topic: DynamicTopic): string {
   const phrase = topic.phrase.trim();
   const prefix =
     topic.source === "recent-chat" ? "Continue: " : "More on ";
   const words = shortTopicWords(phrase);
-  if (words.length === 0) return `${prefix}${phrase}`;
+  if (words.length === 0) return "";
   let label = prefix;
   let kept = 0;
   for (const word of words) {
@@ -248,6 +250,8 @@ function sameTopic(a: string, b: string): boolean {
  * topics only — no fixed library is ever consulted.
  *
  * - Cold start (no topics): [] — static general set only.
+ * - No content word: a topic that is only stopwords (e.g. a bare
+ *   verb) is skipped — it never renders as a chip (P1-6).
  * - Dedupe: a topic already covered by a static chip in this
  *   render, or by an earlier accepted dynamic chip, is skipped —
  *   the same topic is never shown twice.
@@ -290,10 +294,15 @@ export function buildDynamicChips(
     if (accepted.some((chip) => sameTopic(phrase, chip.topic))) {
       continue;
     }
+    // P1-6: a topic with no content word (only stopwords, e.g. a
+    // bare verb like "lagaye") has no label — it is skipped, never
+    // rendered as "More on <verb>".
+    const label = dynamicChipLabel({ ...topic, phrase });
+    if (!label) continue;
     seenIds.add(id);
     accepted.push({
       id,
-      label: dynamicChipLabel({ ...topic, phrase }),
+      label,
       prompt: dynamicChipPrompt({ ...topic, phrase }),
       topic: phrase,
       source: topic.source,
