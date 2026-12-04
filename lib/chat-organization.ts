@@ -2,7 +2,7 @@
  * Chat organization — pure helpers shared by the sidebar and the chat
  * layout. No storage, no network: folders/tags live on the conversation
  * object (localStorage always; Supabase once the migration in
- * supabase/migrations/20261122_chat_organization.sql is applied, and
+ * supabase/migrations/0012_chat_organization.sql is applied, and
  * the cloud layer tolerates it missing).
  *
  * Search is client-side over the chats already loaded in the browser.

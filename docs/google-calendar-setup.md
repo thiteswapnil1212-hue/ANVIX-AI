@@ -6,8 +6,9 @@ below in your own Google Cloud account.
 
 ## 1. Code + database (already done in this repo)
 
-- Run the whole `supabase/schema.sql` in the Supabase SQL Editor. It
-  creates the `google_connections` table (RLS: each user sees only their
+- Run the migrations in `supabase/migrations/` in order (see
+  `supabase/README.md`). `0001_base.sql` creates the
+  `google_connections` table (RLS: each user sees only their
   own row).
 - Set these env vars on the deployment (Vercel → Settings →
   Environment Variables). Never commit them, never paste them in chat:

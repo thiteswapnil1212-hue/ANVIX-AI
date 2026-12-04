@@ -7,9 +7,12 @@ purpose. If a limit bites, that is the quota protection working, not a bug.
 
 ## Setup (owner, once)
 
-1. Run the whole `supabase/schema.sql` in the Supabase SQL Editor — it
-   creates the `api_keys` table plus the `verify_api_key` /
-   `touch_api_key` SECURITY DEFINER functions the verification path needs.
+1. Run the migrations in `supabase/migrations/` in order (see
+   `supabase/README.md`) — `0001_base.sql` creates the `api_keys` table
+   plus the `verify_api_key` / `touch_api_key` SECURITY DEFINER
+   functions the verification path needs (re-applied by
+   `0018_missing_schema_sections.sql` where the base was only partially
+   applied).
    If the SQL was never run, every key is rejected (fail closed).
 2. No extra env vars are needed for keys themselves. The chat endpoint
    needs the existing `GEMINI_API_KEY`.

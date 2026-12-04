@@ -14,7 +14,7 @@ import { MAX_FACT_CHARS, type MemoryRecord } from "@/lib/memory";
  * global custom-instructions setting (lib/supabase/cloud.ts pattern).
  *
  * Every function no-ops safely when Supabase is not configured OR
- * when the SQL from supabase/schema.sql has not been applied yet
+ * when the SQL from supabase/migrations/0001_base.sql has not been applied yet
  * (missing table/column): it logs a warning and returns null/false,
  * so unconfigured and pre-migration deployments never break. Callers
  * treat null as "feature unavailable on this deployment", never as
