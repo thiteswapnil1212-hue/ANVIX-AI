@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/components/auth/AuthProvider";
+import { getAuthHeaders } from "@/lib/api/auth-headers";
 import { EmptyStateArt } from "@/components/settings/SettingsArt";
 
 /**
@@ -42,7 +43,9 @@ type KeysResult = { keys: ApiKeyRow[] } | { error: string };
 /** Pure fetch (no setState): the effect and the handlers share it. */
 async function fetchKeys(): Promise<KeysResult> {
   try {
-    const response = await fetch("/api/v1/keys");
+    const response = await fetch("/api/v1/keys", {
+      headers: await getAuthHeaders(),
+    });
     if (!response.ok) {
       return { error: await readError(response, "Could not load API keys.") };
     }
@@ -104,7 +107,10 @@ export default function ApiKeysPanel() {
     try {
       const response = await fetch("/api/v1/keys", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          ...(await getAuthHeaders()),
+          "Content-Type": "application/json",
+        },
         body: JSON.stringify({ name: name.trim() }),
       });
       if (!response.ok) {
@@ -132,6 +138,7 @@ export default function ApiKeysPanel() {
     try {
       const response = await fetch(`/api/v1/keys/${id}/revoke`, {
         method: "POST",
+        headers: await getAuthHeaders(),
       });
       if (!response.ok) {
         setStatus(
