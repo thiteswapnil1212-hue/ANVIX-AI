@@ -126,6 +126,19 @@ test("F3: mobile header keeps the Menu button and gains the arrow before it", ()
     header.includes("onClick={() => setSidebarOpen(true)}"),
     "the Menu button must still open the drawer"
   );
+  // P2-3: the two header buttons must not share an accessible
+  // name — the arrow keeps "Open sidebar" (pinned above) and the
+  // hamburger gets its own label. The arrow is rendered via the
+  // {openSidebarButton} variable, so its label text is not in this
+  // section: no second "Open sidebar" may appear here.
+  assert.ok(
+    header.includes('aria-label="Open menu"'),
+    "the Menu button needs its own accessible label"
+  );
+  assert.ok(
+    !header.includes('aria-label="Open sidebar"'),
+    "the mobile header must not carry a second 'Open sidebar' label"
+  );
 });
 
 test("F3: desktop header renders the arrow only while the rail is collapsed", () => {

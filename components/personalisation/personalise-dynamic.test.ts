@@ -24,8 +24,10 @@ test("ChatLayout builds dynamic chips from already-loaded recent chats + labels"
     "the empty state must build dynamic chips"
   );
   assert.ok(
-    chatLayout.includes("recentChatTopics(conversationList)"),
-    "recent topics must come from the conversation list already loaded — no new fetch"
+    chatLayout.includes(
+      "recentChatTopics(conversationList, conversationList.length)"
+    ),
+    "recent topics must come from ALL loaded conversations — P2-6 widened the window past the first page, still from the loaded list, no new fetch in the chip build"
   );
   assert.ok(
     chatLayout.includes("mergeInferredLabels("),

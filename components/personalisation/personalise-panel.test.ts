@@ -264,9 +264,13 @@ test("P3: ChatLayout loads the profile, triggers inference in the background, an
   );
   assert.ok(
     chatLayout.includes(
-      "syncPersonalisationCounts(userId, updateProfilePersonalisation)"
+      "syncPersonalisationCounts(userId, updateProfilePersonalisation, {"
     ),
     "the counts sync must use the targeted profile updater"
+  );
+  assert.ok(
+    chatLayout.includes("keepalive: true"),
+    "the page-hide counts sync must go out keepalive (P2-5) so it can land after the tab closes"
   );
   assert.ok(
     !chatLayout.includes("/api/personalisation/infer"),
