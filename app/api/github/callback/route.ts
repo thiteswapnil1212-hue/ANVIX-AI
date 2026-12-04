@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { enforceRateLimit } from "@/lib/rate-limit";
 import {
   GITHUB_OAUTH_STATE_COOKIE,
   GITHUB_TOKEN_COOKIE,
@@ -23,6 +24,12 @@ export const dynamic = "force-dynamic";
  * own existing account.
  */
 export async function GET(req: Request) {
+  // Exchanges the OAuth code for a token with github.com — cap it so
+  // a script cannot hammer the token endpoint. 10/hour is far above
+  // legit use (one callback per connect, plus a retry or two).
+  const limited = await enforceRateLimit(req, "github-callback", 10, 3_600_000);
+  if (limited) return limited;
+
   const origin = new URL(req.url).origin;
   const url = new URL(req.url);
   const code = url.searchParams.get("code");
