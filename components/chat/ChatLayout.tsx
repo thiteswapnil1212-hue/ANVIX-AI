@@ -142,6 +142,7 @@ import {
 import { shouldExtractNow } from "@/lib/memory";
 import type { ChatArtifact } from "@/lib/artifacts";
 import {
+  canStartResearch,
   isResearchTerminal,
   type ResearchRun,
 } from "@/lib/research";
@@ -491,6 +492,11 @@ export default function ChatLayout() {
   const [researchRun, setResearchRun] =
     useState<ResearchRun | null>(null);
   const [researchBusy, setResearchBusy] = useState(false);
+  // P1-10: bumps whenever ChatLayout learns the research day is
+  // spent (pre-check refusal, or a run just started) — ChatInput
+  // watches it and switches its toggle off with the "used today"
+  // note, so the toggle can never sit ON while the cap is spent.
+  const [researchSpentNonce, setResearchSpentNonce] = useState(0);
   const researchConversationIdRef = useRef<string | null>(null);
   const researchAdvanceFailuresRef = useRef(0);
 
@@ -1798,6 +1804,39 @@ export default function ChatLayout() {
         return false;
       }
 
+      // P1-10: pre-check the 1/day cap BEFORE appending the
+      // question. The toggle-level check in ChatInput cannot cover
+      // a run started in another tab, or one started earlier in
+      // this session (the toggle stays ON after a run starts) —
+      // without this the question lands in history and then the
+      // server 429s. Fail open: a failed list fetch leaves the
+      // server's 429 as the backstop.
+      try {
+        const response = await fetch("/api/research", {
+          headers: await getAuthHeaders(),
+        });
+        if (response.ok) {
+          const data = (await response.json()) as {
+            runs?: { createdAt: string }[];
+          };
+          const dayStart = `${new Date().toISOString().slice(0, 10)}T00:00:00.000Z`;
+          const runsStartedToday = (data.runs ?? []).filter(
+            (run) => run.createdAt >= dayStart
+          ).length;
+          if (!canStartResearch(runsStartedToday)) {
+            // Spent: refuse BEFORE anything is appended — no
+            // phantom user question, no phantom conversation. The
+            // nonce switches the composer toggle off with the
+            // "used today" note, and returning false restores the
+            // typed text into the composer.
+            setResearchSpentNonce((nonce) => nonce + 1);
+            return false;
+          }
+        }
+      } catch {
+        // Fail open — see above.
+      }
+
       let workingConversationId = activeConversationId;
     const timestamp = createTimestamp();
 
@@ -1862,6 +1901,10 @@ export default function ChatLayout() {
       }
 
       setResearchRun(data.run);
+      // P1-10: the day is spent now — switch the composer toggle
+      // off immediately instead of waiting for the next toggle tap
+      // or mount check.
+      setResearchSpentNonce((nonce) => nonce + 1);
       setOpenArtifact(null);
       setSidePanel("research");
       return true;
@@ -3746,6 +3789,7 @@ export default function ChatLayout() {
                   spaceId={activeConversationSpaceId}
                   userTemplates={userTemplates}
                   onDeleteUserTemplate={handleDeleteUserTemplate}
+                  researchSpentNonce={researchSpentNonce}
                 />
 
                 <p
