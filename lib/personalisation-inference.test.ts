@@ -142,10 +142,32 @@ test("parseInferenceLabels returns [] for prose, empty, or broken JSON", () => {
 });
 
 test("parseInferenceLabels caps at 5 labels", () => {
+  // Real content words: single letters carry no content word and
+  // are dropped by the stopword filter (P1-6), so the cap fixture
+  // uses everyday topic words instead of "a".."g".
   assert.equal(
-    parseInferenceLabels('["a", "b", "c", "d", "e", "f", "g"]').length,
+    parseInferenceLabels(
+      '["gardening", "cricket", "recipes", "biryani", "succulents", "tulsi", "mango"]'
+    ).length,
     5
   );
+});
+
+// P1-6 — a bare-verb model label must never survive parsing: it
+// used to pass through and render as "More on lagaye".
+test("parseInferenceLabels drops bare-verb / all-stopword model labels (P1-6)", () => {
+  assert.deepEqual(
+    parseInferenceLabels('["lagaye", "gardening", "how are you", "cricket"]'),
+    ["gardening", "cricket"]
+  );
+  // A label that mixes stopwords with content words keeps only the
+  // content words — the same form the extractor produces.
+  assert.deepEqual(parseInferenceLabels('["ghar me tulsi ka paudha"]'), [
+    "ghar tulsi paudha",
+  ]);
+  // A reply of only verb labels parses to [] — the caller falls
+  // back to the deterministic extractor, never a verb chip.
+  assert.deepEqual(parseInferenceLabels('["lagaye", "batao"]'), []);
 });
 
 test("second call within 24h returns cached labels without calling the model", async () => {
