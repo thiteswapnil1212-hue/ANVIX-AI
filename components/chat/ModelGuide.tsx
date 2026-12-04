@@ -22,7 +22,7 @@ import {
   Command,
   RotateCcw,
 } from "lucide-react";
-import { CHAT_MODELS } from "@/lib/chat-models";
+import { CHAT_MODELS, resolveChatModels } from "@/lib/chat-models";
 import ProviderMark from "./ProviderMark";
 
 type ModelGuideProps = {
@@ -87,43 +87,43 @@ const MODEL_INFO: Record<string, ModelInfo> = {
     bestFor: ["Problem-solving", "Mathematics", "Logic", "Algorithm analysis"],
     example: "Help me reason through this algorithm's time complexity.",
   },
-  "claude-opus": {
+  "claude-opus-family": {
     description:
       "An Anthropic model entry intended for demanding analysis and writing workflows, subject to integration.",
     bestFor: ["Detailed analysis", "Long-form writing", "Complex coding", "Long documents"],
     example: "Help me plan a multi-page web application architecture.",
   },
-  "claude-sonnet": {
+  "claude-sonnet-family": {
     description:
       "An Anthropic model entry for coding, writing, and analysis workflows.",
     bestFor: ["Coding", "Writing", "Analysis", "Productivity"],
     example: "Explain this API route and suggest how to organize it.",
   },
-  "claude-haiku": {
+  "claude-haiku-family": {
     description:
       "An Anthropic model entry for lightweight tasks and concise assistance.",
     bestFor: ["Quick questions", "Short explanations", "Rewrites", "Lightweight tasks"],
     example: "Rewrite this sentence to make it clearer.",
   },
-  "deepseek-chat": {
+  "deepseek-chat-family": {
     description:
       "A DeepSeek model entry for general conversation, text tasks, and coding assistance.",
     bestFor: ["General questions", "Coding", "Writing", "Explanations"],
     example: "Explain this Python code in beginner-friendly language.",
   },
-  "deepseek-reasoner": {
+  "deepseek-reasoner-family": {
     description:
       "A DeepSeek reasoning-oriented model entry for tasks that benefit from multiple steps.",
     bestFor: ["Multi-step reasoning", "Mathematics", "Problem-solving", "Algorithms"],
     example: "Walk me through the logic of this binary search solution.",
   },
-  grok: {
+  "grok-family": {
     description:
       "An xAI model entry for conversational prompts and exploring ideas, depending on integration.",
     bestFor: ["Conversation", "Brainstorming", "Exploring ideas", "General questions"],
     example: "Give me several approaches to this project idea.",
   },
-  "grok-fast": {
+  "grok-fast-family": {
     description:
       "An xAI model entry intended for quick responses and lightweight conversational tasks.",
     bestFor: ["Quick questions", "Short responses", "Explanations", "Lightweight tasks"],
@@ -178,6 +178,37 @@ export default function ModelGuide({ onClose }: ModelGuideProps) {
   const [availability, setAvailability] =
     useState<AvailabilityFilter>("all");
   const [sortBy, setSortBy] = useState<SortOption>("default");
+  // P2-22: whether the server has a Groq key (GET /api/models,
+  // boolean only). Until the fetch resolves — or if it fails — the
+  // Groq cards stay Locked: never claim Ready before the server
+  // says so.
+  const [groqConfigured, setGroqConfigured] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/models")
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data) => {
+        if (
+          !cancelled &&
+          data &&
+          typeof data.groqConfigured === "boolean"
+        ) {
+          setGroqConfigured(data.groqConfigured);
+        }
+      })
+      .catch(() => {
+        // Offline / route error: stay Locked, the honest default.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const resolvedModels = useMemo(
+    () => resolveChatModels(groqConfigured),
+    [groqConfigured]
+  );
 
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
 
@@ -242,18 +273,18 @@ export default function ModelGuide({ onClose }: ModelGuideProps) {
   }, [handleClose]);
 
   const availableCount = useMemo(
-    () => CHAT_MODELS.filter(isModelAvailable).length,
-    []
+    () => resolvedModels.filter(isModelAvailable).length,
+    [resolvedModels]
   );
 
-  const lockedCount = CHAT_MODELS.length - availableCount;
+  const lockedCount = resolvedModels.length - availableCount;
 
   const providerCounts = useMemo(() => {
     const counts: Record<string, number> = {
-      All: CHAT_MODELS.length,
+      All: resolvedModels.length,
     };
 
-    for (const model of CHAT_MODELS) {
+    for (const model of resolvedModels) {
       const provider = getProvider(model.provider);
       counts[provider] = (counts[provider] ?? 0) + 1;
     }
@@ -264,7 +295,7 @@ export default function ModelGuide({ onClose }: ModelGuideProps) {
   const models = useMemo(() => {
     const searchText = search.trim().toLowerCase();
 
-    const filtered = CHAT_MODELS.filter((model) => {
+    const filtered = resolvedModels.filter((model) => {
       const provider = getProvider(model.provider);
       const info = MODEL_INFO[model.id];
       const available = isModelAvailable(model);
@@ -303,7 +334,7 @@ export default function ModelGuide({ onClose }: ModelGuideProps) {
     }
 
     return filtered;
-  }, [search, selectedProvider, availability, sortBy]);
+  }, [search, selectedProvider, availability, sortBy, resolvedModels]);
 
   const availableModels = useMemo(
     () => models.filter(isModelAvailable),
@@ -571,8 +602,8 @@ export default function ModelGuide({ onClose }: ModelGuideProps) {
                   </h3>
 
                   <p className="mt-1 text-xs text-zinc-500">
-                    2 ready — nothing is directly selectable; modes
-                    route to 3.8 Flash / Groq in Deep
+                    {availableCount} ready — nothing is directly
+                    selectable; modes route to 3.8 Flash / Groq in Deep
                   </p>
                 </div>
 

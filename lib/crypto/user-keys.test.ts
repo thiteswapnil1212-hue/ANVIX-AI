@@ -79,12 +79,18 @@ test("the two AES-256-GCM formats cannot decrypt each other (P2-20)", async () =
 
 test("the header no longer claims the two formats decrypt each other (P2-20)", () => {
   const source = readFileSync(new URL("./user-keys.ts", import.meta.url), "utf8");
+  // The comment wraps across lines; strip the `*` line markers and
+  // flatten whitespace for the presence pins (the absence pin runs
+  // on the raw source).
+  const flat = source
+    .replace(/^\s*\*\s?/gm, "")
+    .replace(/\s+/g, " ");
   assert.ok(
-    source.includes("NOT cross-compatible with `lib/byok/crypto.ts`"),
+    flat.includes("NOT cross-compatible with `lib/byok/crypto.ts`"),
     "header must state the formats are not cross-compatible"
   );
   assert.ok(
-    source.includes("can NEVER be decrypted by the other"),
+    flat.includes("can NEVER be decrypted by the other"),
     "header must state a blob from one lane never decrypts in the other"
   );
   assert.ok(
