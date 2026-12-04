@@ -61,14 +61,25 @@ const emptyEditor: EditorState = {
  * Pictorial (P6): gold-on-black orbit art for the hero — the three
  * assistant tiles (the two starters + plain chat) on orbit rings
  * echoing the ANVIX mark. Decorative only; copy and layout unchanged.
+ *
+ * P2-27: the art used to be `lg`-only, so the mobile hero stayed
+ * text-only. The compact variant renders in-flow below the copy on
+ * small screens (smaller art + avatars, centred); the full-size
+ * absolute variant still serves `lg` and up.
  */
-function AssistantsHeroArt() {
+function AssistantsHeroArt({ compact = false }: { compact?: boolean }) {
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none absolute right-8 top-1/2 hidden -translate-y-1/2 lg:block"
+      className={
+        compact
+          ? "pointer-events-none relative mx-auto mt-6 block h-28 w-40 lg:hidden"
+          : "pointer-events-none absolute right-8 top-1/2 hidden -translate-y-1/2 lg:block"
+      }
     >
-      <div className="relative h-44 w-60">
+      <div
+        className={`relative ${compact ? "h-28 w-40" : "h-44 w-60"}`}
+      >
         <svg
           viewBox="0 0 240 176"
           className="absolute inset-0 h-full w-full"
@@ -96,13 +107,21 @@ function AssistantsHeroArt() {
           <circle cx="30" cy="140" r="2" fill="#FFFFFF" fillOpacity="0.3" />
         </svg>
         <div className="absolute left-3 top-2">
-          <AssistantAvatar name="DSA Interview Coach" size={44} />
+          <AssistantAvatar
+            name="DSA Interview Coach"
+            size={compact ? 32 : 44}
+          />
         </div>
         <div className="absolute right-2 top-10">
-          <AssistantAvatar name="Resume Reviewer" size={44} />
+          <AssistantAvatar
+            name="Resume Reviewer"
+            size={compact ? 32 : 44}
+          />
         </div>
-        <div className="absolute bottom-1 left-24">
-          <AssistantAvatar name={null} size={44} />
+        <div
+          className={`absolute bottom-1 ${compact ? "left-16" : "left-24"}`}
+        >
+          <AssistantAvatar name={null} size={compact ? 32 : 44} />
         </div>
       </div>
     </div>
@@ -315,6 +334,7 @@ function AssistantsPageContent() {
               stored-file plumbing for assistants, so attach files per
               message in chat for now.
             </p>
+            <AssistantsHeroArt compact />
           </div>
           <AssistantsHeroArt />
         </section>

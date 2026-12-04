@@ -306,10 +306,14 @@ export default function ChatLayout() {
 
   const [isTyping, setIsTyping] = useState(false);
 
-  // P5 #7: bumps after every successful send so the usage chip
-  // refetches — the chip's effect only watches its key, and the
-  // active thread alone never changes mid-thread. No polling: a
-  // send is the only moment the count can move.
+  // P5 #7 / P2-28: bumps after every send completes — success, stop,
+  // or failure — so the usage chip refetches. A stopped or failed
+  // send can still move the count (the server records usage when the
+  // request starts, and a partial stream was served), so gating the
+  // bump on success left the chip stale. The chip's effect only
+  // watches its key, and the active thread alone never changes
+  // mid-thread. No polling: a send is the only moment the count
+  // can move.
   const [usageRefreshNonce, setUsageRefreshNonce] = useState(0);
 
   // Regenerate counts per conversation (Wave 1 feature 1): the
@@ -2154,11 +2158,6 @@ export default function ChatLayout() {
 
     activeRequestRef.current = request;
 
-    // P5 #7: only a completed answer bumps the usage nonce — a
-    // stopped or failed send leaves the chip as-is (it still
-    // refreshes on the next thread switch).
-    let sendSucceeded = false;
-
     let workingConversationId = activeConversationId;
     const timestamp = createTimestamp();
 
@@ -2575,7 +2574,6 @@ export default function ChatLayout() {
         ]
       );
 
-      sendSucceeded = true;
       return true;
     } catch (error) {
       if (
@@ -2610,11 +2608,12 @@ export default function ChatLayout() {
 
       return false;
     } finally {
-      // P5 #7: a completed answer moved the usage count — bump the
-      // nonce so the footer chip refetches without a thread switch.
-      if (sendSucceeded) {
-        setUsageRefreshNonce((nonce) => nonce + 1);
-      }
+      // P2-28: refresh the usage chip on EVERY send completion, not
+      // only on success — the same refresh path as the success path.
+      // A stopped send served a partial stream and a failed send may
+      // still have been recorded server-side, so either can move the
+      // count; gating on success left the chip stale after stop/fail.
+      setUsageRefreshNonce((nonce) => nonce + 1);
 
       if (streamingFlushTimerRef.current) {
         clearInterval(streamingFlushTimerRef.current);

@@ -106,19 +106,22 @@ test("P5 #6: a failed cloud delete keeps the id and shows an error", () => {
   );
 });
 
-// #7 — usage chip refreshes after a send (nonce threading)
+// #7 — usage chip refreshes after a send (nonce threading).
+// P2-28 superseded the old success-only gate: a stopped or failed
+// send can still move the count, so the finally bumps the nonce on
+// every send completion, not only on success.
 test("P5 #7: usage chip refetches after a send via the nonce", () => {
   assert.ok(
     chatLayout.includes("const [usageRefreshNonce, setUsageRefreshNonce]"),
     "ChatLayout must own the refresh nonce"
   );
   assert.ok(
-    chatLayout.includes("sendSucceeded = true;"),
-    "only a completed answer must arm the bump"
+    !chatLayout.includes("sendSucceeded"),
+    "no success-only gate may arm the bump — P2-28 refreshes on stop/fail too"
   );
   assert.ok(
     chatLayout.includes("setUsageRefreshNonce((nonce) => nonce + 1);"),
-    "the finally must bump the nonce after a successful send"
+    "the finally must bump the nonce on every send completion"
   );
   assert.ok(
     chatLayout.includes("usageRefreshNonce={usageRefreshNonce}"),

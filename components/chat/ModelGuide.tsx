@@ -290,7 +290,7 @@ export default function ModelGuide({ onClose }: ModelGuideProps) {
     }
 
     return counts;
-  }, []);
+  }, [resolvedModels]);
 
   const models = useMemo(() => {
     const searchText = search.trim().toLowerCase();
