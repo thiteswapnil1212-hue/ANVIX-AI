@@ -32,7 +32,7 @@ import {
  * (`auth.uid() = user_id`) applies — the server never bypasses it.
  *
  * Missing table: if `research_runs` was never applied (see
- * `supabase/migrations/20261122_research_runs.sql`), Supabase
+ * `supabase/migrations/0013_research_runs.sql`), Supabase
  * returns 42P01. Routes translate that into a 503 naming the file
  * instead of a 500 — research is unusable until the SQL is run,
  * everything else keeps working.
@@ -40,7 +40,7 @@ import {
 
 export const RESEARCH_TABLE_MISSING_MESSAGE =
   "Deep research is not set up yet: the research_runs table is missing. " +
-  "Run supabase/migrations/20261122_research_runs.sql in Supabase first.";
+  "Run supabase/migrations/0013_research_runs.sql in Supabase first.";
 
 export type ResearchAuth =
   | { client: SupabaseClient; userId: string }

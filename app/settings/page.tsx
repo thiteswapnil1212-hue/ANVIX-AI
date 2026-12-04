@@ -735,7 +735,7 @@ function SettingsPageContent() {
                 <code className="text-zinc-300">BYOK_ENCRYPTION_KEY</code>{" "}
                 and run{" "}
                 <code className="text-zinc-300">
-                  supabase/byok-usage.sql
+                  supabase/migrations/0017_usage_meter.sql
                 </code>
                 .)
               </p>

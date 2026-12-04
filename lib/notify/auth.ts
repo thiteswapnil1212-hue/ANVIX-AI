@@ -77,7 +77,7 @@ export async function getAuthenticatedCaller(
 
 /**
  * True when a Supabase error means the notifications tables were never
- * created (run `supabase/notifications.sql`). Routes map this to a 503
+ * created (run `supabase/migrations/0015_notifications_reconciliation.sql`). Routes map this to a 503
  * with a setup hint instead of a generic 500.
  */
 export function isMissingTableError(error: { code?: string; message?: string } | null): boolean {
