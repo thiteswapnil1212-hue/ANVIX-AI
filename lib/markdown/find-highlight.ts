@@ -39,7 +39,10 @@ const SKIP_TAGS = new Set([
 ]);
 
 function hasKatexClass(element: Element): boolean {
-  const className = element.properties?.className;
+  // hast types className as string[] | undefined, but other hast
+  // producers can hand over a plain string — read it as unknown so
+  // both shapes are handled without fighting the type.
+  const className: unknown = element.properties?.className;
   if (typeof className === "string") return className.includes("katex");
   if (Array.isArray(className)) {
     return className.some(

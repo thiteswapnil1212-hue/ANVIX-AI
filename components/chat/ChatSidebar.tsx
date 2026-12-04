@@ -716,7 +716,8 @@ function ChatSidebar({
                 No matching chats
               </p>
               <p className="mt-1 text-[10px] leading-4 text-zinc-500">
-                Search covers titles and message previews.
+                Search covers titles and message text in loaded chats
+                — open a chat once to include its messages.
                 Try another term or clear the filters.
               </p>
               <button

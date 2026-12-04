@@ -1233,9 +1233,10 @@ export default function MessageList({
       {/* Pinned strip (Wave 1 feature 3): a flex sibling ABOVE the
           scroll container, never inside it — an in-flow header in
           the scroll area would shift the virtualizer's rows. No
-          strip at all when nothing is pinned. Known cosmetic wart:
-          the floating "Load earlier" pill can overlap the strip when
-          both are visible (it is absolutely positioned). */}
+          strip at all when nothing is pinned. P2-11: the "Load
+          earlier" pill and the top fade live in the scroll-area
+          wrapper below this strip, never anchored to the outer
+          column, so they cannot overlap it. */}
       {pinnedEntries.length > 0 ? (
         <div className="z-20 shrink-0 border-b border-white/[0.06] bg-[#0B0B0C]">
           <button
@@ -1381,151 +1382,161 @@ export default function MessageList({
         </div>
       ) : null}
 
-      {/* Top edge fade */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 z-10 h-5 bg-gradient-to-b from-[#0B0B0C]/50 to-transparent"
-      />
-
-      {/* Load earlier messages: a floating pill, not an inline row —
-          it must stay outside the virtualizer's measured area or
-          scroll offsets drift by its height. */}
-      {hasEarlierMessages && (
-        <button
-          type="button"
-          onClick={handleLoadEarlier}
-          disabled={loadingEarlierMessages}
-          className="
-            absolute left-1/2 top-3 z-30
-            md:top-14
-            inline-flex -translate-x-1/2 items-center gap-1.5
-            rounded-full border border-white/[0.12]
-            bg-[#19191D]/95 px-3.5 py-2
-            text-xs font-medium text-zinc-300
-            shadow-[0_8px_30px_rgba(0,0,0,0.45)]
-            transition hover:border-[#D4AF37]/40
-            hover:text-[#D4AF37]
-            disabled:opacity-50
-          "
-        >
-          <ChevronUp className="h-3.5 w-3.5" strokeWidth={2} />
-          {loadingEarlierMessages
-            ? "Loading earlier messages…"
-            : "Load earlier messages"}
-        </button>
-      )}
-
-      {/* Scroll container. scroll-pt keeps the first row clear of the
-          header bar, the top fade, and the overlaid desktop toolbar
-          when scrolled (or jumped) to the top. */}
-      <div
-        ref={scrollRef}
-        onScroll={handleScroll}
-        onWheel={handleWheel}
-        onTouchStart={handleTouchStart}
-        onTouchMove={handleTouchMove}
-        className="
-          min-h-0 flex-1 overflow-y-auto overscroll-contain
-          scroll-pt-12
-          [scrollbar-color:#3f3f46_transparent]
-          [scrollbar-width:thin]
-          [&::-webkit-scrollbar]:w-1.5
-          [&::-webkit-scrollbar-track]:bg-transparent
-          [&::-webkit-scrollbar-thumb]:rounded-full
-          [&::-webkit-scrollbar-thumb]:bg-zinc-800
-          hover:[&::-webkit-scrollbar-thumb]:bg-zinc-700
-        "
-      >
+      {/* Scroll area (P2-11): the top fade, the "Load earlier" pill
+          and the scroll container live in this wrapper, BELOW the
+          pinned strip — the pill used to be anchored to the outer
+          column (top-3) and overlap the strip whenever both were
+          visible. The wrapper starts below the strip, so no overlap
+          is possible in any strip state (collapsed or open). The
+          bottom fade and Jump pill stay anchored to the outer
+          column, at the true bottom. */}
+      <div className="relative flex min-h-0 flex-1 flex-col">
+        {/* Top edge fade */}
         <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 z-10 h-5 bg-gradient-to-b from-[#0B0B0C]/50 to-transparent"
+        />
+
+        {/* Load earlier messages: a floating pill, not an inline row —
+            it must stay outside the virtualizer's measured area or
+            scroll offsets drift by its height. */}
+        {hasEarlierMessages && (
+          <button
+            type="button"
+            onClick={handleLoadEarlier}
+            disabled={loadingEarlierMessages}
+            className="
+              absolute left-1/2 top-3 z-30
+              md:top-14
+              inline-flex -translate-x-1/2 items-center gap-1.5
+              rounded-full border border-white/[0.12]
+              bg-[#19191D]/95 px-3.5 py-2
+              text-xs font-medium text-zinc-300
+              shadow-[0_8px_30px_rgba(0,0,0,0.45)]
+              transition hover:border-[#D4AF37]/40
+              hover:text-[#D4AF37]
+              disabled:opacity-50
+            "
+          >
+            <ChevronUp className="h-3.5 w-3.5" strokeWidth={2} />
+            {loadingEarlierMessages
+              ? "Loading earlier messages…"
+              : "Load earlier messages"}
+          </button>
+        )}
+
+        {/* Scroll container. scroll-pt keeps the first row clear of the
+            header bar, the top fade, and the overlaid desktop toolbar
+            when scrolled (or jumped) to the top. */}
+        <div
+          ref={scrollRef}
+          onScroll={handleScroll}
+          onWheel={handleWheel}
+          onTouchStart={handleTouchStart}
+          onTouchMove={handleTouchMove}
           className="
-            mx-auto w-full max-w-5xl
-            px-3 pb-10 pt-10
-            sm:px-5 sm:pb-12 sm:pt-12
-            lg:px-8 lg:pt-12
+            min-h-0 flex-1 overflow-y-auto overscroll-contain
+            scroll-pt-12
+            [scrollbar-color:#3f3f46_transparent]
+            [scrollbar-width:thin]
+            [&::-webkit-scrollbar]:w-1.5
+            [&::-webkit-scrollbar-track]:bg-transparent
+            [&::-webkit-scrollbar-thumb]:rounded-full
+            [&::-webkit-scrollbar-thumb]:bg-zinc-800
+            hover:[&::-webkit-scrollbar-thumb]:bg-zinc-700
           "
         >
           <div
-            style={{
-              height: rowVirtualizer.getTotalSize(),
-              position: "relative",
-            }}
+            className="
+              mx-auto w-full max-w-5xl
+              px-3 pb-10 pt-10
+              sm:px-5 sm:pb-12 sm:pt-12
+              lg:px-8 lg:pt-12
+            "
           >
-            {rowVirtualizer.getVirtualItems().map((virtualItem) => {
-              const message = messages[virtualItem.index];
+            <div
+              style={{
+                height: rowVirtualizer.getTotalSize(),
+                position: "relative",
+              }}
+            >
+              {rowVirtualizer.getVirtualItems().map((virtualItem) => {
+                const message = messages[virtualItem.index];
 
-              return (
-                // Row gap only: the action row now lives in-flow
-                // inside each bubble (always visible, 44px), so the
-                // wrapper no longer reserves overflow room for
-                // collapsed buttons — the 2026-11-29 collapse trap
-                // is gone with it.
-                <div
-                  key={virtualItem.key}
-                  ref={rowVirtualizer.measureElement}
-                  data-index={virtualItem.index}
-                  className="absolute left-0 top-0 w-full pb-4 sm:pb-6"
-                  style={{
-                    transform: `translateY(${virtualItem.start}px)`,
-                  }}
-                >
-                  {message ? (
-                    <MessageRow
-                      message={message}
-                      onForkMessage={onForkMessage}
-                      onRetryMessage={onRetryMessage}
-                      onOpenArtifact={onOpenArtifact}
-                      onEditMessage={onEditMessage}
-                      onRegenerateMessage={onRegenerateMessage}
-                      onSwitchVariant={onSwitchVariant}
-                      regenerateDisabled={regenerateDisabled}
-                      onTogglePinMessage={onTogglePinMessage}
-                      isStreaming={
-                        isTyping &&
-                        message.role === "assistant" &&
-                        virtualItem.index === messages.length - 1
-                      }
-                      findQuery={findOpen ? findQuery : undefined}
-                      findActive={
-                        findOpen &&
-                        virtualItem.index === activeFindMessageIndex
-                      }
-                      followUps={
-                        virtualItem.index === lastAssistantIndex
-                          ? (followUpsByMessage?.[message.id]?.items ?? null)
-                          : undefined
-                      }
-                      followUpsLoading={
-                        virtualItem.index === lastAssistantIndex
-                          ? (followUpsByMessage?.[message.id]?.loading ??
-                            false)
-                          : false
-                      }
-                      onRequestFollowUps={
-                        virtualItem.index === lastAssistantIndex &&
-                        onRequestFollowUps
-                          ? () => onRequestFollowUps(message.id)
-                          : undefined
-                      }
-                      onFollowUp={
-                        virtualItem.index === lastAssistantIndex
-                          ? onFollowUp
-                          : undefined
-                      }
-                      onSaveTemplate={
-                        message.role === "user" && onSaveTemplateMessage
-                          ? () => onSaveTemplateMessage(message.id)
-                          : undefined
-                      }
-                      templateSaved={
-                        savedTemplateMessageIds?.has(message.id) ?? false
-                      }
-                    />
-                  ) : (
-                    <TypingIndicator />
-                  )}
-                </div>
-              );
-            })}
+                return (
+                  // Row gap only: the action row now lives in-flow
+                  // inside each bubble (always visible, 44px), so the
+                  // wrapper no longer reserves overflow room for
+                  // collapsed buttons — the 2026-11-29 collapse trap
+                  // is gone with it.
+                  <div
+                    key={virtualItem.key}
+                    ref={rowVirtualizer.measureElement}
+                    data-index={virtualItem.index}
+                    className="absolute left-0 top-0 w-full pb-4 sm:pb-6"
+                    style={{
+                      transform: `translateY(${virtualItem.start}px)`,
+                    }}
+                  >
+                    {message ? (
+                      <MessageRow
+                        message={message}
+                        onForkMessage={onForkMessage}
+                        onRetryMessage={onRetryMessage}
+                        onOpenArtifact={onOpenArtifact}
+                        onEditMessage={onEditMessage}
+                        onRegenerateMessage={onRegenerateMessage}
+                        onSwitchVariant={onSwitchVariant}
+                        regenerateDisabled={regenerateDisabled}
+                        onTogglePinMessage={onTogglePinMessage}
+                        isStreaming={
+                          isTyping &&
+                          message.role === "assistant" &&
+                          virtualItem.index === messages.length - 1
+                        }
+                        findQuery={findOpen ? findQuery : undefined}
+                        findActive={
+                          findOpen &&
+                          virtualItem.index === activeFindMessageIndex
+                        }
+                        followUps={
+                          virtualItem.index === lastAssistantIndex
+                            ? (followUpsByMessage?.[message.id]?.items ?? null)
+                            : undefined
+                        }
+                        followUpsLoading={
+                          virtualItem.index === lastAssistantIndex
+                            ? (followUpsByMessage?.[message.id]?.loading ??
+                              false)
+                            : false
+                        }
+                        onRequestFollowUps={
+                          virtualItem.index === lastAssistantIndex &&
+                          onRequestFollowUps
+                            ? () => onRequestFollowUps(message.id)
+                            : undefined
+                        }
+                        onFollowUp={
+                          virtualItem.index === lastAssistantIndex
+                            ? onFollowUp
+                            : undefined
+                        }
+                        onSaveTemplate={
+                          message.role === "user" && onSaveTemplateMessage
+                            ? () => onSaveTemplateMessage(message.id)
+                            : undefined
+                        }
+                        templateSaved={
+                          savedTemplateMessageIds?.has(message.id) ?? false
+                        }
+                      />
+                    ) : (
+                      <TypingIndicator />
+                    )}
+                  </div>
+                );
+              })}
+            </div>
           </div>
         </div>
       </div>
