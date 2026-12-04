@@ -467,6 +467,16 @@ export default function ChatLayout() {
     setSignalVersion((version) => version + 1);
   }, []);
 
+  // Personalisation (P1-4): Personalise → Clear wipes the store,
+  // the cached inferred labels and the profile columns (via the
+  // panel in ChatSidebar) — bump the ranking invalidation so the
+  // on-screen chips re-rank from the wiped store immediately,
+  // instead of keeping the old personalised order until the next
+  // tap/send/reload. Stable identity: ChatSidebar is memoised.
+  const handlePersonalisationCleared = useCallback(() => {
+    setSignalVersion((version) => version + 1);
+  }, []);
+
   // Artifact open in the side panel (null = panel closed).
   const [openArtifact, setOpenArtifact] =
     useState<ChatArtifact | null>(null);
@@ -2963,6 +2973,7 @@ export default function ChatLayout() {
               plan=""
               syncLabel={footerSyncLabel}
               syncTone={footerSyncTone}
+              onPersonalisationCleared={handlePersonalisationCleared}
             />
           </div>
         </aside>
@@ -3106,6 +3117,7 @@ export default function ChatLayout() {
                   plan=""
                   syncLabel={footerSyncLabel}
                   syncTone={footerSyncTone}
+                  onPersonalisationCleared={handlePersonalisationCleared}
                 />
               </div>
             </aside>
