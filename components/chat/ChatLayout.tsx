@@ -3228,8 +3228,10 @@ export default function ChatLayout() {
                 {openSidebarButton}
 
                 {/* F6: the sections arrow sits beside the F3 arrow
-                    while the rail is collapsed. */}
-                <SectionsMenu />
+                    while the rail is collapsed. align="left": the
+                    buttons sit at the far left here, so a
+                    right-aligned menu would run off-screen. */}
+                <SectionsMenu align="left" />
               </header>
             )}
 
