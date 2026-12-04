@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import ReactMarkdown, { type Components } from "react-markdown";
 
@@ -8,6 +8,7 @@ import {
   markdownRehypePlugins,
   markdownRemarkPlugins,
 } from "@/lib/markdown/math";
+import { rehypeFindHighlight } from "@/lib/markdown/find-highlight";
 
 // KaTeX styles load lazily: this chunk (CSS + its font references)
 // is fetched only when a rendered reply actually contains `.katex`
@@ -39,12 +40,28 @@ const KatexStyles = dynamic(() => import("./KatexStyles"), {
 export default function MarkdownContent({
   content,
   components,
+  // In-chat find (P2-9): the current find query. When set, every
+  // match inside the rendered Markdown is wrapped in <mark> by the
+  // rehypeFindHighlight plugin (code and math excluded) — the same
+  // gold treatment user text already had.
+  findQuery,
 }: {
   content: string;
   components: Components;
+  findQuery?: string;
 }) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [hasMath, setHasMath] = useState(false);
+
+  // The highlight plugin is a new attacher identity per query, so
+  // memoise the plugin list on the query — otherwise every render
+  // would re-run the whole markdown pipeline.
+  const rehypePlugins = useMemo(() => {
+    const query = findQuery?.trim();
+    return query
+      ? [...markdownRehypePlugins, rehypeFindHighlight(query)]
+      : markdownRehypePlugins;
+  }, [findQuery]);
 
   useEffect(() => {
     if (hasMath) return;
@@ -89,7 +106,7 @@ export default function MarkdownContent({
       {hasMath ? <KatexStyles /> : null}
       <ReactMarkdown
         remarkPlugins={markdownRemarkPlugins}
-        rehypePlugins={markdownRehypePlugins}
+        rehypePlugins={rehypePlugins}
         skipHtml
         components={components}
       >

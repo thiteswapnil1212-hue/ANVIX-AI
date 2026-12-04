@@ -2056,21 +2056,27 @@ export default function ChatLayout() {
   // ChatSidebar's memo and re-runs its grouping useMemo per chunk.
   // The signature covers exactly the fields the sidebar renders
   // (Thread: id/title/preview/updatedAt/pinned, plus folder/tags for
-  // the chips and the active conversation's messages for search), so
-  // the mapped array is rebuilt only when something visible changes.
+  // the chips and the messages of every LOADED conversation for
+  // search), so the mapped array is rebuilt only when something
+  // visible changes.
   //
   // Messages need a fingerprint, not the text itself: the signature
   // must change whenever searchable message text changes (a thread
   // is selected, a message is sent, a stream lands), but embedding
-  // the full text would duplicate the whole active thread in the key.
-  // FNV-1a over id:role:content keeps the key small and still flips
-  // on any content change. Only the ACTIVE conversation's messages
-  // are loaded, so only it carries searchable message text.
+  // the full text would duplicate whole threads in the key. FNV-1a
+  // over id:role:content keeps the key small and still flips on any
+  // content change. P2-10: the search covers every loaded
+  // conversation's messages, not just the active one — the cloud
+  // list loads metadata only and a conversation's messages load on
+  // demand when selected, so an unopened chat still searches title
+  // and preview only. The empty-state copy in ChatSidebar says so.
   const sidebarSignature = useMemo(() => {
-    const activeMessages =
-      activeConversationId !== null
-        ? messagesById[activeConversationId] ?? []
-        : [];
+    const loadedFingerprints = conversationList
+      .map(
+        (conversation) =>
+          hashMessages(messagesById[conversation.id] ?? [])
+      )
+      .join(",");
     return (
       conversationList
         .map(
@@ -2078,9 +2084,9 @@ export default function ChatLayout() {
             `${conversation.id}|${conversation.title}|${conversation.preview}|${conversation.pinned ? 1 : 0}|${JSON.stringify(conversation.folder ?? null)}|${JSON.stringify(conversation.tags ?? [])}|${conversation.updatedAt}`
         )
         .join(";") +
-      `|active:${activeConversationId ?? ""}|msgs:${hashMessages(activeMessages)}`
+      `|msgs:${loadedFingerprints}`
     );
-  }, [conversationList, messagesById, activeConversationId]);
+  }, [conversationList, messagesById]);
   const sidebarThreads = useMemo(
     () =>
       conversationList.map((conversation) => ({
@@ -2093,11 +2099,13 @@ export default function ChatLayout() {
         pinned: conversation.pinned,
         folder: conversation.folder,
         tags: conversation.tags,
-        // Only the active conversation's messages are loaded; the
-        // signature fingerprint above rebuilds this array when they
-        // change, so search sees freshly loaded/sent text.
-        ...(conversation.id === activeConversationId
-          ? { messages: messagesById[conversation.id] ?? [] }
+        // P2-10: every LOADED conversation carries its messages, so
+        // sidebar search covers all of their message bodies — not
+        // just the active thread's. A conversation whose messages
+        // have never loaded (never selected) still searches title
+        // and preview only; the empty-state copy says so.
+        ...(messagesById[conversation.id]
+          ? { messages: messagesById[conversation.id] }
           : {}),
       })),
     // The signature string is the dep: the mapped array only changes

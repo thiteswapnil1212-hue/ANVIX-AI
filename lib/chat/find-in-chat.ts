@@ -4,9 +4,10 @@
  * Sidebar search (`searchChats`) finds WHICH chat; this finds WHERE
  * in the open conversation. One query, case-insensitive, matched
  * against each message's plain content (assistant Markdown is
- * searched as its source text — the match lands the row, and the
- * active row gets a gold ring; inline `<mark>` is user messages
- * only, see ChatMessageBubble).
+ * searched as its source text — the match lands the row, the active
+ * row gets a gold ring, and every visible match renders in `<mark>`
+ * (P2-9: user text directly, assistant Markdown via the
+ * rehypeFindHighlight plugin; code and math excluded).
  *
  * A "match" is one occurrence of the query inside one message.
  * `findMatches` returns per-message counts in message order;

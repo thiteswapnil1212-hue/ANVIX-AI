@@ -95,11 +95,12 @@ interface ChatMessageBubbleProps {
   /** Toggle the pin on this message (Wave 1 feature 3; both roles). */
   onTogglePin?: () => void;
   /**
-   * In-chat find (Wave 2): the current find query. User messages
-   * (plain text) render every match wrapped in <mark>; assistant
-   * (Markdown) messages do not — marking inside rendered Markdown
-   * needs a Markdown-AST change and is a follow-up. The active
-   * match's message gets the gold ring instead (findActive).
+   * In-chat find (Wave 2, P2-9): the current find query. User
+   * messages (plain text) render every match wrapped in <mark>;
+   * assistant (Markdown) messages do too, via the
+   * rehypeFindHighlight plugin in MarkdownContent (code and math
+   * excluded). The active match's message also gets the gold ring
+   * (findActive).
    */
   findQuery?: string;
   /** True when this message holds the active find match. */
@@ -499,9 +500,11 @@ function ChatMessageBubble({
             px-4 py-3 transition-colors duration-200
             sm:px-5 sm:py-4
             ${
-              // In-chat find (Wave 2): the active match's message
-              // gets a gold ring — the only marker for assistant
-              // (Markdown) messages, whose text is not <mark>ed.
+              // In-chat find (Wave 2, P2-9): the active match's
+              // message gets a gold ring, and every match inside
+              // the message text renders in <mark> (user plain
+              // text directly; assistant Markdown via the
+              // rehypeFindHighlight plugin).
               findActive ? " ring-2 ring-[#D4AF37] ring-offset-2 ring-offset-[#0B0B0C]" : ""
             }
             ${
@@ -577,9 +580,15 @@ function ChatMessageBubble({
                 // the raw content — an unfinished artifact fence
                 // would otherwise show its raw HTML as plain text
                 // mid-stream. The parse already runs per chunk in the
-                // memo above, so this adds no extra work.
+                // memo above, so this adds no extra work. In-chat
+                // find (P2-9): plain text, so matches <mark> here
+                // just like user text.
                 <>
-                  <p className="whitespace-pre-wrap">{displayText}</p>
+                  <p className="whitespace-pre-wrap">
+                    {findQuery?.trim()
+                      ? highlightFindMatches(displayText, findQuery)
+                      : displayText}
+                  </p>
                   {buildingArtifact ? (
                     <span className="mt-2 flex items-center gap-2 text-xs text-zinc-500">
                       <span
@@ -597,6 +606,7 @@ function ChatMessageBubble({
               <MarkdownContent
                 content={displayText}
                 components={markdownComponents}
+                findQuery={findQuery}
               />
               )
             ) : editing ? (
@@ -659,11 +669,11 @@ function ChatMessageBubble({
                   </button>
                 </div>
               </div>
-            ) : // In-chat find (Wave 2): user text is plain, so every
-            // match renders in <mark>. Assistant text renders as
-            // Markdown — no inline highlight there (follow-up); the
-            // active message still gets the gold ring. (This branch
-            // is user-only: the assistant branch above already ran.)
+            ) : // In-chat find (Wave 2, P2-9): user text is plain,
+            // so every match renders in <mark>. (This branch is
+            // user-only: the assistant branch above already ran —
+            // completed answers via the MarkdownContent plugin,
+            // streaming answers via highlightFindMatches above.)
             findQuery?.trim() ? (
               highlightFindMatches(content, findQuery)
             ) : (
