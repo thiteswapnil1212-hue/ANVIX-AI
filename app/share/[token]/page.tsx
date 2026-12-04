@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { Download, FileCode2, Flag, MessageSquare, Share2 } from "lucide-react";
 
-import { useAuth } from "@/components/auth/AuthProvider";
 import ShareComments from "@/components/share/ShareComments";
 import { downloadProjectZip } from "@/lib/project/export-zip";
 import type {
@@ -82,7 +81,6 @@ function slugifyProjectName(name: string): string {
 export default function SharedPage() {
   const params = useParams();
   const router = useRouter();
-  const { user } = useAuth();
   const token = typeof params.token === "string" ? params.token : "";
 
   const [payload, setPayload] = useState<SharePayload | null>(null);
@@ -374,7 +372,6 @@ export default function SharedPage() {
             token={token}
             canComment={payload.share.permission === "comment"}
             initialComments={payload.comments}
-            authorName={user?.email ?? "Guest"}
           />
         )}
 

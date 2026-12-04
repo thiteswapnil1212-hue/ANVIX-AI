@@ -292,14 +292,26 @@ export async function updateMemory(
   const cleaned = fact.trim().replace(/\s+/g, " ");
   if (cleaned.length < 4 || cleaned.length > MAX_FACT_CHARS) return false;
 
-  const { error } = await supabase
+  // .select("id").maybeSingle() proves a row was actually matched:
+  // a bare .update() returns no error when zero rows match, so
+  // without this the edit reports success on a memory that does not
+  // exist (P2-17). Latent — the row should exist — but the honest
+  // answer here is failure, not "updated".
+  const { data, error } = await supabase
     .from("memories")
     .update({ fact: cleaned, updated_at: new Date().toISOString() })
     .eq("id", id)
-    .eq("user_id", userId);
+    .eq("user_id", userId)
+    .select("id")
+    .maybeSingle();
 
   if (error) {
     console.warn("Unable to update memory.", error);
+    return false;
+  }
+
+  if (!data) {
+    console.warn("Unable to update memory: no memory row matched.");
     return false;
   }
 
@@ -312,14 +324,24 @@ export async function deleteMemory(
 ): Promise<boolean> {
   if (!supabase) return false;
 
-  const { error } = await supabase
+  // Same matched-row proof as updateMemory (P2-17): a bare .delete()
+  // succeeds with zero rows matched, so "deleted" must mean a row
+  // actually went away.
+  const { data, error } = await supabase
     .from("memories")
     .delete()
     .eq("id", id)
-    .eq("user_id", userId);
+    .eq("user_id", userId)
+    .select("id")
+    .maybeSingle();
 
   if (error) {
     console.warn("Unable to delete memory.", error);
+    return false;
+  }
+
+  if (!data) {
+    console.warn("Unable to delete memory: no memory row matched.");
     return false;
   }
 
@@ -377,13 +399,28 @@ export async function saveCustomInstructions(
   const validated = validateCustomInstructions(value);
   if (!validated.ok) return false;
 
-  const { error } = await supabase
+  // .select("id").maybeSingle() proves the profile row was actually
+  // matched: a bare .update() returns no error when zero rows match,
+  // so without this the save reports success on an account whose
+  // profile row does not exist (P2-17). Latent — handle_new_user()
+  // should create the row — but the honest answer here is failure,
+  // not "saved".
+  const { data, error } = await supabase
     .from("profiles")
     .update({ custom_instructions: validated.value })
-    .eq("id", userId);
+    .eq("id", userId)
+    .select("id")
+    .maybeSingle();
 
   if (error) {
     console.warn("Unable to save custom instructions.", error);
+    return false;
+  }
+
+  if (!data) {
+    console.warn(
+      "Unable to save custom instructions: no profile row matched."
+    );
     return false;
   }
 

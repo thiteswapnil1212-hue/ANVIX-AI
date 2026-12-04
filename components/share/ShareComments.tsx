@@ -2,28 +2,34 @@
 
 import { useState } from "react";
 
+import { useAuth } from "@/components/auth/AuthProvider";
+import { getAuthHeaders } from "@/lib/api/auth-headers";
 import type { ShareCommentRecord } from "@/lib/share/share";
 
 interface ShareCommentsProps {
   token: string;
   canComment: boolean;
   initialComments: ShareCommentRecord[];
-  authorName: string;
 }
 
 /**
  * Comments on a shared resource, for visitors holding the link.
  * Only rendered with comment access — view-only shares get a short
  * note instead. Posting needs no account: the link is the invite.
+ *
+ * The author is set server-side (P2-15): a signed-in commenter posts
+ * under their profile name, anyone else as "Anonymous". There is no
+ * name field — a client-supplied name was trivially impersonable, so
+ * the server ignores it entirely. The session token is sent when the
+ * visitor is signed in so the server can bind the author.
  */
 export default function ShareComments({
   token,
   canComment,
   initialComments,
-  authorName,
 }: ShareCommentsProps) {
+  const { user } = useAuth();
   const [comments, setComments] = useState<ShareCommentRecord[]>(initialComments);
-  const [name, setName] = useState(authorName);
   const [body, setBody] = useState("");
   const [posting, setPosting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -36,8 +42,11 @@ export default function ShareComments({
     try {
       const response = await fetch(`/api/share/${token}/comments`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: name.trim() || "Guest", body: body.trim() }),
+        headers: {
+          "Content-Type": "application/json",
+          ...(await getAuthHeaders()),
+        },
+        body: JSON.stringify({ body: body.trim() }),
       });
       const data = (await response.json()) as {
         comment?: ShareCommentRecord;
@@ -91,19 +100,11 @@ export default function ShareComments({
 
       {canComment ? (
         <div className="mt-4 rounded-xl border border-zinc-800 bg-[#0D0D0F] p-4">
-          <label className="block">
-            <span className="text-[10px] uppercase tracking-[0.14em] text-zinc-600">
-              Your name
-            </span>
-            <input
-              type="text"
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-              maxLength={100}
-              placeholder="Guest"
-              className="mt-1 w-full rounded-lg border border-zinc-800 bg-[#0B0B0D] px-3 py-2 text-xs text-zinc-200 outline-none placeholder:text-zinc-700"
-            />
-          </label>
+          <p className="text-[11px] leading-5 text-zinc-500">
+            {user
+              ? "Signed in — your comment posts under your profile name."
+              : "Posting as Anonymous."}
+          </p>
           <label className="mt-3 block">
             <span className="text-[10px] uppercase tracking-[0.14em] text-zinc-600">
               Comment
