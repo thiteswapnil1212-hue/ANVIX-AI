@@ -12,6 +12,7 @@ import {
   recordShownIds,
   recordTemplateTap,
   recordTopicHit,
+  seedSignalCounts,
 } from "./personalisation-signals.ts";
 import {
   freshRank,
@@ -226,6 +227,38 @@ test("stored JSON from before P2 (no dismissedIds) still reads", () => {
     // Dismissing into the migrated store works.
     const after = recordDismissed("cold-email", NOW);
     assert.equal(isDismissed(after, "cold-email"), true);
+  } finally {
+    storage.uninstall();
+  }
+});
+
+// P1-5 — the seed race: on a slow first load the user can dismiss a
+// chip before the async profile effect resolves and seeds the
+// profile counts. Seeding must only fill the counts keys — the
+// dismissal (and rotation memory) recorded meanwhile must survive,
+// or the dismissed chip resurfaces.
+test("seeding profile counts never wipes a just-recorded dismissal (P1-5)", () => {
+  const storage = installStorageStub();
+  try {
+    recordDismissed("dynamic:gardening", NOW);
+    recordShownIds(["dynamic:gardening", "dynamic:cricket"], NOW);
+    const seeded = seedSignalCounts({
+      templateTaps: { "cold-email": { count: 3, lastAt: NOW } },
+      topicHits: { gardening: { count: 2, lastAt: NOW } },
+    });
+    assert.equal(seeded, true);
+    const store = readSignalStore();
+    // The dismissal survives the seed — the chip must not resurface.
+    assert.equal(isDismissed(store, "dynamic:gardening"), true);
+    assert.deepEqual(dismissedIdList(store), ["dynamic:gardening"]);
+    // Rotation memory survives too.
+    assert.deepEqual(store.lastShownIds, [
+      "dynamic:gardening",
+      "dynamic:cricket",
+    ]);
+    // …and the seeded counts still land.
+    assert.equal(store.templateTaps["cold-email"].count, 3);
+    assert.equal(store.topicHits["gardening"].count, 2);
   } finally {
     storage.uninstall();
   }
