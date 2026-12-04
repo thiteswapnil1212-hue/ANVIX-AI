@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { enforceRateLimit } from "@/lib/rate-limit";
 import {
   getGitHubTokenFromRequest,
   importGitHubRepo,
@@ -25,6 +26,12 @@ export const dynamic = "force-dynamic";
  * total, 200 KB per file, text files only — see lib/github/github.ts).
  */
 export async function POST(req: Request) {
+  // Public repos import without a connection, so this route can proxy
+  // GitHub reads for anyone — cap it. 10/minute is far above legit
+  // use (a user imports a repo or two at a time).
+  const limited = await enforceRateLimit(req, "github-import", 10, 60_000);
+  if (limited) return limited;
+
   const authed = await requireAuthedServerContext(req);
   if (authed instanceof Response) return authed;
 
