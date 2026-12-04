@@ -9,8 +9,8 @@ const securityHeaders = [
       // Next.js injects inline bootstrap scripts; Gemini calls are server-side.
       "script-src 'self' 'unsafe-inline'",
       "style-src 'self' 'unsafe-inline'",
-      "img-src 'self' data: blob:",
-      "media-src 'self'",
+      "img-src 'self' data: blob: https://image.pollinations.ai",
+      "media-src 'self' blob:",
       "font-src 'self' data:",
       // Auth calls go to Supabase from the browser — allow only our
       // Supabase project origin. Gemini Live connects direct from the
