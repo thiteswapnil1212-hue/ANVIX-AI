@@ -117,6 +117,15 @@ type ChatInputProps = {
   userTemplates?: UserTemplate[];
   /** Delete one of the user's own templates (the × per mine row). */
   onDeleteUserTemplate?: (id: string) => void;
+  /**
+   * P1-10: bumps whenever ChatLayout learns the research day is
+   * spent (pre-check refusal, or a run just started). The toggle
+   * switches itself off with the "used today" note — it can never
+   * sit ON while the cap is spent. It stays tappable (never
+   * `disabled`) so a later tap re-checks: a disabled toggle would
+   * stay dead if the tab lives past midnight UTC.
+   */
+  researchSpentNonce?: number;
 };
 
 const MODE_STORAGE_KEY = "anvix-chat-mode";
@@ -161,6 +170,7 @@ function ChatInput({
   spaceId = null,
   userTemplates = [],
   onDeleteUserTemplate,
+  researchSpentNonce = 0,
 }: ChatInputProps) {
   const router = useRouter();
   const { user } = useAuth();
@@ -286,6 +296,24 @@ function ChatInput({
       if (used) setResearchEnabled(false);
     })();
   }, [checkResearchUsedToday]);
+
+  // P1-10: ChatLayout learned the day is spent (its pre-check
+  // refused, or a run just started) — switch the toggle off with
+  // the "used today" note. Render-time state adjustment (the
+  // React-documented pattern for "adjust state when a prop
+  // changes", same as the seed prompt below): no effect, so no
+  // set-state-in-effect, and the toggle flips the same render
+  // the nonce arrives.
+  const [appliedResearchSpentNonce, setAppliedResearchSpentNonce] =
+    useState(0);
+  if (
+    researchSpentNonce !== 0 &&
+    researchSpentNonce !== appliedResearchSpentNonce
+  ) {
+    setAppliedResearchSpentNonce(researchSpentNonce);
+    setResearchUsedToday(true);
+    setResearchEnabled(false);
+  }
   const [attachments, setAttachments] = useState<ChatAttachmentInput[]>(
     []
   );
