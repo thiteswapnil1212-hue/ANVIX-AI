@@ -135,9 +135,11 @@ test("F6: the arrow renders in the desktop collapsed header", () => {
     "the collapsed desktop bar must still be gated on the collapsed rail"
   );
   assert.ok(
-    header.includes("<SectionsMenu />"),
+    header.includes("<SectionsMenu"),
     "the collapsed desktop bar must render the sections arrow"
   );
+  // (Its exact usage is <SectionsMenu align="left" /> — pinned by
+  // the alignment test below, not the bare form.)
 });
 
 test("F6: the arrow renders in the desktop open-sidebar bar — it must NOT hide when the sidebar opens", () => {
