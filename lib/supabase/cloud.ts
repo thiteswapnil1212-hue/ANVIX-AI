@@ -239,24 +239,54 @@ export async function syncConversationMeta(
   // them (undefined — e.g. a conversation loaded before the columns
   // existed), OMIT them instead of writing null/[], or the meta path
   // would silently wipe an assignment the cloud already holds.
-  const { error } = await supabase.from("conversations").upsert(
-    {
-      id: conversation.id,
-      user_id: userId,
-      title: conversation.title,
-      preview: conversation.preview,
-      pinned: Boolean(conversation.pinned),
-      ...(conversation.folder !== undefined
-        ? { folder: normalizeFolderName(conversation.folder) }
-        : {}),
-      ...(conversation.tags !== undefined
-        ? { tags: normalizeTags(conversation.tags) }
-        : {}),
-      created_at: conversation.createdAt,
-      updated_at: conversation.updatedAt,
-    },
-    { onConflict: "id" }
-  );
+  const row = {
+    id: conversation.id,
+    user_id: userId,
+    title: conversation.title,
+    preview: conversation.preview,
+    pinned: Boolean(conversation.pinned),
+    ...(conversation.folder !== undefined
+      ? { folder: normalizeFolderName(conversation.folder) }
+      : {}),
+    ...(conversation.tags !== undefined
+      ? { tags: normalizeTags(conversation.tags) }
+      : {}),
+    created_at: conversation.createdAt,
+    updated_at: conversation.updatedAt,
+  };
+
+  const { error } = await supabase
+    .from("conversations")
+    .upsert(row, { onConflict: "id" });
+
+  if (error && isMissingColumnError(error)) {
+    // Migration-0012 columns (folder, tags) missing on an older
+    // schema: retry without them so the meta sync still lands
+    // instead of failing the whole write — the same legacy retry as
+    // fetchConversationList / fetchConversationMessages. Only
+    // reachable after a successful list load, so latent and bounded.
+    const { error: legacyError } = await supabase
+      .from("conversations")
+      .upsert(
+        {
+          id: conversation.id,
+          user_id: userId,
+          title: conversation.title,
+          preview: conversation.preview,
+          pinned: Boolean(conversation.pinned),
+          created_at: conversation.createdAt,
+          updated_at: conversation.updatedAt,
+        },
+        { onConflict: "id" }
+      );
+
+    if (legacyError) {
+      console.warn("Unable to sync conversation metadata.", legacyError);
+      return false;
+    }
+
+    return true;
+  }
 
   if (error) {
     console.warn("Unable to sync conversation metadata.", error);

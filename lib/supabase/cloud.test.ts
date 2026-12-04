@@ -351,3 +351,52 @@ test("P0-1: upsertProfile still writes supplied values (full save unchanged)", (
     "a supplied default_thinking must still be written"
   );
 });
+
+test("P2-36: syncConversationMeta retries without folder/tags on a missing-column error", () => {
+  const body = functionBody(cloud, "syncConversationMeta");
+  // Same legacy retry as fetchConversationList /
+  // fetchConversationMessages: the first upsert carries folder/tags,
+  // the retry drops them so the meta sync still lands on a deployment
+  // whose live apply predates migration 0012.
+  assert.ok(
+    body.includes("if (error && isMissingColumnError(error))"),
+    "meta sync must retry on a missing-column error"
+  );
+  const retryAt = body.indexOf("if (error && isMissingColumnError(error))");
+  const retryBlock = body.slice(retryAt);
+  assert.ok(
+    retryBlock.includes('.from("conversations")'),
+    "the retry must upsert the conversations row again"
+  );
+  assert.ok(
+    retryBlock.includes("Unable to sync conversation metadata."),
+    "a failed retry must still warn and return false"
+  );
+  // The legacy retry row must not carry the new columns — otherwise
+  // it fails with the same PGRST204 and the retry is pointless.
+  const legacyUpsert = retryBlock.indexOf(".upsert(");
+  const legacyRow = retryBlock.slice(legacyUpsert, legacyUpsert + 600);
+  assert.ok(
+    !legacyRow.includes("folder:"),
+    "legacy retry must not write folder"
+  );
+  assert.ok(
+    !legacyRow.includes("tags:"),
+    "legacy retry must not write tags"
+  );
+  // Unchanged: the full upsert still runs first with folder/tags
+  // when defined, and a non-column error still warns + returns false.
+  assert.ok(
+    body.includes("{ folder: normalizeFolderName(conversation.folder) }"),
+    "first upsert must still write the folder when defined"
+  );
+  assert.ok(
+    body.includes("{ tags: normalizeTags(conversation.tags) }"),
+    "first upsert must still write the tags when defined"
+  );
+  const firstUpsert = body.indexOf(".upsert(");
+  assert.ok(
+    firstUpsert > -1 && firstUpsert < retryAt,
+    "the full upsert must run before the legacy retry"
+  );
+});
