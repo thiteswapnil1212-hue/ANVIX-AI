@@ -248,6 +248,32 @@ test("F6: the menu closes on Escape and on an outside tap", () => {
   );
 });
 
+test("F6: the collapsed desktop bar opens its menu left-aligned — right-aligned would run off-screen", () => {
+  const header = section(
+    chatLayout,
+    "{/* DESKTOP HEADER",
+    "{/* F6: DESKTOP BAR"
+  );
+  assert.ok(
+    header.includes('<SectionsMenu align="left" />'),
+    "the collapsed bar's button sits at the far left, so its menu must open left-aligned"
+  );
+  assert.ok(
+    sectionsMenu.includes('align === "left" ? "left-0" : "right-0"'),
+    "the menu must support left alignment"
+  );
+  // Every other usage sits on the right, so the default stays right.
+  const mobileHeader = section(
+    chatLayout,
+    "{/* MOBILE HEADER */}",
+    "</header>"
+  );
+  assert.ok(
+    mobileHeader.includes("<SectionsMenu />"),
+    "the mobile header keeps the default right-aligned menu"
+  );
+});
+
 test("F6: F3's sidebar arrow is untouched", () => {
   assert.ok(
     chatLayout.includes("const openSidebarButton = ("),
