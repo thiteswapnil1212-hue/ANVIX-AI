@@ -89,11 +89,13 @@ export async function POST(req: Request) {
     const files = await importGitHubRepo(token, owner, repo);
     return NextResponse.json({ owner, repo, files });
   } catch (error) {
+    // P2-31: never return the upstream (GitHub) error text — log it
+    // server-side and answer with a generic message.
+    console.error("[ANVIX GITHUB IMPORT] Import failed:", error);
     return NextResponse.json(
       {
         error: "github_error",
-        message:
-          error instanceof Error ? error.message : "Could not import the repo.",
+        message: "Could not import the repo.",
       },
       { status: 502 }
     );

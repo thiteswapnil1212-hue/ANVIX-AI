@@ -169,6 +169,8 @@ export async function POST(req: Request) {
       error: error instanceof Error ? error.message : "Unknown error",
     });
 
+    // The raw message classifies the failure only — it is already in
+    // the server log above and must never reach the client (P2-31).
     const message =
       error instanceof Error
         ? error.message
@@ -184,9 +186,11 @@ export async function POST(req: Request) {
           : 503;
 
     return jsonError(
-      status === 503
-        ? "AI service is currently unavailable"
-        : message,
+      status === 504
+        ? "Generation timed out. Please try again."
+        : status === 502
+          ? "The AI service returned an unexpected response. Please try again."
+          : "AI service is currently unavailable",
       status
     );
   }

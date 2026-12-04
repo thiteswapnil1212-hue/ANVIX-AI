@@ -193,17 +193,21 @@ export async function POST(request: Request) {
           emit({ type: "agent_complete", project: response.project ?? project });
         } catch (error) {
           const rawMessage = getErrorMessage(error);
+          // P2-31: never leak the provider URL or raw quota payload
+          // to the client — quota/provider failures get plain,
+          // actionable messages, and anything unclassified gets a
+          // generic message too (the raw text used to fall through
+          // here). The detail goes to the server log, not the event.
+          console.error("[ANVIX AGENT STREAM] Request failed:", rawMessage);
           emit({
             type: "error",
-            // Never leak the provider URL or raw quota payload to the
-            // client — quota failures get a plain, actionable message.
             message: /429|quota/i.test(rawMessage)
               ? "AI quota is exhausted right now — please wait a bit and try again."
               : /GoogleGenerativeAI Error|\b404\b|\b500\b|\b502\b|\b503\b|\b504\b|not found|no longer available/i.test(
                   rawMessage
                 )
                 ? "AI service is currently unavailable. Please try again shortly."
-                : rawMessage,
+                : "Agent request failed. Please try again.",
           });
         } finally {
           closeStream();

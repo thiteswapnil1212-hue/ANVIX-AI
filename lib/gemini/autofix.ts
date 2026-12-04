@@ -160,7 +160,13 @@ ${renderedFiles.join("\n\n")}`;
     console.warn("[ANVIX AUTOFIX] Fix pass failed, keeping original project.", {
       reason,
     });
-    return { files: [], error: reason };
+    // P2-31: the raw provider reason stays in the server log above —
+    // `error` reaches the client inside the build stream's `autoFix`,
+    // so it must be a generic message, never the upstream text.
+    return {
+      files: [],
+      error: "Fix pass failed. The original project is unchanged.",
+    };
   }
 }
 

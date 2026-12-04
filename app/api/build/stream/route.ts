@@ -230,13 +230,16 @@ export async function POST(req: Request) {
           });
           emit({
             type: "error",
+            // P2-31: the raw message classifies the failure only — it
+            // is already in the server log above and must never reach
+            // the client (the Gemini-prefixed branch used to echo it).
             message:
               message === "Gemini request timed out"
                 ? "Generation timed out. Please try again."
                 : message.startsWith("Gemini returned") ||
                     message.startsWith("Generated project") ||
                     message.startsWith("Gemini response")
-                  ? message
+                  ? "The AI service returned an unexpected response. Please try again."
                   : "AI service is currently unavailable",
           });
         } finally {
