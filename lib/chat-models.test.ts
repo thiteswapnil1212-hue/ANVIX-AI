@@ -83,9 +83,17 @@ test("Model Guide header no longer claims 'N configured'", () => {
     new URL("../components/chat/ModelGuide.tsx", import.meta.url),
     "utf8"
   );
+  // P1-8: 2 models are Ready (Lite + 3.8 Flash, pinned above) and
+  // nothing is directly selectable — cards are plain <article>s, chat
+  // has no model picker. The old "1 directly selectable" contradicted
+  // both the "{availableCount} ready" pill and the footer.
   assert.ok(
-    guide.includes("1 directly selectable — modes route to 3.8 Flash"),
-    "header must state the truth about selectability"
+    guide.includes("2 ready — nothing is directly selectable"),
+    "header must state 2 ready and nothing directly selectable"
+  );
+  assert.ok(
+    !guide.includes("1 directly selectable"),
+    "old '1 directly selectable' header must be gone"
   );
   assert.ok(
     guide.includes("Models aren&apos;t selectable in chat"),
@@ -94,5 +102,57 @@ test("Model Guide header no longer claims 'N configured'", () => {
   assert.ok(
     !guide.includes("} configured · {"),
     "old 'N configured' counts line must be gone"
+  );
+});
+
+test("Model Guide Groq chain order matches GROQ_DEEP_MODEL_CHAIN (P1-7)", () => {
+  // R10 order: 120B -> 20B -> Qwen. The P4 copy was written when the
+  // chain was 120B -> Qwen -> 20B and was never updated. Pin the prose
+  // in every description that states the order, plus the absences, so
+  // a future reorder fails loudly here instead of shipping stale copy.
+  // No component harness in this suite; the live check is the real proof.
+  const guide = readFileSync(
+    new URL("../components/chat/ModelGuide.tsx", import.meta.url),
+    "utf8"
+  );
+  assert.ok(
+    guide.includes("GPT-OSS 20B second, Qwen 3.8 27B third"),
+    "Flash-Lite description must list 20B second, Qwen third"
+  );
+  assert.ok(
+    guide.includes("(GPT-OSS 120B, then GPT-OSS 20B, then Qwen 3.8 27B)"),
+    "3.8 Flash description must list 120B, then 20B, then Qwen"
+  );
+  assert.ok(
+    guide.includes(
+      "then GPT-OSS 20B, then Qwen 3.8 27B, before falling back"
+    ),
+    "120B card must list itself first, then 20B, then Qwen"
+  );
+  assert.ok(
+    guide.includes(
+      "Third in Deep's Groq reasoning chain, after GPT-OSS 120B and GPT-OSS 20B"
+    ),
+    "Qwen card must say Third, after 120B and 20B"
+  );
+  assert.ok(
+    guide.includes(
+      "Second in Deep's Groq reasoning chain, after GPT-OSS 120B and before Qwen 3.8 27B"
+    ),
+    "20B card must say Second, after 120B and before Qwen"
+  );
+  assert.ok(
+    !guide.includes("Qwen 3.8 27B second"),
+    "no description may still list Qwen second"
+  );
+  assert.ok(
+    !guide.includes("then Qwen 3.8 27B, then GPT-OSS 20B"),
+    "no description may still list Qwen before 20B"
+  );
+  // The prose order must agree with the chain constant itself.
+  assert.deepEqual(
+    [...GROQ_DEEP_MODEL_CHAIN],
+    ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b"],
+    "chain constant must stay 120B -> 20B -> Qwen"
   );
 });
