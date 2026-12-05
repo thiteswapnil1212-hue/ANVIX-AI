@@ -102,3 +102,77 @@ export function parseRetryAfter(
 export function isPollinationsRateLimit(status: number): boolean {
   return status === 402 || status === 429;
 }
+
+type PollinationsFetch = (
+  url: string,
+  init: { signal: AbortSignal; headers: { Accept: string } }
+) => Promise<Response>;
+
+/**
+ * Fetch one image from Pollinations with exactly ONE automatic retry
+ * (two attempts total, no loop beyond that).
+ *
+ * The free lane fails transiently — QA (2026-12-04) saw the first
+ * attempt fail honestly ("could not make this image") and a manual
+ * retry succeed — so a single automatic retry turns most of those
+ * failures into successes without the user having to press Generate
+ * again. The final attempt's response (or throw) is returned as-is,
+ * so the route still answers with the honest error when both
+ * attempts fail; nothing is swallowed.
+ *
+ * NOT retried, deliberately:
+ * - Rate-limit (402/429): the upstream says "wait N seconds", so an
+ *   immediate retry cannot succeed and would only burn the shared
+ *   1/45s lane. The route surfaces the "busy — try again in Xs"
+ *   message at once instead.
+ * - Timeout: one attempt already spent the full 60 s fetch budget;
+ *   a second 60 s attempt would outlive the serverless function and
+ *   surface as a bare error instead of the honest "took too long".
+ *
+ * `fetchFn` exists so tests can stub the upstream deterministically.
+ */
+export async function fetchPollinationsImage(
+  imageUrl: string,
+  fetchFn: PollinationsFetch = fetch
+): Promise<Response> {
+  let lastFailure: unknown = null;
+
+  for (let attempt = 0; attempt < 2; attempt++) {
+    let response: Response;
+    try {
+      response = await fetchFn(imageUrl, {
+        signal: AbortSignal.timeout(POLLINATIONS_FETCH_TIMEOUT_MS),
+        headers: { Accept: "image/*" },
+      });
+    } catch (error) {
+      lastFailure = error;
+      const timedOut =
+        error instanceof Error && error.name === "TimeoutError";
+      if (attempt === 0 && !timedOut) {
+        console.warn("Pollinations fetch failed, retrying once:", error);
+        continue;
+      }
+      throw error;
+    }
+
+    if (response.ok || isPollinationsRateLimit(response.status)) {
+      return response;
+    }
+
+    // Transient upstream failure (e.g. 500/502/503): retry once.
+    lastFailure = new Error(
+      `Pollinations error status: ${response.status}`
+    );
+    if (attempt === 0) {
+      console.warn(
+        "Pollinations error status, retrying once:",
+        response.status
+      );
+      continue;
+    }
+    return response;
+  }
+
+  // Unreachable: the loop always returns or throws. Kept for TS.
+  throw lastFailure;
+}
