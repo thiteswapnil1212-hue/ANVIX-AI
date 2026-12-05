@@ -9,11 +9,16 @@
  * never throws (a failed sync just means "kept local only").
  *
  * Inferred labels are ALSO cached in localStorage
- * (`anvix-personalisation-inferred-v1`) so the ranking call sites
- * (home chips, template picker, assistant picker) can read them
+ * (`anvix-personalisation-inferred-v1:<userId>` — one key per user,
+ * see `setPersonalisationUserId`) so the ranking call sites (home
+ * chips, template picker, assistant picker) can read them
  * synchronously at mount, before any profile fetch returns. The
  * cache is a mirror — the profile row is the source of truth, and
- * the chat load refreshes the cache from it.
+ * the chat load refreshes the cache from it. Unbound reads return
+ * [] and unbound writes no-op (fail closed), so a guest render —
+ * or a render before the bind lands — can never read or write
+ * another user's labels. Legacy payloads under the bare base key
+ * are never read.
  */
 
 import { getAuthHeaders } from "./api/auth-headers.ts";
@@ -49,6 +54,46 @@ export type PersonalisationUpdater = (
 export const PERSONALISATION_INFERRED_KEY =
   "anvix-personalisation-inferred-v1";
 
+/**
+ * The user this cache is bound to. ChatLayout binds the signed-in
+ * user on every render; AuthProvider unbinds on sign-out. The
+ * in-memory mirror (`cachedLabels` / `cachedUpdatedAt`) belongs to
+ * the bound user: changing the binding resets it, so an SPA
+ * account switch without a reload cannot leak the previous user's
+ * labels through memory. UNBOUND (null) = fail closed: reads
+ * return [], writes no-op.
+ */
+let boundUserId: string | null = null;
+
+/**
+ * Bind the inferred-labels cache to one user (null = unbind, fail
+ * closed). Idempotent for the same user; resets the in-memory
+ * mirror whenever the bound user changes.
+ */
+export function setPersonalisationUserId(userId: string | null): void {
+  if (userId === boundUserId) return;
+  boundUserId = userId;
+  cachedLabels = null;
+  cachedUpdatedAt = undefined;
+}
+
+/** The storage key for the bound user, or null when unbound. */
+function storageKey(): string | null {
+  return boundUserId === null
+    ? null
+    : `${PERSONALISATION_INFERRED_KEY}:${boundUserId}`;
+}
+
+/** Best-effort: drop a legacy payload under the bare base key. */
+function removeLegacyKey(): void {
+  try {
+    if (typeof window === "undefined" || !window.localStorage) return;
+    window.localStorage.removeItem(PERSONALISATION_INFERRED_KEY);
+  } catch {
+    // Ignore — the legacy key is never read either way.
+  }
+}
+
 interface InferredCache {
   labels: string[];
   updatedAt: string | null;
@@ -61,10 +106,11 @@ let lastSyncedCountsJson: string | null = null;
 
 function readCacheFromStorage(): InferredCache | null {
   try {
-    if (typeof window === "undefined" || !window.localStorage) {
+    const key = storageKey();
+    if (key === null || typeof window === "undefined" || !window.localStorage) {
       return null;
     }
-    const raw = window.localStorage.getItem(PERSONALISATION_INFERRED_KEY);
+    const raw = window.localStorage.getItem(key);
     if (!raw) return null;
     const parsed: unknown = JSON.parse(raw);
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
@@ -84,8 +130,9 @@ function readCacheFromStorage(): InferredCache | null {
   }
 }
 
-/** Model-inferred labels, memory first, localStorage second. Never throws. */
+/** Model-inferred labels, memory first, localStorage second. Never throws. Unbound → []. */
 export function readCachedInferredLabels(): string[] {
+  if (boundUserId === null) return [];
   if (cachedLabels !== null) return [...cachedLabels];
   const stored = readCacheFromStorage();
   cachedLabels = stored?.labels ?? [];
@@ -100,49 +147,56 @@ export function readCachedInferredUpdatedAt(): string | null {
   return cachedUpdatedAt ?? null;
 }
 
-/** Cache model labels + the run time (memory + localStorage). Never throws. */
+/** Cache model labels + the run time (memory + localStorage). Never throws. Unbound → no-op. */
 export function cacheInferredLabels(
   labels: string[],
   updatedAt: string | null
 ): void {
+  if (boundUserId === null) return;
+  const key = storageKey();
   cachedLabels = [...labels];
   cachedUpdatedAt = updatedAt;
   try {
-    if (typeof window === "undefined" || !window.localStorage) return;
+    if (key === null || typeof window === "undefined" || !window.localStorage) return;
     window.localStorage.setItem(
-      PERSONALISATION_INFERRED_KEY,
+      key,
       JSON.stringify({ labels, updatedAt })
     );
+    removeLegacyKey();
   } catch {
     // Full / blocked storage: ranking just re-reads the profile.
   }
 }
 
-/** Cache only the run time (a deterministic-fallback run still gates the next trigger). Never throws. */
+/** Cache only the run time (a deterministic-fallback run still gates the next trigger). Never throws. Unbound → no-op. */
 export function cacheInferredRunAt(updatedAt: string | null): void {
+  if (boundUserId === null) return;
+  const key = storageKey();
   cachedUpdatedAt = updatedAt;
   try {
-    if (typeof window === "undefined" || !window.localStorage) return;
+    if (key === null || typeof window === "undefined" || !window.localStorage) return;
     const stored = readCacheFromStorage();
     window.localStorage.setItem(
-      PERSONALISATION_INFERRED_KEY,
+      key,
       JSON.stringify({
         labels: stored?.labels ?? cachedLabels ?? [],
         updatedAt,
       })
     );
+    removeLegacyKey();
   } catch {
     // Ignore — the in-memory gate still holds for this session.
   }
 }
 
-/** Drop the cached inferred labels (Clear). Never throws. */
+/** Drop the cached inferred labels (Clear). Never throws. Unbound → memory only (no key to remove). */
 export function clearCachedInferredLabels(): void {
   cachedLabels = [];
   cachedUpdatedAt = null;
   try {
-    if (typeof window === "undefined" || !window.localStorage) return;
-    window.localStorage.removeItem(PERSONALISATION_INFERRED_KEY);
+    const key = storageKey();
+    if (key === null || typeof window === "undefined" || !window.localStorage) return;
+    window.localStorage.removeItem(key);
   } catch {
     // Ignore — the in-memory cache is already empty.
   }
@@ -373,10 +427,11 @@ export async function clearPersonalisationData(
   }
 }
 
-/** Tests only: reset the once-per-session trigger + sync guards. */
+/** Tests only: reset the once-per-session trigger + sync guards, and unbind the cache. */
 export function resetPersonalisationProfileSession(): void {
   triggeredThisSession = false;
   lastSyncedCountsJson = null;
   cachedLabels = null;
   cachedUpdatedAt = undefined;
+  boundUserId = null;
 }
