@@ -327,6 +327,19 @@ function CalendarPageContent() {
                 <Link2 className="h-3.5 w-3.5" />
                 Connect Google Calendar
               </a>
+              {/* Honest empty state (Q3 Pages): without a Google
+                  connection there is no calendar grid, no events
+                  list and no add-event form on this page — say so,
+                  instead of leaving the card bare below the
+                  connect button. Those sections appear here once
+                  the connection is made. No full calendar is
+                  built here; that is a separate feature decision. */}
+              <p className="text-sm leading-6 text-zinc-400">
+                Until a Google account is connected there is nothing
+                else to show here — no events list, no day view and
+                no way to add events. They appear on this page once
+                the connection is made.
+              </p>
             </div>
           ) : status?.connected ? (
             <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
@@ -342,7 +355,13 @@ function CalendarPageContent() {
                 Disconnect
               </button>
             </div>
-          ) : null}
+          ) : (
+            // Status still loading (no error, no status yet): say so
+            // instead of leaving the card bare below its header.
+            <p className="mt-4 text-sm text-zinc-400">
+              Checking your Google Calendar connection…
+            </p>
+          )}
         </section>
 
         {status?.connected && (
