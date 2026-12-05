@@ -11,10 +11,12 @@ import {
   clearCachedInferredLabels,
   clearPersonalisationData,
   readCachedInferredLabels,
+  setPersonalisationUserId,
 } from "@/lib/personalisation-profile";
 import {
   clearSignalStore,
   readSignalStore,
+  setSignalStoreUserId,
   topTopicLabels,
 } from "@/lib/personalisation-signals";
 import { updateProfilePersonalisation } from "@/lib/supabase/cloud";
@@ -52,6 +54,13 @@ export default function PersonalisePanel({
 }: PersonalisePanelProps) {
   const [cleared, setCleared] = useState(false);
   const { user } = useAuth();
+
+  // Per-user personalisation (defense in depth — ChatLayout binds
+  // first, but this panel reads the cache + store directly): bind
+  // both to this user before any read below, so a stale bind can
+  // never show another user's labels here.
+  setPersonalisationUserId(user?.id ?? null);
+  setSignalStoreUserId(user?.id ?? null);
 
   // Every close path goes through here so the "Cleared" note resets
   // for the next open.
