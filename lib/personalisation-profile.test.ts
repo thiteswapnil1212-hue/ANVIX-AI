@@ -587,10 +587,7 @@ test("identical counts sync again for a different user (A1 item 7)", async () =>
   const store = emptySignalStore();
   store.topicHits = { gardening: { count: 3, lastAt: 2000 } };
   const writes: string[] = [];
-  const updateProfile = async (
-    userId: string,
-    _patch: Record<string, unknown>
-  ) => {
+  const updateProfile = async (userId: string) => {
     writes.push(userId);
     return true;
   };
