@@ -34,6 +34,7 @@ import {
   fetchConversationList,
   fetchConversationMessages,
   fetchProfile,
+  sendConversationKeepalive,
   syncConversation,
   syncConversationMeta,
   updateProfilePersonalisation,
@@ -1000,7 +1001,14 @@ export default function ChatLayout() {
   const flushCloudSync = useCallback(
     async (
       list: ChatMeta[],
-      messagesByConversation: Record<string, ChatMessage[]>
+      messagesByConversation: Record<string, ChatMessage[]>,
+      // A2 item 30: the tab-close flush passes { keepalive: true } —
+      // the keepalive REST path is tried first for each changed
+      // conversation, so the write can land after the tab closes.
+      // Any keepalive failure falls through to the normal
+      // supabase-js sync below (which keeps its legacy-column
+      // retry). The debounced effect never passes this option.
+      options?: { keepalive?: boolean }
     ) => {
       if (!user) return;
       const userId = user.id;
@@ -1022,13 +1030,29 @@ export default function ChatLayout() {
           if (syncedSnapshotsRef.current.get(meta.id) !== serialized) {
             // Loaded conversations sync fully; metadata-only ones
             // (messages not loaded yet) sync just the row.
-            const ok =
+            const syncNormal = () =>
               messages !== undefined
-                ? await syncConversation(
-                    userId,
-                    toCloudConversation(full)
-                  )
-                : await syncConversationMeta(userId, meta);
+                ? syncConversation(userId, toCloudConversation(full))
+                : syncConversationMeta(userId, meta);
+            // A2 item 30: keepalive first on a tab-close flush.
+            // A success marks the snapshot and skips the normal
+            // sync (the space-join block below still runs); a
+            // failure falls through to the normal sync, so the
+            // keepalive path can never lose a write the old path
+            // would have landed.
+            let ok: boolean;
+            if (options?.keepalive) {
+              ok = await sendConversationKeepalive(
+                userId,
+                meta,
+                messages !== undefined
+                  ? toCloudConversation(full).messages
+                  : undefined
+              );
+              if (!ok) ok = await syncNormal();
+            } else {
+              ok = await syncNormal();
+            }
             if (ok) {
               syncedSnapshotsRef.current.set(meta.id, serialized);
               knownCloudIdsRef.current.add(meta.id);
@@ -1147,9 +1171,15 @@ export default function ChatLayout() {
         cloudSyncTimerRef.current = null;
       }
       if (!cloudReadyRef.current) return;
+      // A2 item 30: keepalive first — the supabase-js calls inside
+      // flushCloudSync are plain async fetches and can die with
+      // the tab; the keepalive REST path can land after the page
+      // goes away. Anything it cannot cover falls back to the
+      // normal sync inside the same flush.
       void flushCloudSync(
         conversationListRef.current,
-        messagesByIdRef.current
+        messagesByIdRef.current,
+        { keepalive: true }
       );
     };
     const onVisibilityChange = () => {
