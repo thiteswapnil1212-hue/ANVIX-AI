@@ -43,6 +43,21 @@ interface SidebarFooterProps {
   syncLabel?: string;
   syncTone?: "ok" | "warn" | "idle";
   usageRefreshKey: string;
+  /**
+   * Q2-3: bumps on every send completion (ChatLayout, P2-28).
+   * The server records a send into a per-instance in-memory
+   * staging bucket and flushes to usage_events at most once a
+   * minute — and /api/usage reads the staging of ITS OWN
+   * instance, so the refetch right after a send usually still
+   * shows the old count (lags ~1 message). The chip therefore
+   * displays max(server, baseline + sends since baseline): the
+   * server value once the flush lands, the send count before
+   * that. A send that fails before reaching /api/chat was never
+   * recorded server-side, so this over-counts it by one until
+   * reload — bounded, and the honest direction against the
+   * systematic -1 lag it replaces.
+   */
+  usageRefreshNonce?: number;
   onOpenSettings: () => void;
   onOpenAccount: () => void;
   /** Download all listed chats as a .zip (Wave 1 feature 2). */
@@ -122,9 +137,11 @@ function UsageFailed({
 function UsageChip({
   collapsed,
   usageRefreshKey,
+  usageRefreshNonce = 0,
 }: {
   collapsed: boolean;
   usageRefreshKey: string;
+  usageRefreshNonce?: number;
 }) {
   const [usage, setUsage] = useState<UsageStatus | null>(null);
   // The first fetch has not answered yet — still loading, not
@@ -135,21 +152,43 @@ function UsageChip({
   // for the next send (usageRefreshKey is untouched, so the P5
   // nonce refresh still works exactly as before).
   const [retryCount, setRetryCount] = useState(0);
+  // Q2-3: the server count + nonce at the first load (re-baselined
+  // on a UTC-day rollover). Sends after it are counted
+  // optimistically until the server catches up.
+  const usageBaselineRef = useRef<{
+    nonce: number;
+    used: number;
+    date: string;
+  } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
+    const nonceAtFetch = usageRefreshNonce;
 
     fetchUsage().then((status) => {
       if (!cancelled) {
         setUsage(status);
         setLoaded(true);
+        if (status) {
+          const baseline = usageBaselineRef.current;
+          if (!baseline || baseline.date !== status.date) {
+            const chatUsed =
+              status.meters.find((meter) => meter.scope === "chat")
+                ?.used ?? 0;
+            usageBaselineRef.current = {
+              nonce: nonceAtFetch,
+              used: chatUsed,
+              date: status.date,
+            };
+          }
+        }
       }
     });
 
     return () => {
       cancelled = true;
     };
-  }, [usageRefreshKey, retryCount]);
+  }, [usageRefreshKey, usageRefreshNonce, retryCount]);
 
   const retry = useCallback(() => {
     setUsage(null);
@@ -181,11 +220,27 @@ function UsageChip({
   const chatMeter = usage.meters.find((meter) => meter.scope === "chat");
   if (!chatMeter) return <UsageFailed collapsed={collapsed} onRetry={retry} />;
 
+  // Q2-3: optimistic display — the server count lags ~1 message
+  // (per-instance staging, ≤1 min flush), so until it catches up
+  // the chip counts the sends completed since the baseline. The
+  // max() never lets the chip go backwards once the flush lands.
+  const baseline = usageBaselineRef.current;
+  const optimisticUsed =
+    baseline && baseline.date === usage.date
+      ? baseline.used + Math.max(0, usageRefreshNonce - baseline.nonce)
+      : chatMeter.used;
+  const displayUsed = Math.max(chatMeter.used, optimisticUsed);
+  const displayPercent = Math.min(
+    100,
+    Math.round((displayUsed / chatMeter.limit) * 100)
+  );
+  const displayOverLimit = displayUsed >= chatMeter.limit;
+
   // P1-1: the daily numbers are a usage guide, not an enforced cap —
   // no chat route rejects a request for passing the guide, so the
   // label never presents the guide as a limit. The binding limit is
   // the 30 requests / 60 seconds rate limit.
-  const label = `Chat today: ${chatMeter.used} of ${chatMeter.limit} (daily guide, not a limit)`;
+  const label = `Chat today: ${displayUsed} of ${chatMeter.limit} (daily guide, not a limit)`;
 
   if (collapsed) {
     return (
@@ -193,7 +248,7 @@ function UsageChip({
         <div className="h-1 w-full overflow-hidden rounded-full bg-[#2A2A2E]">
           <div
             className="h-full rounded-full bg-[#D4AF37]"
-            style={{ width: `${chatMeter.percentUsed}%` }}
+            style={{ width: `${displayPercent}%` }}
           />
         </div>
       </div>
@@ -210,19 +265,19 @@ function UsageChip({
           Chat today
         </p>
         <p className="text-[11px] font-medium tabular-nums text-zinc-300">
-          {chatMeter.used}/{chatMeter.limit}
+          {displayUsed}/{chatMeter.limit}
         </p>
       </div>
       <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-[#2A2A2E]">
         <div
           className="h-full rounded-full bg-[#D4AF37]"
-          style={{ width: `${chatMeter.percentUsed}%` }}
+          style={{ width: `${displayPercent}%` }}
         />
       </div>
       {/* P1-1: never "limit reached" — passing the daily guide does
           not stop sending; the binding limit is 30 requests/min. */}
       <p className="mt-1.5 text-[10px] text-zinc-500">
-        {chatMeter.overLimit
+        {displayOverLimit
           ? `Past the ${chatMeter.limit}-chat daily guide — sending still works. Requests are limited to 30 per minute.`
           : "Daily guide, not a hard limit — requests are limited to 30 per minute."}
       </p>
@@ -237,6 +292,7 @@ export default function SidebarFooter({
   syncLabel,
   syncTone = "idle",
   usageRefreshKey,
+  usageRefreshNonce = 0,
   onOpenSettings,
   onOpenAccount,
   onExportAllChats,
@@ -312,7 +368,11 @@ export default function SidebarFooter({
 
   return (
     <div className="shrink-0 border-t border-[#D4AF37]/10 bg-[#1D1D20] px-3 py-3">
-      <UsageChip collapsed={collapsed} usageRefreshKey={usageRefreshKey} />
+      <UsageChip
+        collapsed={collapsed}
+        usageRefreshKey={usageRefreshKey}
+        usageRefreshNonce={usageRefreshNonce}
+      />
 
       {/* Wave 1 feature 2: export all chats listed in the sidebar as
           one .zip (one .md per chat + anvix-chats.json). The archive
