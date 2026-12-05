@@ -70,3 +70,34 @@ test("P2-34: no stale reference to public/favicon.png remains", () => {
     "the logo must still come from /logo.png"
   );
 });
+
+test("Q3 Pages: the OR divider renders only when a social button follows it", () => {
+  // The Google + Guest buttons the divider used to separate from
+  // the email form are deliberately absent (Google provider OFF in
+  // Supabase; guest mode removed by the auth wall), so the divider
+  // must be gated on a social button existing — false today, so it
+  // renders nothing instead of dangling over the sign-in /
+  // sign-up switch.
+  assert.ok(
+    page.includes("const hasSocialSignIn = false"),
+    "no social button exists today, so the divider gate must be false"
+  );
+  assert.ok(
+    page.includes("{hasSocialSignIn && ("),
+    "the divider must render only when a social button follows it"
+  );
+  const dividerAt = page.indexOf("{hasSocialSignIn && (");
+  const dividerBlock = page.slice(dividerAt, dividerAt + 500);
+  assert.ok(
+    dividerBlock.includes(">OR<"),
+    "the gated block must be the OR divider"
+  );
+  assert.ok(
+    !page.includes("supabase.auth.signInWithOAuth"),
+    "no Google sign-in call may be re-added — the provider is still off"
+  );
+  assert.ok(
+    !page.includes("Continue as guest"),
+    "no guest button may be re-added — guest mode was removed"
+  );
+});
