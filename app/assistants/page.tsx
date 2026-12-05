@@ -18,6 +18,7 @@ import {
 import {
   createAssistant,
   deleteAssistant,
+  dismissGeneratedAssistant,
   fetchAssistants,
   fetchPublicAssistantByShareToken,
   updateAssistant,
@@ -253,8 +254,19 @@ function AssistantsPageContent() {
 
   const removeAssistant = async (id: string) => {
     if (!user) return;
+    // The row is gone after the delete + reload, so read its origin
+    // and name from local state FIRST. A generated assistant (0024)
+    // is recorded as dismissed, so the once-a-day inference call
+    // never re-proposes the same name. User-created rows are never
+    // dismissed — deleting one is just deleting it.
+    const target = assistants?.find((assistant) => assistant.id === id);
     const ok = await deleteAssistant(user.id, id);
-    if (ok) await load();
+    if (ok) {
+      if (target?.origin === "generated") {
+        await dismissGeneratedAssistant(user.id, target.name);
+      }
+      await load();
+    }
   };
 
   const saveStarter = async (starter: StarterAssistant) => {
