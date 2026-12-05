@@ -1622,9 +1622,18 @@ export default function ChatLayout() {
       );
       const fresh = page.filter((meta) => !existingIds.has(meta.id));
       if (fresh.length > 0) {
-        setConversationList((prev) =>
-          sortConversations([...prev, ...fresh])
-        );
+        // A2 item 10: dedupe against the updater's prev as well
+        // as the ref — the ref can lag state when two page loads
+        // overlap (or a re-render lands between them), and the
+        // ref-only filter then appends ids the list already holds,
+        // so the sidebar shows the same chat twice.
+        setConversationList((prev) => {
+          const seen = new Set(prev.map((meta) => meta.id));
+          const unseen = fresh.filter((meta) => !seen.has(meta.id));
+          return unseen.length > 0
+            ? sortConversations([...prev, ...unseen])
+            : prev;
+        });
       }
       setHasMoreConversations(page.length === 20);
     } finally {
