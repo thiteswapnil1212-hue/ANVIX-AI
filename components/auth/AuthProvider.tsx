@@ -16,7 +16,7 @@ import { USE_OWN_KEY_STORAGE_KEY } from "@/lib/byok/client";
 import { clearStoredOpenRouterKey } from "@/lib/compare-client";
 import {
   clearCachedInferredLabels,
-  setPersonalisationUserId,
+  resetPersonalisationProfileSession,
 } from "@/lib/personalisation-profile";
 import {
   clearSignalStore,
@@ -158,6 +158,10 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
     // user's suggestions and assistant ranking. Clear both, then
     // unbind (clear FIRST: the clears write to the bound user's
     // key, and unbinding first would leave that key untouched).
+    // A1 item 6: resetPersonalisationProfileSession re-arms the
+    // once-per-session inference trigger for the next user (and
+    // unbinds the cache) — it runs AFTER the clears, because it
+    // unbinds and an unbound clear would only sweep.
     // This is the shared path — SidebarFooter, Navbar, and
     // DeleteAccountSection all sign out through here.
     try {
@@ -165,7 +169,7 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
       clearStoredOpenRouterKey();
       clearCachedInferredLabels();
       clearSignalStore();
-      setPersonalisationUserId(null);
+      resetPersonalisationProfileSession();
       setSignalStoreUserId(null);
     } catch {
       // Non-fatal: the flags are inert without the session.
