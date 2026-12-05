@@ -361,10 +361,12 @@ export default function ChatLayout() {
 
   // Save prompt as template (Wave 2): the user's own templates
   // (loaded once per sign-in, refreshed after a save/delete) and
-  // the message ids saved this session (their buttons read
-  // "Saved ✓"). templateNotice is the honest failure line — most
-  // importantly "not set up yet" until migration 0021 is applied
-  // live — shown as a dismissible banner above the composer.
+  // the message ids saved as templates (their buttons read
+  // "Saved ✓") — Q2-6 seeds the set from the templates'
+  // source_message_id on load, so the markers survive reload.
+  // templateNotice is the honest failure line — most importantly
+  // "not set up yet" until migration 0021 is applied live —
+  // shown as a dismissible banner above the composer.
   const [userTemplates, setUserTemplates] = useState<UserTemplate[]>([]);
   const [savedTemplateMessageIds, setSavedTemplateMessageIds] =
     useState<Set<string>>(new Set());
@@ -816,6 +818,19 @@ export default function ChatLayout() {
       const result = await fetchUserTemplates(user.id);
       if (!cancelled && result.ok) {
         setUserTemplates(result.templates);
+        // Q2-6 (0023): seed the per-message "Saved ✓" markers from
+        // the durable rows, so they survive reload instead of
+        // living in session-only state.
+        setSavedTemplateMessageIds(
+          new Set(
+            result.templates
+              .map((template) => template.sourceMessageId)
+              .filter(
+                (id): id is string =>
+                  typeof id === "string" && id.length > 0
+              )
+          )
+        );
       }
     })();
     return () => {
@@ -2823,7 +2838,9 @@ export default function ChatLayout() {
       ) {
         return;
       }
-      const result = await saveUserTemplate(user.id, message.content);
+      // Q2-6 (0023): store the source message id with the row, so
+      // the "Saved ✓" marker survives reload.
+      const result = await saveUserTemplate(user.id, message.content, messageId);
       if (!result.ok) {
         setTemplateNotice(
           result.error === "not-set-up"
@@ -2848,6 +2865,19 @@ export default function ChatLayout() {
       if (!user) return;
       const ok = await deleteUserTemplate(user.id, id);
       if (ok) {
+        // Q2-6 (0023): clear the deleted template's marker, so its
+        // message stops reading "Saved ✓" in-session.
+        const deleted = userTemplates.find(
+          (template) => template.id === id
+        );
+        if (deleted?.sourceMessageId) {
+          const sourceMessageId = deleted.sourceMessageId;
+          setSavedTemplateMessageIds((prev) => {
+            const next = new Set(prev);
+            next.delete(sourceMessageId);
+            return next;
+          });
+        }
         setUserTemplates((prev) =>
           prev.filter((template) => template.id !== id)
         );
@@ -2855,7 +2885,7 @@ export default function ChatLayout() {
         setTemplateNotice("Could not delete the template. Try again.");
       }
     },
-    [user]
+    [user, userTemplates]
   );
 
   // Retry a failed answer (P0b): resend the user prompt that
