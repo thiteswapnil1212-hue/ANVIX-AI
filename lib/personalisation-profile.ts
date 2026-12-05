@@ -109,7 +109,10 @@ interface InferredCache {
 let cachedLabels: string[] | null = null;
 let cachedUpdatedAt: string | null | undefined = undefined;
 let triggeredThisSession = false;
-let lastSyncedCountsJson: string | null = null;
+// A1 item 7: the sync change-guard is keyed per user id — the old
+// module-global guard silently skipped B's counts when they were
+// byte-equal to A's (same counts, different owner, no write).
+const lastSyncedCountsByUser = new Map<string, string>();
 
 function readCacheFromStorage(): InferredCache | null {
   try {
@@ -380,7 +383,7 @@ export async function syncPersonalisationCounts(
       return true;
     }
     const json = JSON.stringify(counts);
-    if (json === lastSyncedCountsJson) return true;
+    if (json === lastSyncedCountsByUser.get(userId)) return true;
     if (overrides?.keepalive !== undefined && overrides.keepalive !== false) {
       const flushed = await sendPersonalisationCountsKeepalive(
         userId,
@@ -388,7 +391,7 @@ export async function syncPersonalisationCounts(
         overrides.keepalive === true ? {} : overrides.keepalive
       );
       if (flushed) {
-        lastSyncedCountsJson = json;
+        lastSyncedCountsByUser.set(userId, json);
         return true;
       }
       // Fall through to the injected updater.
@@ -396,7 +399,7 @@ export async function syncPersonalisationCounts(
     const ok = await updateProfile(userId, {
       personalisationCounts: counts,
     });
-    if (ok) lastSyncedCountsJson = json;
+    if (ok) lastSyncedCountsByUser.set(userId, json);
     return ok;
   } catch {
     return false;
@@ -437,7 +440,7 @@ export async function clearPersonalisationData(
 /** Reset the once-per-session trigger + sync guards, and unbind the cache. Called by tests AND by AuthProvider.signOut (A1 item 6) — sign-out must re-arm the inference trigger for the next user of a shared browser, even on a page where ChatLayout never mounted (so no bind change fires). */
 export function resetPersonalisationProfileSession(): void {
   triggeredThisSession = false;
-  lastSyncedCountsJson = null;
+  lastSyncedCountsByUser.clear();
   cachedLabels = null;
   cachedUpdatedAt = undefined;
   boundUserId = null;
