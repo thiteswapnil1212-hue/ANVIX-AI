@@ -3,16 +3,20 @@ import assert from "node:assert/strict";
 
 import {
   PERSONALISATION_COUNTS_KEY,
+  PERSONALISATION_SEED_KEY,
   clearSignalStore,
   emptySignalStore,
   isDismissed,
+  readSeedAttribution,
   readSignalStore,
   recentTopicLabels,
   recordDismissed,
+  recordSeedAttribution,
   recordShownIds,
   recordTemplateTap,
   recordTopicHit,
   recordTopicHits,
+  seedSignalCounts,
   setSignalStoreUserId,
   topTopicLabels,
 } from "./personalisation-signals.ts";
@@ -41,12 +45,21 @@ function installStorageStub() {
     removeItem: (key: string) => {
       data.delete(key);
     },
+    // A1 item 8: the unbound-clear sweep enumerates via length/key
+    // (the storage API) — the stub must offer both, like a browser.
+    get length() {
+      return data.size;
+    },
+    key: (index: number) => [...data.keys()][index] ?? null,
   };
   const holder = globalThis as unknown as { window?: unknown };
   const prev = holder.window;
   holder.window = { localStorage: stub };
   return {
     get: (key: string) => data.get(key) ?? null,
+    set: (key: string, value: string) => {
+      data.set(key, value);
+    },
     raw: (key: string = userKey()) => data.get(key) ?? null,
     corrupt: (key: string = userKey()) =>
       data.set(key, "not json{{{"),
@@ -240,6 +253,156 @@ test("sign-out clear empties the store and the next user starts empty", () => {
     bindUser("user-b");
     assert.deepEqual(readSignalStore().templateTaps, {});
     assert.deepEqual(readSignalStore().topicHits, {});
+  } finally {
+    unbindUser();
+    storage.uninstall();
+  }
+});
+
+// A1 item 8 — clearing the store while unbound sweeps every
+// per-user counts key: sign-out from a page that never bound the
+// store must not leave stored counts behind for the next user.
+test("clearing the store unbound sweeps every per-user counts key (A1 item 8)", () => {
+  const storage = installStorageStub();
+  try {
+    bindUser("user-a");
+    recordTemplateTap("cold-email", NOW);
+    bindUser("user-b");
+    recordTopicHit("cricket", NOW);
+    // Unbind WITHOUT clearing, as a sign-out from a never-bound
+    // page would — both keys are still stored.
+    unbindUser();
+    assert.notEqual(storage.raw(userKey("user-a")), null);
+    assert.notEqual(storage.raw(userKey("user-b")), null);
+    clearSignalStore();
+    assert.equal(storage.raw(userKey("user-a")), null);
+    assert.equal(storage.raw(userKey("user-b")), null);
+    assert.deepEqual(readSignalStore().templateTaps, {});
+  } finally {
+    unbindUser();
+    storage.uninstall();
+  }
+});
+
+// A1 item 9 — the seed gate. The counts shape used below is a
+// foreign row: the profile row of a user this device never handled.
+const FOREIGN_COUNTS = {
+  templateTaps: {},
+  topicHits: { photosynthesis: { count: 7, lastAt: 1000 } },
+};
+
+test("seed from a fresh device succeeds with no attribution yet (A1 item 9)", () => {
+  const storage = installStorageStub();
+  try {
+    bindUser("user-a");
+    assert.equal(
+      seedSignalCounts(FOREIGN_COUNTS, { userId: "user-a" }),
+      true
+    );
+    assert.equal(
+      readSignalStore().topicHits["photosynthesis"]?.count,
+      7
+    );
+    // Seeding records attribution for this user.
+    assert.equal(
+      typeof readSeedAttribution()["user-a"],
+      "string"
+    );
+  } finally {
+    unbindUser();
+    storage.uninstall();
+  }
+});
+
+test("seed refuses a foreign row when this device only ever saw another user (A1 item 9)", () => {
+  const storage = installStorageStub();
+  try {
+    // This device handled counts for user-a only (a prior sync).
+    recordSeedAttribution(
+      "user-a",
+      JSON.stringify({
+        templateTaps: {},
+        topicHits: { gardening: { count: 3, lastAt: 2000 } },
+      })
+    );
+    bindUser("user-b");
+    assert.equal(readSignalStore().topicHits["photosynthesis"], undefined);
+    assert.equal(
+      seedSignalCounts(FOREIGN_COUNTS, { userId: "user-b" }),
+      false,
+      "user-b's row cannot be attributed to user-b on this device"
+    );
+    assert.deepEqual(readSignalStore().topicHits, {});
+  } finally {
+    unbindUser();
+    storage.uninstall();
+  }
+});
+
+test("seed allows the same user again, even when the row moved (A1 item 9)", () => {
+  const storage = installStorageStub();
+  try {
+    recordSeedAttribution(
+      "user-a",
+      JSON.stringify({
+        templateTaps: {},
+        topicHits: { gardening: { count: 3, lastAt: 2000 } },
+      })
+    );
+    bindUser("user-a");
+    // The row's counts changed on another device — a legitimate
+    // cross-device update must still seed.
+    assert.equal(
+      seedSignalCounts(
+        {
+          templateTaps: {},
+          topicHits: { cricket: { count: 1, lastAt: 3000 } },
+        },
+        { userId: "user-a" }
+      ),
+      true
+    );
+    assert.equal(readSignalStore().topicHits["cricket"]?.count, 1);
+  } finally {
+    unbindUser();
+    storage.uninstall();
+  }
+});
+
+test("seed allows a second seen user, and attribution survives a corrupt marker (A1 item 9)", () => {
+  const storage = installStorageStub();
+  try {
+    recordSeedAttribution("user-a", JSON.stringify({}));
+    recordSeedAttribution("user-b", JSON.stringify({}));
+    bindUser("user-b");
+    assert.equal(
+      seedSignalCounts(FOREIGN_COUNTS, { userId: "user-b" }),
+      true
+    );
+    // A corrupt attribution marker fails open to "fresh device".
+    storage.set(PERSONALISATION_SEED_KEY, "not json{{{");
+    assert.deepEqual(readSeedAttribution(), {});
+    bindUser("user-c");
+    assert.equal(
+      seedSignalCounts(FOREIGN_COUNTS, { userId: "user-c" }),
+      true
+    );
+  } finally {
+    unbindUser();
+    storage.uninstall();
+  }
+});
+
+test("seed without a userId keeps the old ungated behaviour (A1 item 9)", () => {
+  const storage = installStorageStub();
+  try {
+    recordSeedAttribution("user-a", JSON.stringify({}));
+    bindUser("user-b");
+    assert.equal(seedSignalCounts(FOREIGN_COUNTS), true);
+    assert.equal(
+      readSignalStore().topicHits["photosynthesis"]?.count,
+      7
+    );
   } finally {
     unbindUser();
     storage.uninstall();
