@@ -392,6 +392,76 @@ export function signalCountsForProfile(store: SignalStore): {
 }
 
 /**
+ * Seed attribution (A1 item 9): which users' counts this device
+ * has legitimately handled, and the counts JSON last synced or
+ * seeded for each. One global key — deliberately NOT per-user:
+ * the question at seed time is "has this device ever seen counts
+ * for the signing-in user?", and a per-user key cannot answer
+ * that for a user with no local store yet. The gate is
+ * set-membership, not fingerprint equality: a matching fingerprint
+ * would block a legitimate cross-device update (another device
+ * moved the row's counts), while a user the device never saw is
+ * exactly the poisoned-row shape (a row copied from another
+ * user's sync). Fresh device (no key at all) seeds freely, so
+ * legitimate cross-device restore keeps working. Bounded to the
+ * most recent 8 users. Never throws; never read as labels.
+ */
+export const PERSONALISATION_SEED_KEY = "anvix-personalisation-seed-v1";
+const MAX_SEED_USERS = 8;
+
+/** userId → counts JSON last synced/seeded for that user on this device. */
+export function readSeedAttribution(): Record<string, string> {
+  try {
+    if (typeof window === "undefined" || !window.localStorage) return {};
+    const raw = window.localStorage.getItem(PERSONALISATION_SEED_KEY);
+    if (!raw) return {};
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return {};
+    }
+    const out: Record<string, string> = {};
+    for (const [userId, json] of Object.entries(
+      parsed as Record<string, unknown>
+    )) {
+      if (userId && typeof json === "string") out[userId] = json;
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+/** Remember that this device synced/seeded these counts for this user. Never throws. */
+export function recordSeedAttribution(
+  userId: string,
+  countsJson: string
+): void {
+  try {
+    if (
+      !userId ||
+      typeof window === "undefined" ||
+      !window.localStorage
+    ) {
+      return;
+    }
+    const users = readSeedAttribution();
+    users[userId] = countsJson;
+    const ids = Object.keys(users);
+    if (ids.length > MAX_SEED_USERS) {
+      for (const id of ids.slice(0, ids.length - MAX_SEED_USERS)) {
+        delete users[id];
+      }
+    }
+    window.localStorage.setItem(
+      PERSONALISATION_SEED_KEY,
+      JSON.stringify(users)
+    );
+  } catch {
+    // Full / blocked storage: seeding just stays unguarded.
+  }
+}
+
+/**
  * Seed the local store from the profile row's counts (P3 restore
  * path): only when the local store holds NO taps and NO topic hits
  * yet — a fresh device or cleared storage. When the local store
@@ -402,11 +472,23 @@ export function signalCountsForProfile(store: SignalStore): {
  * profile load resolves survives (P1-5): the old whole-store
  * replace wiped a just-recorded dismissal and the chip resurfaced.
  * Returns true when it seeded. Never throws.
+ *
+ * A1 item 9: when `options.userId` is given, the seed is gated on
+ * the device's seed attribution — if this device has handled
+ * counts for other users but never for this one, the row's counts
+ * cannot be attributed to this user on this device (the poisoned-
+ * row shape: a copy of another user's counts) and the seed is
+ * refused — the store starts empty and this user's own chats
+ * rebuild it. Without a userId (older callers / tests) the gate
+ * does not apply.
  */
-export function seedSignalCounts(counts: {
-  templateTaps?: Record<string, SignalEntry>;
-  topicHits?: Record<string, SignalEntry>;
-}): boolean {
+export function seedSignalCounts(
+  counts: {
+    templateTaps?: Record<string, SignalEntry>;
+    topicHits?: Record<string, SignalEntry>;
+  },
+  options?: { userId?: string }
+): boolean {
   try {
     const store = readSignalStore();
     if (
@@ -423,12 +505,25 @@ export function seedSignalCounts(counts: {
     ) {
       return false;
     }
+    if (options?.userId) {
+      const users = readSeedAttribution();
+      const seen = Object.keys(users);
+      if (seen.length > 0 && users[options.userId] === undefined) {
+        return false;
+      }
+    }
     writeRaw({
       ...store,
       templateTaps,
       topicHits,
       updatedAt: new Date().toISOString(),
     });
+    if (options?.userId) {
+      recordSeedAttribution(
+        options.userId,
+        JSON.stringify({ templateTaps, topicHits })
+      );
+    }
     return true;
   } catch {
     return false;
