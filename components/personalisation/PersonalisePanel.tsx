@@ -4,6 +4,10 @@ import { useCallback, useEffect, useState } from "react";
 import { Sparkles, X } from "lucide-react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import {
+  cleanInterestLabel,
+  normalizeInterestLabels,
+} from "@/lib/personalisation";
+import {
   clearCachedInferredLabels,
   clearPersonalisationData,
   readCachedInferredLabels,
@@ -80,9 +84,22 @@ export default function PersonalisePanel({
   // trigger when a fresh run lands).
   const store = readSignalStore();
   const labels = topTopicLabels(store);
-  const inferredLabels = readCachedInferredLabels();
+  // Q3 (G6): the cached inferred labels pre-date the Q2-5
+  // generic-word filter, so run them through the SAME shared filter
+  // before rendering — `cleanInterestLabel` per label, then dedupe
+  // (the exact shape `mergeInferredLabels` uses for ranking), so
+  // stale filler labels like "one" / "reply" never show as topics.
+  // All-filler labels drop out; a mixed label keeps only its
+  // content words. Inference, counting and Clear are untouched —
+  // the next inference run self-heals the stored labels anyway.
+  // `hasSignals` still counts the raw cache, so Clear stays
+  // available to purge even an all-filler cache.
+  const cachedInferredLabels = readCachedInferredLabels();
+  const inferredLabels = normalizeInterestLabels(
+    cachedInferredLabels.map((label) => cleanInterestLabel(label))
+  );
   const hasSignals =
-    inferredLabels.length > 0 ||
+    cachedInferredLabels.length > 0 ||
     Object.keys(store.templateTaps).length > 0 ||
     Object.keys(store.topicHits).length > 0 ||
     Object.keys(store.dismissedIds ?? {}).length > 0 ||
