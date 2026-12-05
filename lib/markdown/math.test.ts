@@ -7,12 +7,13 @@ import ReactMarkdown from "react-markdown";
 import {
   markdownRehypePlugins,
   markdownRemarkPlugins,
+  sanitizeMathDelimiters,
 } from "./math.ts";
 
 /**
- * Render markdown through the exact plugin pipeline the chat bubble
- * uses (same remark/rehype arrays, same ReactMarkdown component),
- * without a DOM: renderToStaticMarkup needs none.
+ * Render markdown through the exact pipeline the chat bubble uses
+ * (sanitize + same remark/rehype arrays, same ReactMarkdown
+ * component), without a DOM: renderToStaticMarkup needs none.
  */
 function renderMarkdown(content: string): string {
   return renderToStaticMarkup(
@@ -22,7 +23,7 @@ function renderMarkdown(content: string): string {
         remarkPlugins: markdownRemarkPlugins,
         rehypePlugins: markdownRehypePlugins,
       },
-      content
+      sanitizeMathDelimiters(content)
     )
   );
 }
@@ -84,17 +85,79 @@ test("a $ in ordinary prose does not break rendering", () => {
   assert.match(single, /\$5/);
 });
 
-test("two $ amounts in one sentence render without throwing", () => {
-  // Known limitation of single-$ math (same as GitHub/ChatGPT-style
-  // rendering): "$5 and $10" has two $ signs, so remark-math reads
-  // "$5 and $" as math and the prose comes out mangled. It must never
-  // throw or drop text, but prices in a sentence are not guaranteed
-  // literal — use a code span for amounts when that matters.
+test("two $ amounts in one sentence stay literal prices", () => {
+  // Was a known limitation: "$5 and $10" paired the two $ signs as
+  // math, swallowing "5 and " into KaTeX. A $ followed by a digit is
+  // currency, never a math opener, so both amounts stay literal.
   const pair = renderMarkdown("It costs $5 and $10 total.");
-  assert.match(pair, /total\./);
+  assert.doesNotMatch(pair, /class="katex"/);
+  assert.match(pair, /\$5 and \$10 total\./);
+});
+
+test("a $ in prose next to a code span stays literal", () => {
+  // The $5 used to open math and swallow the code span's backtick;
+  // now the price is literal and the code span renders as code.
+  const html = renderMarkdown("The price is $5 and `echo $HOME` works.");
+  assert.doesNotMatch(html, /class="katex"/);
+  assert.match(html, /\$5/);
+  assert.match(html, /\$HOME/);
 });
 
 test("malformed math does not throw or break the reply", () => {
   const html = renderMarkdown("Broken: $\\notacommand{ and then some text.");
   assert.match(html, /and then some text/);
+});
+
+test("a stray $ never swallows prose into math (live Deep trap case)", () => {
+  // The exact live failure: the answer opened with a stray $ before
+  // "Let", which shifted every later pairing — "Let the ball cost "
+  // and "dollars; then the bat costs " landed in math nodes and
+  // rendered as "Lettheballcostx … thenthebatcosts x+1.00". The stray
+  // $ is now literal, the prose keeps its spaces, and only the real
+  // $x$ / $x + 1.00$ spans render as math.
+  const html = renderMarkdown(
+    "$Let the ball cost $x$ dollars; then the bat costs $x + 1.00$"
+  );
+  assert.match(html, /<p>\$Let the ball cost <span class="katex"/);
+  assert.match(html, /dollars; then the bat costs <span class="katex"/);
+  assert.doesNotMatch(html, /Lettheballcost/);
+  assert.doesNotMatch(html, /thenthebatcosts/);
+});
+
+test("a currency $ never shifts the pairing of later math", () => {
+  // "$1.10" opened math and swallowed "1.10. Let the ball cost "
+  // into KaTeX. The currency $ is now literal and the sentence's
+  // real math renders.
+  const html = renderMarkdown(
+    "The total is $1.10. Let the ball cost $x$ dollars; then the bat costs $x + 1.00$."
+  );
+  assert.match(html, /The total is \$1\.10\. Let the ball cost <span class="katex"/);
+  assert.match(html, /dollars; then the bat costs <span class="katex"/);
+  assert.doesNotMatch(html, /1\.10\.Lettheballcost/);
+});
+
+test("inline math followed by prose plus a trailing unmatched $", () => {
+  // The trailing $ has no close, so it renders literally instead of
+  // eating the rest of the text; the prose before it keeps its
+  // spaces and the real math still renders.
+  const html = renderMarkdown(
+    "Let the ball cost $x$ dollars; then the bat costs $x + 1.00$. The ball costs 5 cents. $"
+  );
+  assert.match(html, /Let the ball cost <span class="katex"/);
+  assert.match(html, /The ball costs 5 cents\. \$<\/p>/);
+  assert.doesNotMatch(html, /thenthebatcosts/);
+});
+
+test("an empty $$ pair renders literally, not as empty math", () => {
+  const html = renderMarkdown("Empty $$ $$ here.");
+  assert.doesNotMatch(html, /class="katex"/);
+  assert.match(html, /\$\$ \$\$/);
+});
+
+test("a $ inside a link URL is untouched and nearby math still renders", () => {
+  const html = renderMarkdown(
+    "See [this](https://example.com/a$b) and $x$ here."
+  );
+  assert.match(html, /href="https:\/\/example\.com\/a\$b"/);
+  assert.match(html, /class="katex"/);
 });
