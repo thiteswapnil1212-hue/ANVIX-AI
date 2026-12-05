@@ -170,6 +170,44 @@ test("parseInferenceLabels drops bare-verb / all-stopword model labels (P1-6)", 
   assert.deepEqual(parseInferenceLabels('["lagaye", "batao"]'), []);
 });
 
+// Q2-5 — the model path runs through the SAME shared stopword
+// filter as the extractor: generic words in a model reply are
+// dropped at parse time, exactly like the QA tokens.
+test("parseInferenceLabels drops generic English words the same way (Q2-5)", () => {
+  assert.deepEqual(
+    parseInferenceLabels(
+      '["one reply", "fast check", "gardening", "cricket"]'
+    ),
+    // "one reply" is all filler and drops out; "fast check"
+    // keeps "fast" (fasting — the deliberate keep, not a leak).
+    ["fast", "gardening", "cricket"]
+  );
+  // A mixed model label keeps only its content words.
+  assert.deepEqual(parseInferenceLabels('["quick gardening tips"]'), [
+    "gardening tips",
+  ]);
+  // A reply of only generic labels parses to [] — the caller
+  // falls back to the deterministic extractor, never a filler chip.
+  assert.deepEqual(
+    parseInferenceLabels('["one reply", "please check"]'),
+    []
+  );
+});
+
+// Q2-5 — the merge is where inferred labels used to bypass the
+// filter (audit P1): a label stored before the filter grew, or
+// arriving with generic words, is cleaned here, never rendered.
+test("mergeInferredLabels filters generic words through the shared filter (Q2-5)", () => {
+  assert.deepEqual(
+    mergeInferredLabels(
+      ["one reply", "fast check", "gardening"],
+      ["check", "cricket"]
+    ),
+    ["fast", "gardening", "cricket"]
+  );
+  assert.deepEqual(mergeInferredLabels(["reply"], ["one"]), []);
+});
+
 test("second call within 24h returns cached labels without calling the model", async () => {
   const { deps, calls } = baseDeps({
     readProfile: async () => ({
