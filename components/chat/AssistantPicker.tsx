@@ -11,6 +11,7 @@ import {
   STARTER_ASSISTANTS,
   type AssistantRecord,
 } from "@/lib/assistants";
+import { splitStartersByRelevance } from "@/lib/assistant-relevance";
 import { freshRank } from "@/lib/personalisation";
 import { mergeInferredLabels } from "@/lib/personalisation-inference";
 import { readCachedInferredLabels } from "@/lib/personalisation-profile";
@@ -44,6 +45,10 @@ export default function AssistantPicker({
   onSelect,
 }: AssistantPickerProps) {
   const [open, setOpen] = useState(false);
+  // Per-user assistants (Part B): when the menu shows the full
+  // starter list after filtering, `showAll` is true. It resets
+  // every time the menu opens, so each open starts relevant-only.
+  const [showAll, setShowAll] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -155,7 +160,38 @@ export default function AssistantPicker({
     feedSeed,
   ]);
 
-  // No `relative` on the wrapper on purpose: the menu anchors to the
+  // Per-user assistants (Part B): the labels that decide which
+  // starters are relevant — the same inputs ranking already uses
+  // (inferred labels + top local topic labels). Cold start (no
+  // labels) = the full general set, unfiltered.
+  const userLabels = useMemo(() => {
+    const store = readSignalStore();
+    return mergeInferredLabels(
+      readCachedInferredLabels(),
+      topTopicLabels(store)
+    );
+    // `open` is an invalidation trigger only: the memo reads the live
+    // store, and the menu opening is what says "re-read it".
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+
+  // Split the ranked starters by relevance for this user. The
+  // selected starter is never hidden; saved assistants ("Your
+  // assistants" above) are always shown in full and never pass
+  // through this filter.
+  const selectedStarterName = value.startsWith("starter:")
+    ? value.slice("starter:".length)
+    : null;
+  const starterSplit = useMemo(
+    () =>
+      splitStartersByRelevance(
+        rankedStarters,
+        userLabels,
+        selectedStarterName
+      ),
+    [rankedStarters, userLabels, selectedStarterName]
+  );
+  const visibleStarters = showAll ? rankedStarters : starterSplit.visible;
   // composer's Row 1 (relative) so it opens from the row's left edge
   // and stays inside the viewport on a phone.
   return (
@@ -163,7 +199,10 @@ export default function AssistantPicker({
       <button
         type="button"
         disabled={disabled}
-        onClick={() => setOpen((current) => !current)}
+        onClick={() => {
+          if (!open) setShowAll(false);
+          setOpen((current) => !current);
+        }}
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-label={`Assistant: ${currentName}`}
@@ -277,7 +316,7 @@ export default function AssistantPicker({
           <p className="px-2.5 pb-1 pt-2 text-[10px] font-medium uppercase tracking-[0.1em] text-zinc-500">
             Starters
           </p>
-          {rankedStarters.map((starter) => {
+          {visibleStarters.map((starter) => {
             const optionValue = `starter:${starter.name}`;
             return (
               <button
@@ -308,6 +347,23 @@ export default function AssistantPicker({
               </button>
             );
           })}
+
+          {starterSplit.filtered && (
+            <button
+              type="button"
+              onClick={() => setShowAll((current) => !current)}
+              className="
+                flex w-full items-center gap-2
+                rounded-lg px-2.5 py-2 text-left
+                text-sm font-medium text-zinc-400
+                transition-colors hover:bg-zinc-800/70 hover:text-zinc-200
+              "
+            >
+              {showAll
+                ? "Show relevant only"
+                : `Show all assistants (${starterSplit.hiddenCount} more)`}
+            </button>
+          )}
 
           <div className="mt-1 border-t border-zinc-800/80 pt-1">
             <button
