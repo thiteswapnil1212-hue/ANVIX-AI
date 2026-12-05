@@ -32,13 +32,44 @@ test("P2-18: signOut clears both per-account local flags", () => {
     signOutBody.includes("clearStoredOpenRouterKey()"),
     "signOut must clear the stored compare key"
   );
-  // The clear must run only on a successful sign-out: a failed
+  // Per-user personalisation (leak fix): sign-out must also clear
+  // the inferred-labels cache + signal store and unbind both, in
+  // the same success-only block — otherwise the next user of a
+  // shared browser inherits the previous user's suggestions and
+  // assistant ranking.
+  assert.ok(
+    signOutBody.includes("clearCachedInferredLabels()"),
+    "signOut must clear the cached inferred labels"
+  );
+  assert.ok(
+    signOutBody.includes("clearSignalStore()"),
+    "signOut must clear the signal store"
+  );
+  assert.ok(
+    signOutBody.includes("setPersonalisationUserId(null)"),
+    "signOut must unbind the inferred-labels cache"
+  );
+  assert.ok(
+    signOutBody.includes("setSignalStoreUserId(null)"),
+    "signOut must unbind the signal store"
+  );
+  // The clears must run only on a successful sign-out: a failed
   // sign-out keeps the session, so the flags must stay too.
   const clearAt = signOutBody.indexOf("clearStoredOpenRouterKey()");
   const failureReturn = signOutBody.indexOf("if (error) return false;");
   assert.ok(
     failureReturn !== -1 && failureReturn < clearAt,
     "the flags must be cleared after the sign-out success check, not before it"
+  );
+  // The personalisation clears run after the compare-key clear,
+  // still inside the success-only block — and the unbinds run
+  // after the clears, so the clears still address the bound
+  // user's keys.
+  const labelsClearAt = signOutBody.indexOf("clearCachedInferredLabels()");
+  const unbindAt = signOutBody.indexOf("setPersonalisationUserId(null)");
+  assert.ok(
+    clearAt !== -1 && clearAt < labelsClearAt && labelsClearAt < unbindAt,
+    "the personalisation clears must run after the compare-key clear and before the unbinds"
   );
   assert.ok(
     provider.includes(
