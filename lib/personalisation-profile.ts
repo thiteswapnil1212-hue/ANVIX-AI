@@ -69,12 +69,19 @@ let boundUserId: string | null = null;
  * Bind the inferred-labels cache to one user (null = unbind, fail
  * closed). Idempotent for the same user; resets the in-memory
  * mirror whenever the bound user changes.
+ *
+ * A1 item 6: the once-per-session inference flag belongs to the
+ * bound user — a bind change re-arms it, so a second user in the
+ * same tab gets their own inference run instead of inheriting the
+ * first user's "already triggered" flag (which left them with no
+ * labels and no "For you").
  */
 export function setPersonalisationUserId(userId: string | null): void {
   if (userId === boundUserId) return;
   boundUserId = userId;
   cachedLabels = null;
   cachedUpdatedAt = undefined;
+  triggeredThisSession = false;
 }
 
 /** The storage key for the bound user, or null when unbound. */
@@ -427,7 +434,7 @@ export async function clearPersonalisationData(
   }
 }
 
-/** Tests only: reset the once-per-session trigger + sync guards, and unbind the cache. */
+/** Reset the once-per-session trigger + sync guards, and unbind the cache. Called by tests AND by AuthProvider.signOut (A1 item 6) — sign-out must re-arm the inference trigger for the next user of a shared browser, even on a page where ChatLayout never mounted (so no bind change fires). */
 export function resetPersonalisationProfileSession(): void {
   triggeredThisSession = false;
   lastSyncedCountsJson = null;
