@@ -8,10 +8,10 @@ import {
 } from "@/lib/daily-cap";
 import {
   buildPollinationsUrl,
+  fetchPollinationsImage,
   IMAGE_PROVIDER_NOTE,
   isPollinationsRateLimit,
   parseRetryAfter,
-  POLLINATIONS_FETCH_TIMEOUT_MS,
   validateImagePrompt,
 } from "@/lib/pollinations";
 
@@ -86,12 +86,14 @@ async function handleImageRequest(request: Request) {
     seed,
   });
 
+  // Q3 Images: the fetch retries ONCE automatically inside the
+  // helper (two attempts total) — the free lane fails transiently,
+  // and QA saw a manual retry succeed after an honest failure. The
+  // retry happens inside this single request, after the cap check
+  // above, so one user action still costs one daily-cap unit.
   let upstream: Response;
   try {
-    upstream = await fetch(imageUrl, {
-      signal: AbortSignal.timeout(POLLINATIONS_FETCH_TIMEOUT_MS),
-      headers: { Accept: "image/*" },
-    });
+    upstream = await fetchPollinationsImage(imageUrl);
   } catch (error) {
     if (error instanceof Error && error.name === "TimeoutError") {
       return jsonError(
