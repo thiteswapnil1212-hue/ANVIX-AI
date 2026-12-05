@@ -2264,7 +2264,12 @@ export default function ChatLayout() {
       options: ChatSendOptions,
       // Wave 1 feature 1: regenerate seeds the new assistant message
       // with the prior answers so they survive as variants.
-      extra?: { seedVariants?: string[] }
+      // A2 item 2: a regenerated answer also inherits the old
+      // answer's pin — the pin belongs to the assistant slot, not
+      // to one answer text. Without this the Pinned strip loses
+      // the message on Regenerate (the old message is truncated
+      // away and the fresh one is born unpinned).
+      extra?: { seedVariants?: string[]; pinned?: boolean }
     ): Promise<boolean> => {
     const trimmedPrompt = prompt.trim();
 
@@ -2384,12 +2389,16 @@ export default function ChatLayout() {
       // Wave 1 feature 1: a regenerated answer starts with the prior
       // answers as variants; the active index points at the last old
       // answer until commit appends the fresh one.
+      // A2 item 2: the pin rides along too (see extra.pinned above)
+      // — commitStreaming spreads the message, so the pin survives
+      // the commit and the variant switches after it.
       ...(extra?.seedVariants
         ? {
             variants: extra.seedVariants,
             activeVariantIndex: extra.seedVariants.length - 1,
           }
         : {}),
+      ...(extra?.pinned ? { pinned: true } : {}),
     };
 
     // History for the model: this conversation's prior turns, snapshotted
@@ -3121,7 +3130,13 @@ export default function ChatLayout() {
         }
       }
       truncateMessages(activeConversationId, index - 1);
-      void handleSend(promptMessage.content, options, { seedVariants });
+      // A2 item 2: the pin belongs to the slot — carry it onto the
+      // fresh answer, or the Pinned strip loses the message the
+      // moment Regenerate truncates the old one away.
+      void handleSend(promptMessage.content, options, {
+        seedVariants,
+        ...(assistantMessage.pinned === true ? { pinned: true } : {}),
+      });
     },
     [
       activeConversationId,
