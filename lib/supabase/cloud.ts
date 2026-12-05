@@ -183,6 +183,14 @@ const MESSAGE_COLUMNS =
 const MESSAGE_COLUMNS_LEGACY =
   "id, conversation_id, role, content, created_at";
 
+// Q2 (Compare persistence, 2026-12-05): delay before retrying a
+// full message insert that failed with PGRST204. A PGRST204 right
+// after a migration apply is usually a stale PostgREST schema cache,
+// not an old schema — the cache reloads within seconds of the DDL
+// NOTIFY, so one delayed full retry (2–5 s) usually lands the new
+// columns instead of falling back to the legacy six.
+const MESSAGE_FULL_INSERT_RETRY_DELAY_MS = 3000;
+
 export async function fetchConversationMessages(
   userId: string,
   conversationId: string,
@@ -378,6 +386,11 @@ export async function replaceMessages(
 
   if (conversation.messages.length === 0) return true;
 
+  // Narrowed once here: `supabase` is a module binding, so the
+  // closure below cannot rely on the null check above — capture the
+  // narrowed value (same pattern as fetchConversationList).
+  const db = supabase;
+
   // Insert with the migration-0002 + migration-0019 + migration-0020
   // columns; on an older schema retry with the legacy shape so the
   // sync still lands. The legacy literal lists ONLY the six base
@@ -386,14 +399,38 @@ export async function replaceMessages(
   // has not run yet, the first insert fails with PGRST204 and this
   // retry is what keeps chat syncing instead of failing the whole
   // write.
-  const { error: insertError } = await supabase.from("messages").insert(
-    conversation.messages.map((message) =>
-      toMessageInsertRow(message, conversation.id, userId)
-    )
-  );
+  const insertFull = () =>
+    db.from("messages").insert(
+      conversation.messages.map((message) =>
+        toMessageInsertRow(message, conversation.id, userId)
+      )
+    );
+
+  const { error: insertError } = await insertFull();
 
   if (insertError && isMissingColumnError(insertError)) {
-    const { error: legacyError } = await supabase.from("messages").insert(
+    // Q2 (Compare persistence, 2026-12-05): a PGRST204 here is most
+    // often a stale PostgREST schema cache, not an old schema — the
+    // cache reloads within seconds of the DDL NOTIFY. Retry the FULL
+    // insert once after a short delay before falling back to the
+    // legacy six columns: the old immediate fallback turned a
+    // transient cache lag into permanent column loss (the legacy row
+    // carries no compare_prompt / generated_image / pinned, and the
+    // next reload stripped the in-memory message too — Q0 §2: the
+    // stored row had pinned=true but compare_prompt NULL).
+    await new Promise((resolve) =>
+      setTimeout(resolve, MESSAGE_FULL_INSERT_RETRY_DELAY_MS)
+    );
+    const { error: retryError } = await insertFull();
+
+    if (!retryError) return true;
+
+    if (!isMissingColumnError(retryError)) {
+      console.warn("Unable to sync cloud messages.", retryError);
+      return false;
+    }
+
+    const { error: legacyError } = await db.from("messages").insert(
       conversation.messages.map((message) => ({
         id: message.id,
         conversation_id: conversation.id,
@@ -405,10 +442,25 @@ export async function replaceMessages(
     );
 
     if (legacyError) {
-      console.warn("Unable to sync cloud messages.", legacyError);
+      console.error(
+        "Unable to sync cloud messages, even with legacy columns.",
+        legacyError
+      );
       return false;
     }
-    return true;
+
+    // The legacy insert landed but dropped the 0019/0020 columns —
+    // that is silent data loss if the caller reports success, so
+    // report failure instead (console.error + false). The caller
+    // (ChatLayout flushCloudSync) surfaces a false syncConversation
+    // as "Sync failed" in the footer (setSyncError + setSyncFailed)
+    // and leaves the snapshot unmarked, so the next flush retries
+    // the full insert and the columns land once the schema cache
+    // has reloaded — instead of the loss being baked in.
+    console.error(
+      "Cloud messages synced with legacy columns only — the new columns were dropped. The next sync will retry the full insert."
+    );
+    return false;
   }
 
   if (insertError) {
@@ -417,6 +469,35 @@ export async function replaceMessages(
   }
 
   return true;
+}
+
+/**
+ * Manual post-migration probe (Q2, 2026-12-05) — NOT called from any
+ * live path. After applying a migration that adds `messages` columns,
+ * call this once (e.g. from a one-off script or the browser console
+ * via an imported helper) to confirm PostgREST's schema cache
+ * already knows the new columns before live use: it selects
+ * compare_prompt / generated_image / pinned with limit 1, so it
+ * reads at most one row and writes nothing. Returns true when the
+ * cache knows the columns; false on PGRST204 means the cache is
+ * still stale — wait a few seconds and probe again instead of
+ * syncing. A stale cache at sync time is what the delayed full
+ * retry in replaceMessages above now absorbs, but probing first is
+ * cheaper than relying on the retry.
+ */
+export async function probeMessageColumns(): Promise<boolean> {
+  if (!supabase) return false;
+
+  const { error } = await supabase
+    .from("messages")
+    .select("compare_prompt, generated_image, pinned")
+    .limit(1);
+
+  if (!error) return true;
+  if (isMissingColumnError(error)) return false;
+
+  console.warn("Message-column probe failed.", error);
+  return false;
 }
 
 export async function syncConversation(
