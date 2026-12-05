@@ -120,3 +120,41 @@ test("Q2-2: the pinned strip shows Saving… while pinsSaving", () => {
     "the indicator must be a live status"
   );
 });
+
+// A2 item 2: Regenerate dropped the pin — the old answer was
+// truncated away and the fresh answer was born unpinned, so the
+// Pinned strip lost the message and switching variants showed it
+// unpinned. The pin belongs to the assistant slot: the regenerate
+// path carries it onto the fresh answer. Live check: pin →
+// Regenerate → reload → pin survives, on the new answer and on
+// every variant switch.
+function regenerateBody(source: string): string {
+  const start = source.indexOf("const handleRegenerateMessage");
+  assert.ok(start !== -1, "handleRegenerateMessage must exist");
+  const end = source.indexOf("},", start);
+  assert.ok(end !== -1, "the regenerate callback must close");
+  return source.slice(start, end);
+}
+
+test("A2 item 2: Regenerate passes the old answer's pin to the fresh answer", () => {
+  const body = regenerateBody(chatLayout);
+  assert.ok(
+    body.includes("assistantMessage.pinned === true"),
+    "regenerate must read the old answer's pin"
+  );
+  assert.ok(
+    body.includes("...(assistantMessage.pinned === true ? { pinned: true } : {})"),
+    "regenerate must pass the pin through only when the old answer was pinned"
+  );
+});
+
+test("A2 item 2: handleSend stamps the carried pin on the new assistant message", () => {
+  assert.ok(
+    chatLayout.includes("extra?: { seedVariants?: string[]; pinned?: boolean }"),
+    "handleSend's extra must carry the pin alongside the seed variants"
+  );
+  assert.ok(
+    chatLayout.includes("...(extra?.pinned ? { pinned: true } : {}),"),
+    "the new assistant message must carry pinned:true when the regenerate path passed it"
+  );
+});
