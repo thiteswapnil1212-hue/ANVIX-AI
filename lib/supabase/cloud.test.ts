@@ -357,8 +357,7 @@ test("P0-1: upsertProfile still writes supplied values (full save unchanged)", (
 });
 
 test("P2-36: syncConversationMeta retries without folder/tags on a missing-column error", () => {
-  const body = functionBody(cloud, "syncConversationMeta");
-  // Same legacy retry as fetchConversationList /
+  const body = functionBody(cloud, "syncConversationMeta");  // Same legacy retry as fetchConversationList /
   // fetchConversationMessages: the first upsert carries folder/tags,
   // the retry drops them so the meta sync still lands on a deployment
   // whose live apply predates migration 0012.
@@ -402,5 +401,158 @@ test("P2-36: syncConversationMeta retries without folder/tags on a missing-colum
   assert.ok(
     firstUpsert > -1 && firstUpsert < retryAt,
     "the full upsert must run before the legacy retry"
+  );
+});
+
+test("Q2 (Compare persistence): replaceMessages retries the FULL insert once after a delay on PGRST204 before the legacy fallback", () => {
+  // Q0 §2: a PGRST204 right after a migration apply is usually a
+  // stale PostgREST schema cache, not an old schema. The old code
+  // fell back to the legacy six columns immediately, which wrote a
+  // row with compare_prompt NULL and baked the loss in permanently
+  // (the stored QA row had pinned=true but compare_prompt NULL).
+  // cloud.ts is not importable under node --test (see the header),
+  // so — P3 precedent — pin the retry shape in source. A true
+  // behavioural mock-client test is not possible without
+  // restructuring cloud.ts's extensionless "./client" import, which
+  // is out of scope for this fix.
+  const body = functionBody(cloud, "replaceMessages");
+
+  // The delay: 2–5 s per Q0 §2 "Exact fix". The constant is
+  // module-level (next to MESSAGE_COLUMNS), so read it from the
+  // whole file; the setTimeout use is asserted in the body below.
+  const delayMatch = cloud.match(
+    /MESSAGE_FULL_INSERT_RETRY_DELAY_MS\s*=\s*(\d+)/
+  );
+  assert.ok(delayMatch, "the full-insert retry delay must be defined");
+  const delayMs = Number(delayMatch[1]);
+  assert.ok(
+    delayMs >= 2000 && delayMs <= 5000,
+    `retry delay must be 2–5 s, got ${delayMs} ms`
+  );
+  assert.ok(
+    body.includes("setTimeout(resolve, MESSAGE_FULL_INSERT_RETRY_DELAY_MS)"),
+    "the retry must wait the delay before re-attempting"
+  );
+
+  // The full insert is attempted twice (initial + one retry), and
+  // both attempts use the full column set via toMessageInsertRow.
+  const fullAttempts = body.match(/await insertFull\(\)/g) ?? [];
+  assert.equal(
+    fullAttempts.length,
+    2,
+    "the full insert must run exactly twice (initial + one retry)"
+  );
+  assert.ok(
+    body.includes("toMessageInsertRow(message, conversation.id, userId)"),
+    "the full insert must carry the new columns via toMessageInsertRow"
+  );
+
+  // Ordering: the delayed full retry runs BEFORE the legacy
+  // fallback — the legacy insert must be the last resort, not the
+  // first response to a missing-column error.
+  const retryAt = body.indexOf("const { error: retryError }");
+  const legacyAt = body.indexOf("const { error: legacyError }");
+  assert.ok(retryAt !== -1, "the full retry must exist");
+  assert.ok(legacyAt !== -1, "the legacy fallback must still exist");
+  assert.ok(
+    retryAt < legacyAt,
+    "the full retry must run before the legacy fallback"
+  );
+  const delayAt = body.indexOf("MESSAGE_FULL_INSERT_RETRY_DELAY_MS)");
+  assert.ok(
+    delayAt !== -1 && delayAt < retryAt,
+    "the delay must come before the full retry"
+  );
+
+  // A retry that fails with a non-column error keeps the old
+  // behaviour: warn + return false, no legacy fallback.
+  const retryBlock = body.slice(retryAt, legacyAt);
+  assert.ok(
+    retryBlock.includes("if (!isMissingColumnError(retryError))"),
+    "a non-column retry error must not fall through to legacy"
+  );
+  assert.ok(
+    retryBlock.includes(
+      'console.warn("Unable to sync cloud messages.", retryError);'
+    ),
+    "a non-column retry error must still warn"
+  );
+});
+
+test("Q2 (Compare persistence): a legacy-only landing is surfaced, not reported as success", () => {
+  // The legacy insert drops compare_prompt / generated_image /
+  // pinned. Reporting true for it was the silent data loss: the
+  // footer kept saying "Synced" while the columns were gone.
+  // Returning false lets ChatLayout's flushCloudSync set syncError
+  // ("Sync failed" in the footer) and retry the full sync on the
+  // next flush, once the schema cache has reloaded.
+  const body = functionBody(cloud, "replaceMessages");
+  const legacyAt = body.indexOf("const { error: legacyError }");
+  assert.ok(legacyAt !== -1, "the legacy fallback must exist");
+  const legacyBlock = body.slice(legacyAt, body.indexOf("if (insertError) {"));
+  assert.ok(
+    legacyBlock.includes("console.error("),
+    "a legacy-only landing must be logged as an error, not a warn"
+  );
+  assert.ok(
+    legacyBlock.includes("return false;"),
+    "a legacy-only landing must report failure"
+  );
+  assert.equal(
+    legacyBlock.includes("return true;"),
+    false,
+    "a legacy-only landing must never report success"
+  );
+  // The legacy failure itself is also an error now, not a warn.
+  assert.ok(
+    legacyBlock.includes(
+      'console.error(\n        "Unable to sync cloud messages, even with legacy columns.",'
+    ),
+    "a failed legacy insert must be logged as an error"
+  );
+  // The caller-side wiring: a false syncConversation surfaces in
+  // the footer (ChatLayout flushCloudSync, P1-19 path).
+  assert.ok(
+    chatLayout.includes('setSyncError(\n                "Couldn\'t sync your chats to the cloud — retrying…"'),
+    "a failed sync must set syncError so the footer shows Sync failed"
+  );
+});
+
+test("Q2 (Compare persistence): probeMessageColumns is a manual post-migration probe, never a live-path call", () => {
+  // After a migration apply, probe the new columns (or the schema
+  // cache may still be stale at first sync). The probe must stay
+  // manual: no live path may call it automatically.
+  assert.ok(
+    cloud.includes("export async function probeMessageColumns(): Promise<boolean>"),
+    "the probe helper must exist"
+  );
+  const body = functionBody(cloud, "probeMessageColumns");
+  assert.ok(
+    body.includes('.select("compare_prompt, generated_image, pinned")'),
+    "the probe must select the new columns"
+  );
+  assert.ok(
+    body.includes(".limit(1)"),
+    "the probe must read at most one row and write nothing"
+  );
+  assert.ok(
+    body.includes("if (isMissingColumnError(error)) return false;"),
+    "a PGRST204 probe must read as a stale cache, not an error"
+  );
+  assert.ok(
+    cloud.includes("NOT called from any"),
+    "the probe must be documented as manual-only"
+  );
+  // No live path calls it: the only occurrence in cloud.ts is the
+  // definition, and ChatLayout never references it.
+  assert.equal(
+    (cloud.match(/probeMessageColumns/g) ?? []).length,
+    1,
+    "probeMessageColumns must appear only in its own definition"
+  );
+  assert.equal(
+    chatLayout.includes("probeMessageColumns"),
+    false,
+    "ChatLayout must not call the probe automatically"
   );
 });
