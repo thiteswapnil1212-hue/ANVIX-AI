@@ -39,6 +39,60 @@ const STOPWORDS: ReadonlySet<string> = new Set([
   "over", "under", "after", "before", "between", "through", "during",
   "each", "every", "other", "another", "same", "such", "only", "own",
   "too", "so", "than", "now", "today",
+  // Generic English words (Q2-5): number words, reply verbs,
+  // filler verbs and generic adjectives/nouns that carry no topic
+  // signal on their own — the QA panel showed "qa2", "check",
+  // "fast", "one", "reply" as topics from a test prompt like
+  // "QA2 fast check: what is 17 + 25? Reply in one short
+  // sentence". One word standing alone is not a topic; the real
+  // topic word next to it ("cricket", "biryani", "tomatoes")
+  // still survives. Deliberately NOT here (same collision rule
+  // as the F5 exclusions — if in doubt, keep the word):
+  // "fast" (fasting), "show" (a TV show), "go" (the game / the
+  // language), "simple" and "new" (pinned as content words by
+  // the F5 / dynamic-chip tests), "best" (same — "Best time to
+  // water plants" keeps "Best" in the chip label), "complete",
+  // "guide", "basics", "tips" (same). Known trade-off: WORD_SYNONYMS folds
+  // "cheque" to "check", so cheque-talk now yields no label —
+  // the filler verb is far more common than the bank noun.
+  "one", "two", "three", "four", "five", "six", "seven",
+  "eight", "nine", "ten", "eleven", "twelve", "thirteen",
+  "fourteen", "fifteen", "sixteen", "seventeen", "eighteen",
+  "nineteen", "twenty", "zero",
+  "first", "second", "third", "fourth", "fifth", "sixth",
+  "seventh", "eighth", "ninth", "tenth",
+  "once", "twice", "hundred", "thousand",
+  "reply", "replies", "replied", "replying",
+  "respond", "responds", "responded", "responding",
+  "response", "responses",
+  "answer", "answers", "answered", "answering",
+  "ask", "asks", "asked", "asking",
+  "tell", "tells", "told", "telling",
+  "say", "says", "said", "saying",
+  "explain", "explains", "explained", "explaining",
+  "describe", "describes", "described", "describing",
+  "check", "checks", "checked", "checking",
+  "find", "finds", "found", "finding",
+  "search", "searches", "searched", "searching",
+  "look", "looks", "looked", "looking",
+  "try", "tries", "tried", "trying",
+  "use", "uses", "used", "using",
+  "provide", "provides", "provided", "providing",
+  "list", "lists", "listed", "listing",
+  "share", "shares", "shared", "sharing",
+  "open", "opens", "opened", "opening",
+  "start", "starts", "started", "starting",
+  "begin", "begins", "began", "beginning",
+  "come", "comes", "came", "coming",
+  "take", "takes", "took", "taking",
+  "short", "long", "easy", "quick", "brief", "detailed",
+  "general", "basic", "full",
+  "good", "great", "nice", "important", "different",
+  "possible", "sure", "fine", "ok", "okay",
+  "little", "small", "big", "large", "many", "much", "few",
+  "question", "questions", "sentence", "sentences",
+  "word", "words", "example", "examples",
+  "thing", "things", "stuff", "way", "ways",
   // Hinglish
   "kya", "hai", "hain", "ka", "ki", "ke", "se", "me", "mein", "ne",
   "ko", "aur", "bhi", "yeh", "ye", "woh", "wo", "mujhe", "mera",
@@ -89,8 +143,12 @@ const STOPWORDS: ReadonlySet<string> = new Set([
   "hoti", "hote", "hua", "hui", "hue",
 ]);
 
-/** Lowercase word tokens minus stopwords, digits and 1-letter bits,
- *  with spelling variants folded to their shared word. */
+/** Lowercase word tokens minus stopwords, digits, 1-letter bits
+ *  and short code-like tokens (a 1–3 letter run + digits, e.g.
+ *  "qa2", "v2", "p1" — test/session/version codes, not topics;
+ *  longer mixed tokens like "python3" / "covid19" and digit-first
+ *  ones like "3d" still survive), with spelling variants folded
+ *  to their shared word. */
 function tokenize(text: string): string[] {
   return text
     .toLowerCase()
@@ -99,7 +157,8 @@ function tokenize(text: string): string[] {
       (token) =>
         token.length >= 2 &&
         !STOPWORDS.has(token) &&
-        !/^\d+$/.test(token)
+        !/^\d+$/.test(token) &&
+        !/^[a-z]{1,3}\d+$/.test(token)
     )
     .map((token) => canonicalWord(token));
 }
@@ -215,6 +274,21 @@ export function canonicalWord(word: string): string {
 export function labelsForMessage(text: string): string[] {
   if (!text || !text.trim()) return [];
   return normalizeInterestLabels(tokenize(text)).slice(0, 5);
+}
+
+/**
+ * Strip generic/filler words from ONE label through the same
+ * shared stopword filter the extractor uses (`labelsForMessage`),
+ * and rejoin what survives. "" when nothing survives (an
+ * all-filler label). This is the single shared filter for the
+ * model path: `parseInferenceLabels` reaches it via
+ * `labelsForMessage`, and `mergeInferredLabels` calls it
+ * directly, so a model label that arrives carrying generic words
+ * — or was stored before the filter grew — is cleaned at the
+ * merge and never renders as a topic.
+ */
+export function cleanInterestLabel(label: string): string {
+  return labelsForMessage(label).join(" ");
 }
 
 // ------------------------------------------------------------- ranking
