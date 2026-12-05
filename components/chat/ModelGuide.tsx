@@ -134,6 +134,10 @@ const MODEL_INFO: Record<string, ModelInfo> = {
 const PROVIDERS = [
   "All",
   "Google",
+  // Groq is a live provider (the 3 Deep-chain models are Ready when
+  // a Groq key is configured server-side) — it belongs in the filter
+  // next to Google, not omitted while its cards exist in the library.
+  "Groq",
   "OpenAI",
   "Anthropic",
   "DeepSeek",
