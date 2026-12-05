@@ -159,7 +159,7 @@ export default function Navbar() {
 
   return (
     <header
-      className={`sticky top-0 z-50 w-full border-b border-white/[0.08] bg-black/85 shadow-[0_8px_30px_rgba(0,0,0,0.18)] ${
+      className={`sticky top-0 z-50 w-full border-b border-white/[0.08] bg-black backdrop-blur-md shadow-[0_8px_30px_rgba(0,0,0,0.18)] ${
         isChatPage ? "hidden" : ""
       }`}
     >
