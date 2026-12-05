@@ -17,6 +17,7 @@
  */
 
 import {
+  cleanInterestLabel,
   extractInterestLabels,
   labelsForMessage,
   normalizeInterestLabels,
@@ -51,13 +52,21 @@ export function shouldRunInference(
  * Merge model-inferred labels with the local topic labels for
  * ranking: inferred first, then local, deduped (first-seen order).
  * The scorer sees one label list — the model labels simply outrank
- * the local ones by position.
+ * the local ones by position. Q2-5: every label runs through the
+ * SAME shared stopword filter (`cleanInterestLabel`) first, so a
+ * model label that arrives carrying generic words — or was stored
+ * before the filter grew — is cleaned here instead of bypassing
+ * the filter into ranking and dynamic chips. All-filler labels
+ * drop out (normalise drops the blank); a mixed label keeps only
+ * its content words.
  */
 export function mergeInferredLabels(
   inferred: string[],
   local: string[]
 ): string[] {
-  return normalizeInterestLabels([...inferred, ...local]);
+  return normalizeInterestLabels(
+    [...inferred, ...local].map((label) => cleanInterestLabel(label))
+  );
 }
 
 /**
