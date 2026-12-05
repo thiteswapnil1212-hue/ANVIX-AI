@@ -13,15 +13,18 @@
  * PACED_REVEAL_CHARS_PER_TICK more chars of the arrived text, so
  * the visible answer eases toward the stream at a steady rate.
  *
- * Rate: 30 chars per 100 ms tick = 300 chars/s ≈ 50 words/s — the
- * middle of ChatGPT's visible streaming range. A slow stream is
- * unaffected (the display tracks arrival with at most a tick of
- * lag); only a burst is throttled, and the lag is bounded by the
- * stream's remaining lifetime because the commit flushes the full
- * answer the moment the stream ends.
+ * Rate: 60 chars per 100 ms tick = 600 chars/s ≈ 100 words/s — the
+ * top of ChatGPT's visible streaming range. Raised from 300 chars/s
+ * (pacer-600 lane, 2026-12-05) per the ranked speed plan: at 300
+ * chars/s a 1,237-char Groq burst took ~4 s to become fully visible
+ * after arriving in ~1 s; at 600 chars/s it takes ~2 s. A slow
+ * stream is unaffected (the display tracks arrival with at most a
+ * tick of lag); only a burst is throttled, and the lag is bounded
+ * by the stream's remaining lifetime because the commit flushes the
+ * full answer the moment the stream ends.
  */
 
-export const PACED_REVEAL_CHARS_PER_TICK = 30;
+export const PACED_REVEAL_CHARS_PER_TICK = 60;
 
 /**
  * Advance the displayed text toward the arrived text by at most one
