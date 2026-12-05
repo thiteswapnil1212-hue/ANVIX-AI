@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 // F6 (sections arrow, 2026-12-03): F3's gold arrow only opens the
 // sidebar, which lists chats and Spaces — not the app's sections.
 // From /chat there was no way to reach Home / Generate /
-// Assistants / Projects / Calendar / Pricing: the global Navbar
+// Assistants / Dashboard / Calendar / Pricing: the global Navbar
 // hides on /chat, the header logo was not a link, and the sidebar
 // has no section links. F6 adds a gold sections arrow (ArrowUpRight)
 // in the chat header in ALL four states plus a sections menu, and
@@ -37,7 +37,7 @@ const EXPECTED_SECTIONS: Array<[string, string]> = [
   ["/generate", "Generate"],
   ["/chat", "Chat"],
   ["/assistants", "Assistants"],
-  ["/dashboard", "Projects"],
+  ["/dashboard", "Dashboard"],
   ["/calendar", "Calendar"],
   ["/pricing", "Pricing"],
 ];
