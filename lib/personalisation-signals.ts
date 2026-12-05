@@ -5,9 +5,15 @@
  * the order to the general/inferred set, never breaks anything.
  *
  * Shape: `{ templateTaps, topicHits, dismissedIds, updatedAt }` under key
- * `anvix-personalisation-counts-v1`. Every helper is safe when
- * localStorage is unavailable (private mode, SSR, tests): reads
- * return an empty store, writes no-op, nothing ever throws.
+ * `anvix-personalisation-counts-v1:<userId>` — one key per user
+ * (per-user personalisation): the store is bound to the signed-in
+ * user (see `setSignalStoreUserId`), unbound reads return an empty
+ * store and unbound writes no-op, so one account's taps/topics can
+ * never leak into another account's ranking on a shared browser.
+ * Legacy payloads under the bare base key are never read. Every
+ * helper is safe when localStorage is unavailable (private mode,
+ * SSR, tests): reads return an empty store, writes no-op, nothing
+ * ever throws.
  */
 
 import {
@@ -17,6 +23,29 @@ import {
 
 export const PERSONALISATION_COUNTS_KEY =
   "anvix-personalisation-counts-v1";
+
+/**
+ * The user this store is bound to. ChatLayout binds the signed-in
+ * user on every render; AuthProvider unbinds on sign-out. UNBOUND
+ * (null) = fail closed: reads return an empty store, writes no-op
+ * — a guest render, or a render before the bind lands, can never
+ * read or write another user's counts. The store holds no
+ * in-memory mirror, so binding is just the key — switching users
+ * switches keys, and nothing carries over.
+ */
+let boundUserId: string | null = null;
+
+/** Bind the signal store to one user (null = unbind, fail closed). */
+export function setSignalStoreUserId(userId: string | null): void {
+  boundUserId = userId;
+}
+
+/** The storage key for the bound user, or null when unbound. */
+function storageKey(): string | null {
+  return boundUserId === null
+    ? null
+    : `${PERSONALISATION_COUNTS_KEY}:${boundUserId}`;
+}
 
 /** One counted signal: how often + how recently. */
 export interface SignalEntry {
@@ -110,13 +139,14 @@ function asDismissedRecord(
   return out;
 }
 
-/** Raw read: null when absent, malformed, or storage unavailable. */
+/** Raw read: null when absent, malformed, unbound, or storage unavailable. */
 function readRaw(): SignalStore | null {
   try {
-    if (typeof window === "undefined" || !window.localStorage) {
+    const key = storageKey();
+    if (key === null || typeof window === "undefined" || !window.localStorage) {
       return null;
     }
-    const raw = window.localStorage.getItem(PERSONALISATION_COUNTS_KEY);
+    const raw = window.localStorage.getItem(key);
     if (!raw) return null;
     const parsed: unknown = JSON.parse(raw);
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
@@ -156,11 +186,14 @@ export function readSignalStore(): SignalStore {
 
 function writeRaw(store: SignalStore): void {
   try {
-    if (typeof window === "undefined" || !window.localStorage) return;
-    window.localStorage.setItem(
-      PERSONALISATION_COUNTS_KEY,
-      JSON.stringify(store)
-    );
+    const key = storageKey();
+    if (key === null || typeof window === "undefined" || !window.localStorage) return;
+    window.localStorage.setItem(key, JSON.stringify(store));
+    // Best-effort: drop a legacy payload under the bare base key
+    // (written before per-user scoping) so stale pre-scoping
+    // counts cannot linger on this browser. Never read, only
+    // removed — and only once a bound write has happened.
+    window.localStorage.removeItem(PERSONALISATION_COUNTS_KEY);
   } catch {
     // Full / blocked storage: ranking just doesn't persist.
   }
