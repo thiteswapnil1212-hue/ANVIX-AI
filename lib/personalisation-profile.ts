@@ -101,6 +101,37 @@ function removeLegacyKey(): void {
   }
 }
 
+/**
+ * Best-effort: remove every per-user inferred-labels key. A1
+ * item 8: sign-out from a page that never bound the cache (Navbar
+ * / Settings on a fresh load) has no bound key to remove, but
+ * per-user keys from an earlier bind may still be stored — the
+ * clear must sweep them instead of no-op'ing. Enumerates via
+ * length/key (the storage API); when enumeration is unavailable
+ * the sweep silently does nothing.
+ */
+function removeAllPerUserKeys(): void {
+  try {
+    if (typeof window === "undefined" || !window.localStorage) return;
+    const storage = window.localStorage;
+    const prefix = `${PERSONALISATION_INFERRED_KEY}:`;
+    if (
+      typeof storage.length !== "number" ||
+      typeof storage.key !== "function"
+    ) {
+      return;
+    }
+    const keys: string[] = [];
+    for (let i = 0; i < storage.length; i++) {
+      const key = storage.key(i);
+      if (key !== null && key.startsWith(prefix)) keys.push(key);
+    }
+    for (const key of keys) storage.removeItem(key);
+  } catch {
+    // Ignore — the in-memory cache is already empty.
+  }
+}
+
 interface InferredCache {
   labels: string[];
   updatedAt: string | null;
@@ -199,7 +230,7 @@ export function cacheInferredRunAt(updatedAt: string | null): void {
   }
 }
 
-/** Drop the cached inferred labels (Clear). Never throws. Unbound → memory only (no key to remove). */
+/** Drop the cached inferred labels (Clear). Never throws. Unbound → sweep every per-user key (A1 item 8), so a sign-out that never bound the cache still removes stored labels. */
 export function clearCachedInferredLabels(): void {
   cachedLabels = [];
   cachedUpdatedAt = null;
@@ -209,7 +240,11 @@ export function clearCachedInferredLabels(): void {
   removeLegacyKey();
   try {
     const key = storageKey();
-    if (key === null || typeof window === "undefined" || !window.localStorage) return;
+    if (key === null) {
+      removeAllPerUserKeys();
+      return;
+    }
+    if (typeof window === "undefined" || !window.localStorage) return;
     window.localStorage.removeItem(key);
   } catch {
     // Ignore — the in-memory cache is already empty.
