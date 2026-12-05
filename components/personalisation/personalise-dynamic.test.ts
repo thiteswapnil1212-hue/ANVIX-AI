@@ -25,9 +25,9 @@ test("ChatLayout builds dynamic chips from already-loaded recent chats + labels"
   );
   assert.ok(
     chatLayout.includes(
-      "recentChatTopics(conversationList, conversationList.length)"
+      "...recentChatTopics(\n          [...conversationList, ...chipTopicMetas],\n          conversationList.length + chipTopicMetas.length\n        ),"
     ),
-    "recent topics must come from ALL loaded conversations — P2-6 widened the window past the first page, still from the loaded list, no new fetch in the chip build"
+    "recent topics must come from ALL conversations — P2-6 widened the window past the first page, and A2 item 31 pages the rest into chip-only metas, still from loaded lists, no new fetch in the chip build"
   );
   assert.ok(
     chatLayout.includes("mergeInferredLabels("),
