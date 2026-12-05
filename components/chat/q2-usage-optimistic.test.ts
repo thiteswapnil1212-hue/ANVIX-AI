@@ -80,15 +80,19 @@ test("Q2-3: the lag mechanism — /api/usage only sees its own instance's stagin
 
 test("Q2-3: the chip baselines the server count + nonce at first load", () => {
   assert.ok(
-    sidebarFooter.includes("usageBaselineRef"),
-    "UsageChip must keep a baseline ref"
+    sidebarFooter.includes(
+      "const [usageBaseline, setUsageBaseline] = useState"
+    ),
+    "UsageChip must keep a baseline in state"
   );
   assert.ok(
     sidebarFooter.includes("nonce: nonceAtFetch,"),
     "the baseline must record the nonce the fetch corresponds to"
   );
   assert.ok(
-    sidebarFooter.includes("if (!baseline || baseline.date !== status.date)"),
+    sidebarFooter.includes(
+      "if (prev && prev.date === status.date) return prev;"
+    ),
     "the baseline must reset on a UTC-day rollover"
   );
 });
