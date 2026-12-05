@@ -342,6 +342,14 @@ export default function ChatLayout() {
   // completes — the footer shows "Syncing…" in that window, never
   // "Synced" for unflushed state.
   const [syncPending, setSyncPending] = useState(false);
+  // Q2-2: true from a pin toggle until a cloud flush fully
+  // completes — the pinned strip shows "Saving…" in that window.
+  // The footer "Syncing…" is global; this flag is pin-specific.
+  const [pinSaving, setPinSaving] = useState(false);
+  // Q2-2: the toggle's own tick can see syncPending false (the
+  // debounced effect sets it on re-render), so the clear effect
+  // below only clears after a flush was observed pending.
+  const pinFlushStartedRef = useRef(false);
   // Q1-2: true once the first conversation-list fetch has resolved
   // (success or exhausted retries). Until then ChatSidebar shows a
   // skeleton instead of the "No chats yet" empty state.
@@ -1079,6 +1087,20 @@ export default function ChatLayout() {
       window.removeEventListener("pagehide", flush);
     };
   }, [user, flushCloudSync]);
+
+  // Q2-2: clear the pin-saving indicator once a flush that started
+  // after a pin toggle fully completes (syncPending false again).
+  useEffect(() => {
+    if (!pinSaving) return;
+    if (syncPending) {
+      pinFlushStartedRef.current = true;
+      return;
+    }
+    if (pinFlushStartedRef.current) {
+      pinFlushStartedRef.current = false;
+      setPinSaving(false);
+    }
+  }, [pinSaving, syncPending]);
 
   const activeRequestRef = useRef<ActiveRequest | null>(null);
 
@@ -2998,24 +3020,46 @@ export default function ChatLayout() {
   // syncConversation → replaceMessages, which now carries `pinned`
   // (migration 0020). Distinct from handleTogglePin, which pins the
   // whole conversation in the sidebar.
+  //
+  // Q2-2: the pin ALSO flushes immediately instead of waiting out
+  // the ~900 ms debounce — a reload ~1 s after pinning used to
+  // kill the write before the timer fired (the pagehide flush is
+  // fire-and-forget and can die with the tab). The debounced
+  // flush still runs afterwards but is a no-op via the snapshot
+  // check. The ref is written synchronously first (the
+  // truncateMessages pattern): the flush below reads the ref-held
+  // lists, and the state-sync effect has not run yet in this tick.
   const handleToggleMessagePin = useCallback(
     (messageId: string) => {
       if (!activeConversationId) return;
+      const nextMessages = (
+        messagesByIdRef.current[activeConversationId] ?? []
+      ).map((message) =>
+        message.id === messageId
+          ? {
+              ...message,
+              pinned: message.pinned === true ? undefined : true,
+            }
+          : message
+      );
+      messagesByIdRef.current = {
+        ...messagesByIdRef.current,
+        [activeConversationId]: nextMessages,
+      };
       setMessagesById((prev) => ({
         ...prev,
-        [activeConversationId]: (prev[activeConversationId] ?? []).map(
-          (message) =>
-            message.id === messageId
-              ? {
-                  ...message,
-                  pinned:
-                    message.pinned === true ? undefined : true,
-                }
-              : message
-        ),
+        [activeConversationId]: nextMessages,
       }));
+      setPinSaving(true);
+      setSyncPending(true);
+      if (cloudReadyRef.current) {
+        void flushCloudSync(
+          conversationListRef.current,
+          messagesByIdRef.current
+        );
+      }
     },
-    [activeConversationId]
+    [activeConversationId, flushCloudSync]
   );
 
   // Export all chats as one .zip (Wave 1 feature 2): one .md per
@@ -3827,6 +3871,7 @@ export default function ChatLayout() {
                   onRegenerateMessage={handleRegenerateMessage}
                   onSwitchVariant={handleSwitchVariant}
                   onTogglePinMessage={handleToggleMessagePin}
+                  pinsSaving={pinSaving}
                   regenerateDisabled={
                     activeConversationId !== null &&
                     !isRegenerateAllowed(
