@@ -85,15 +85,45 @@ test("Q2-3: the chip baselines the server count + nonce at first load", () => {
     ),
     "UsageChip must keep a baseline in state"
   );
+  // A2 item 29 (supersedes the old nonceAtFetch pin): the baseline
+  // records the nonce at RESOLVE time, read from a ref — the
+  // fetch-start closure value double-counted a send that completed
+  // inside the fetch window.
   assert.ok(
-    sidebarFooter.includes("nonce: nonceAtFetch,"),
-    "the baseline must record the nonce the fetch corresponds to"
+    sidebarFooter.includes("nonce: nonceAtResolve,"),
+    "the baseline must record the nonce at resolve time"
+  );
+  assert.ok(
+    sidebarFooter.includes("const nonceAtResolve = nonceRef.current;"),
+    "the resolve-time nonce must come from a ref mirroring the prop"
   );
   assert.ok(
     sidebarFooter.includes(
+      "if (!prev || prev.date !== status.date) {"
+    ),
+    "the baseline must still reset fresh on a UTC-day rollover"
+  );
+});
+
+// A2 item 29: the old code kept the first baseline forever (same
+// date → return prev), so a send completing inside the first fetch
+// window was counted twice — once in baseline.used (the server had
+// already flushed it) and once in the nonce delta — and max() kept
+// the phantom +1 until day rollover. The fix re-baselines on every
+// fetch resolution, clamping so sends the server has not flushed
+// yet are never lost.
+test("A2 item 29: the baseline re-bases on every fetch with a clamp, never a stale first-load value", () => {
+  assert.ok(
+    !sidebarFooter.includes(
       "if (prev && prev.date === status.date) return prev;"
     ),
-    "the baseline must reset on a UTC-day rollover"
+    "the same-date early return must be gone: it froze the first baseline for the whole day"
+  );
+  assert.ok(
+    sidebarFooter.includes(
+      "used: Math.max(\n                chatUsed,\n                prev.used +\n                  Math.max(0, nonceAtResolve - prev.nonce)\n              ),"
+    ),
+    "the new baseline must take the max of the server count and what the old baseline already knew, so an unflushed send is never dropped"
   );
 });
 
