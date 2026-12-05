@@ -54,7 +54,18 @@ export interface AssistantRecord extends AssistantInput {
   shareToken: string;
   createdAt: string;
   updatedAt: string;
+  /**
+   * Where this assistant came from: "user" (created by hand or
+   * copied from a starter/share) or "generated" (proposed by the
+   * once-a-day personalisation inference from the user's own
+   * chats). Absent reads as "user" — rows written before migration
+   * 0024 added the column carry no origin.
+   */
+  origin?: AssistantOrigin;
 }
+
+/** Where an assistant came from: hand-made, or model-proposed. */
+export type AssistantOrigin = "user" | "generated";
 
 const ASSISTANT_MODES: AssistantMode[] = ["fast", "smart", "deep"];
 
