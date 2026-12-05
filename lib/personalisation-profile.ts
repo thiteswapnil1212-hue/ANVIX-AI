@@ -29,6 +29,7 @@ import {
 import {
   clearSignalStore,
   readSignalStore,
+  recordSeedAttribution,
   signalCountsForProfile,
   type SignalStore,
 } from "./personalisation-signals.ts";
@@ -431,6 +432,10 @@ export async function syncPersonalisationCounts(
       );
       if (flushed) {
         lastSyncedCountsByUser.set(userId, json);
+        // A1 item 9: this device legitimately handled these counts
+        // for this user — remember it, so a later seed from the
+        // row can be attributed to this user on this device.
+        recordSeedAttribution(userId, json);
         return true;
       }
       // Fall through to the injected updater.
@@ -438,7 +443,11 @@ export async function syncPersonalisationCounts(
     const ok = await updateProfile(userId, {
       personalisationCounts: counts,
     });
-    if (ok) lastSyncedCountsByUser.set(userId, json);
+    if (ok) {
+      lastSyncedCountsByUser.set(userId, json);
+      // A1 item 9: see the keepalive branch above.
+      recordSeedAttribution(userId, json);
+    }
     return ok;
   } catch {
     return false;
