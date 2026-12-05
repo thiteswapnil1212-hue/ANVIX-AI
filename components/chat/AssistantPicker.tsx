@@ -11,6 +11,7 @@ import {
   STARTER_ASSISTANTS,
   type AssistantRecord,
 } from "@/lib/assistants";
+import { splitSavedAssistants } from "@/lib/generated-assistants";
 import { splitStartersByRelevance } from "@/lib/assistant-relevance";
 import { freshRank } from "@/lib/personalisation";
 import { mergeInferredLabels } from "@/lib/personalisation-inference";
@@ -135,10 +136,20 @@ export default function AssistantPicker({
     open,
     feedSeed,
   ]);
+  // Generated assistants (0024): origin "generated" rows, proposed by
+  // the once-a-day inference call from the user's own chats. They
+  // are per-user by construction — the Part B starter filter must
+  // NOT hide them — so they are split out of savedAssistants and
+  // shown in their own "For you" section, always, above the
+  // general catalogue. Rows without an origin are user-created
+  // (pre-0024 rows have none).
+  const { generated: generatedAssistants, user: userAssistants } =
+    useMemo(() => splitSavedAssistants(savedAssistants), [savedAssistants]);
+
   const rankedSaved = useMemo(() => {
     const store = readSignalStore();
     return freshRank({
-      items: savedAssistants.map((assistant) => ({
+      items: userAssistants.map((assistant) => ({
         ...assistant,
         text: `${assistant.name} ${assistant.description}`,
       })),
@@ -156,7 +167,35 @@ export default function AssistantPicker({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     open,
-    savedAssistants,
+    userAssistants,
+    feedSeed,
+  ]);
+
+  // Generated assistants get the same fresh-feed ordering as the
+  // rest of the picker, so a newly proposed assistant surfaces at
+  // the top of the "For you" section.
+  const rankedGenerated = useMemo(() => {
+    const store = readSignalStore();
+    return freshRank({
+      items: generatedAssistants.map((assistant) => ({
+        ...assistant,
+        text: `${assistant.name} ${assistant.description}`,
+      })),
+      labels: mergeInferredLabels(
+        readCachedInferredLabels(),
+        topTopicLabels(store)
+      ),
+      taps: store.templateTaps,
+      hotLabels: recentTopicLabels(store),
+      lastShownIds: store.lastShownIds,
+      lastShownAt: store.lastShownAt,
+      seed: feedSeed,
+    });
+    // Same invalidation trigger as above.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    open,
+    generatedAssistants,
     feedSeed,
   ]);
 
@@ -274,7 +313,49 @@ export default function AssistantPicker({
             )}
           </button>
 
-          {signedIn && savedAssistants.length > 0 && (
+          {signedIn && rankedGenerated.length > 0 && (
+            <>
+              <p className="px-2.5 pb-1 pt-2 text-[10px] font-medium uppercase tracking-[0.1em] text-zinc-500">
+                For you
+              </p>
+              {rankedGenerated.map((assistant) => {
+                const optionValue = `saved:${assistant.id}`;
+                return (
+                  <button
+                    key={assistant.id}
+                    type="button"
+                    role="option"
+                    aria-selected={value === optionValue}
+                    onClick={() => pick(optionValue)}
+                    className="
+                      flex w-full items-center justify-between gap-3
+                      rounded-lg px-2.5 py-2 text-left
+                      text-sm font-medium transition-colors
+                      hover:bg-zinc-800/70
+                    "
+                  >
+                    <span className="flex min-w-0 flex-1 items-center gap-2.5">
+                      <AssistantAvatar name={assistant.name} size={32} />
+                      <span className="truncate text-zinc-200">
+                        {assistant.name}
+                      </span>
+                      <span className="shrink-0 rounded-full border border-[#D4AF37]/40 px-1.5 py-0.5 text-[10px] font-medium text-[#D4AF37]">
+                        Generated
+                      </span>
+                    </span>
+                    {value === optionValue && (
+                      <Check
+                        className="h-4 w-4 shrink-0 text-[#D4AF37]"
+                        aria-hidden="true"
+                      />
+                    )}
+                  </button>
+                );
+              })}
+            </>
+          )}
+
+          {signedIn && userAssistants.length > 0 && (
             <>
               <p className="px-2.5 pb-1 pt-2 text-[10px] font-medium uppercase tracking-[0.1em] text-zinc-500">
                 Your assistants
