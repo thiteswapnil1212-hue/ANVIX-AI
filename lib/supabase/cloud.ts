@@ -1,5 +1,6 @@
-import { supabase } from "./client";
-import { normalizeFolderName, normalizeTags } from "@/lib/chat-organization";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { supabase } from "./client.ts";
+import { normalizeFolderName, normalizeTags } from "../chat-organization.ts";
 import {
   isMissingColumnError,
   mapMessageRow,
@@ -10,11 +11,11 @@ import {
   type MessageRow,
   type ProfilePersonalisationCounts,
   type ProfileRow,
-} from "./cloud-mapping";
+} from "./cloud-mapping.ts";
 
 // Re-exported so existing import sites (`@/lib/supabase/cloud`) keep
 // working; the shapes live in `./cloud-mapping.ts` (pure, unit-tested).
-export type { CloudMessage, CloudProfile } from "./cloud-mapping";
+export type { CloudMessage, CloudProfile } from "./cloud-mapping.ts";
 
 /**
  * Cloud persistence for chats and generated projects (Supabase).
@@ -369,27 +370,44 @@ export async function upsertConversation(
 
 export async function replaceMessages(
   userId: string,
-  conversation: CloudConversation
+  conversation: CloudConversation,
+  // Injectable so tests can pass a fake client; every live caller uses
+  // the default (the real Supabase client). Making the imports in this
+  // file explicit (`./client.ts`, `../chat-organization.ts`,
+  // `./cloud-mapping.ts`) is what lets node --test import this module
+  // at all — the old extensionless / `@/` imports cannot resolve
+  // outside the Next.js bundler.
+  db: SupabaseClient | null = supabase
 ): Promise<boolean> {
-  if (!supabase) return false;
+  if (!db) return false;
 
-  const { error: deleteError } = await supabase
-    .from("messages")
-    .delete()
-    .eq("conversation_id", conversation.id)
-    .eq("user_id", userId);
+  // P0 fix (audit 2026-12-05 item 1): the old code deleted every cloud
+  // message FIRST and then inserted — a failed insert left the
+  // conversation permanently empty on reload (the live red banner
+  // "Couldn't sync your chats to the cloud — retrying…" was that
+  // failure surfacing). The new set is upserted FIRST (onConflict
+  // "id" — messages.id is the primary key in the base schema, so
+  // re-syncs are idempotent), and only then are the stale rows
+  // removed. A failed insert now leaves the previous rows untouched; a failed
+  // stale-delete leaves extra rows, never an empty conversation.
+  // The debounced retry in ChatLayout (snapshot not marked synced on
+  // false) re-attempts the whole sync, so both failure modes heal.
+  let legacyOnly = false;
 
-  if (deleteError) {
-    console.warn("Unable to clear cloud messages.", deleteError);
-    return false;
+  if (conversation.messages.length === 0) {
+    // Intended clear: nothing to insert, so deleting is the whole sync.
+    const { error: deleteError } = await db
+      .from("messages")
+      .delete()
+      .eq("conversation_id", conversation.id)
+      .eq("user_id", userId);
+
+    if (deleteError) {
+      console.warn("Unable to clear cloud messages.", deleteError);
+      return false;
+    }
+    return true;
   }
-
-  if (conversation.messages.length === 0) return true;
-
-  // Narrowed once here: `supabase` is a module binding, so the
-  // closure below cannot rely on the null check above — capture the
-  // narrowed value (same pattern as fetchConversationList).
-  const db = supabase;
 
   // Insert with the migration-0002 + migration-0019 + migration-0020
   // columns; on an older schema retry with the legacy shape so the
@@ -400,10 +418,11 @@ export async function replaceMessages(
   // retry is what keeps chat syncing instead of failing the whole
   // write.
   const insertFull = () =>
-    db.from("messages").insert(
+    db.from("messages").upsert(
       conversation.messages.map((message) =>
         toMessageInsertRow(message, conversation.id, userId)
-      )
+      ),
+      { onConflict: "id" }
     );
 
   const { error: insertError } = await insertFull();
@@ -423,52 +442,98 @@ export async function replaceMessages(
     );
     const { error: retryError } = await insertFull();
 
-    if (!retryError) return true;
-
-    if (!isMissingColumnError(retryError)) {
+    if (!retryError) {
+      // Full insert landed on retry — fall through to the stale
+      // delete below.
+    } else if (!isMissingColumnError(retryError)) {
       console.warn("Unable to sync cloud messages.", retryError);
       return false;
-    }
-
-    const { error: legacyError } = await db.from("messages").insert(
-      conversation.messages.map((message) => ({
-        id: message.id,
-        conversation_id: conversation.id,
-        user_id: userId,
-        role: message.role,
-        content: message.content,
-        created_at: message.createdAt,
-      }))
-    );
-
-    if (legacyError) {
-      console.error(
-        "Unable to sync cloud messages, even with legacy columns.",
-        legacyError
+    } else {
+      const { error: legacyError } = await db.from("messages").upsert(
+        conversation.messages.map((message) => ({
+          id: message.id,
+          conversation_id: conversation.id,
+          user_id: userId,
+          role: message.role,
+          content: message.content,
+          created_at: message.createdAt,
+        })),
+        { onConflict: "id" }
       );
-      return false;
-    }
 
-    // The legacy insert landed but dropped the 0019/0020 columns —
-    // that is silent data loss if the caller reports success, so
-    // report failure instead (console.error + false). The caller
-    // (ChatLayout flushCloudSync) surfaces a false syncConversation
-    // as "Sync failed" in the footer (setSyncError + setSyncFailed)
-    // and leaves the snapshot unmarked, so the next flush retries
-    // the full insert and the columns land once the schema cache
-    // has reloaded — instead of the loss being baked in.
-    console.error(
-      "Cloud messages synced with legacy columns only — the new columns were dropped. The next sync will retry the full insert."
-    );
-    return false;
+      if (legacyError) {
+        console.error(
+          "Unable to sync cloud messages, even with legacy columns.",
+          legacyError
+        );
+        return false;
+      }
+
+      // The legacy insert landed but dropped the 0019/0020 columns —
+      // that is silent data loss if the caller reports success, so
+      // the sync still reports failure (console.error + false below).
+      // The caller (ChatLayout flushCloudSync) surfaces a false
+      // syncConversation as "Sync failed" in the footer (setSyncError
+      // + setSyncFailed) and leaves the snapshot unmarked, so the
+      // next flush retries the full insert and the columns land once
+      // the schema cache has reloaded — instead of the loss being
+      // baked in. The stale rows are still removed below: the legacy
+      // rows ARE the new messages, so the conversation is not empty.
+      console.error(
+        "Cloud messages synced with legacy columns only — the new columns were dropped. The next sync will retry the full insert."
+      );
+      legacyOnly = true;
+    }
   }
 
   if (insertError) {
-    console.warn("Unable to sync cloud messages.", insertError);
+    // A missing-column error was already handled above (delayed full
+    // retry, then legacy fallback); reaching here with one means the
+    // insert landed, so fall through to the stale delete. Any other
+    // error means nothing was written — return before any delete.
+    if (!isMissingColumnError(insertError)) {
+      console.warn("Unable to sync cloud messages.", insertError);
+      return false;
+    }
+  }
+
+  // The insert landed (full or legacy) — only now remove the rows the
+  // new set no longer contains. This runs ONLY after a successful
+  // insert, so a failed insert can never empty the conversation.
+  const { data: existingRows, error: selectError } = await db
+    .from("messages")
+    .select("id")
+    .eq("conversation_id", conversation.id)
+    .eq("user_id", userId);
+
+  if (selectError || !existingRows) {
+    console.warn("Unable to list cloud messages for cleanup.", selectError);
     return false;
   }
 
-  return true;
+  const newIds = new Set(conversation.messages.map((message) => message.id));
+  const staleIds = (
+    existingRows as unknown as Array<{ id: string }>
+  )
+    .map((row) => row.id)
+    .filter((id) => !newIds.has(id));
+
+  for (let i = 0; i < staleIds.length; i += 50) {
+    const chunk = staleIds.slice(i, i + 50);
+    const { error: staleError } = await db
+      .from("messages")
+      .delete()
+      .eq("conversation_id", conversation.id)
+      .eq("user_id", userId)
+      .in("id", chunk);
+
+    if (staleError) {
+      console.warn("Unable to remove stale cloud messages.", staleError);
+      return false;
+    }
+  }
+
+  return !legacyOnly;
 }
 
 /**
