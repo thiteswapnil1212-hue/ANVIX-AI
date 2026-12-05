@@ -1,4 +1,5 @@
 import { supabase } from "./client";
+import { isMissingColumnError } from "./cloud-mapping";
 import {
   filterAssistantTools,
   parseAssistantMode,
@@ -7,6 +8,7 @@ import {
   type AssistantRecord,
   type AssistantInput,
 } from "@/lib/assistants";
+import { normalizeAssistantName } from "@/lib/generated-assistants";
 import { MAX_FACT_CHARS, type MemoryRecord } from "@/lib/memory";
 
 /**
@@ -32,6 +34,8 @@ interface AssistantRow {
   mode: string | null;
   is_public: boolean;
   share_token: string;
+  /** 0024: absent on pre-migration rows — reads as user-created. */
+  origin?: string;
   created_at: string;
   updated_at: string;
 }
@@ -60,6 +64,10 @@ function mapAssistantRow(row: AssistantRow): AssistantRecord {
     mode: parseAssistantMode(row.mode),
     isPublic: row.is_public === true,
     shareToken: row.share_token,
+    // 0024: only "generated" counts as generated — anything else
+    // (including a missing column on pre-migration rows) is
+    // user-created.
+    origin: row.origin === "generated" ? "generated" : "user",
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -85,6 +93,21 @@ function mapMemoryRow(row: MemoryRow): MemoryRecord {
  */
 const FETCH_TIMEOUT_MS = 10_000;
 
+/**
+ * 0024: the `origin` column does not exist until the migration is
+ * applied live. Reads select it and retry without it on a
+ * missing-column error (the user-templates pattern) — every row
+ * reads as user-created until the apply, and nothing breaks.
+ * Creates/updates never write origin (a created row is user-made by
+ * definition; an update never changes it), so their selects stay on
+ * the legacy list: a returned generated row reads as user-created
+ * until the caller reloads, which the /assistants editor does.
+ */
+const ASSISTANT_COLUMNS =
+  "id, owner_id, name, description, instructions, file_ids, tools_enabled, mode, is_public, share_token, created_at, updated_at, origin";
+const ASSISTANT_COLUMNS_LEGACY =
+  "id, owner_id, name, description, instructions, file_ids, tools_enabled, mode, is_public, share_token, created_at, updated_at";
+
 function timeoutSignal(): { signal: AbortSignal; cancel: () => void } {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
@@ -98,23 +121,34 @@ export async function fetchAssistants(
 ): Promise<AssistantRecord[] | null> {
   if (!supabase) return null;
 
+  // Narrowed once here: `supabase` is a module binding, so a closure
+  // cannot rely on the null check above — capture the narrowed value.
+  const db = supabase;
+
   const { signal, cancel } = timeoutSignal();
   try {
-    const { data, error } = await supabase
-      .from("assistants")
-      .select(
-        "id, owner_id, name, description, instructions, file_ids, tools_enabled, mode, is_public, share_token, created_at, updated_at"
-      )
-      .eq("owner_id", userId)
-      .order("updated_at", { ascending: false })
-      .abortSignal(signal);
+    const runQuery = async (columns: string) =>
+      db
+        .from("assistants")
+        .select(columns)
+        .eq("owner_id", userId)
+        .order("updated_at", { ascending: false })
+        .abortSignal(signal);
+
+    let { data, error } = await runQuery(ASSISTANT_COLUMNS);
+
+    // 0024: until the migration is applied live the column does
+    // not exist — retry without it so saved assistants still load.
+    if (error && isMissingColumnError(error)) {
+      ({ data, error } = await runQuery(ASSISTANT_COLUMNS_LEGACY));
+    }
 
     if (error || !data) {
       console.warn("Unable to load assistants.", error?.code, error);
       return null;
     }
 
-    return (data as AssistantRow[]).map(mapAssistantRow);
+    return (data as unknown as AssistantRow[]).map(mapAssistantRow);
   } catch (caught) {
     // Network throw or the 10 s abort: null means "unavailable",
     // never an empty list the caller could mistake for "none".
@@ -146,9 +180,7 @@ export async function createAssistant(
       mode: validated.value.mode,
       is_public: validated.value.isPublic,
     })
-    .select(
-      "id, owner_id, name, description, instructions, file_ids, tools_enabled, mode, is_public, share_token, created_at, updated_at"
-    )
+    .select(ASSISTANT_COLUMNS_LEGACY)
     .single();
 
   if (error || !data) {
@@ -183,9 +215,7 @@ export async function updateAssistant(
     })
     .eq("id", id)
     .eq("owner_id", userId)
-    .select(
-      "id, owner_id, name, description, instructions, file_ids, tools_enabled, mode, is_public, share_token, created_at, updated_at"
-    )
+    .select(ASSISTANT_COLUMNS_LEGACY)
     .single();
 
   if (error || !data) {
@@ -222,17 +252,26 @@ export async function fetchPublicAssistantByShareToken(
 ): Promise<AssistantRecord | null> {
   if (!supabase || !shareToken) return null;
 
+  // Narrowed once here: see fetchAssistants.
+  const db = supabase;
+
   const { signal, cancel } = timeoutSignal();
   try {
-    const { data, error } = await supabase
-      .from("assistants")
-      .select(
-        "id, owner_id, name, description, instructions, file_ids, tools_enabled, mode, is_public, share_token, created_at, updated_at"
-      )
-      .eq("share_token", shareToken)
-      .eq("is_public", true)
-      .abortSignal(signal)
-      .maybeSingle();
+    const runQuery = async (columns: string) =>
+      db
+        .from("assistants")
+        .select(columns)
+        .eq("share_token", shareToken)
+        .eq("is_public", true)
+        .abortSignal(signal)
+        .maybeSingle();
+
+    let { data, error } = await runQuery(ASSISTANT_COLUMNS);
+
+    // 0024: retry without the origin column, same as fetchAssistants.
+    if (error && isMissingColumnError(error)) {
+      ({ data, error } = await runQuery(ASSISTANT_COLUMNS_LEGACY));
+    }
 
     if (error || !data) {
       if (error)
@@ -240,13 +279,40 @@ export async function fetchPublicAssistantByShareToken(
       return null;
     }
 
-    return mapAssistantRow(data as AssistantRow);
+    return mapAssistantRow(data as unknown as AssistantRow);
   } catch (caught) {
     console.warn("Unable to load shared assistant.", caught);
     return null;
   } finally {
     cancel();
   }
+}
+
+/**
+ * Record that the user dismissed a generated assistant, so the next
+ * inference run never re-proposes that name. The name is stored
+ * normalised (lowercase, single spaces); the (user_id, name)
+ * primary key makes the record itself the dedupe, so this upserts
+ * on conflict. Tolerant: before migration 0024 lands, the table
+ * does not exist and this returns false — the deletion already
+ * happened, so the only cost is that the name could be re-proposed
+ * once. Never throws.
+ */
+export async function dismissGeneratedAssistant(
+  userId: string,
+  name: string
+): Promise<boolean> {
+  if (!supabase) return false;
+  const key = normalizeAssistantName(name);
+  if (!key) return false;
+  const { error } = await supabase
+    .from("dismissed_generated_assistants")
+    .upsert({ user_id: userId, name: key }, { onConflict: "user_id,name" });
+  if (error) {
+    console.warn("Unable to dismiss generated assistant.", error);
+    return false;
+  }
+  return true;
 }
 
 // ----------------------------------------------------------------- memories
