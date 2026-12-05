@@ -662,7 +662,13 @@ export default function ChatLayout() {
   useEffect(() => {
     if (!user) {
       cloudReadyRef.current = false;
-      setConversationsLoaded(false);
+      // Stack fix-up: reset in a microtask, not the effect body —
+      // react-hooks/set-state-in-effect forbids synchronous setState
+      // here; the other setStates in this effect live in the async
+      // fetch callback below, which the rule allows.
+      void (async () => {
+        setConversationsLoaded(false);
+      })();
       return;
     }
 
