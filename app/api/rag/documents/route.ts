@@ -190,15 +190,21 @@ export async function POST(request: Request) {
   }
 
   const documentId = document.id as string;
+  // Track which ingest stage failed so the user-facing message names
+  // the real failure: a chunk/insert failure used to be mislabelled
+  // as an embedding failure by the single catch below.
+  let ingestStage: "chunking" | "embedding" | "saving" = "chunking";
   try {
     const chunks = chunkText(text);
     if (chunks.length === 0) {
       throw new Error("The document produced no chunks.");
     }
+    ingestStage = "embedding";
     const vectors = await embedTexts(
       process.env.GEMINI_API_KEY,
       chunks.map((chunk) => chunk.content)
     );
+    ingestStage = "saving";
     const { error: chunksError } = await caller.client
       .from("rag_chunks")
       .insert(
@@ -212,7 +218,10 @@ export async function POST(request: Request) {
       );
     if (chunksError) throw chunksError;
   } catch (ingestError) {
-    console.error(`RAG document ${documentId} ingestion failed:`, ingestError);
+    console.error(
+      `RAG document ${documentId} ingestion failed at ${ingestStage}:`,
+      ingestError
+    );
     await caller.client
       .from("rag_chunks")
       .delete()
@@ -221,6 +230,12 @@ export async function POST(request: Request) {
       .from("rag_documents")
       .update({ status: "failed" })
       .eq("id", documentId);
+    const errorMessage =
+      ingestStage === "embedding"
+        ? "The document was saved but could not be prepared for chat (embedding failed). Try again or delete it."
+        : ingestStage === "saving"
+          ? "The document was saved but its contents could not be stored for chat. Try again or delete it."
+          : "The document was saved but could not be prepared for chat (it produced no readable sections). Try again or delete it.";
     return NextResponse.json(
       {
         document: {
@@ -236,8 +251,7 @@ export async function POST(request: Request) {
           ),
           status: "failed",
         },
-        error:
-          "The document was saved but could not be prepared for chat (embedding failed). Try again or delete it.",
+        error: errorMessage,
       },
       { status: 201 }
     );
