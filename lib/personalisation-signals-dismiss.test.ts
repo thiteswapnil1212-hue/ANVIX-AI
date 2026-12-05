@@ -13,6 +13,7 @@ import {
   recordTemplateTap,
   recordTopicHit,
   seedSignalCounts,
+  setSignalStoreUserId,
 } from "./personalisation-signals.ts";
 import {
   freshRank,
@@ -27,6 +28,12 @@ import {
 // cricket) on purpose — the machinery must work for ANY topic.
 
 const NOW = 1_800_000_000_000;
+const TEST_USER = "user-1";
+
+/** The per-user storage key a bound test user reads/writes. */
+function userKey(userId: string = TEST_USER): string {
+  return `${PERSONALISATION_COUNTS_KEY}:${userId}`;
+}
 
 /** Install an in-memory localStorage stub; returns the uninstaller. */
 function installStorageStub() {
@@ -44,9 +51,9 @@ function installStorageStub() {
   const prev = holder.window;
   holder.window = { localStorage: stub };
   return {
-    raw: () => data.get(PERSONALISATION_COUNTS_KEY) ?? null,
-    writeRawJson: (json: string) =>
-      data.set(PERSONALISATION_COUNTS_KEY, json),
+    raw: (key: string = userKey()) => data.get(key) ?? null,
+    writeRawJson: (json: string, key: string = userKey()) =>
+      data.set(key, json),
     uninstall: () => {
       if (prev === undefined) delete holder.window;
       else holder.window = prev;
@@ -54,8 +61,18 @@ function installStorageStub() {
   };
 }
 
+/** Bind the store to a test user; call unbindUser() to unbind. */
+function bindUser(userId: string = TEST_USER): void {
+  setSignalStoreUserId(userId);
+}
+
+function unbindUser(): void {
+  setSignalStoreUserId(null);
+}
+
 test("dismissed ids round-trip through localStorage", () => {
   const storage = installStorageStub();
+  bindUser();
   try {
     const after = recordDismissed("cold-email", NOW);
     assert.equal(isDismissed(after, "cold-email"), true);
@@ -80,6 +97,7 @@ test("dismissed ids round-trip through localStorage", () => {
     assert.equal(isDismissed(again, "cold-email"), true);
     assert.equal(again.dismissedIds["cold-email"].at, NOW + 2000);
   } finally {
+    unbindUser();
     storage.uninstall();
   }
 });
@@ -179,6 +197,7 @@ test("a dismissed chip never makes the fresh top 6", () => {
 
 test("clear wipes taps, topics, shown-memory AND dismissed ids", () => {
   const storage = installStorageStub();
+  bindUser();
   try {
     recordTemplateTap("cold-email", NOW);
     recordTopicHit("cricket", NOW);
@@ -204,12 +223,14 @@ test("clear wipes taps, topics, shown-memory AND dismissed ids", () => {
     // a later read finds the empty store either way.
     assert.ok(storage.raw()?.includes('"dismissedIds":{}'));
   } finally {
+    unbindUser();
     storage.uninstall();
   }
 });
 
 test("stored JSON from before P2 (no dismissedIds) still reads", () => {
   const storage = installStorageStub();
+  bindUser();
   try {
     storage.writeRawJson(
       JSON.stringify({
@@ -228,6 +249,7 @@ test("stored JSON from before P2 (no dismissedIds) still reads", () => {
     const after = recordDismissed("cold-email", NOW);
     assert.equal(isDismissed(after, "cold-email"), true);
   } finally {
+    unbindUser();
     storage.uninstall();
   }
 });
@@ -239,6 +261,7 @@ test("stored JSON from before P2 (no dismissedIds) still reads", () => {
 // or the dismissed chip resurfaces.
 test("seeding profile counts never wipes a just-recorded dismissal (P1-5)", () => {
   const storage = installStorageStub();
+  bindUser();
   try {
     recordDismissed("dynamic:gardening", NOW);
     recordShownIds(["dynamic:gardening", "dynamic:cricket"], NOW);
@@ -260,6 +283,7 @@ test("seeding profile counts never wipes a just-recorded dismissal (P1-5)", () =
     assert.equal(store.templateTaps["cold-email"].count, 3);
     assert.equal(store.topicHits["gardening"].count, 2);
   } finally {
+    unbindUser();
     storage.uninstall();
   }
 });
