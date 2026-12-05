@@ -284,10 +284,13 @@ test("P4 (0019): replaceMessages legacy retry strips the new fields on a missing
     "the full select must include the 0019 + 0020 columns"
   );
   // The legacy retry literal: six base columns, no 0019 (and no 0002)
-  // columns — scoped to the retry's insert call.
+  // columns — scoped to the retry's insert call. (Scoped to end at
+  // `if (legacyError)`: the slice used to run to the end of
+  // replaceMessages, but probeMessageColumns now sits after it and
+  // legitimately selects the new columns.)
   const retryAt = body.indexOf("legacyError");
   assert.ok(retryAt !== -1, "the legacy retry must exist");
-  const retry = body.slice(retryAt);
+  const retry = body.slice(retryAt, body.indexOf("if (legacyError)"));
   assert.ok(
     retry.includes("created_at: message.createdAt,"),
     "legacy retry must still carry created_at"
@@ -349,7 +352,11 @@ test("Wave 1 (0020): full select gains pinned; legacy retry never sends it", () 
   const body = cloud.slice(start, cloud.indexOf("export async function", start + 1));
   const retryAt = body.indexOf("legacyError");
   assert.ok(retryAt !== -1, "the legacy retry must exist");
-  const retry = body.slice(retryAt);
+  // Scoped to the legacy insert literal (ends at `if (legacyError)`):
+  // the slice used to run to the end of replaceMessages, but
+  // probeMessageColumns now sits after it and legitimately selects
+  // the new columns.
+  const retry = body.slice(retryAt, body.indexOf("if (legacyError)"));
   assert.equal(
     retry.includes("pinned"),
     false,
