@@ -33,10 +33,12 @@ test("P2-18: signOut clears both per-account local flags", () => {
     "signOut must clear the stored compare key"
   );
   // Per-user personalisation (leak fix): sign-out must also clear
-  // the inferred-labels cache + signal store and unbind both, in
-  // the same success-only block — otherwise the next user of a
-  // shared browser inherits the previous user's suggestions and
-  // assistant ranking.
+  // the inferred-labels cache + signal store and unbind both —
+  // otherwise the next user of a shared browser inherits the
+  // previous user's suggestions and assistant ranking. A1 item 6:
+  // the inferred-labels unbind now happens inside
+  // resetPersonalisationProfileSession (which also re-arms the
+  // once-per-session inference trigger for the next user).
   assert.ok(
     signOutBody.includes("clearCachedInferredLabels()"),
     "signOut must clear the cached inferred labels"
@@ -46,30 +48,33 @@ test("P2-18: signOut clears both per-account local flags", () => {
     "signOut must clear the signal store"
   );
   assert.ok(
-    signOutBody.includes("setPersonalisationUserId(null)"),
-    "signOut must unbind the inferred-labels cache"
+    signOutBody.includes("resetPersonalisationProfileSession()"),
+    "signOut must reset the personalisation session (re-arms the inference trigger and unbinds the inferred-labels cache, A1 item 6)"
   );
   assert.ok(
     signOutBody.includes("setSignalStoreUserId(null)"),
     "signOut must unbind the signal store"
   );
-  // The clears must run only on a successful sign-out: a failed
-  // sign-out keeps the session, so the flags must stay too.
+  // A1 item 43 supersedes the old success-only rule: the local
+  // clears ALWAYS run, even when the server sign-out fails — local
+  // per-account data must not survive a failed sign-out and leak
+  // to the next user of a shared browser. Only the session state
+  // (setSession(null)) and the true return stay gated on success.
   const clearAt = signOutBody.indexOf("clearStoredOpenRouterKey()");
-  const failureReturn = signOutBody.indexOf("if (error) return false;");
+  const failureReturn = signOutBody.indexOf("if (signOutFailed) return false;");
   assert.ok(
-    failureReturn !== -1 && failureReturn < clearAt,
-    "the flags must be cleared after the sign-out success check, not before it"
+    failureReturn !== -1 && failureReturn > clearAt,
+    "the failed-sign-out return must come AFTER the local clears, not before them"
   );
   // The personalisation clears run after the compare-key clear,
-  // still inside the success-only block — and the unbinds run
-  // after the clears, so the clears still address the bound
-  // user's keys.
+  // and the session reset runs after the clears — the reset
+  // unbinds, so the clears must still address the bound user's
+  // keys.
   const labelsClearAt = signOutBody.indexOf("clearCachedInferredLabels()");
-  const unbindAt = signOutBody.indexOf("setPersonalisationUserId(null)");
+  const resetAt = signOutBody.indexOf("resetPersonalisationProfileSession()");
   assert.ok(
-    clearAt !== -1 && clearAt < labelsClearAt && labelsClearAt < unbindAt,
-    "the personalisation clears must run after the compare-key clear and before the unbinds"
+    clearAt !== -1 && clearAt < labelsClearAt && labelsClearAt < resetAt,
+    "the personalisation clears must run after the compare-key clear and before the session reset"
   );
   assert.ok(
     provider.includes(
