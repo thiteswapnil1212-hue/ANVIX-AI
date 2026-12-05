@@ -1320,6 +1320,16 @@ export default function ChatLayout() {
     setSidebarOpen(false);
     setOpenArtifact(null);
     setSidePanel(null);
+    // Q2 polish (Q0 found no bug mechanism — New chat already
+    // deselects unconditionally): focus the composer so the click
+    // always gives visible feedback, even when already on the
+    // empty state (null → null is visually a no-op otherwise).
+    // The composer textarea carries the stable id="chat-message"
+    // (ChatInput). Desktop only: on mobile the drawer is closing
+    // and a focus would pop the keyboard over it.
+    if (window.innerWidth >= 768) {
+      document.getElementById("chat-message")?.focus();
+    }
   }, [handleStop]);
 
   // F3 (mic polish): one explicit arrow opens the side section —
