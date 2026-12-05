@@ -5,10 +5,15 @@
  *   1. `usage_events` (Supabase) — hourly aggregates, one row per
  *      caller + scope + hour. The only durable source.
  *   2. In-memory staging buckets in this module — requests counted
- *      since the last flush to `usage_events`. A flush attempt runs at
- *      most once a minute and never blocks a response; a failed flush
- *      (table/RPC not created yet) backs off for 10 minutes and the
- *      counts stay in memory.
+ *      since the last flush to `usage_events`. A bulk flush attempt
+ *      runs at most once a minute and never blocks a response; a
+ *      failed flush (table/RPC not created yet) backs off for 10
+ *      minutes and the counts stay in memory. The one exception is
+ *      the write-through flush (`flushUsageBucketNow`): a
+ *      just-completed chat send flushes its own bucket immediately,
+ *      bypassing the 1-minute throttle, because a usage read after
+ *      the send may be served by a different server instance whose
+ *      staging is empty — only the durable row is current there.
  *   3. The Wave 1 rate limiter's own windows (`countRecentRequests`
  *      in lib/rate-limit.ts) — the fallback when the DB is unavailable
  *      entirely. The /api/usage route picks this path; this module
@@ -247,6 +252,8 @@ export interface FlushResult {
  * Flush dirty staging buckets. At most once a minute; a failed bucket
  * backs off for 10 minutes (e.g. the SQL file was never run). Never
  * throws — a flush that cannot run leaves the counts in memory.
+ * For the write-through path of a just-completed send, which bypasses
+ * the 1-minute throttle for its own bucket, see flushUsageBucketNow.
  */
 export async function flushUsageBuckets(
   flushOne: FlushOneBucket,
@@ -286,4 +293,67 @@ export async function flushUsageBuckets(
   }
 
   return { flushedBuckets, skipped: false };
+}
+
+export interface FlushSingleBucketResult {
+  /** True when the bucket's pending count was written to the store. */
+  flushed: boolean;
+  /** True when the flush was skipped (the DB is backed off). */
+  skipped: boolean;
+}
+
+/**
+ * Write-through flush of ONE staging bucket — the bucket for a
+ * just-completed send. Unlike `flushUsageBuckets` it is NOT throttled
+ * to once a minute: the bulk throttle is what makes the usage count
+ * lag ~1 message behind, because a usage read after the send may be
+ * served by a different server instance whose in-memory staging is
+ * empty, so only the durable `usage_events` row is current there.
+ * Flushing this bucket immediately is what makes the count read back
+ * current right after a send.
+ *
+ * Only the named bucket is written — other callers' / scopes'
+ * buckets still ride the 1-minute bulk flush, so a send costs one
+ * extra RPC, not a full sweep. The 10-minute backoff after a failed
+ * flush is still respected (a dead DB must not be retried on every
+ * send), and a failed write leaves the counts staged, so the same
+ * instance still reports them via `unflushedTodayCounts`. Never
+ * throws. It does not touch the bulk throttle's clock: the bulk
+ * throttle still governs bulk passes.
+ */
+export async function flushUsageBucketNow(
+  flushOne: FlushOneBucket,
+  callerKey: string,
+  scope: UsageScope,
+  hourStart: string,
+  nowMs: number = Date.now()
+): Promise<FlushSingleBucketResult> {
+  if (nowMs < unavailableUntilMs) return { flushed: false, skipped: true };
+
+  const bucket = staging.get(bucketKey(callerKey, scope, hourStart));
+  const pending = bucket ? bucket.count - bucket.flushed : 0;
+  if (!bucket || pending <= 0) {
+    return { flushed: false, skipped: false };
+  }
+
+  let ok = false;
+  try {
+    ok = await flushOne({
+      callerKey,
+      scope,
+      hourStart,
+      count: pending,
+    });
+  } catch {
+    ok = false;
+  }
+
+  if (!ok) {
+    // Same backoff as the bulk flush: stop trying for a while.
+    unavailableUntilMs = nowMs + FLUSH_BACKOFF_MS;
+    return { flushed: false, skipped: false };
+  }
+
+  bucket.flushed += pending;
+  return { flushed: true, skipped: false };
 }
