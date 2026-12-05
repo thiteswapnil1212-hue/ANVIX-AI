@@ -1,7 +1,7 @@
 import { enforceRateLimit } from "@/lib/rate-limit";
 import { resolveCallerApiKey } from "@/lib/byok/key-resolution";
 import { recordUsage } from "@/lib/usage/meter";
-import { flushUsageInBackground } from "@/lib/usage/server-flush";
+import { flushChatUsageWriteThrough } from "@/lib/usage/server-flush";
 import { NextResponse } from "next/server";
 import { GoogleGenerativeAI } from "@google/generative-ai";
 import { classifyGeminiFailure } from "@/lib/gemini/fallback";
@@ -424,11 +424,19 @@ export async function POST(request: Request) {
   }
 
   // Quota meter: count this request (hourly-aggregated, never per-request
-  // rows) and flush the staging buckets in the background. The caller
-  // is always a signed-in user past the gate above — never an IP.
+  // rows) and flush it to `usage_events` immediately (write-through).
+  // The old throttled bulk flush left the count ~1 message behind:
+  // staging is per-instance, so a usage read after the send — served
+  // by a different instance whose staging is empty — saw only the
+  // durable rows until the 1-minute flush. The write-through RPC
+  // lands while the model streams, so the count is current on the
+  // next read. Fire-and-forget: it never blocks the stream and a
+  // failed write leaves the count staged for the bulk flush.
+  // The caller is always a signed-in user past the gate above —
+  // never an IP.
   const callerIdentity = `user:${authed.userId}`;
   recordUsage("chat", callerIdentity);
-  flushUsageInBackground(request);
+  flushChatUsageWriteThrough(request, callerIdentity, "chat");
 
   const client = new GoogleGenerativeAI(resolvedKey.key);
   const tools = groundingTools(webEnabled);
