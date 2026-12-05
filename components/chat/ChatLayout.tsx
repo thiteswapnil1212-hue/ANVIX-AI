@@ -115,6 +115,7 @@ import {
   cacheInferredLabels,
   readCachedInferredLabels,
   readCachedInferredUpdatedAt,
+  setPersonalisationUserId,
   shouldTriggerInference,
   syncPersonalisationCounts,
   triggerPersonalisationInference,
@@ -128,6 +129,7 @@ import {
   recordTemplateTap,
   recordTopicHits,
   seedSignalCounts,
+  setSignalStoreUserId,
   topTopicLabels,
 } from "@/lib/personalisation-signals";
 import {
@@ -532,6 +534,17 @@ export default function ChatLayout() {
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();
 
+  // Per-user personalisation: bind the inferred-labels cache and
+  // the signal store to the signed-in user (null = guest/unbound,
+  // fail closed) on EVERY render, before any child renders — the
+  // parent renders before its children, so AssistantPicker,
+  // TemplatePicker, and the home chips read the bound user's keys
+  // from their first read. The setters are idempotent for the same
+  // user and reset the in-memory mirror when the user changes, so
+  // an SPA account switch cannot leak through memory either.
+  setPersonalisationUserId(user?.id ?? null);
+  setSignalStoreUserId(user?.id ?? null);
+
   // P6 #11: there is no plan/billing system in the app — the
   // "Free plan" default and the old "Cloud sync on" line were both
   // guesses, never data. The footer shows sync status instead, and
@@ -847,21 +860,18 @@ export default function ChatLayout() {
       if (profile.personalisationCounts) {
         seedSignalCounts(profile.personalisationCounts);
       }
-      if (profile.inferredInterests !== undefined) {
-        const before = readCachedInferredLabels();
-        cacheInferredLabels(
-          profile.inferredInterests ?? [],
-          profile.interestsUpdatedAt ?? null
-        );
-        setInferredUpdatedAt(profile.interestsUpdatedAt ?? null);
-        if (
-          JSON.stringify(before) !==
-          JSON.stringify(profile.inferredInterests)
-        ) {
-          setSignalVersion((version) => version + 1);
-        }
-      } else if (profile.interestsUpdatedAt) {
-        setInferredUpdatedAt(profile.interestsUpdatedAt);
+      // A NULL/undefined interests list is "this user has no
+      // labels" — it MUST overwrite the cache with [], never "keep
+      // whatever is cached": a fresh account's NULL used to skip
+      // this overwrite, so the previous user's labels survived for
+      // the new user's whole session (the shared-browser leak).
+      // The chips re-rank when the set actually changed.
+      const before = readCachedInferredLabels();
+      const interests = profile.inferredInterests ?? [];
+      cacheInferredLabels(interests, profile.interestsUpdatedAt ?? null);
+      setInferredUpdatedAt(profile.interestsUpdatedAt ?? null);
+      if (JSON.stringify(before) !== JSON.stringify(interests)) {
+        setSignalVersion((version) => version + 1);
       }
     })();
     return () => {
