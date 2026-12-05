@@ -196,9 +196,10 @@ export default function PricingPage() {
               </span>
             </div>
 
-            {/* Heading */}
+            {/* Heading — h2, not h1: AppShell already renders the
+                page's single h1 ("Plans & Possibilities", sr-only). */}
 
-            <h1
+            <h2
               className="
                 mt-6
                 text-4xl
@@ -223,7 +224,7 @@ export default function PricingPage() {
               >
                 Think bigger.
               </span>
-            </h1>
+            </h2>
 
             <p
               className="
