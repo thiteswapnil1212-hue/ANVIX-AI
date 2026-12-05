@@ -15,7 +15,7 @@ import {
   syncPersonalisationCounts,
   triggerPersonalisationInference,
 } from "./personalisation-profile.ts";
-import { emptySignalStore } from "./personalisation-signals.ts";
+import { emptySignalStore, readSeedAttribution } from "./personalisation-signals.ts";
 
 // The suite has no jsdom: localStorage is absent here, so the cache
 // tests pin the in-memory path (the storage path is the same code
@@ -42,12 +42,21 @@ function installStorageStub() {
     removeItem: (key: string) => {
       data.delete(key);
     },
+    // A1 item 8: the unbound-clear sweep enumerates via length/key
+    // (the storage API) — the stub must offer both, like a browser.
+    get length() {
+      return data.size;
+    },
+    key: (index: number) => [...data.keys()][index] ?? null,
   };
   const holder = globalThis as unknown as { window?: unknown };
   const prev = holder.window;
   holder.window = { localStorage: stub };
   return {
     get: (key: string) => data.get(key) ?? null,
+    set: (key: string, value: string) => {
+      data.set(key, value);
+    },
     raw: (key: string = userKey()) => data.get(key) ?? null,
     uninstall: () => {
       if (prev === undefined) delete holder.window;
@@ -503,6 +512,169 @@ test("unbound reads are empty and unbound writes do not persist", () => {
     assert.equal(readCachedInferredUpdatedAt(), null);
     assert.equal(storage.raw(userKey()), null);
     assert.equal(storage.get(PERSONALISATION_INFERRED_KEY), null);
+  } finally {
+    storage.uninstall();
+  }
+});
+
+// A1 item 6 — switching the bound user re-arms the once-per-session
+// inference trigger: the second user of a shared tab must get their
+// own inference run, not inherit the first user's "already
+// triggered" flag (which left them with no labels, no "For you").
+test("switching the bound user re-arms the once-per-session inference trigger (A1 item 6)", async () => {
+  resetForUser();
+  let calls = 0;
+  const restore = stubFetch(async () => {
+    calls += 1;
+    return jsonResponse({
+      labels: ["gardening"],
+      source: "model",
+      cached: false,
+      stored: true,
+    });
+  });
+  try {
+    assert.deepEqual(
+      (await triggerPersonalisationInference())?.labels,
+      ["gardening"]
+    );
+    assert.equal(await triggerPersonalisationInference(), null);
+    assert.equal(calls, 1);
+    setPersonalisationUserId("user-2");
+    assert.deepEqual(
+      (await triggerPersonalisationInference())?.labels,
+      ["gardening"]
+    );
+    assert.equal(calls, 2, "a new user gets their own inference run");
+  } finally {
+    restore();
+    setPersonalisationUserId(null);
+  }
+});
+
+// A1 item 6 — the sign-out reset re-arms the trigger too, even
+// when no bind change fires (sign-out from a page where ChatLayout
+// never mounted).
+test("resetPersonalisationProfileSession re-arms the trigger for sign-out (A1 item 6)", async () => {
+  resetForUser();
+  let calls = 0;
+  const restore = stubFetch(async () => {
+    calls += 1;
+    return jsonResponse({
+      labels: ["gardening"],
+      source: "model",
+      cached: false,
+      stored: true,
+    });
+  });
+  try {
+    await triggerPersonalisationInference();
+    assert.equal(calls, 1);
+    resetPersonalisationProfileSession();
+    await triggerPersonalisationInference();
+    assert.equal(calls, 2);
+  } finally {
+    restore();
+    setPersonalisationUserId(null);
+  }
+});
+
+// A1 item 7 — the sync change-guard is per user: identical counts
+// for a different user must still write (the old module-global
+// guard silently skipped B's counts when byte-equal to A's).
+test("identical counts sync again for a different user (A1 item 7)", async () => {
+  resetForUser();
+  const store = emptySignalStore();
+  store.topicHits = { gardening: { count: 3, lastAt: 2000 } };
+  const writes: string[] = [];
+  const updateProfile = async (
+    userId: string,
+    _patch: Record<string, unknown>
+  ) => {
+    writes.push(userId);
+    return true;
+  };
+  await syncPersonalisationCounts("user-1", updateProfile as never, {
+    store,
+  });
+  assert.equal(writes.length, 1);
+  await syncPersonalisationCounts("user-1", updateProfile as never, {
+    store,
+  });
+  assert.equal(writes.length, 1, "same user, identical counts: still a no-op");
+  await syncPersonalisationCounts("user-2", updateProfile as never, {
+    store,
+  });
+  assert.equal(writes.length, 2, "different user, identical counts: must write");
+  assert.deepEqual(writes, ["user-1", "user-2"]);
+});
+
+// A1 item 44 — Clear removes the legacy bare inferred-labels key
+// too, not just the bound per-user key.
+test("Clear removes the legacy bare inferred-labels key too (A1 item 44)", () => {
+  const storage = installStorageStub();
+  try {
+    setPersonalisationUserId("user-a");
+    cacheInferredLabels(["dsa"], "2026-12-03T10:00:00.000Z");
+    storage.set(
+      PERSONALISATION_INFERRED_KEY,
+      JSON.stringify({ labels: ["stale"], updatedAt: null })
+    );
+    assert.notEqual(storage.get(PERSONALISATION_INFERRED_KEY), null);
+    clearCachedInferredLabels();
+    assert.equal(storage.get(PERSONALISATION_INFERRED_KEY), null);
+    assert.equal(storage.raw(userKey("user-a")), null);
+  } finally {
+    setPersonalisationUserId(null);
+    storage.uninstall();
+  }
+});
+
+// A1 item 8 — clearing while unbound sweeps every per-user
+// inferred-labels key: sign-out from a page that never bound the
+// cache must not leave stored labels behind for the next user.
+test("clearing unbound sweeps every per-user inferred-labels key (A1 item 8)", () => {
+  const storage = installStorageStub();
+  try {
+    setPersonalisationUserId("user-a");
+    cacheInferredLabels(["dsa"], "2026-12-03T10:00:00.000Z");
+    setPersonalisationUserId("user-b");
+    cacheInferredLabels(["cooking"], "2026-12-04T10:00:00.000Z");
+    // Unbind WITHOUT clearing, as a sign-out from a never-bound
+    // page would — both keys are still stored.
+    setPersonalisationUserId(null);
+    assert.notEqual(storage.raw(userKey("user-a")), null);
+    assert.notEqual(storage.raw(userKey("user-b")), null);
+    clearCachedInferredLabels();
+    assert.equal(storage.raw(userKey("user-a")), null);
+    assert.equal(storage.raw(userKey("user-b")), null);
+    assert.deepEqual(readCachedInferredLabels(), []);
+  } finally {
+    setPersonalisationUserId(null);
+    storage.uninstall();
+  }
+});
+
+// A1 item 9 — a successful counts sync records seed attribution
+// for that user, so a later seed from the row can be attributed to
+// this user on this device.
+test("a successful counts sync records seed attribution for that user (A1 item 9)", async () => {
+  const storage = installStorageStub();
+  try {
+    resetForUser();
+    const store = emptySignalStore();
+    store.topicHits = { gardening: { count: 3, lastAt: 2000 } };
+    await syncPersonalisationCounts(
+      "user-1",
+      (async () => true) as never,
+      { store }
+    );
+    const attribution = readSeedAttribution();
+    assert.equal(typeof attribution["user-1"], "string");
+    assert.deepEqual(JSON.parse(attribution["user-1"]), {
+      templateTaps: {},
+      topicHits: { gardening: { count: 3, lastAt: 2000 } },
+    });
   } finally {
     storage.uninstall();
   }
