@@ -296,6 +296,11 @@ export default function ChatLayout() {
     Record<string, ChatMessage[]>
   >({});
 
+  // A2 item 31: conversation metas paged in ONLY for chip topics
+  // (see the widening effect) — never shown in the sidebar, which
+  // stays paginated. Cleared on user change with the list below.
+  const [chipTopicMetas, setChipTopicMetas] = useState<ChatMeta[]>([]);
+
   const [activeConversationId, setActiveConversationId] =
     useState<string | null>(null);
 
@@ -716,6 +721,11 @@ export default function ChatLayout() {
         setConversationList([]);
         setMessagesById({});
         setActiveConversationId(null);
+        // A2 item 31: the chip-only metas belong to the signed-out
+        // user — drop them and re-arm the widening, or the next
+        // user inherits the previous user's chip topics.
+        setChipTopicMetas([]);
+        topicsWindowWidenedRef.current = false;
       })();
       return;
     }
@@ -733,6 +743,11 @@ export default function ChatLayout() {
       setConversationList([]);
       setMessagesById({});
       setActiveConversationId(null);
+      // A2 item 31: same as the sign-out branch above — the
+      // chip-only metas and the widening guard belong to the
+      // previous user, never the next one.
+      setChipTopicMetas([]);
+      topicsWindowWidenedRef.current = false;
       let list: Awaited<ReturnType<typeof fetchConversationList>> = null;
       for (let attempt = 0; attempt < 3 && !list; attempt++) {
         if (attempt > 0) {
@@ -1330,7 +1345,13 @@ export default function ChatLayout() {
         // of the first page — the widening effect below loads more
         // pages on the empty state, and topics past the first 20
         // feed the chips through this window.
-        ...recentChatTopics(conversationList, conversationList.length),
+        // A2 item 31: plus the chip-only metas paged in by the
+        // widening effect — topics past conversation 60 can now
+        // become chips without joining the sidebar list.
+        ...recentChatTopics(
+          [...conversationList, ...chipTopicMetas],
+          conversationList.length + chipTopicMetas.length
+        ),
         ...mergeInferredLabels(
           readCachedInferredLabels(),
           topTopicLabels(store)
@@ -1354,6 +1375,7 @@ export default function ChatLayout() {
     feedSeed,
     rankedHomeTemplates,
     conversationList,
+    chipTopicMetas,
   ]);
 
   // Rotation memory: record the shown set once the empty state
@@ -1677,6 +1699,13 @@ export default function ChatLayout() {
   // the background (60 conversations), once per session: the loaded
   // conversations stay in the sidebar list, and the chips memo
   // re-runs over the wider window.
+  // A2 item 31: two pages are not enough — a topic past
+  // conversation 60 could never become a chip. After the sidebar
+  // widening above, page through the REST of the history into
+  // chipTopicMetas, which feed the chips memo only and never join
+  // the sidebar list (the list stays paginated). Stops on a short
+  // page or a page with no new ids, so a misbehaving cursor cannot
+  // loop forever.
   const topicsWindowWidenedRef = useRef(false);
   useEffect(() => {
     if (!user || topicsWindowWidenedRef.current) return;
@@ -1685,6 +1714,23 @@ export default function ChatLayout() {
     void (async () => {
       await handleLoadMoreConversations();
       await handleLoadMoreConversations();
+      const seen = new Set(
+        conversationListRef.current.map((meta) => meta.id)
+      );
+      let before =
+        conversationListRef.current[
+          conversationListRef.current.length - 1
+        ]?.updatedAt;
+      for (;;) {
+        const page = await fetchConversationList(user.id, { before });
+        if (!page || page.length === 0) break;
+        const fresh = page.filter((meta) => !seen.has(meta.id));
+        if (fresh.length === 0) break;
+        for (const meta of fresh) seen.add(meta.id);
+        setChipTopicMetas((prev) => [...prev, ...fresh]);
+        if (page.length < 20) break;
+        before = page[page.length - 1].updatedAt;
+      }
     })();
   }, [user, messages.length, hasMoreConversations, handleLoadMoreConversations]);
 
