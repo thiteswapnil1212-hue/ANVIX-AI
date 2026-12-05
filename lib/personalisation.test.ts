@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 
 import {
   canonicalWord,
+  cleanInterestLabel,
   extractInterestLabels,
   freshRank,
   freshScore,
@@ -207,6 +208,119 @@ test("labelsForMessage returns the message's own words", () => {
   ]);
   assert.deepEqual(labelsForMessage("how are you"), []);
   assert.deepEqual(labelsForMessage(""), []);
+});
+
+// ------------------------------------------------------- Q2-5: generic English words
+
+// Regression: the QA panel showed "qa2", "check", "fast", "one",
+// "reply" as topics from the test prompt "QA2 fast check: what
+// is 17 + 25? Reply in one short sentence". The number word, the
+// reply verb, the filler verb and the meta noun must never become
+// labels; the only surviving token is "fast" — kept on purpose
+// (it means fasting too; see the pin below), not a leak.
+test("extractInterestLabels never returns 'one'/'reply'/'check' for the QA prompt (Q2-5)", () => {
+  const qa = "QA2 fast check: what is 17 + 25? Reply in one short sentence";
+  const labels = extractInterestLabels([qa, qa, qa]);
+  for (const word of ["one", "reply", "check", "qa2", "sentence", "short"]) {
+    assert.ok(!labels.includes(word), `"${word}" leaked: ${labels}`);
+  }
+  assert.deepEqual(labels, ["fast"]);
+});
+
+// Every generic word added in Q2-5, asserted one by one: none may
+// ever surface as a label. Keep this list in sync with the
+// generic-English block in STOPWORDS (lib/personalisation.ts).
+// Deliberately absent here, pinned as content words elsewhere:
+// "fast" (fasting), "show", "go", "simple", "new", "best",
+// "complete", "guide", "basics", "tips".
+const Q2_5_GENERIC_WORDS = [
+  "one", "two", "three", "four", "five", "six", "seven", "eight",
+  "nine", "ten",
+  "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen",
+  "seventeen", "eighteen", "nineteen", "twenty",
+  "zero", "first", "second", "third", "fourth", "fifth", "sixth",
+  "seventh", "eighth", "ninth", "tenth",
+  "once", "twice", "hundred", "thousand",
+  "reply", "replies", "replied", "replying",
+  "respond", "responds", "responded", "responding",
+  "response", "responses",
+  "answer", "answers", "answered", "answering",
+  "ask", "asks", "asked", "asking",
+  "tell", "tells", "told", "telling",
+  "say", "says", "said", "saying",
+  "explain", "explains", "explained", "explaining",
+  "describe", "describes", "described", "describing",
+  "check", "checks", "checked", "checking",
+  "find", "finds", "found", "finding",
+  "search", "searches", "searched", "searching",
+  "look", "looks", "looked", "looking",
+  "try", "tries", "tried", "trying",
+  "use", "uses", "used", "using",
+  "provide", "provides", "provided", "providing",
+  "list", "lists", "listed", "listing",
+  "share", "shares", "shared", "sharing",
+  "open", "opens", "opened", "opening",
+  "start", "starts", "started", "starting",
+  "begin", "begins", "began", "beginning",
+  "come", "comes", "came", "coming",
+  "take", "takes", "took", "taking",
+  "short", "long", "easy", "quick", "brief", "detailed",
+  "general", "basic", "full",
+  "good", "great", "nice", "important", "different",
+  "possible", "sure", "fine", "ok", "okay",
+  "little", "small", "big", "large", "many", "much", "few",
+  "question", "questions", "sentence", "sentences",
+  "word", "words", "example", "examples",
+  "thing", "things", "stuff", "way", "ways",
+];
+
+test("labelsForMessage never returns any added generic English word (Q2-5)", () => {
+  assert.equal(Q2_5_GENERIC_WORDS.length, 164);
+  for (const word of Q2_5_GENERIC_WORDS) {
+    const labels = labelsForMessage(`cricket ${word} biryani`);
+    assert.ok(
+      !labels.includes(word),
+      `"${word}" leaked as a label: ${labels}`
+    );
+    assert.ok(
+      labels.includes("cricket") && labels.includes("biryani"),
+      `real topics lost for "${word}": ${labels}`
+    );
+  }
+});
+
+// "fast" is kept on purpose: it means fasting as well as quick,
+// and the same collision rule as F5/P2-1 says to keep the word
+// when in doubt. The QA prompt's surviving "fast" is that keep,
+// not a leak.
+test("'fast' survives as a label — it means fasting too (Q2-5)", () => {
+  assert.ok(
+    labelsForMessage("I keep a fast on Mondays").includes("fast"),
+    `"fast" must survive as a label`
+  );
+});
+
+// Short code-like tokens (a 1–3 letter run + digits) are test /
+// session / version codes, not topics. Longer mixed tokens are
+// real words and survive.
+test("short code-like tokens never become labels (Q2-5)", () => {
+  assert.deepEqual(labelsForMessage("QA2 fast check"), ["fast"]);
+  assert.ok(
+    labelsForMessage("python3 tips for beginners").includes("python3"),
+    `"python3" must survive as a label`
+  );
+  assert.ok(
+    labelsForMessage("covid19 news updates").includes("covid19"),
+    `"covid19" must survive as a label`
+  );
+});
+
+test("cleanInterestLabel strips filler words from one label, or empties it (Q2-5)", () => {
+  assert.equal(cleanInterestLabel("one reply"), "");
+  assert.equal(cleanInterestLabel("fast check"), "fast");
+  assert.equal(cleanInterestLabel("cricket"), "cricket");
+  assert.equal(cleanInterestLabel("Gardening Tips"), "gardening tips");
+  assert.equal(cleanInterestLabel("  "), "");
 });
 
 test("labelsForMessage folds spelling variants to one shared word", () => {
