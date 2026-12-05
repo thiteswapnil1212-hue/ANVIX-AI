@@ -5,11 +5,13 @@ import {
   buildInferencePrompt,
   mergeInferredLabels,
   parseInferenceLabels,
+  parseInferenceReply,
   runPersonalisationInference,
   shouldRunInference,
   INFERENCE_COOLDOWN_MS,
   type InferenceRunDeps,
 } from "./personalisation-inference.ts";
+import type { GeneratedAssistantProposal } from "./generated-assistants.ts";
 
 // Fixtures use everyday non-profession topics (gardening, cricket,
 // recipes) — the hard rule: no profession list or examples anywhere,
@@ -23,11 +25,39 @@ const FIVE_MESSAGES = [
   "Recipe for tomato chutney with garden tomatoes?",
 ];
 
+const OBJECT_REPLY = JSON.stringify({
+  labels: ["gardening", "tomatoes", "cricket"],
+  assistants: [
+    {
+      name: "Tomato Gardener",
+      description: "Watering and feeding help for tomato plants.",
+      instructions: "Answer tomato questions briefly.",
+    },
+    {
+      name: "Cricket Companion",
+      description: "Chat about the match.",
+      instructions: "Talk cricket scores and players.",
+    },
+  ],
+});
+
 function baseDeps(overrides: Partial<InferenceRunDeps> = {}): {
   deps: InferenceRunDeps;
-  calls: { model: number; storeLabels: number; storeTimestamp: number };
+  calls: {
+    model: number;
+    storeLabels: number;
+    storeTimestamp: number;
+    storeAssistants: number;
+  };
+  storedAssistants: GeneratedAssistantProposal[][];
 } {
-  const calls = { model: 0, storeLabels: 0, storeTimestamp: 0 };
+  const calls = {
+    model: 0,
+    storeLabels: 0,
+    storeTimestamp: 0,
+    storeAssistants: 0,
+  };
+  const storedAssistants: GeneratedAssistantProposal[][] = [];
   const deps: InferenceRunDeps = {
     readProfile: async () => ({
       labels: [],
@@ -47,10 +77,17 @@ function baseDeps(overrides: Partial<InferenceRunDeps> = {}): {
       calls.model += 1;
       return '["gardening", "tomatoes", "cricket"]';
     },
+    readAssistantNames: async () => [],
+    readDismissedAssistantNames: async () => [],
+    storeGeneratedAssistants: async (assistants) => {
+      calls.storeAssistants += 1;
+      storedAssistants.push([...assistants]);
+      return assistants.length;
+    },
     now: Date.parse("2026-12-03T10:00:00.000Z"),
     ...overrides,
   };
-  return { deps, calls };
+  return { deps, calls, storedAssistants };
 }
 
 test("shouldRunInference: never ran, old, or garbage timestamps run again", () => {
@@ -108,7 +145,12 @@ test("buildInferencePrompt carries the chats and no topic examples", () => {
   ]);
   assert.match(prompt, /How often should I water tomato plants\?/);
   assert.match(prompt, /Cricket match this Sunday\?/);
+  // One JSON object: labels (a JSON array of strings) + assistants.
+  assert.match(prompt, /JSON object/i);
   assert.match(prompt, /JSON array of strings/i);
+  assert.match(prompt, /"labels"/);
+  assert.match(prompt, /"assistants"/);
+  assert.match(prompt, /"instructions"/);
   // Hard rule: the prompt must not steer toward any audience.
   for (const word of ["engineer", "student", "business", "developer"]) {
     assert.ok(
@@ -116,6 +158,68 @@ test("buildInferencePrompt carries the chats and no topic examples", () => {
       `prompt must not mention ${word}`
     );
   }
+});
+
+test("parseInferenceReply reads the object shape", () => {
+  const parsed = parseInferenceReply(OBJECT_REPLY);
+  assert.deepEqual(parsed.labels, ["gardening", "tomatoes", "cricket"]);
+  assert.deepEqual(
+    parsed.assistants.map((assistant) => assistant.name),
+    ["Tomato Gardener", "Cricket Companion"]
+  );
+  assert.equal(
+    parsed.assistants[0].instructions,
+    "Answer tomato questions briefly."
+  );
+});
+
+test("parseInferenceReply tolerates a fenced object reply", () => {
+  const parsed = parseInferenceReply(
+    `Here it is:\n\`\`\`json\n${OBJECT_REPLY}\n\`\`\``
+  );
+  assert.deepEqual(parsed.labels, ["gardening", "tomatoes", "cricket"]);
+  assert.equal(parsed.assistants.length, 2);
+});
+
+test("parseInferenceReply reads a bare array as labels-only", () => {
+  assert.deepEqual(
+    parseInferenceReply('["gardening", "cricket", "recipes"]'),
+    { labels: ["gardening", "cricket", "recipes"], assistants: [] }
+  );
+});
+
+test("parseInferenceReply returns empty for prose or broken JSON", () => {
+  assert.deepEqual(parseInferenceReply("gardening, cricket, recipes"), {
+    labels: [],
+    assistants: [],
+  });
+  assert.deepEqual(parseInferenceReply(""), { labels: [], assistants: [] });
+  assert.deepEqual(parseInferenceReply('{"labels": ["gardening"'), {
+    labels: [],
+    assistants: [],
+  });
+});
+
+test("parseInferenceReply drops junk assistant entries but keeps the labels", () => {
+  const parsed = parseInferenceReply(
+    JSON.stringify({
+      labels: ["gardening"],
+      assistants: [
+        { name: "", description: "x", instructions: "Do things." },
+        { name: "Tomato Gardener", description: "", instructions: "" },
+        {
+          name: "Cricket Companion",
+          description: "",
+          instructions: "Talk cricket.",
+        },
+      ],
+    })
+  );
+  assert.deepEqual(parsed.labels, ["gardening"]);
+  assert.deepEqual(
+    parsed.assistants.map((assistant) => assistant.name),
+    ["Cricket Companion"]
+  );
 });
 
 test("parseInferenceLabels reads a bare JSON array", () => {
@@ -222,12 +326,14 @@ test("second call within 24h returns cached labels without calling the model", a
     source: "cached",
     cached: true,
     stored: true,
+    assistants: [],
     // P2-8: the cached reply carries the STORED run time (when the
     // labels were actually inferred), not the time of this call.
     updatedAt: "2026-12-03T09:59:00.000Z",
   });
   assert.equal(calls.model, 0);
   assert.equal(calls.storeLabels, 0);
+  assert.equal(calls.storeAssistants, 0);
 });
 
 test("model success stores labels and reports the model source", async () => {
@@ -240,6 +346,94 @@ test("model success stores labels and reports the model source", async () => {
   assert.equal(calls.storeLabels, 1);
   // P2-8: a fresh run stamps its own (server) run time.
   assert.equal(result.updatedAt, "2026-12-03T10:00:00.000Z");
+});
+
+test("model success with an object reply stores the surviving proposals", async () => {
+  const { deps, calls, storedAssistants } = baseDeps({
+    generateLabels: async () => {
+      calls.model += 1;
+      return OBJECT_REPLY;
+    },
+  });
+  const result = await runPersonalisationInference(deps);
+  assert.equal(result.source, "model");
+  assert.deepEqual(result.labels, ["gardening", "tomatoes", "cricket"]);
+  assert.equal(calls.storeAssistants, 1);
+  assert.deepEqual(
+    storedAssistants[0].map((assistant) => assistant.name),
+    ["Tomato Gardener", "Cricket Companion"]
+  );
+  assert.deepEqual(
+    result.assistants.map((assistant) => assistant.name),
+    ["Tomato Gardener", "Cricket Companion"]
+  );
+});
+
+test("proposals are deduped against existing and dismissed names", async () => {
+  const { deps, calls, storedAssistants } = baseDeps({
+    generateLabels: async () => {
+      calls.model += 1;
+      return OBJECT_REPLY;
+    },
+    readAssistantNames: async () => ["tomato gardener"],
+    readDismissedAssistantNames: async () => ["CRICKET  COMPANION"],
+  });
+  const result = await runPersonalisationInference(deps);
+  assert.equal(result.source, "model");
+  assert.equal(calls.storeAssistants, 0);
+  assert.deepEqual(storedAssistants, []);
+  assert.deepEqual(result.assistants, []);
+});
+
+test("a bare-array reply stores labels and no proposals", async () => {
+  const { deps, calls } = baseDeps();
+  const result = await runPersonalisationInference(deps);
+  assert.equal(result.source, "model");
+  assert.deepEqual(result.assistants, []);
+  assert.equal(calls.storeAssistants, 0);
+});
+
+test("a failing assistant store never fails the label run", async () => {
+  const { deps, calls } = baseDeps({
+    generateLabels: async () => {
+      calls.model += 1;
+      return OBJECT_REPLY;
+    },
+    storeGeneratedAssistants: async () => {
+      calls.storeAssistants += 1;
+      throw new Error("db down");
+    },
+  });
+  const result = await runPersonalisationInference(deps);
+  assert.equal(result.source, "model");
+  assert.equal(result.stored, true);
+  assert.deepEqual(result.labels, ["gardening", "tomatoes", "cricket"]);
+  assert.deepEqual(result.assistants, []);
+});
+
+test("deterministic fallback never stores assistant proposals", async () => {
+  const { deps, calls } = baseDeps({
+    generateLabels: async () => {
+      calls.model += 1;
+      throw new Error("Service unavailable");
+    },
+  });
+  const result = await runPersonalisationInference(deps);
+  assert.equal(result.source, "deterministic");
+  assert.equal(calls.storeAssistants, 0);
+  assert.deepEqual(result.assistants, []);
+});
+
+test("fewer than 5 messages stores no proposals", async () => {
+  const { deps, calls } = baseDeps({
+    readMessages: async () => ["Water the tomatoes daily?"],
+  });
+  const result = await runPersonalisationInference(deps);
+  assert.equal(result.source, "deterministic");
+  assert.equal(result.reason, "not-enough-messages");
+  assert.equal(calls.model, 0);
+  assert.equal(calls.storeAssistants, 0);
+  assert.deepEqual(result.assistants, []);
 });
 
 test("model failure falls back to the extractor and never throws", async () => {

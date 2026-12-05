@@ -4,6 +4,13 @@
  * into open-vocabulary interest labels, using the app's existing
  * cheap model, at most ONCE PER DAY per user, in the background only.
  *
+ * The same call also proposes up to 3 assistants for the topics in
+ * those chats (generated assistants, "For you"): the prompt asks
+ * for one JSON object with labels + assistant proposals, so the
+ * assistant step costs no extra model call. Proposals are stored
+ * only on a MODEL-source run — never on the deterministic fallback,
+ * which cannot write assistant prompts.
+ *
  * This module is the PURE core: no Supabase client, no fetch, no
  * `window` — the route (`app/api/personalisation/infer/route.ts`)
  * supplies the IO as injected deps, so every path pins under plain
@@ -11,11 +18,16 @@
  * verify the route by build + a live smoke check).
  *
  * HARD RULE (sketch v5): no profession list, no profession examples
- * anywhere. Labels come from the user's own words only — the prompt
- * carries no topic examples, and the tests use everyday non-profession
- * topics.
+ * anywhere. Labels and proposals come from the user's own words only
+ * — the prompt carries no topic examples, and the tests use everyday
+ * non-profession topics.
  */
 
+import {
+  cleanAssistantProposals,
+  dedupeGeneratedProposals,
+  type GeneratedAssistantProposal,
+} from "./generated-assistants.ts";
 import {
   cleanInterestLabel,
   extractInterestLabels,
@@ -72,8 +84,11 @@ export function mergeInferredLabels(
 /**
  * The summarise prompt. It asks for labels IN THE USER'S OWN WORDS
  * from the chats themselves — no topic examples are given, so the
- * model cannot drift toward a fixed audience. The reply is a bare
- * JSON array, which `parseInferenceLabels` reads.
+ * model cannot drift toward a fixed audience — plus up to 3
+ * assistant proposals for the topics actually in those chats, in
+ * the same reply. The reply is ONE JSON object, which
+ * `parseInferenceReply` reads; a bare-array reply (the old shape)
+ * still parses as labels-only.
  */
 export function buildInferencePrompt(messageTexts: string[]): string {
   const chats = messageTexts
@@ -81,41 +96,36 @@ export function buildInferencePrompt(messageTexts: string[]): string {
     .join("\n");
   return (
     "Summarise what this person has been chatting about into 3 to 5 " +
-    "short interest labels.\n\n" +
+    "short interest labels, and suggest up to 3 assistants for the " +
+    "topics in these chats.\n\n" +
     "Rules:\n" +
     "- Each label is 1 to 3 words, taken from the person's own words " +
     "in the chats below — never invent a topic that is not in them.\n" +
     "- Use everyday topic words from the chats themselves: things, " +
     "activities, places, or ideas they asked about.\n" +
-    "- Reply with ONLY a JSON array of strings, with 3 to 5 entries. " +
-    "No other text.\n\n" +
+    "- Each assistant must be for a topic actually in the chats " +
+    "below — never invent one. Give it a short name, a one-line " +
+    "description of what it helps with, and 1 to 2 sentences of " +
+    "instructions telling it how to help with that topic.\n" +
+    "- Reply with ONLY a JSON object with this shape: " +
+    '{"labels": ["...", "..."], "assistants": [{"name": "...", ' +
+    '"description": "...", "instructions": "..."}]}. "labels" is a ' +
+    "JSON array of strings, with 3 to 5 entries. No other text.\n\n" +
     "Chats (most recent last):\n" +
     chats
   );
 }
 
 /**
- * Read the model's reply: the first `[...]` block, parsed as JSON,
- * string entries only, normalised and capped. Each label also runs
- * through the SAME stopword filter the deterministic extractor uses
+ * Clean a parsed labels array: string entries only, each through
+ * the SAME stopword filter the deterministic extractor uses
  * (`labelsForMessage`) — a label with no content word (e.g. a bare
  * verb like "lagaye") is dropped, so it can never become a
- * "More on <verb>" chip (P1-6). Anything unparsable (prose, empty
- * array, non-string entries) reads as [] — the caller falls back
- * to the deterministic extractor, never throws.
+ * "More on <verb>" chip (P1-6). Non-arrays read as [].
  */
-export function parseInferenceLabels(reply: string): string[] {
-  const start = reply.indexOf("[");
-  const end = reply.lastIndexOf("]");
-  if (start === -1 || end <= start) return [];
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(reply.slice(start, end + 1));
-  } catch {
-    return [];
-  }
-  if (!Array.isArray(parsed)) return [];
-  const labels = parsed.filter(
+function cleanParsedLabels(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const labels = raw.filter(
     (entry): entry is string =>
       typeof entry === "string" && entry.trim().length > 0
   );
@@ -127,6 +137,66 @@ export function parseInferenceLabels(reply: string): string[] {
     0,
     INFERENCE_LABEL_LIMIT
   );
+}
+
+/**
+ * Read the model's reply: the first `[...]` block, parsed as JSON,
+ * string entries only, normalised and capped via cleanParsedLabels.
+ * Anything unparsable (prose, empty array, non-string entries)
+ * reads as [] — the caller falls back to the deterministic
+ * extractor, never throws.
+ */
+export function parseInferenceLabels(reply: string): string[] {
+  const start = reply.indexOf("[");
+  const end = reply.lastIndexOf("]");
+  if (start === -1 || end <= start) return [];
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(reply.slice(start, end + 1));
+  } catch {
+    return [];
+  }
+  return cleanParsedLabels(parsed);
+}
+
+/** What one model reply carries: labels + assistant proposals. */
+export interface InferenceReply {
+  labels: string[];
+  assistants: GeneratedAssistantProposal[];
+}
+
+/**
+ * Read the model's reply as the new object shape: the first `{...}`
+ * block, parsed as JSON. `labels` goes through the same cleaning
+ * as parseInferenceLabels; `assistants` goes through the proposal
+ * cleaner (validate, dedupe, cap 3). A bare-array reply (the old
+ * shape) still parses as labels-only, assistants [] — and anything
+ * unparsable reads as { labels: [], assistants: [] }, so the caller
+ * falls back to the deterministic extractor, never throws.
+ */
+export function parseInferenceReply(reply: string): InferenceReply {
+  const start = reply.indexOf("{");
+  const end = reply.lastIndexOf("}");
+  if (start !== -1 && end > start) {
+    try {
+      const parsed: unknown = JSON.parse(reply.slice(start, end + 1));
+      if (
+        parsed &&
+        typeof parsed === "object" &&
+        !Array.isArray(parsed) &&
+        Array.isArray((parsed as Record<string, unknown>).labels)
+      ) {
+        const record = parsed as Record<string, unknown>;
+        return {
+          labels: cleanParsedLabels(record.labels),
+          assistants: cleanAssistantProposals(record.assistants),
+        };
+      }
+    } catch {
+      // Fall through to the bare-array path below.
+    }
+  }
+  return { labels: parseInferenceLabels(reply), assistants: [] };
 }
 
 /** What the route read from the profile row (null = unreadable). */
@@ -153,6 +223,24 @@ export interface InferenceRunDeps {
   storeTimestampOnly: (updatedAtIso: string) => Promise<boolean>;
   /** Model call: raw reply text, or throws. Null = no model configured. */
   generateLabels: ((prompt: string) => Promise<string>) | null;
+  /**
+   * Generated-assistant storage (optional — absent means "do not
+   * store proposals", and the run still stores its labels). Names
+   * the user already has (any origin), for the by-name dedupe.
+   */
+  readAssistantNames?: () => Promise<string[]>;
+  /** Names the user deleted/dismissed, for the never-re-propose rule. */
+  readDismissedAssistantNames?: () => Promise<string[]>;
+  /**
+   * Store the surviving proposals as origin "generated" rows.
+   * Returns how many of the given proposals were stored, in order
+   * (0 when the 0024 columns are not applied live yet — proposals
+   * are dropped, never stored unmarked). The caller never treats a
+   * short count as a failure of the label run.
+   */
+  storeGeneratedAssistants?: (
+    assistants: GeneratedAssistantProposal[]
+  ) => Promise<number>;
   /** Override for tests. */
   now?: number;
 }
@@ -163,6 +251,12 @@ export interface InferenceRunResult {
   source: "cached" | "model" | "deterministic";
   cached: boolean;
   stored: boolean;
+  /**
+   * Assistant proposals STORED this run (model source only, after
+   * the by-name dedupe against existing + dismissed names). [] on
+   * every other path — cached, deterministic, cold start.
+   */
+  assistants: GeneratedAssistantProposal[];
   /**
    * Server-stamped run time (P2-8): for a "cached" reply this is
    * the STORED run time (when the labels were actually inferred),
@@ -191,12 +285,15 @@ async function tryCall<T>(
  *
  * Order: (1) fewer than 5 messages → extractor labels, nothing
  * stored; (2) a run inside the last 24h → the cached labels, no
- * model call; (3) model call → parse → store when labels parse;
- * (4) any model failure (no key, error, empty/unparsable reply) →
+ * model call; (3) model call → parse → store when labels parse,
+ * and store the surviving assistant proposals with them; (4) any
+ * model failure (no key, error, empty/unparsable reply) →
  * extractor labels, and only the timestamp is stored (24h backoff
  * so a broken key is not retried on every page load). Fallback
  * labels are NEVER stored as inferred labels — the transparency
- * panel shows only true model labels as inferred.
+ * panel shows only true model labels as inferred — and the
+ * deterministic fallback NEVER stores assistant proposals (the
+ * extractor cannot write assistant prompts).
  */
 export async function runPersonalisationInference(
   deps: InferenceRunDeps
@@ -223,6 +320,7 @@ export async function runPersonalisationInference(
       source: "deterministic",
       cached: false,
       stored: false,
+      assistants: [],
       updatedAt: updatedAtIso,
       reason: "not-enough-messages",
     };
@@ -240,6 +338,7 @@ export async function runPersonalisationInference(
       source: "cached",
       cached: true,
       stored: true,
+      assistants: [],
       // P2-8: the stored run time, not now — these labels were
       // inferred up to 24h ago.
       updatedAt: profile.updatedAt,
@@ -251,7 +350,8 @@ export async function runPersonalisationInference(
       const raw = await deps.generateLabels(
         buildInferencePrompt(messages)
       );
-      const labels = parseInferenceLabels(raw);
+      const parsed = parseInferenceReply(raw);
+      const labels = parsed.labels;
       if (labels.length > 0) {
         const stored = profile?.rowExists
           ? await tryCall(
@@ -259,7 +359,18 @@ export async function runPersonalisationInference(
               false
             )
           : false;
-        return { labels, source: "model", cached: false, stored, updatedAt: updatedAtIso };
+        const assistants = await storeAssistantProposals(
+          deps,
+          parsed.assistants
+        );
+        return {
+          labels,
+          source: "model",
+          cached: false,
+          stored,
+          assistants,
+          updatedAt: updatedAtIso,
+        };
       }
       return await fallback(
         deps,
@@ -288,6 +399,40 @@ export async function runPersonalisationInference(
   );
 }
 
+/**
+ * Dedupe the model's assistant proposals against the names the
+ * user already has and the names they dismissed, then store the
+ * survivors. Every step is tolerant: a missing dep, a failed read,
+ * or a failed store reads as "no proposals stored" — never a
+ * failure of the label run, never a throw.
+ */
+async function storeAssistantProposals(
+  deps: InferenceRunDeps,
+  proposals: GeneratedAssistantProposal[]
+): Promise<GeneratedAssistantProposal[]> {
+  if (proposals.length === 0 || !deps.storeGeneratedAssistants) return [];
+  const existing = await tryCall(
+    async () => (await deps.readAssistantNames?.()) ?? [],
+    [] as string[]
+  );
+  const dismissed = await tryCall(
+    async () => (await deps.readDismissedAssistantNames?.()) ?? [],
+    [] as string[]
+  );
+  const survivors = dedupeGeneratedProposals(
+    proposals,
+    existing,
+    dismissed
+  );
+  if (survivors.length === 0) return [];
+  const storedCount = await tryCall(
+    () => deps.storeGeneratedAssistants!(survivors),
+    0
+  );
+  if (storedCount <= 0) return [];
+  return survivors.slice(0, storedCount);
+}
+
 async function fallback(
   deps: InferenceRunDeps,
   profile: StoredInferenceProfile | null,
@@ -306,6 +451,7 @@ async function fallback(
     source: "deterministic",
     cached: false,
     stored: false,
+    assistants: [],
     updatedAt: updatedAtIso,
     reason,
   };
