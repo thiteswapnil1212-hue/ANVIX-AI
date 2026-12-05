@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 
 import {
   buildPollinationsUrl,
+  fetchPollinationsImage,
   IMAGE_PROVIDER_NOTE,
   isPollinationsRateLimit,
   parseRetryAfter,
@@ -72,4 +73,127 @@ test("Pollinations slow-down is 402 or 429", () => {
   assert.equal(isPollinationsRateLimit(402), true);
   assert.equal(isPollinationsRateLimit(429), true);
   assert.equal(isPollinationsRateLimit(500), false);
+});
+
+// Q3 Images (QA 2026-12-04): the first generation failed honestly
+// and a manual retry succeeded. The fetch now retries ONCE
+// automatically; the honest error survives when the retry fails too.
+
+function okResponse(): Response {
+  return new Response("fake-image-bytes", {
+    status: 200,
+    headers: { "Content-Type": "image/jpeg" },
+  });
+}
+
+function errorResponse(status: number): Response {
+  return new Response("upstream failed", { status });
+}
+
+function timeoutError(): Error {
+  const error = new Error("The operation timed out.");
+  error.name = "TimeoutError";
+  return error;
+}
+
+test("fetchPollinationsImage retries once after a 500 and returns the success", async () => {
+  const calls: string[] = [];
+  const stub = async (url: string) => {
+    calls.push(url);
+    return calls.length === 1 ? errorResponse(500) : okResponse();
+  };
+  const response = await fetchPollinationsImage(
+    "https://image.pollinations.ai/prompt/a%20cat",
+    stub as never
+  );
+  assert.equal(response.status, 200);
+  assert.deepEqual(calls, [
+    "https://image.pollinations.ai/prompt/a%20cat",
+    "https://image.pollinations.ai/prompt/a%20cat",
+  ]);
+});
+
+test("fetchPollinationsImage returns the second failure when the retry also fails", async () => {
+  let calls = 0;
+  const stub = async () => {
+    calls += 1;
+    return errorResponse(502);
+  };
+  const response = await fetchPollinationsImage(
+    "https://image.pollinations.ai/prompt/a%20cat",
+    stub as never
+  );
+  // The route maps this to the honest "could not make this image"
+  // error — the retry must not swallow or fake a success.
+  assert.equal(response.status, 502);
+  assert.equal(calls, 2);
+});
+
+test("fetchPollinationsImage retries once after a network throw", async () => {
+  let calls = 0;
+  const stub = async () => {
+    calls += 1;
+    if (calls === 1) throw new Error("fetch failed");
+    return okResponse();
+  };
+  const response = await fetchPollinationsImage(
+    "https://image.pollinations.ai/prompt/a%20cat",
+    stub as never
+  );
+  assert.equal(response.status, 200);
+  assert.equal(calls, 2);
+});
+
+test("fetchPollinationsImage throws the last error when both attempts throw", async () => {
+  let calls = 0;
+  const stub = async () => {
+    calls += 1;
+    throw new Error(`boom ${calls}`);
+  };
+  await assert.rejects(
+    fetchPollinationsImage(
+      "https://image.pollinations.ai/prompt/a%20cat",
+      stub as never
+    ),
+    /boom 2/
+  );
+  assert.equal(calls, 2);
+});
+
+test("fetchPollinationsImage does NOT retry a rate-limit (402/429)", async () => {
+  for (const status of [402, 429]) {
+    let calls = 0;
+    const stub = async () => {
+      calls += 1;
+      return errorResponse(status);
+    };
+    const response = await fetchPollinationsImage(
+      "https://image.pollinations.ai/prompt/a%20cat",
+      stub as never
+    );
+    // The route surfaces "busy — try again in Xs" at once; an
+    // immediate retry could not succeed and would burn the lane.
+    assert.equal(response.status, status);
+    assert.equal(calls, 1);
+  }
+});
+
+test("fetchPollinationsImage does NOT retry a timeout", async () => {
+  let calls = 0;
+  const stub = async () => {
+    calls += 1;
+    throw timeoutError();
+  };
+  await assert.rejects(
+    fetchPollinationsImage(
+      "https://image.pollinations.ai/prompt/a%20cat",
+      stub as never
+    ),
+    (error: unknown) =>
+      error instanceof Error && error.name === "TimeoutError"
+  );
+  // One attempt already spent the full 60 s budget; a second 60 s
+  // attempt would outlive the function instead of answering
+  // "took too long".
+  assert.equal(calls, 1);
 });
