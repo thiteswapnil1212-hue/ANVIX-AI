@@ -170,17 +170,20 @@ function UsageChip({
         setUsage(status);
         setLoaded(true);
         if (status) {
-          const baseline = usageBaseline;
-          if (!baseline || baseline.date !== status.date) {
+          // Functional update: the previous baseline decides whether
+          // to re-baseline, so the effect reads no state and needs no
+          // extra dependency (avoids a stale-closure read).
+          setUsageBaseline((prev) => {
+            if (prev && prev.date === status.date) return prev;
             const chatUsed =
               status.meters.find((meter) => meter.scope === "chat")
                 ?.used ?? 0;
-            setUsageBaseline({
+            return {
               nonce: nonceAtFetch,
               used: chatUsed,
               date: status.date,
-            });
-          }
+            };
+          });
         }
       }
     });
