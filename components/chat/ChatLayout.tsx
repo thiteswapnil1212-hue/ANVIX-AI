@@ -907,7 +907,10 @@ export default function ChatLayout() {
       const profile = await fetchProfile(userId);
       if (cancelled || !profile) return;
       if (profile.personalisationCounts) {
-        seedSignalCounts(profile.personalisationCounts);
+        // A1 item 9: the seed is gated on device seed attribution
+        // (see seedSignalCounts) — a row this device never
+        // attributed to this user does not seed an empty store.
+        seedSignalCounts(profile.personalisationCounts, { userId });
       }
       // A NULL/undefined interests list is "this user has no
       // labels" — it MUST overwrite the cache with [], never "keep
