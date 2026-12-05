@@ -1,6 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import {
+  cleanInterestLabel,
+  normalizeInterestLabels,
+} from "../../lib/personalisation.ts";
 
 // P2 dismiss + transparency (2026-12-03): the dismiss affordance
 // on home chips and template rows, and the transparency-only
@@ -307,5 +311,63 @@ test("P3: infer route is authed, cheap-model only, and never in the send path", 
     !chatLayout.includes("handleSend") ||
       !chatLayout.match(/handleSend[\s\S]{0,2000}\/api\/personalisation\/infer/),
     "the send path must never call inference"
+  );
+});
+
+// Q3 (G6) — the panel rendered the STORED inferred labels straight
+// from the cache, bypassing the Q2-5 generic-word filter every
+// ranking call site applies via `mergeInferredLabels`, so stale
+// filler labels like "one" / "reply" (raw word tokens from the QA
+// session) showed as topics until the next inference run healed
+// them. The panel must run the cached labels through the SAME
+// shared filter before rendering — never its own stopword list.
+
+test("Q3 (G6): panel filters cached inferred labels through the shared Q2-5 filter before render", () => {
+  assert.ok(
+    panel.includes('from "@/lib/personalisation"'),
+    "the panel must import from the shared personalisation module"
+  );
+  assert.ok(
+    panel.includes("cleanInterestLabel"),
+    "the panel must use the shared cleanInterestLabel filter"
+  );
+  assert.ok(
+    panel.includes(
+      "cachedInferredLabels.map((label) => cleanInterestLabel(label))"
+    ),
+    "every cached inferred label must pass through cleanInterestLabel before render"
+  );
+  assert.ok(
+    panel.includes("normalizeInterestLabels("),
+    "the filtered labels must be normalised/deduped like the ranking merge"
+  );
+  assert.ok(
+    !panel.includes("STOPWORDS"),
+    "the panel must not duplicate the stopword list — reuse the shared filter"
+  );
+  assert.ok(
+    !panel.includes('"reply", "replies"'),
+    "the panel must not carry its own copy of the generic-word list"
+  );
+});
+
+test("Q3 (G6): cached filler labels drop out, real topics pass through (panel pipeline)", () => {
+  // The panel's exact pipeline, applied to a stale QA-style cache.
+  const renderLabels = (cached: string[]): string[] =>
+    normalizeInterestLabels(cached.map((label) => cleanInterestLabel(label)));
+  assert.deepEqual(
+    renderLabels(["one", "reply", "cricket", "biryani"]),
+    ["cricket", "biryani"],
+    "bare filler words must not render; real topics must survive"
+  );
+  assert.deepEqual(
+    renderLabels(["one cricket", "fast check"]),
+    ["cricket", "fast"],
+    "a mixed label keeps only its content words"
+  );
+  assert.deepEqual(
+    renderLabels(["one", "reply"]),
+    [],
+    "an all-filler cache renders nothing — the panel shows the empty state, not filler chips"
   );
 });
