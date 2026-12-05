@@ -1,5 +1,4 @@
 import {
-  MAX_ASSISTANT_NAME_CHARS,
   validateAssistantInput,
   type AssistantRecord,
 } from "./assistants.ts";
