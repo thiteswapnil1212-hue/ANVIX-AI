@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { replaceMessages, type CloudConversation } from "./cloud.ts";
+import type { SupabaseClient } from "@supabase/supabase-js";
 
 // P3 folders/tags/search (2026-12-01): the organisation UI only works
 // if folder/tags/messages actually flow — the list query must select
@@ -8,12 +10,15 @@ import { readFileSync } from "node:fs";
 // null it did not mean, and the sidebar signature must rebuild when
 // any of them change.
 //
-// No jsdom/bundler in this suite, and cloud.ts is not importable
+// No jsdom/bundler in this suite. cloud.ts used to be unimportable
 // under node --experimental-strip-types (extensionless "./client"
-// import + "@/..." alias), so — like the P0b retry tests in
-// components/chat/chat-retry.test.ts — these tests pin the mechanism
-// the live check verifies, so a later edit cannot silently break it.
-// The live check (assign + reload + search) remains the real proof.
+// import + "@/..." alias), so the P3/Q2 tests below pin the mechanism
+// in source. The P0 fix (audit 2026-12-05 item 1) made the imports
+// explicit (`./client.ts`, `../chat-organization.ts`,
+// `./cloud-mapping.ts`), so cloud.ts IS importable now — and the P0
+// tests at the end of this file are real behavioural tests against a
+// fake in-memory client, not source pins. The live check (send, watch
+// the sync banner, reload) remains the real proof.
 //
 // Slicing helper: assert inside one function body, not the whole
 // file — upsertConversation legitimately writes folder/tags
@@ -504,9 +509,14 @@ test("Q2 (Compare persistence): a legacy-only landing is surfaced, not reported 
     "a legacy-only landing must never report success"
   );
   // The legacy failure itself is also an error now, not a warn.
+  // NOTE (audit-fix P0, 2026-12-05): the expected indent below is 10
+  // spaces, not 8 — the P0 insert-then-delete fix nests the legacy
+  // fallback one level deeper (inside the retry-error `else`), so the
+  // message line moved right by two spaces. The logged message and
+  // the error behaviour are unchanged; only the nesting moved.
   assert.ok(
     legacyBlock.includes(
-      'console.error(\n        "Unable to sync cloud messages, even with legacy columns.",'
+      'console.error(\n          "Unable to sync cloud messages, even with legacy columns.",'
     ),
     "a failed legacy insert must be logged as an error"
   );
@@ -554,5 +564,378 @@ test("Q2 (Compare persistence): probeMessageColumns is a manual post-migration p
     chatLayout.includes("probeMessageColumns"),
     false,
     "ChatLayout must not call the probe automatically"
+  );
+});
+
+// ------------------------------------------------------------------
+// P0 (audit 2026-12-05 item 1): replaceMessages must never wipe a
+// conversation. The old code deleted every cloud message FIRST and
+// then inserted — a failed insert left the conversation permanently
+// empty on reload. The fix upserts first (onConflict "id") and only
+// then deletes the stale rows. These are BEHAVIOURAL tests: they run
+// replaceMessages against a fake in-memory messages table and assert
+// on the table's contents, not on source text. The fake implements
+// only the query-builder surface replaceMessages uses (select /
+// upsert / delete / eq / in, thenable so `await` works).
+// ------------------------------------------------------------------
+
+type FakeRow = Record<string, unknown>;
+
+interface FakeDbOptions {
+  /** Errors returned by successive upsert calls (one shifted per call). */
+  upsertErrors?: unknown[];
+  failSelect?: boolean;
+  failDelete?: boolean;
+}
+
+interface FakeDbInternals {
+  store: Map<string, FakeRow>;
+  calls: string[];
+  upsertOptions: Array<Record<string, unknown> | undefined>;
+  upsertErrors: unknown[];
+  failSelect: boolean;
+  failDelete: boolean;
+}
+
+class FakeQueryBuilder {
+  private readonly db: FakeDbInternals;
+  private op: "select" | "upsert" | "delete" | null = null;
+  private eqFilters: Array<{ column: string; value: unknown }> = [];
+  private inFilter: { column: string; values: unknown[] } | null = null;
+  private upsertRows: FakeRow[] = [];
+  private options: Record<string, unknown> | undefined;
+
+  constructor(db: FakeDbInternals) {
+    this.db = db;
+  }
+
+  select(): this {
+    this.op = "select";
+    return this;
+  }
+
+  upsert(rows: FakeRow[], options?: Record<string, unknown>): this {
+    this.op = "upsert";
+    this.upsertRows = rows;
+    this.options = options;
+    return this;
+  }
+
+  delete(): this {
+    this.op = "delete";
+    return this;
+  }
+
+  eq(column: string, value: unknown): this {
+    this.eqFilters.push({ column, value });
+    return this;
+  }
+
+  in(column: string, values: unknown[]): this {
+    this.inFilter = { column, values };
+    return this;
+  }
+
+  then(
+    onfulfilled?: (
+      value: { data: unknown; error: unknown }
+    ) => unknown,
+    onrejected?: (reason: unknown) => unknown
+  ): Promise<unknown> {
+    return Promise.resolve(this.execute()).then(onfulfilled, onrejected);
+  }
+
+  private execute(): { data: unknown; error: unknown } {
+    if (this.op === "select") {
+      this.db.calls.push("select");
+      if (this.db.failSelect) {
+        return { data: null, error: { message: "select boom" } };
+      }
+      const rows = [...this.db.store.values()].filter((row) =>
+        this.eqFilters.every((filter) => row[filter.column] === filter.value)
+      );
+      // The live code selects only "id" for the stale-row cleanup.
+      return { data: rows.map((row) => ({ id: row.id })), error: null };
+    }
+
+    if (this.op === "upsert") {
+      this.db.calls.push("upsert");
+      this.db.upsertOptions.push(this.options);
+      const err = this.db.upsertErrors.shift();
+      if (err !== undefined && err !== null) {
+        return { data: null, error: err };
+      }
+      for (const row of this.upsertRows) {
+        this.db.store.set(String(row.id), { ...row });
+      }
+      return { data: this.upsertRows, error: null };
+    }
+
+    if (this.op === "delete") {
+      this.db.calls.push("delete");
+      if (this.db.failDelete) {
+        return { data: null, error: { message: "delete boom" } };
+      }
+      for (const [id, row] of [...this.db.store.entries()]) {
+        const matchesEq = this.eqFilters.every(
+          (filter) => row[filter.column] === filter.value
+        );
+        const matchesIn =
+          this.inFilter === null ||
+          this.inFilter.values.includes(row[this.inFilter.column]);
+        if (matchesEq && matchesIn) this.db.store.delete(id);
+      }
+      return { data: [], error: null };
+    }
+
+    throw new Error("FakeQueryBuilder executed with no operation");
+  }
+}
+
+function createFakeDb(seed: FakeRow[], options: FakeDbOptions = {}): {
+  client: SupabaseClient;
+  store: Map<string, FakeRow>;
+  calls: string[];
+  upsertOptions: Array<Record<string, unknown> | undefined>;
+} {
+  const internals: FakeDbInternals = {
+    store: new Map(seed.map((row) => [String(row.id), { ...row }])),
+    calls: [],
+    upsertOptions: [],
+    upsertErrors: [...(options.upsertErrors ?? [])],
+    failSelect: options.failSelect ?? false,
+    failDelete: options.failDelete ?? false,
+  };
+  const client = {
+    from(table: string): FakeQueryBuilder {
+      assert.equal(table, "messages");
+      return new FakeQueryBuilder(internals);
+    },
+  };
+  return {
+    client: client as unknown as SupabaseClient,
+    store: internals.store,
+    calls: internals.calls,
+    upsertOptions: internals.upsertOptions,
+  };
+}
+
+function storedMessage(
+  id: string,
+  role: "user" | "assistant",
+  content: string
+): FakeRow {
+  return {
+    id,
+    conversation_id: "conv-1",
+    user_id: "user-1",
+    role,
+    content,
+    created_at: "2026-12-05T00:00:00.000Z",
+  };
+}
+
+function makeConversation(
+  messages: Array<{
+    id: string;
+    role: "user" | "assistant";
+    content: string;
+    comparePrompt?: string;
+  }>
+): CloudConversation {
+  return {
+    id: "conv-1",
+    title: "t",
+    preview: "p",
+    createdAt: "2026-12-05T00:00:00.000Z",
+    updatedAt: "2026-12-05T00:00:00.000Z",
+    messages: messages.map((message) => ({
+      id: message.id,
+      role: message.role,
+      content: message.content,
+      createdAt: "2026-12-05T00:00:00.000Z",
+      ...(message.comparePrompt !== undefined
+        ? { comparePrompt: message.comparePrompt }
+        : {}),
+    })),
+  };
+}
+
+test("P0 (audit item 1): a failed insert leaves the stored conversation intact — no delete runs", async () => {
+  // The exact live failure: the insert errors (non-column error, so
+  // no legacy retry) after the old code had already deleted. The
+  // conversation must survive byte-identical, and no delete may run
+  // at all before the insert succeeds.
+  const seed = [
+    storedMessage("m1", "user", "hello"),
+    storedMessage("m2", "assistant", "hi there"),
+  ];
+  const fake = createFakeDb(seed, {
+    upsertErrors: [{ message: "boom", code: "23505" }],
+  });
+  const result = await replaceMessages(
+    "user-1",
+    makeConversation([
+      { id: "m3", role: "user", content: "audit test one" },
+      { id: "m4", role: "assistant", content: "a reply" },
+    ]),
+    fake.client
+  );
+
+  assert.equal(result, false, "a failed insert must report failure");
+  assert.deepEqual(
+    [...fake.store.values()],
+    seed,
+    "the stored rows must be untouched by a failed insert"
+  );
+  assert.deepEqual(
+    fake.calls,
+    ["upsert"],
+    "only the failed upsert may run — no select, no delete"
+  );
+  assert.equal(
+    fake.calls.includes("delete"),
+    false,
+    "no delete may run before a successful insert"
+  );
+});
+
+test("P0: a successful sync upserts first, then deletes only the stale rows", async () => {
+  const fake = createFakeDb([
+    storedMessage("a", "user", "old a"),
+    storedMessage("b", "assistant", "old b"),
+    storedMessage("c", "user", "old c"),
+  ]);
+  const result = await replaceMessages(
+    "user-1",
+    makeConversation([
+      { id: "b", role: "assistant", content: "new b" },
+      { id: "d", role: "user", content: "new d" },
+    ]),
+    fake.client
+  );
+
+  assert.equal(result, true);
+  assert.deepEqual(
+    fake.calls,
+    ["upsert", "select", "delete"],
+    "the stale delete must run after the upsert, never before it"
+  );
+  assert.deepEqual(
+    fake.upsertOptions,
+    [{ onConflict: "id" }],
+    "the upsert must be idempotent on the message id"
+  );
+  assert.deepEqual(
+    [...fake.store.keys()].sort(),
+    ["b", "d"],
+    "only the stale rows (a, c) are removed"
+  );
+  assert.equal(fake.store.get("b")?.content, "new b");
+});
+
+test("P0: a failed stale-delete keeps the new messages and reports failure", async () => {
+  const fake = createFakeDb([storedMessage("a", "user", "old a")], {
+    failDelete: true,
+  });
+  const result = await replaceMessages(
+    "user-1",
+    makeConversation([{ id: "b", role: "user", content: "new b" }]),
+    fake.client
+  );
+
+  assert.equal(result, false, "the incomplete sync must report failure");
+  assert.deepEqual(
+    [...fake.store.keys()].sort(),
+    ["a", "b"],
+    "the new message is stored; the stale row lingers for the retry"
+  );
+  assert.deepEqual(fake.calls, ["upsert", "select", "delete"]);
+});
+
+test("P0: a failed id listing keeps the new messages and never deletes", async () => {
+  const fake = createFakeDb([storedMessage("a", "user", "old a")], {
+    failSelect: true,
+  });
+  const result = await replaceMessages(
+    "user-1",
+    makeConversation([{ id: "b", role: "user", content: "new b" }]),
+    fake.client
+  );
+
+  assert.equal(result, false);
+  assert.deepEqual(
+    [...fake.store.keys()].sort(),
+    ["a", "b"],
+    "the new message is stored even when the cleanup listing fails"
+  );
+  assert.equal(
+    fake.calls.includes("delete"),
+    false,
+    "no delete may run when the stale set is unknown"
+  );
+});
+
+test("P0: an empty message list still clears the conversation", async () => {
+  const fake = createFakeDb([
+    storedMessage("a", "user", "old a"),
+    storedMessage("b", "assistant", "old b"),
+  ]);
+  const result = await replaceMessages(
+    "user-1",
+    makeConversation([]),
+    fake.client
+  );
+
+  assert.equal(result, true);
+  assert.equal(fake.store.size, 0, "the intended clear removes all rows");
+  assert.deepEqual(fake.calls, ["delete"]);
+});
+
+test("P0: a legacy-only landing still removes stale rows but reports failure (Q2)", async () => {
+  // Both full attempts fail with PGRST204 (stale schema cache), so
+  // the legacy six-column insert lands. It drops compare_prompt, and
+  // the sync still reports failure so the next flush retries the
+  // full insert — but the conversation itself is intact, and the
+  // stale row is gone. (Takes ~3 s: the delayed full retry.)
+  const fake = createFakeDb([storedMessage("a", "user", "old a")], {
+    upsertErrors: [
+      { code: "PGRST204", message: "Could not find the column" },
+      { code: "PGRST204", message: "Could not find the column" },
+      null,
+    ],
+  });
+  const result = await replaceMessages(
+    "user-1",
+    makeConversation([
+      {
+        id: "b",
+        role: "assistant",
+        content: "new b",
+        comparePrompt: "compare me",
+      },
+    ]),
+    fake.client
+  );
+
+  assert.equal(
+    result,
+    false,
+    "a legacy-only landing must still report failure (Q2)"
+  );
+  assert.deepEqual(
+    fake.calls,
+    ["upsert", "upsert", "upsert", "select", "delete"],
+    "full, delayed full retry, legacy, then the stale delete"
+  );
+  assert.deepEqual(
+    [...fake.store.keys()],
+    ["b"],
+    "the stale row is removed even on a legacy landing"
+  );
+  assert.equal(
+    "compare_prompt" in (fake.store.get("b") ?? {}),
+    false,
+    "the legacy row must not carry compare_prompt"
   );
 });
