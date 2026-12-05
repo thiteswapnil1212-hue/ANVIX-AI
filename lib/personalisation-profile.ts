@@ -203,6 +203,10 @@ export function cacheInferredRunAt(updatedAt: string | null): void {
 export function clearCachedInferredLabels(): void {
   cachedLabels = [];
   cachedUpdatedAt = null;
+  // A1 item 44: the legacy bare key is never read, but Clear must
+  // not leave it behind either — drop it on every clear, bound or
+  // not (removeLegacyKey is a no-op without storage).
+  removeLegacyKey();
   try {
     const key = storageKey();
     if (key === null || typeof window === "undefined" || !window.localStorage) return;
