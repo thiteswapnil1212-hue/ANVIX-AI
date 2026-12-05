@@ -251,8 +251,10 @@ test("P3: ChatLayout loads the profile, triggers inference in the background, an
     "chat load must read the profile row for inferred labels + counts"
   );
   assert.ok(
-    chatLayout.includes("seedSignalCounts(profile.personalisationCounts)"),
-    "durable counts must seed an empty local store"
+    chatLayout.includes(
+      "seedSignalCounts(profile.personalisationCounts, { userId })"
+    ),
+    "durable counts must seed an empty local store, attributed to the signed-in user (A1 item 9 — the old unparameterised call is superseded)"
   );
   assert.ok(
     chatLayout.includes("shouldTriggerInference(inferredUpdatedAt, totalUserMessages)"),
