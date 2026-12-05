@@ -155,15 +155,23 @@ function UsageChip({
   // Q2-3: the server count + nonce at the first load (re-baselined
   // on a UTC-day rollover). Sends after it are counted
   // optimistically until the server catches up.
+  // A2 item 29: re-baselined on EVERY fetch resolution, not only
+  // the first — see the effect below. The nonce at resolve time
+  // is read from a ref: the effect closure's nonce is the value
+  // at fetch start, which is exactly the stale read that caused
+  // the double-count.
   const [usageBaseline, setUsageBaseline] = useState<{
     nonce: number;
     used: number;
     date: string;
   } | null>(null);
+  const nonceRef = useRef(usageRefreshNonce);
+  useEffect(() => {
+    nonceRef.current = usageRefreshNonce;
+  });
 
   useEffect(() => {
     let cancelled = false;
-    const nonceAtFetch = usageRefreshNonce;
 
     fetchUsage().then((status) => {
       if (!cancelled) {
@@ -173,14 +181,38 @@ function UsageChip({
           // Functional update: the previous baseline decides whether
           // to re-baseline, so the effect reads no state and needs no
           // extra dependency (avoids a stale-closure read).
+          //
+          // A2 item 29: re-baseline on EVERY resolution. The old
+          // code kept the first baseline forever (same date → return
+          // prev), so a send completing inside the first fetch
+          // window was counted twice — once in baseline.used (the
+          // server had already flushed it) and once in the nonce
+          // delta — and max() kept the phantom +1 until day
+          // rollover. The nonce is read at resolve time (the
+          // ref, not the fetch-start closure), and the clamp keeps
+          // sends the server has not flushed yet: the new baseline
+          // never drops below what the old baseline already knew
+          // (its used + the sends since it). A day rollover resets
+          // fresh, so yesterday's nonce delta never rides over.
           setUsageBaseline((prev) => {
-            if (prev && prev.date === status.date) return prev;
             const chatUsed =
               status.meters.find((meter) => meter.scope === "chat")
                 ?.used ?? 0;
+            const nonceAtResolve = nonceRef.current;
+            if (!prev || prev.date !== status.date) {
+              return {
+                nonce: nonceAtResolve,
+                used: chatUsed,
+                date: status.date,
+              };
+            }
             return {
-              nonce: nonceAtFetch,
-              used: chatUsed,
+              nonce: nonceAtResolve,
+              used: Math.max(
+                chatUsed,
+                prev.used +
+                  Math.max(0, nonceAtResolve - prev.nonce)
+              ),
               date: status.date,
             };
           });
