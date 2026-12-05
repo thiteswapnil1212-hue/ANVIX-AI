@@ -85,6 +85,12 @@ interface MessageListProps {
   regenerateDisabled?: boolean;
   /** Toggle the pin on a message (Wave 1 feature 3). Omit to hide Pin. */
   onTogglePinMessage?: (messageId: string) => void;
+  /**
+   * Q2-2: true from a pin toggle until its cloud flush completes
+   * — the pinned strip shows "Saving…" instead of leaving the
+   * pin looking saved while the write is still in flight.
+   */
+  pinsSaving?: boolean;
   /** Open an artifact from a message in the side panel. */
   onOpenArtifact?: (artifact: ChatArtifact) => void;
   hasEarlierMessages?: boolean;
@@ -288,6 +294,7 @@ export default function MessageList({
   onSwitchVariant,
   regenerateDisabled,
   onTogglePinMessage,
+  pinsSaving = false,
   hasEarlierMessages = false,
   loadingEarlierMessages = false,
   onLoadEarlierMessages,
@@ -1255,6 +1262,14 @@ export default function MessageList({
             <span>
               Pinned ({pinnedEntries.length})
             </span>
+            {pinsSaving && (
+              <span
+                role="status"
+                className="shrink-0 text-[11px] font-normal text-zinc-500"
+              >
+                Saving…
+              </span>
+            )}
             {pinnedOpen ? (
               <ChevronUp className="ml-auto h-4 w-4 shrink-0 text-zinc-500" aria-hidden="true" />
             ) : (
