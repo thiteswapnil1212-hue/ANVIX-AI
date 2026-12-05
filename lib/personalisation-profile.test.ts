@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import {
+  PERSONALISATION_INFERRED_KEY,
   cacheInferredLabels,
   clearCachedInferredLabels,
   clearPersonalisationData,
@@ -9,6 +10,7 @@ import {
   readCachedInferredUpdatedAt,
   resetPersonalisationProfileSession,
   sendPersonalisationCountsKeepalive,
+  setPersonalisationUserId,
   shouldTriggerInference,
   syncPersonalisationCounts,
   triggerPersonalisationInference,
@@ -18,7 +20,51 @@ import { emptySignalStore } from "./personalisation-signals.ts";
 // The suite has no jsdom: localStorage is absent here, so the cache
 // tests pin the in-memory path (the storage path is the same code
 // behind a `typeof window` guard) and the trigger tests stub the
-// global fetch (the generate.test.ts pattern).
+// global fetch (the generate.test.ts pattern). The per-user tests
+// install the same in-memory localStorage stub the signals tests
+// use, so the two-account round-trip pins the stored bytes too.
+
+const TEST_USER = "user-1";
+
+/** The per-user storage key a bound test user reads/writes. */
+function userKey(userId: string = TEST_USER): string {
+  return `${PERSONALISATION_INFERRED_KEY}:${userId}`;
+}
+
+/** Install an in-memory localStorage stub; returns the uninstaller. */
+function installStorageStub() {
+  const data = new Map<string, string>();
+  const stub = {
+    getItem: (key: string) => data.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      data.set(key, value);
+    },
+    removeItem: (key: string) => {
+      data.delete(key);
+    },
+  };
+  const holder = globalThis as unknown as { window?: unknown };
+  const prev = holder.window;
+  holder.window = { localStorage: stub };
+  return {
+    get: (key: string) => data.get(key) ?? null,
+    raw: (key: string = userKey()) => data.get(key) ?? null,
+    uninstall: () => {
+      if (prev === undefined) delete holder.window;
+      else holder.window = prev;
+    },
+  };
+}
+
+/**
+ * Reset the session guards AND bind the cache to a test user.
+ * Binding is required — unbound reads are [] and unbound writes
+ * no-op by design, so every cache test goes through here.
+ */
+function resetForUser(userId: string = TEST_USER): void {
+  resetPersonalisationProfileSession();
+  setPersonalisationUserId(userId);
+}
 
 type FetchStub = (
   url: string,
@@ -63,7 +109,7 @@ test("shouldTriggerInference needs 5+ messages and a stale run", () => {
 });
 
 test("inferred-labels cache round-trips in memory without storage", () => {
-  resetPersonalisationProfileSession();
+  resetForUser();
   assert.deepEqual(readCachedInferredLabels(), []);
   cacheInferredLabels(["gardening", "cricket"], "2026-12-03T10:00:00.000Z");
   assert.deepEqual(readCachedInferredLabels(), ["gardening", "cricket"]);
@@ -72,7 +118,7 @@ test("inferred-labels cache round-trips in memory without storage", () => {
 });
 
 test("trigger fires once per session and caches model labels", async () => {
-  resetPersonalisationProfileSession();
+  resetForUser();
   let calls = 0;
   const restore = stubFetch(async () => {
     calls += 1;
@@ -96,7 +142,7 @@ test("trigger fires once per session and caches model labels", async () => {
 });
 
 test("trigger never throws when fetch fails", async () => {
-  resetPersonalisationProfileSession();
+  resetForUser();
   const restore = stubFetch(async () => {
     throw new Error("network down");
   });
@@ -108,7 +154,7 @@ test("trigger never throws when fetch fails", async () => {
 });
 
 test("trigger does not present deterministic fallback labels as inferred", async () => {
-  resetPersonalisationProfileSession();
+  resetForUser();
   clearCachedInferredLabels();
   const restore = stubFetch(async () =>
     jsonResponse({
@@ -131,7 +177,7 @@ test("trigger does not present deterministic fallback labels as inferred", async
 // client's clock. A "cached" reply replays labels inferred up to
 // 24h ago; stamping now would pretend a fresh run just happened.
 test("cached reply caches the server run time, never the client clock (P2-8)", async () => {
-  resetPersonalisationProfileSession();
+  resetForUser();
   clearCachedInferredLabels();
   const serverTime = "2026-12-02T09:00:00.000Z";
   const restore = stubFetch(async () =>
@@ -153,7 +199,7 @@ test("cached reply caches the server run time, never the client clock (P2-8)", a
 });
 
 test("model reply uses the server run time too (P2-8)", async () => {
-  resetPersonalisationProfileSession();
+  resetForUser();
   clearCachedInferredLabels();
   const serverTime = "2026-12-04T10:00:00.000Z";
   const restore = stubFetch(async () =>
@@ -175,7 +221,7 @@ test("model reply uses the server run time too (P2-8)", async () => {
 });
 
 test("cached reply without a server time marks the run time unknown, not now (P2-8)", async () => {
-  resetPersonalisationProfileSession();
+  resetForUser();
   clearCachedInferredLabels();
   const restore = stubFetch(async () =>
     jsonResponse({
@@ -195,7 +241,7 @@ test("cached reply without a server time marks the run time unknown, not now (P2
 });
 
 test("counts sync writes once, then skips identical counts", async () => {
-  resetPersonalisationProfileSession();
+  resetForUser();
   const store = emptySignalStore();
   store.templateTaps = { "plan-trip": { count: 2, lastAt: 1000 } };
   store.topicHits = { gardening: { count: 3, lastAt: 2000 } };
@@ -230,7 +276,7 @@ test("counts sync writes once, then skips identical counts", async () => {
 });
 
 test("counts sync skips empty counts without a write", async () => {
-  resetPersonalisationProfileSession();
+  resetForUser();
   let writes = 0;
   const ok = await syncPersonalisationCounts(
     "user-1",
@@ -245,7 +291,7 @@ test("counts sync skips empty counts without a write", async () => {
 });
 
 test("Clear clears local + profile, and a failing profile write is tolerated", async () => {
-  resetPersonalisationProfileSession();
+  resetForUser();
   cacheInferredLabels(["gardening"], "2026-12-03T10:00:00.000Z");
   const patches: Record<string, unknown>[] = [];
   await clearPersonalisationData("user-1", (async (
@@ -273,7 +319,7 @@ test("Clear clears local + profile, and a failing profile write is tolerated", a
 // async Supabase .update() can die with the tab, so the keepalive
 // path sends a keepalive REST PATCH instead.
 test("counts sync with keepalive sends a keepalive PATCH, not the updater (P2-5)", async () => {
-  resetPersonalisationProfileSession();
+  resetForUser();
   const store = emptySignalStore();
   store.templateTaps = { "plan-trip": { count: 2, lastAt: 1000 } };
   const calls: { url: string; init: Record<string, unknown> }[] = [];
@@ -328,7 +374,7 @@ test("counts sync with keepalive sends a keepalive PATCH, not the updater (P2-5)
 });
 
 test("a failed keepalive flush falls back to the updater (P2-5)", async () => {
-  resetPersonalisationProfileSession();
+  resetForUser();
   const store = emptySignalStore();
   store.topicHits = { gardening: { count: 1, lastAt: 2000 } };
   const fetchImpl = (async () =>
@@ -355,7 +401,7 @@ test("a failed keepalive flush falls back to the updater (P2-5)", async () => {
 });
 
 test("keepalive without Supabase config falls back to the updater (P2-5)", async () => {
-  resetPersonalisationProfileSession();
+  resetForUser();
   const store = emptySignalStore();
   store.topicHits = { gardening: { count: 1, lastAt: 2000 } };
   let updaterCalls = 0;
@@ -380,4 +426,84 @@ test("keepalive send returns false with no Supabase config (P2-5)", async () => 
     ),
     false
   );
+});
+
+// Per-user personalisation: two accounts on one browser must never
+// share inferred labels — each reads only its own key, and the
+// in-memory mirror resets when the bound user changes (an SPA
+// account switch without a reload cannot leak through memory).
+test("two accounts never share the inferred-labels cache (per-user keys)", () => {
+  const storage = installStorageStub();
+  try {
+    setPersonalisationUserId("user-a");
+    cacheInferredLabels(["dsa", "resume"], "2026-12-03T10:00:00.000Z");
+
+    setPersonalisationUserId("user-b");
+    assert.deepEqual(readCachedInferredLabels(), []);
+    assert.equal(readCachedInferredUpdatedAt(), null);
+    cacheInferredLabels(["cooking"], "2026-12-04T10:00:00.000Z");
+
+    setPersonalisationUserId("user-a");
+    assert.deepEqual(readCachedInferredLabels(), ["dsa", "resume"]);
+    assert.equal(
+      readCachedInferredUpdatedAt(),
+      "2026-12-03T10:00:00.000Z"
+    );
+
+    setPersonalisationUserId("user-b");
+    assert.deepEqual(readCachedInferredLabels(), ["cooking"]);
+    // Each user's bytes live under their own key only.
+    assert.ok(storage.raw(userKey("user-a"))?.includes("resume"));
+    assert.ok(storage.raw(userKey("user-b"))?.includes("cooking"));
+    assert.equal(storage.get(PERSONALISATION_INFERRED_KEY), null);
+  } finally {
+    setPersonalisationUserId(null);
+    storage.uninstall();
+  }
+});
+
+// Sign-out path: the same clear AuthProvider.signOut calls must
+// empty the cache, and the next user still starts empty.
+test("sign-out clear empties the cache and the next user starts empty", () => {
+  const storage = installStorageStub();
+  try {
+    setPersonalisationUserId("user-a");
+    cacheInferredLabels(["dsa", "resume"], "2026-12-03T10:00:00.000Z");
+    clearCachedInferredLabels();
+    setPersonalisationUserId(null);
+    assert.deepEqual(readCachedInferredLabels(), []);
+    setPersonalisationUserId("user-b");
+    assert.deepEqual(readCachedInferredLabels(), []);
+  } finally {
+    setPersonalisationUserId(null);
+    storage.uninstall();
+  }
+});
+
+// The ChatLayout NULL-profile behaviour: a profile with no labels
+// overwrites a previously cached non-empty set with [] — "no
+// labels" is empty, never "keep whatever is cached".
+test("caching an empty label set overwrites a non-empty one (NULL-profile behaviour)", () => {
+  resetForUser();
+  cacheInferredLabels(["gardening"], "2026-12-03T10:00:00.000Z");
+  assert.deepEqual(readCachedInferredLabels(), ["gardening"]);
+  cacheInferredLabels([], null);
+  assert.deepEqual(readCachedInferredLabels(), []);
+  assert.equal(readCachedInferredUpdatedAt(), null);
+});
+
+// Unbound = fail closed: with no user bound, reads are empty and
+// writes do not persist anything for a later user to read.
+test("unbound reads are empty and unbound writes do not persist", () => {
+  const storage = installStorageStub();
+  try {
+    setPersonalisationUserId(null);
+    cacheInferredLabels(["gardening"], "2026-12-03T10:00:00.000Z");
+    assert.deepEqual(readCachedInferredLabels(), []);
+    assert.equal(readCachedInferredUpdatedAt(), null);
+    assert.equal(storage.raw(userKey()), null);
+    assert.equal(storage.get(PERSONALISATION_INFERRED_KEY), null);
+  } finally {
+    storage.uninstall();
+  }
 });
