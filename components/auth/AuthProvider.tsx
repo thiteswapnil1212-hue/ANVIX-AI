@@ -49,9 +49,11 @@ interface AuthContextValue {
   isPasswordRecovery: boolean;
   /**
    * Signs out. Returns true only when Supabase confirmed the sign-out —
-   * on failure (e.g. network) it returns false and the local session
+   * on failure (e.g. network) it returns false and the session state
    * is left untouched, so the UI never claims signed-out while the
-   * server session is still valid.
+   * server session is still valid. The LOCAL per-account data is
+   * still cleared on failure (A1 item 43) — it must not survive a
+   * failed sign-out and leak to the next user of a shared browser.
    */
   signOut: () => Promise<boolean>;
 }
@@ -138,19 +140,24 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
     } catch {
       // Ignore: the cookie clear is best-effort.
     }
+    // A1 item 43: the local clear ALWAYS runs, even when the server
+    // sign-out below fails — local per-account data must not
+    // survive a failed sign-out and leak to the next user of a
+    // shared browser. Only the session state (setSession(null))
+    // and the true return stay gated on success, so the UI never
+    // claims signed-out while the server session is still valid.
+    let signOutFailed = false;
     try {
       const { error } = await supabase.auth.signOut();
-      if (error) return false;
+      if (error) signOutFailed = true;
     } catch {
-      return false;
+      signOutFailed = true;
     }
     // Clear the per-account local flags (P2-18): the BYOK "use own
     // key" toggle and the compare key live in this browser, not in
     // the account — without this the next user of a shared browser
     // inherits the previous user's key choices. DeleteAccountSection
     // clears the same two on deletion; sign-out must do the same.
-    // Only on success: a failed sign-out keeps the session, so the
-    // flags stay too.
     //
     // Per-user personalisation (leak fix): the inferred-labels
     // cache and the signal store are the same class of bug — the
@@ -174,6 +181,7 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
     } catch {
       // Non-fatal: the flags are inert without the session.
     }
+    if (signOutFailed) return false;
     setSession(null);
     return true;
   }, []);
