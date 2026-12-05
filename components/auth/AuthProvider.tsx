@@ -14,6 +14,14 @@ import { isSupabaseConfigured, supabase } from "@/lib/supabase/client";
 import { getAuthHeaders } from "@/lib/api/auth-headers";
 import { USE_OWN_KEY_STORAGE_KEY } from "@/lib/byok/client";
 import { clearStoredOpenRouterKey } from "@/lib/compare-client";
+import {
+  clearCachedInferredLabels,
+  setPersonalisationUserId,
+} from "@/lib/personalisation-profile";
+import {
+  clearSignalStore,
+  setSignalStoreUserId,
+} from "@/lib/personalisation-signals";
 import { withTimeout } from "@/lib/live/voice-timeout";
 
 /**
@@ -143,9 +151,22 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
     // clears the same two on deletion; sign-out must do the same.
     // Only on success: a failed sign-out keeps the session, so the
     // flags stay too.
+    //
+    // Per-user personalisation (leak fix): the inferred-labels
+    // cache and the signal store are the same class of bug — the
+    // next user of a shared browser would inherit the previous
+    // user's suggestions and assistant ranking. Clear both, then
+    // unbind (clear FIRST: the clears write to the bound user's
+    // key, and unbinding first would leave that key untouched).
+    // This is the shared path — SidebarFooter, Navbar, and
+    // DeleteAccountSection all sign out through here.
     try {
       window.localStorage.removeItem(USE_OWN_KEY_STORAGE_KEY);
       clearStoredOpenRouterKey();
+      clearCachedInferredLabels();
+      clearSignalStore();
+      setPersonalisationUserId(null);
+      setSignalStoreUserId(null);
     } catch {
       // Non-fatal: the flags are inert without the session.
     }
