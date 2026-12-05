@@ -917,6 +917,7 @@ function ChatSidebar({
         syncLabel={syncLabel}
         syncTone={syncTone}
         usageRefreshKey={`${activeThread}:${usageRefreshNonce}`}
+        usageRefreshNonce={usageRefreshNonce}
         onOpenSettings={onOpenSettings}
         onOpenAccount={onOpenAccount}
         onExportAllChats={onExportAllChats}
