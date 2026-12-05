@@ -139,6 +139,10 @@ import {
   GeneratedImageError,
   requestGeneratedImage,
 } from "@/lib/image-client";
+import {
+  buildImageChatTitle,
+  generateChatTitle,
+} from "@/lib/chat/chat-title";
 import { shouldExtractNow } from "@/lib/memory";
 import type { ChatArtifact } from "@/lib/artifacts";
 import {
@@ -251,18 +255,6 @@ type ActiveRequest = {
 
 /** In-flight streamed answer (hot path): lives in a ref, never in the store. */
 type StreamingState = StreamingOverlay;
-
-const generateChatTitle = (value: string) => {
-  const cleaned = value.replace(/\s+/g, " ").trim();
-
-  if (!cleaned) {
-    return "New chat";
-  }
-
-  return cleaned.length > 32
-    ? `${cleaned.slice(0, 32).trim()}...`
-    : cleaned;
-};
 
 // P0b: the text committed when a stream ends with no assistant
 // answer — the bubble renders Retry for it (status "error").
@@ -1737,7 +1729,10 @@ export default function ChatLayout() {
         const newId = workingConversationId;
         const newMeta: ChatMeta = {
           id: workingConversationId,
-          title: generateChatTitle(trimmedPrompt),
+          // Q3 Images: the title is built from the image prompt,
+          // de-duplicated — a doubled prompt must never produce a
+          // doubled title. (Non-image chats keep generateChatTitle.)
+          title: buildImageChatTitle(trimmedPrompt),
           preview: trimmedPrompt,
           createdAt: timestamp,
           updatedAt: timestamp,
@@ -1791,7 +1786,17 @@ export default function ChatLayout() {
         )
       );
 
-      const updateAssistantMessage = (patch: Partial<Message>) => {
+      // Q3 Images: `preview` is the outcome, not the prompt — the
+      // title already carries the prompt, and a preview equal to the
+      // title made the sidebar row read the prompt twice ("a simple
+      // image of a red bicycle a simple image of a red bicycle",
+      // QA 2026-12-04). Text chats do the same (commitStreaming
+      // previews the assistant reply); image chats had no equivalent
+      // until now.
+      const updateAssistantMessage = (
+        patch: Partial<Message>,
+        preview?: string
+      ) => {
         setMessagesById((prev) => ({
           ...prev,
           [workingConversationId]: (
@@ -1807,6 +1812,7 @@ export default function ChatLayout() {
             conversation.id === workingConversationId
               ? {
                   ...conversation,
+                  ...(preview !== undefined ? { preview } : {}),
                   updatedAt: createTimestamp(),
                 }
               : conversation
@@ -1816,14 +1822,17 @@ export default function ChatLayout() {
 
       try {
         const image = await requestGeneratedImage(trimmedPrompt);
-        updateAssistantMessage({ generatedImage: image });
+        updateAssistantMessage(
+          { generatedImage: image },
+          "Image generated"
+        );
         return true;
       } catch (error) {
         const message =
           error instanceof GeneratedImageError
             ? error.message
             : "Image generation failed. Please try again.";
-        updateAssistantMessage({ content: message });
+        updateAssistantMessage({ content: message }, message.slice(0, 120));
         return true;
       }
     },
