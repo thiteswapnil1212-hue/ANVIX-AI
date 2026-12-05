@@ -100,7 +100,7 @@ export async function fetchUserTemplates(
 
   return {
     ok: true,
-    templates: (data as UserTemplateRow[]).map(mapUserTemplateRow),
+    templates: (data as unknown as UserTemplateRow[]).map(mapUserTemplateRow),
   };
 }
 
@@ -147,7 +147,10 @@ export async function saveUserTemplate(
     return { ok: false, error: "unavailable" };
   }
 
-  return { ok: true, template: mapUserTemplateRow(data as UserTemplateRow) };
+  return {
+    ok: true,
+    template: mapUserTemplateRow(data as unknown as UserTemplateRow),
+  };
 }
 
 export async function deleteUserTemplate(
