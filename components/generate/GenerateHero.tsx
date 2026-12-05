@@ -151,8 +151,9 @@ export default function GenerateHero({
               </span>
             </div>
 
-            {/* Heading */}
-            <h1
+            {/* Heading — h2, not h1: AppShell already renders the
+                page's single h1 ("Generate", sr-only). */}
+            <h2
               id="generate-hero-title"
               className="
                 mt-5
@@ -179,7 +180,7 @@ export default function GenerateHero({
               >
                 a working app.
               </span>
-            </h1>
+            </h2>
 
             <p
               className="
