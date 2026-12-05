@@ -21,7 +21,7 @@ const links = [
   { href: "/generate", label: "Generate" },
   { href: "/chat", label: "Chat" },
   { href: "/assistants", label: "Assistants" },
-  { href: "/dashboard", label: "Projects" },
+  { href: "/dashboard", label: "Dashboard" },
   { href: "/calendar", label: "Calendar" },
   { href: "/pricing", label: "Pricing" },
 ];
@@ -54,7 +54,7 @@ export default function Navbar() {
   // desktop 2026-12-01): the global Navbar hides on /chat at every
   // viewport, so the 68px bar no longer eats message space — the
   // chat's own sidebar is the only chrome. The Generate /
-  // Assistants / Projects / Calendar / Pricing links stay reachable
+  // Assistants / Dashboard / Calendar / Pricing links stay reachable
   // from every other page, and the sidebar footer still shows the
   // account on /chat.
   const isChatPage = pathname === "/chat" || pathname.startsWith("/chat/");
