@@ -2240,26 +2240,58 @@ export default function ChatLayout() {
     );
   }, [conversationList, messagesById]);
   const sidebarThreads = useMemo(
-    () =>
-      conversationList.map((conversation) => ({
-        id: conversation.id,
-        title: conversation.title,
-        // Clean at display time too: previews stored before the
-        // cleaning landed can still hold raw artifact markup.
-        preview: cleanPreviewText(conversation.preview),
-        updatedAt: conversation.updatedAt,
-        pinned: conversation.pinned,
-        folder: conversation.folder,
-        tags: conversation.tags,
-        // P2-10: every LOADED conversation carries its messages, so
-        // sidebar search covers all of their message bodies — not
-        // just the active thread's. A conversation whose messages
-        // have never loaded (never selected) still searches title
-        // and preview only; the empty-state copy says so.
-        ...(messagesById[conversation.id]
-          ? { messages: messagesById[conversation.id] }
-          : {}),
-      })),
+    () => {
+      // A2 item 10: defence in depth — the list paths dedupe by id
+      // (load-more, guest import), but a list race must never
+      // render the same chat twice. First occurrence wins, so the
+      // order stays the sorted list's order.
+      const seen = new Set<string>();
+      const deduped = conversationList.filter((conversation) => {
+        if (seen.has(conversation.id)) return false;
+        seen.add(conversation.id);
+        return true;
+      });
+      return deduped.map((conversation) => {
+        const loaded = messagesById[conversation.id];
+        // A2 item 10: the stored preview can be stale — it is
+        // written at send time and only rewritten when a sync
+        // flush lands, so a tab closed mid-stream (or a failed
+        // sync) leaves preview == the prompt while the reply is
+        // already in memory. When the messages are loaded, the
+        // last message is the truth: the same rule commitStreaming
+        // uses for the stored preview (cleaned reply, 120 chars,
+        // fall back to the stored preview when nothing readable
+        // remains). This also makes same-titled rows
+        // distinguishable instead of every "hi" reading "hi / hi".
+        const lastMessage =
+          loaded && loaded.length > 0
+            ? loaded[loaded.length - 1]
+            : null;
+        const derivedPreview = lastMessage
+          ? cleanPreviewText(lastMessage.content).slice(0, 120)
+          : "";
+        return {
+          id: conversation.id,
+          title: conversation.title,
+          // Clean at display time too: previews stored before the
+          // cleaning landed can still hold raw artifact markup.
+          preview:
+            derivedPreview || cleanPreviewText(conversation.preview),
+          updatedAt: conversation.updatedAt,
+          pinned: conversation.pinned,
+          folder: conversation.folder,
+          tags: conversation.tags,
+          // P2-10: every LOADED conversation carries its messages, so
+          // sidebar search covers all of their message bodies — not
+          // just the active thread's. A conversation whose messages
+          // have never loaded (never selected) still searches title
+          // and preview only; the empty-state copy says so.
+          ...(messagesById[conversation.id]
+            ? { messages: messagesById[conversation.id] }
+            : {}),
+        };
+      });
+    },
     // The signature string is the dep: the mapped array only changes
     // when a rendered field changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
