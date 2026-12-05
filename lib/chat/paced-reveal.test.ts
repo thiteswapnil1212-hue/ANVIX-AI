@@ -6,6 +6,13 @@ import {
   advanceDisplayedContent,
 } from "./paced-reveal.ts";
 
+test("paced reveal rate is 600 chars/s (60 chars per 100 ms tick)", () => {
+  // Pacer-600 lane (2026-12-05): raised from 300 chars/s per the
+  // ranked speed plan — a 1,237-char Groq burst becomes fully
+  // visible in ~2 s instead of ~4 s.
+  assert.equal(PACED_REVEAL_CHARS_PER_TICK, 60);
+});
+
 test("paced reveal shows a short arrival in full on the first tick", () => {
   assert.equal(
     advanceDisplayedContent({ arrived: "56.", displayed: "" }),
@@ -64,8 +71,8 @@ test("paced reveal restarts when the arrived text is not an extension", () => {
 });
 
 test("paced reveal of a long burst takes many ticks at the fixed rate", () => {
-  // 7,500 chars (≈1,250 words) at 30 chars/tick: the display needs
-  // 250 ticks to catch up — so during a 2 s Groq burst only ~600
+  // 7,500 chars (≈1,250 words) at 60 chars/tick: the display needs
+  // 125 ticks to catch up — so during a 2 s Groq burst ~1,200
   // chars are visible and the rest flushes at commit. That flush
   // is the spec (never leave the user waiting for arrived text);
   // the paced part is the steady flow while the stream is alive.
