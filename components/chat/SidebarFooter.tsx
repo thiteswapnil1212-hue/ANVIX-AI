@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   ChevronRight,
   Download,
@@ -155,7 +155,7 @@ function UsageChip({
   // Q2-3: the server count + nonce at the first load (re-baselined
   // on a UTC-day rollover). Sends after it are counted
   // optimistically until the server catches up.
-  const usageBaselineRef = useRef<{
+  const [usageBaseline, setUsageBaseline] = useState<{
     nonce: number;
     used: number;
     date: string;
@@ -170,12 +170,12 @@ function UsageChip({
         setUsage(status);
         setLoaded(true);
         if (status) {
-          const baseline = usageBaselineRef.current;
+          const baseline = usageBaseline;
           if (!baseline || baseline.date !== status.date) {
             const chatUsed =
               status.meters.find((meter) => meter.scope === "chat")
                 ?.used ?? 0;
-            usageBaselineRef.current = {
+            setUsageBaseline({
               nonce: nonceAtFetch,
               used: chatUsed,
               date: status.date,
@@ -224,7 +224,7 @@ function UsageChip({
   // (per-instance staging, ≤1 min flush), so until it catches up
   // the chip counts the sends completed since the baseline. The
   // max() never lets the chip go backwards once the flush lands.
-  const baseline = usageBaselineRef.current;
+  const baseline = usageBaseline;
   const optimisticUsed =
     baseline && baseline.date === usage.date
       ? baseline.used + Math.max(0, usageRefreshNonce - baseline.nonce)
