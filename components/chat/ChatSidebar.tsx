@@ -59,6 +59,13 @@ interface ChatSidebarProps {
   onSetTags?: (id: string, tags: string[]) => void;
   hasMoreThreads?: boolean;
   loadingMoreThreads?: boolean;
+  /**
+   * Q1-2: true until the first conversation-list fetch resolves.
+   * While true the sidebar shows a skeleton instead of the "No
+   * chats yet" empty state — an empty list before the first
+   * resolve proves nothing about the account.
+   */
+  conversationsLoading?: boolean;
   onLoadMoreThreads?: () => void;
   onCollapse?: (collapsed: boolean) => void;
   onOpenSettings?: () => void;
@@ -153,6 +160,7 @@ function ChatSidebar({
   onSetTags = () => {},
   hasMoreThreads = false,
   loadingMoreThreads = false,
+  conversationsLoading = false,
   onLoadMoreThreads = () => {},
   onCollapse = () => {},
   onOpenSettings = () => {},
@@ -731,6 +739,22 @@ function ChatSidebar({
               >
                 Clear search &amp; filters
               </button>
+            </div>
+          ) : conversationsLoading ? (
+            // Q1-2: the first list fetch has not resolved yet — a
+            // skeleton, never the empty state. The empty state
+            // below renders only after a resolved empty list.
+            <div
+              role="status"
+              aria-label="Loading chats"
+              className="space-y-2 px-1 py-1"
+            >
+              {[0, 1, 2, 3, 4].map((row) => (
+                <div
+                  key={row}
+                  className="h-12 animate-pulse rounded-xl bg-white/[0.03]"
+                />
+              ))}
             </div>
           ) : (
             <div className="rounded-xl border border-white/[0.06] bg-[#151518] px-3 py-5 text-center">
