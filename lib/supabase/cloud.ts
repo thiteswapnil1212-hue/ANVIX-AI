@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabase } from "./client.ts";
+import { getAuthHeaders } from "../api/auth-headers.ts";
 import { normalizeFolderName, normalizeTags } from "../chat-organization.ts";
 import {
   isMissingColumnError,
@@ -534,6 +535,161 @@ export async function replaceMessages(
   }
 
   return !legacyOnly;
+}
+
+/**
+ * Keepalive cap for one request body (A2 item 30). A keepalive
+ * fetch is limited to 64 KiB by the Fetch spec; 60_000 leaves
+ * headroom for headers. Anything bigger returns false and the
+ * caller falls back to the normal supabase-js flush.
+ */
+const KEEPALIVE_MAX_BODY_BYTES = 60_000;
+
+/**
+ * Options for the keepalive chat flush (A2 item 30). Everything
+ * defaults to the live configuration (env vars + this session's
+ * token); the fields exist so tests can pin the call path with a
+ * stub fetch instead of a real Supabase project.
+ */
+export interface ConversationKeepaliveOptions {
+  /** Supabase project URL (default: NEXT_PUBLIC_SUPABASE_URL). */
+  supabaseUrl?: string;
+  /** Supabase anon key (default: NEXT_PUBLIC_SUPABASE_ANON_KEY). */
+  supabaseAnonKey?: string;
+  /** Signed-in user's access token (default: this session's token). */
+  accessToken?: string;
+  /** Injectable fetch (tests pin the call path with a stub). */
+  fetchImpl?: typeof fetch;
+}
+
+/**
+ * Flush one conversation to the cloud with keepalive fetches
+ * (A2 item 30): the same upsert-first order as replaceMessages —
+ * conversation row, then message rows, then the stale rows the
+ * new set no longer contains — but as raw REST calls with
+ * `keepalive: true`, so the write can land after the tab closes.
+ * The Supabase JS client's calls are plain async fetches with no
+ * keepalive, so a tab closed mid-flush could drop the write; the
+ * pagehide handler in ChatLayout tries this first and falls back
+ * to the normal flush on any failure.
+ *
+ * `messages` mirrors flushCloudSync's branching: undefined means
+ * metadata-only (row only, messages untouched); an empty array is
+ * an intended clear (every message row for the conversation is
+ * deleted). No legacy-column retry here — a failure returns false
+ * and the normal flush (which has the retry) heals it on the next
+ * pass. Returns false when anything is missing (no env, no
+ * token), when a body would exceed the keepalive limit, or when
+ * any step does not land. Never throws.
+ */
+export async function sendConversationKeepalive(
+  userId: string,
+  conversation: CloudConversationMeta,
+  messages: CloudMessage[] | undefined,
+  options: ConversationKeepaliveOptions = {}
+): Promise<boolean> {
+  try {
+    const supabaseUrl =
+      options.supabaseUrl ?? process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const anonKey =
+      options.supabaseAnonKey ?? process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    if (!supabaseUrl || !anonKey) return false;
+    const headers = await getAuthHeaders();
+    const headerToken = headers.Authorization;
+    const accessToken =
+      options.accessToken ??
+      (headerToken ? headerToken.replace(/^Bearer\s+/, "") : undefined);
+    if (!accessToken) return false;
+    const doFetch = options.fetchImpl ?? globalThis.fetch;
+    const base = supabaseUrl.replace(/\/+$/, "");
+    const restHeaders: Record<string, string> = {
+      apikey: anonKey,
+      Authorization: `Bearer ${accessToken}`,
+      "Content-Type": "application/json",
+      Prefer: "resolution=merge-duplicates,return=minimal",
+    };
+
+    const conversationRow = {
+      id: conversation.id,
+      user_id: userId,
+      title: conversation.title,
+      preview: conversation.preview,
+      pinned: Boolean(conversation.pinned),
+      ...(conversation.folder !== undefined
+        ? { folder: normalizeFolderName(conversation.folder) }
+        : {}),
+      ...(conversation.tags !== undefined
+        ? { tags: normalizeTags(conversation.tags) }
+        : {}),
+      ...(conversation.forkedFrom !== undefined
+        ? { forked_from: conversation.forkedFrom }
+        : {}),
+      ...(conversation.forkedAtMessageId !== undefined
+        ? { forked_at_message_id: conversation.forkedAtMessageId }
+        : {}),
+      created_at: conversation.createdAt,
+      updated_at: conversation.updatedAt,
+    };
+    const rowBody = JSON.stringify([conversationRow]);
+    if (rowBody.length > KEEPALIVE_MAX_BODY_BYTES) return false;
+    const rowResponse = await doFetch(
+      `${base}/rest/v1/conversations?on_conflict=id`,
+      {
+        method: "POST",
+        headers: restHeaders,
+        body: rowBody,
+        keepalive: true,
+      }
+    );
+    if (!rowResponse.ok) return false;
+
+    if (messages === undefined) return true;
+
+    if (messages.length === 0) {
+      // Intended clear: delete every message row for the
+      // conversation, like the empty case in replaceMessages.
+      const clearResponse = await doFetch(
+        `${base}/rest/v1/messages?conversation_id=eq.${encodeURIComponent(conversation.id)}&user_id=eq.${encodeURIComponent(userId)}`,
+        { method: "DELETE", headers: restHeaders, keepalive: true }
+      );
+      return clearResponse.ok;
+    }
+
+    const messageRows = messages.map((message) =>
+      toMessageInsertRow(message, conversation.id, userId)
+    );
+    const messagesBody = JSON.stringify(messageRows);
+    if (messagesBody.length > KEEPALIVE_MAX_BODY_BYTES) return false;
+    const messagesResponse = await doFetch(
+      `${base}/rest/v1/messages?on_conflict=id`,
+      {
+        method: "POST",
+        headers: restHeaders,
+        body: messagesBody,
+        keepalive: true,
+      }
+    );
+    if (!messagesResponse.ok) return false;
+
+    // Stale delete, same order as replaceMessages: only after the
+    // upsert landed. PostgREST `not.in` deletes every row the new
+    // set no longer contains without a list round-trip — but the
+    // filter rides in the URL, so a list too long for a URL
+    // returns false and the normal flush heals it instead.
+    const newIds = messages.map((message) => message.id).join(",");
+    const deleteUrl =
+      `${base}/rest/v1/messages?conversation_id=eq.${encodeURIComponent(conversation.id)}` +
+      `&user_id=eq.${encodeURIComponent(userId)}&id=not.in.(${newIds})`;
+    if (deleteUrl.length > 7000) return false;
+    const deleteResponse = await doFetch(deleteUrl, {
+      method: "DELETE",
+      headers: restHeaders,
+      keepalive: true,
+    });
+    return deleteResponse.ok;
+  } catch {
+    return false;
+  }
 }
 
 /**
