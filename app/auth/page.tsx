@@ -78,6 +78,16 @@ export default function AuthPage() {
   // set-a-new-password form instead of the sign-in form.
   const isRecovery = isPasswordRecovery && !!user;
 
+  // Social sign-in buttons (Google, guest) are deliberately absent:
+  // the Google provider is OFF in Supabase and guest mode was
+  // removed by the auth wall — do NOT re-add either button here.
+  // The "OR" divider below renders only when a social button
+  // follows it, so with none present today it renders nothing
+  // instead of dangling over the sign-in / sign-up switch. Flip
+  // this to true only when a social button is actually rendered
+  // below the divider.
+  const hasSocialSignIn = false;
+
   useEffect(() => {
     // A recovery session must stay on this page until the new password
     // is set — otherwise the reset link silently bounces to chat.
@@ -812,14 +822,19 @@ export default function AuthPage() {
                 </button>
               </form>
 
-              {/* Account switch */}
-              <div className="my-6 flex items-center gap-3">
-                <div className="h-px flex-1 bg-white/[0.08]" />
-                <span className="text-xs text-white/25">OR</span>
-                <div className="h-px flex-1 bg-white/[0.08]" />
-              </div>
+              {/* Account switch — the "OR" divider above it renders
+                  only when a social button follows it (see
+                  hasSocialSignIn); with none present it renders
+                  nothing, so this keeps its own top margin. */}
+              {hasSocialSignIn && (
+                <div className="my-6 flex items-center gap-3">
+                  <div className="h-px flex-1 bg-white/[0.08]" />
+                  <span className="text-xs text-white/25">OR</span>
+                  <div className="h-px flex-1 bg-white/[0.08]" />
+                </div>
+              )}
 
-              <p className="text-center text-sm text-white/45">
+              <p className="mt-6 text-center text-sm text-white/45">
                 {isSignup
                   ? "Already have an account?"
                   : "New to ANVIX AI?"}{" "}
