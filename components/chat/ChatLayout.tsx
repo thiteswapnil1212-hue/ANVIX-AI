@@ -342,6 +342,10 @@ export default function ChatLayout() {
   // completes — the footer shows "Syncing…" in that window, never
   // "Synced" for unflushed state.
   const [syncPending, setSyncPending] = useState(false);
+  // Q1-2: true once the first conversation-list fetch has resolved
+  // (success or exhausted retries). Until then ChatSidebar shows a
+  // skeleton instead of the "No chats yet" empty state.
+  const [conversationsLoaded, setConversationsLoaded] = useState(false);
 
   // In-chat find (Wave 2): the toolbar button toggles the bar;
   // MessageList owns the query and the active match.
@@ -650,6 +654,7 @@ export default function ChatLayout() {
   useEffect(() => {
     if (!user) {
       cloudReadyRef.current = false;
+      setConversationsLoaded(false);
       return;
     }
 
@@ -667,12 +672,22 @@ export default function ChatLayout() {
         if (cancelled) return;
         list = await fetchConversationList(userId);
       }
-      if (cancelled || !list) return;
+      if (cancelled) return;
+      // Q1-2: the fetch resolved (even as a failure after all
+      // retries) — clear the sidebar skeleton instead of leaving
+      // it up forever. A failed load falls back to the empty
+      // state, as before; the in-flight window is what this fix
+      // covers.
+      if (!list) {
+        setConversationsLoaded(true);
+        return;
+      }
 
       // Render the cloud list now — the guest import below must
       // not block the sidebar.
       const cloudList = sortConversations(list);
       setConversationList(cloudList);
+      setConversationsLoaded(true);
       const activeId = cloudList[0]?.id ?? null;
       setActiveConversationId(activeId);
       setHasMoreConversations(list.length === 20);
@@ -3120,6 +3135,7 @@ export default function ChatLayout() {
               threads={sidebarThreads}
               hasMoreThreads={user !== null && hasMoreConversations}
               loadingMoreThreads={loadingMoreConversations}
+              conversationsLoading={user !== null && !conversationsLoaded}
               onLoadMoreThreads={handleLoadMoreConversations}
               activeThread={activeConversationId ?? ""}
               usageRefreshNonce={usageRefreshNonce}
@@ -3264,6 +3280,7 @@ export default function ChatLayout() {
                   threads={sidebarThreads}
                   hasMoreThreads={user !== null && hasMoreConversations}
                   loadingMoreThreads={loadingMoreConversations}
+                  conversationsLoading={user !== null && !conversationsLoaded}
                   onLoadMoreThreads={handleLoadMoreConversations}
                   activeThread={activeConversationId ?? ""}
                   usageRefreshNonce={usageRefreshNonce}
