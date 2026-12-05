@@ -705,8 +705,16 @@ export default function ChatLayout() {
       // react-hooks/set-state-in-effect forbids synchronous setState
       // here; the other setStates in this effect live in the async
       // fetch callback below, which the rule allows.
+      //
+      // A1 item 46: sign-out drops the previous user's list +
+      // messages too — otherwise the inference-gate count (which
+      // sums messagesById) still counts the previous user's
+      // messages for the next user until their list loads.
       void (async () => {
         setConversationsLoaded(false);
+        setConversationList([]);
+        setMessagesById({});
+        setActiveConversationId(null);
       })();
       return;
     }
@@ -715,6 +723,15 @@ export default function ChatLayout() {
     const userId = user.id;
 
     void (async () => {
+      // A1 item 46: a direct account switch (A → B without passing
+      // through !user) must not leave A's messages counted toward
+      // B's inference gate — drop the previous user's list +
+      // messages before loading the new user's. (This effect only
+      // re-runs on [user] change — toCloudConversation is stable —
+      // so this is not a per-render wipe.)
+      setConversationList([]);
+      setMessagesById({});
+      setActiveConversationId(null);
       let list: Awaited<ReturnType<typeof fetchConversationList>> = null;
       for (let attempt = 0; attempt < 3 && !list; attempt++) {
         if (attempt > 0) {
