@@ -1,7 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { replaceMessages, type CloudConversation } from "./cloud.ts";
+import {
+  replaceMessages,
+  sendConversationKeepalive,
+  type CloudConversation,
+} from "./cloud.ts";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 // P3 folders/tags/search (2026-12-01): the organisation UI only works
@@ -938,4 +942,183 @@ test("P0: a legacy-only landing still removes stale rows but reports failure (Q2
     false,
     "the legacy row must not carry compare_prompt"
   );
+});
+
+// A2 item 30: the tab-close flush must survive the tab closing.
+// The pagehide flush called the supabase-js sync, whose fetches
+// carry no keepalive — a tab closed mid-flush could drop the
+// write. sendConversationKeepalive mirrors replaceMessages'
+// upsert-first order over raw REST calls with keepalive:true, so
+// the write can land after the page goes away. Behavioural tests
+// with a stub fetch (same pattern as the P2-5 counts keepalive
+// tests): they assert on the calls made, not on source text.
+interface KeepaliveCall {
+  url: string;
+  method: string;
+  keepalive: boolean;
+  body: string;
+}
+
+const KEEPALIVE_OPTS = {
+  supabaseUrl: "https://example.supabase.co",
+  supabaseAnonKey: "anon-key",
+  accessToken: "user-token",
+};
+
+function stubKeepaliveFetch(
+  calls: KeepaliveCall[],
+  statusFor: (url: string) => number = () => 200
+): typeof fetch {
+  return (async (url: string | URL | Request, init?: RequestInit) => {
+    const record = (init ?? {}) as unknown as Record<string, unknown>;
+    calls.push({
+      url: String(url),
+      method: String(record.method ?? "GET"),
+      keepalive: record.keepalive === true,
+      body: typeof record.body === "string" ? record.body : "",
+    });
+    return new Response(null, { status: statusFor(String(url)) });
+  }) as typeof fetch;
+}
+
+test("A2 item 30: keepalive flush upserts the row, then the messages, then deletes only the stale rows", async () => {
+  const calls: KeepaliveCall[] = [];
+  const conv = makeConversation([
+    { id: "a", role: "user", content: "hi" },
+    { id: "b", role: "assistant", content: "hello" },
+  ]);
+  const result = await sendConversationKeepalive("user-1", conv, conv.messages, {
+    ...KEEPALIVE_OPTS,
+    fetchImpl: stubKeepaliveFetch(calls),
+  });
+
+  assert.equal(result, true);
+  assert.deepEqual(
+    calls.map((call) => call.method),
+    ["POST", "POST", "DELETE"],
+    "row upsert, message upsert, stale delete — in that order"
+  );
+  assert.ok(
+    calls.every((call) => call.keepalive),
+    "every call must carry keepalive:true, or the tab-close flush still dies with the page"
+  );
+  assert.ok(
+    calls[0].url.includes("/rest/v1/conversations?on_conflict=id"),
+    "the row upsert must target conversations with on_conflict=id"
+  );
+  assert.ok(
+    JSON.parse(calls[0].body)[0].id === "conv-1",
+    "the row body must carry the conversation"
+  );
+  assert.ok(
+    calls[1].url.includes("/rest/v1/messages?on_conflict=id"),
+    "the message upsert must target messages with on_conflict=id"
+  );
+  assert.deepEqual(
+    JSON.parse(calls[1].body).map(
+      (row: Record<string, unknown>) => row.id
+    ),
+    ["a", "b"],
+    "the message body must carry the new rows"
+  );
+  assert.ok(
+    calls[2].url.includes("id=not.in.(a,b)"),
+    "the stale delete must remove only rows outside the new set"
+  );
+});
+
+test("A2 item 30: metadata-only keepalive upserts the row and touches no messages", async () => {
+  const calls: KeepaliveCall[] = [];
+  const conv = makeConversation([
+    { id: "a", role: "user", content: "hi" },
+  ]);
+  const result = await sendConversationKeepalive("user-1", conv, undefined, {
+    ...KEEPALIVE_OPTS,
+    fetchImpl: stubKeepaliveFetch(calls),
+  });
+
+  assert.equal(result, true);
+  assert.equal(calls.length, 1, "row only — no message calls");
+  assert.equal(calls[0].method, "POST");
+  assert.ok(calls[0].url.includes("/rest/v1/conversations"));
+});
+
+test("A2 item 30: an empty message list clears the conversation over keepalive", async () => {
+  const calls: KeepaliveCall[] = [];
+  const conv = makeConversation([]);
+  const result = await sendConversationKeepalive("user-1", conv, [], {
+    ...KEEPALIVE_OPTS,
+    fetchImpl: stubKeepaliveFetch(calls),
+  });
+
+  assert.equal(result, true);
+  assert.deepEqual(
+    calls.map((call) => call.method),
+    ["POST", "DELETE"],
+    "row upsert, then the clear"
+  );
+  assert.ok(
+    !calls[1].url.includes("not.in"),
+    "the clear must delete every message row, not a not.in subset"
+  );
+});
+
+test("A2 item 30: a failed message upsert reports false and runs no delete", async () => {
+  const calls: KeepaliveCall[] = [];
+  const conv = makeConversation([
+    { id: "a", role: "user", content: "hi" },
+  ]);
+  const result = await sendConversationKeepalive("user-1", conv, conv.messages, {
+    ...KEEPALIVE_OPTS,
+    fetchImpl: stubKeepaliveFetch(calls, (url) =>
+      url.includes("/rest/v1/messages?on_conflict") ? 500 : 200
+    ),
+  });
+
+  assert.equal(result, false, "a failed upsert must report failure");
+  assert.deepEqual(
+    calls.map((call) => call.method),
+    ["POST", "POST"],
+    "row upsert, failed message upsert — no stale delete after a failed insert"
+  );
+});
+
+test("A2 item 30: an oversize message body returns false without sending the messages", async () => {
+  const calls: KeepaliveCall[] = [];
+  const conv = makeConversation([
+    { id: "a", role: "user", content: "x".repeat(70_000) },
+  ]);
+  const result = await sendConversationKeepalive("user-1", conv, conv.messages, {
+    ...KEEPALIVE_OPTS,
+    fetchImpl: stubKeepaliveFetch(calls),
+  });
+
+  assert.equal(
+    result,
+    false,
+    "a body over the keepalive limit must bail so the caller falls back to the normal flush"
+  );
+  assert.deepEqual(
+    calls.map((call) => call.method),
+    ["POST"],
+    "only the small row upsert fires — the oversize message body and the stale delete never go out"
+  );
+  assert.ok(
+    calls[0].url.includes("/rest/v1/conversations"),
+    "the one call must be the row upsert"
+  );
+});
+
+test("A2 item 30: keepalive returns false with no Supabase config", async () => {
+  const calls: KeepaliveCall[] = [];
+  const conv = makeConversation([
+    { id: "a", role: "user", content: "hi" },
+  ]);
+  assert.equal(
+    await sendConversationKeepalive("user-1", conv, conv.messages, {
+      fetchImpl: stubKeepaliveFetch(calls),
+    }),
+    false
+  );
+  assert.equal(calls.length, 0, "no fetch without config");
 });
