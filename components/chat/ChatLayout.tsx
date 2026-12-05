@@ -452,12 +452,17 @@ export default function ChatLayout() {
   const [feedSeed] = useState(() => Date.now());
 
   // Personalisation (P3): the last inference run, as cached locally
-  // (seeded from the previous session so the trigger gate works
-  // before the profile fetch returns; refreshed from the profile
-  // row when it loads). Drives the background inference trigger.
+  // (refreshed from the profile row when it loads). Drives the
+  // background inference trigger.
+  //
+  // A1 item 45: this must start as null, NOT read from the cache
+  // here — the useState initializer runs BEFORE the bind below, so
+  // it would read the previous user's cached run time (or [] when
+  // unbound). The bound cache is synced in an effect after the
+  // bind lands; the profile load below overwrites it from the row.
   const [inferredUpdatedAt, setInferredUpdatedAt] = useState<
     string | null
-  >(() => readCachedInferredUpdatedAt());
+  >(null);
 
   // Record the topics of one user message — the message's own words
   // (rules level: stopwords removed, spelling variants folded).
@@ -544,6 +549,33 @@ export default function ChatLayout() {
   // an SPA account switch cannot leak through memory either.
   setPersonalisationUserId(user?.id ?? null);
   setSignalStoreUserId(user?.id ?? null);
+
+  // Personalisation (P3, A1 item 45): sync the inference run time
+  // from the bound cache AFTER the bind above lands on this render
+  // — the initializer above cannot read it (it runs before the
+  // bind). Microtask setState: react-hooks/set-state-in-effect
+  // forbids a synchronous setState in the effect body (see the
+  // !user branch of the conversation-load effect for the same
+  // pattern). The profile load below overwrites this from the row
+  // when it lands.
+  useEffect(() => {
+    void (async () => {
+      setInferredUpdatedAt(readCachedInferredUpdatedAt());
+    })();
+  }, [user]);
+
+  // A1 item 45: unmount resets the module mirror — leaving /chat
+  // unbinds the cache and the signal store, so a later mount (or
+  // another user's session) can never read the previous user's
+  // cached labels through memory. Mount-only effect: the cleanup
+  // runs on unmount alone, never on user change (the bind above
+  // re-binds on every render).
+  useEffect(() => {
+    return () => {
+      setPersonalisationUserId(null);
+      setSignalStoreUserId(null);
+    };
+  }, []);
 
   // P6 #11: there is no plan/billing system in the app — the
   // "Free plan" default and the old "Cloud sync on" line were both
