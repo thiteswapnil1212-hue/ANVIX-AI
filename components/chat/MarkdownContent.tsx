@@ -7,6 +7,7 @@ import ReactMarkdown, { type Components } from "react-markdown";
 import {
   markdownRehypePlugins,
   markdownRemarkPlugins,
+  sanitizeMathDelimiters,
 } from "@/lib/markdown/math";
 import { rehypeFindHighlight } from "@/lib/markdown/find-highlight";
 
@@ -37,6 +38,15 @@ const KatexStyles = dynamic(() => import("./KatexStyles"), {
 // gets math rendering too. Detection is DOM-based on purpose: the
 // rendered output is the ground truth (a regex over the raw markdown
 // would re-implement remark-math and misfire on $ in code fences).
+// Before rendering, the content passes through
+// sanitizeMathDelimiters (same file): remark-math pairs $ purely by
+// position, so one stray $ (a currency sign, a leading $) would
+// shift every later pairing and swallow prose into math mode —
+// KaTeX drops its whitespace ("Lettheballcostx"). The sanitizer
+// escapes exactly the $ that cannot open or close a well-formed
+// span, so only valid pairs reach remark-math and stray $ render
+// as literal text. Code, link destinations and autolinks pass
+// through it untouched.
 export default function MarkdownContent({
   content,
   components,
@@ -52,6 +62,14 @@ export default function MarkdownContent({
 }) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [hasMath, setHasMath] = useState(false);
+
+  // Stray-$ sanitizing (see above) is a pure function of the raw
+  // content, so memoise it with the content — the plugin list below
+  // is memoised separately on the find query.
+  const safeContent = useMemo(
+    () => sanitizeMathDelimiters(content),
+    [content]
+  );
 
   // The highlight plugin is a new attacher identity per query, so
   // memoise the plugin list on the query — otherwise every render
@@ -110,7 +128,7 @@ export default function MarkdownContent({
         skipHtml
         components={components}
       >
-        {content}
+        {safeContent}
       </ReactMarkdown>
     </div>
   );
