@@ -179,7 +179,7 @@ function UsageChip({
               nonce: nonceAtFetch,
               used: chatUsed,
               date: status.date,
-            };
+            });
           }
         }
       }
