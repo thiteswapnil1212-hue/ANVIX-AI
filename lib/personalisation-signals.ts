@@ -359,15 +359,52 @@ export function dismissedIdList(store: SignalStore): string[] {
 }
 
 /**
+ * Best-effort: remove every per-user counts key plus the legacy
+ * bare key. A1 item 8: sign-out from a page that never bound the
+ * store has no bound key for writeRaw to wipe (it no-ops when
+ * unbound), but per-user keys from an earlier bind may still be
+ * stored — the clear must sweep them instead. Enumerates via
+ * length/key; when enumeration is unavailable the sweep silently
+ * does nothing.
+ */
+function removeAllPerUserKeys(): void {
+  try {
+    if (typeof window === "undefined" || !window.localStorage) return;
+    const storage = window.localStorage;
+    const prefix = `${PERSONALISATION_COUNTS_KEY}:`;
+    storage.removeItem(PERSONALISATION_COUNTS_KEY);
+    if (
+      typeof storage.length !== "number" ||
+      typeof storage.key !== "function"
+    ) {
+      return;
+    }
+    const keys: string[] = [];
+    for (let i = 0; i < storage.length; i++) {
+      const key = storage.key(i);
+      if (key !== null && key.startsWith(prefix)) keys.push(key);
+    }
+    for (const key of keys) storage.removeItem(key);
+  } catch {
+    // Ignore — ranking just falls back to the general set.
+  }
+}
+
+/**
  * Wipe the whole local signal store — taps, topics, shown-memory
  * AND dismissed ids — and persist the empty store. The ranking
  * falls back to the general set; nothing inferred remains on this
  * device. Returns the empty store. Never throws, including when
- * localStorage is unavailable.
+ * localStorage is unavailable. Unbound → sweep every per-user key
+ * (A1 item 8) instead of no-op'ing.
  */
 export function clearSignalStore(): SignalStore {
   try {
     const empty = emptySignalStore();
+    if (storageKey() === null) {
+      removeAllPerUserKeys();
+      return empty;
+    }
     writeRaw(empty);
     return empty;
   } catch {
