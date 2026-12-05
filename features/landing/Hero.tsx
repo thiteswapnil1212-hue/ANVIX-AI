@@ -176,18 +176,22 @@ export default function Hero() {
             Turn ideas into
             <br />
 
-            <span
-              className="
-                bg-gradient-to-r
-                from-[#D4AF37]
-                via-[#F0D477]
-                to-[#D4AF37]
-                bg-clip-text
-                text-transparent
-              "
-            >
-              working software.
-            </span>
+            {/* Q3 (gold highlight misalignment): this line was a gold
+                gradient clipped to the text (bg-gradient-to-r +
+                bg-clip-text). Live QA saw the gold block land offset
+                from its glyphs after scrolling back up (cleared on
+                reload) — a browser paint artifact: the gradient is a
+                background layer whose position the browser owns, and
+                there is no code-level position to correct (no
+                scroll-linked effect exists in this component). A
+                headless Chrome 159 repro (real wheel scrolling, pixel
+                diff before/after) shows the text pixel-identical, so
+                the artifact is GPU-compositor-only and cannot be
+                verified fixed while the gradient stays. Per the fix
+                plan's fallback the gradient is dropped: solid theme
+                gold text cannot misalign with itself, and the look
+                (gold second line) is unchanged. */}
+            <span className="text-[#D4AF37]">working software.</span>
           </h1>
 
           <p
