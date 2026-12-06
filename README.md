@@ -132,6 +132,26 @@ Sign-in is required — there is no guest mode, so every path above runs as a si
 
 `lib/gemini/fallback.ts` retries the model on retryable failures, falling back from 3.5 Flash-Lite to 3.8 Flash after both attempts on the primary fail.
 
+### How a chat message flows
+
+```mermaid
+flowchart LR
+    You([You type a message]) --> MODE["Mode — lib/chat-modes.ts<br/>Fast · Smart · Deep"]
+    MODE --> CHAT["POST /api/chat<br/>plain text, or NDJSON events<br/>with events: true"]
+    CHAT --> GEM["Gemini leg — lib/gemini/fallback.ts<br/>3.5 Flash-Lite → 3.8 Flash"]
+    CHAT --> GROQ["Groq leg (Deep) — lib/groq/config.ts<br/>GPT-OSS 120B → 20B → Qwen 3.8 27B"]
+    GEM --> LOOP["Deep only, Gemini only<br/>lib/chat/agentic-loop.ts<br/>PLAN → ACT (≤5 steps) → VERIFY → ANSWER"]
+    LOOP --> TOOL["Tools — search (web) + compute (Python)<br/>15 s per step, then verified brief"]
+    GROQ --> STREAM["Streamed answer"]
+    TOOL --> STREAM
+    GEM --> STREAM
+    STREAM --> PACE["lib/chat/paced-reveal.ts<br/>60 chars / 100 ms = 600 chars/s"]
+    PACE --> SYNC["lib/supabase/cloud.ts<br/>messages sync to Supabase"]
+    CHAT --> USE["Usage written through<br/>to usage_events immediately"]
+```
+
+The agentic loop runs only on the Gemini Deep path — never on the Groq leg (Groq stays one-shot) — and is skipped when the message has attachments. Any loop failure falls back to the plain Deep answer, never an error.
+
 ## Tech stack
 
 | Layer | Choice |
