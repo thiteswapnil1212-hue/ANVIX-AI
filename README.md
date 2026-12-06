@@ -90,6 +90,28 @@ The home-chip order is learned with a Thompson-sampling bandit (`lib/ranking-ban
 - **Your data only, past a gate** — the bandit switches on only for your own data past ≥100 chip impressions AND ≥10 taps; below that, pure rule ranking applies. A stable 50/50 cohort split by user-id hash decides who gets the bandit order.
 - **Kill-switch** — `BANDIT_ENABLED` in `lib/ranking-bandit.ts` turns the learned ranking off for everyone, reverting to pure rules. Learned stats decay over 14 days and sync to the cloud, restoring on sign-in.
 
+```mermaid
+flowchart LR
+    SLATE["Home slate — 6 chips<br/>lib/personalisation.ts freshRank"] --> SHOW["Chip shown<br/>recordArmShown → impression +1"]
+    SHOW --> USER{"What you do"}
+    USER -->|tap| TAP["Tap — success +1.0"]
+    USER -->|2nd message in 24 h| FT["Follow-through — success +1.0 extra"]
+    USER -->|dismiss| DIS["Dismiss — failure +1.0"]
+    USER -->|ignore| IGN["Ignore — failure +0.1"]
+    TAP --> ARM["Arm stats — Beta(α, β)<br/>lib/personalisation-signals.ts"]
+    FT --> ARM
+    DIS --> ARM
+    IGN --> ARM
+    ARM --> DECAY["Decay — τ = 14 days<br/>applied at read time"]
+    DECAY --> SYNC["Sync — lib/ranking-bandit-sync.ts<br/>ranking_arm_stats · restore on sign-in"]
+    SYNC --> GATE{"Gate + cohort?<br/>≥100 impressions AND ≥10 taps<br/>+ bandit cohort (user-id hash)"}
+    GATE -->|yes| BLEND["Blend — scoreItem − countScore + banditTerm<br/>capped 2.0 · lib/ranking-bandit.ts"]
+    GATE -->|no| RULES["Pure rule ranking"]
+    BLEND --> SLATE
+    RULES --> SLATE
+    KILL["Kill-switch — BANDIT_ENABLED = false<br/>reverts everyone to pure rules"] -.-> BLEND
+```
+
 ### 📚 Retrieval (RAG) — your documents, embedded with Gemini
 
 - **Embeddings** — `gemini-embedding-001` via the `@google/genai` SDK (`lib/rag/embed.ts`), 768 dimensions, asserted on every call. The old `text-embedding-004` was shut down by Google on 2026-01-14 (every call 404'd), so RAG never worked before this fix.
