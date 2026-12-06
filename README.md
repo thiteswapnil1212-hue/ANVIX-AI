@@ -146,6 +146,8 @@ Accounts are optional: to enable Supabase auth + cloud sync, add `NEXT_PUBLIC_SU
 
 ## Project structure
 
+Key areas (not exhaustive — see the repo for the full tree):
+
 ```
 app/
 ├── api/
@@ -153,29 +155,43 @@ app/
 │   ├── build/        # build pipeline (with fallback + tests)
 │   ├── chat/         # chat completions
 │   ├── generate/     # generation flows
+│   ├── rag/          # document ingest + retrieval
+│   ├── personalisation/ # labels inference + arm-stats sync
+│   ├── usage/        # usage counters
+│   ├── byok/         # your-own-key management
+│   ├── compare/      # second-answer comparison
 │   └── sandbox/      # sandboxed execution
-├── auth/             # authentication pages
-├── chat/             # chat UI
-├── dashboard/        # usage dashboard
-├── generate/         # generation UI
-├── pricing/          # pricing page
-├── settings/         # per-user settings
-└── workspace/        # workspaces
+├── assistants/     # assistant library pages
+├── auth/           # authentication pages
+├── calendar/       # calendar page (full build pending)
+├── chat/           # chat UI
+├── dashboard/      # usage dashboard
+├── generate/       # generation UI
+├── pricing/        # pricing page
+├── settings/       # per-user settings
+└── workspace/      # workspaces
 lib/
-├── agent/            # agent logic (plan validation, edit tools, undo history)
-├── api/              # API helpers
-├── chat-models.ts    # model registry (live vs locked) + tests
-├── chat-modes.ts     # Fast/Smart/Deep chat modes + thinking choices + tests
-├── chat-attachments.ts # attachment validation (server) + tests
-├── chat-events.ts    # NDJSON event protocol for /api/chat + tests
-├── gemini/           # Gemini client, streaming generation, auto-fix
-├── project/          # project domain logic (validation, JSON repair, ZIP export)
-├── rate-limit.ts     # request rate limiting
-├── sandbox/          # sandbox helpers
-├── supabase/         # Supabase client + cloud sync (client.ts, cloud.ts)
+├── chat/           # modes, paced reveal, deterministic traps, agentic loop
+├── gemini/         # Gemini client, streaming generation, auto-fix, grounding
+├── groq/           # Deep chain config (GROQ_DEEP_MODEL_CHAIN)
+├── rag/            # embeddings (gemini-embedding-001), retrieval
+├── personalisation*.ts # labels, signals, inference, dynamic ranking
+├── ranking-bandit*.ts  # Thompson-sampling bandit + cloud sync
+├── generated-assistants.ts # "For you" proposals + dismissed store
+├── supabase/       # Supabase client + cloud sync (client.ts, cloud.ts)
+├── byok/           # own-key encryption + resolution
+├── project/        # project domain logic (validation, JSON repair, ZIP export)
+├── rate-limit.ts   # request rate limiting (in-memory, per instance)
 └── utils.ts
-components/           # shared UI (shadcn-based)
-hooks/                # React hooks
+components/
+├── chat/           # ChatLayout, ChatSidebar, AssistantPicker, MessageActions, ComparePanel, FolderChips
+├── personalisation/ # PersonalisePanel (transparency + Clear)
+├── voice/          # voice chat button
+├── settings/       # settings art (monogram avatar — no photo upload)
+└── ui/ layout/ generate/ workspace/ assistants/ ...  # shared UI
+supabase/
+├── migrations/     # 0001–0026, run in order
+└── README.md       # the migration chain
 ```
 
 ## Roadmap
