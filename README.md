@@ -220,7 +220,7 @@ flowchart TB
     AUTH --> DIS
 ```
 
-Every table has row-level security with an "own rows" policy — a signed-in user can only read and write their own rows. Also in the same database (not drawn): `memories`, `shares` (+ `share_comments`, `share_reports`), `api_keys`, `google_connections`, `research_runs`. Migration 0027 (unique assistant-name index + `assistant_id`) is written but not applied — it is not part of this model yet.
+Every table has row-level security with an "own rows" policy — a signed-in user can only read and write their own rows. Also in the same database (not drawn): `memories`, `shares` (+ `share_comments`, `share_reports`), `api_keys`, `google_connections`, `research_runs`.
 
 ## Tech stack
 
