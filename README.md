@@ -69,6 +69,10 @@ Chat supports Markdown + GFM rendering and streaming responses (`/api/chat`, pla
 
 Telegram + web push + Resend email (`docs/notifications.md`); routes `app/api/notifications/{email,telegram}`, `app/api/push/{config,send,subscribe,unsubscribe}`, `app/api/telegram/webhook`; `lib/notify/`; tables `telegram_links`, `telegram_link_codes`, `push_subscriptions`.
 
+### 🕐 Scheduled tasks
+
+`scheduled_tasks` table (migration 0010, cron expression, timezone default Asia/Kolkata, channels in_app/telegram/push); `app/api/tasks/`; `components/settings/ScheduledTasksSection.tsx`.
+
 ### 🔐 Full app shell
 
 Supabase authentication (email + password, with password reset) with per-user cloud sync for chats and generated projects — plus per-user settings and a pricing page. Sign-in is required: there is no guest mode, and there is no "Continue with Google" button — the Google provider is deliberately OFF in Supabase.
