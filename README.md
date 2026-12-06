@@ -338,4 +338,4 @@ Decision-gated (needs a call first, no dates):
 - [ ] Server-side usage caps backend (usage caps are display-only today; rate limits live in memory, per server instance)
 - [ ] /calendar full build (the page exists; the full build is undecided)
 - [ ] Profile-photo upload (avatar is a monogram today; no upload path exists)
-- [ ] Pricing page content (paid tiers undecided — no invented tiers)
+- [ ] Pricing page content (the page already lists three tiers — Launch / Accelerate / Enterprise, all Free; paid tiers undecided — no invented tiers)
