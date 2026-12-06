@@ -279,7 +279,7 @@ app/
 │   ├── chat/         # chat completions
 │   ├── generate/     # generation flows
 │   ├── rag/          # document ingest + retrieval
-│   ├── personalisation/ # labels inference + arm-stats sync
+│   ├── personalisation/ # labels inference only (infer/); arm-stats sync is client-side lib/ranking-bandit-sync.ts, no route
 │   ├── usage/        # usage counters
 │   ├── byok/         # your-own-key management
 │   ├── compare/      # second-answer comparison
