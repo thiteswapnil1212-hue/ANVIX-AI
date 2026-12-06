@@ -3583,7 +3583,7 @@ export default function ChatLayout() {
                   border-b
                   border-[#3F3F46]
                   px-4
-                  py-4
+                  py-3
                 "
               >
                 {/* F6: the drawer logo is a link home, like the
@@ -3834,15 +3834,17 @@ export default function ChatLayout() {
                 the sidebar opens on desktop. This bar is the
                 arrow's home in that state: the ANVIX logo (a link
                 home) on the left, the sections arrow on the right.
-                It costs one 44px row while the sidebar is open —
-                the price of the arrow being reachable in all four
-                states. The F3 arrow is deliberately absent here:
+                It is 64px tall with a 40px mark — the same height
+                and mark size as the sidebar header beside it, so
+                the two brand marks share one baseline and read as
+                a single header band instead of two floating logos.
+                The F3 arrow is deliberately absent here:
                 the sidebar is already open. */}
             {!sidebarCollapsed && (
               <header
                 className="
                   hidden
-                  h-11
+                  h-16
                   shrink-0
                   items-center
                   justify-between
@@ -3861,9 +3863,9 @@ export default function ChatLayout() {
                   <Image
                     src="/logo.png"
                     alt="ANVIX AI Logo"
-                    width={32}
-                    height={32}
-                    className="h-8 w-8 object-contain"
+                    width={40}
+                    height={40}
+                    className="h-10 w-10 object-contain"
                   />
                   <span className="text-sm font-semibold text-white">
                     ANVIX <span className="text-[#D4AF37]">AI</span>
