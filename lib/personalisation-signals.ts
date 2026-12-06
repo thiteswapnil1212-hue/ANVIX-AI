@@ -17,6 +17,8 @@
  */
 
 import {
+  cleanInterestLabel,
+  dedupeSubsumedLabels,
   normalizeInterestLabel,
   recencyFactor,
 } from "./personalisation.ts";
@@ -260,13 +262,32 @@ export function recordTopicHits(
  * old topic fades. Ties break alphabetically (stable). At most
  * `limit` labels (default 5). These are the labels P1 ranks with —
  * model-inferred labels (P3) feed the same scorer.
+ *
+ * A4 item 11: stored keys pre-date the Q2-5 generic-word filter,
+ * so they are cleaned through the SAME shared filter on the read
+ * path (`cleanInterestLabel`) — stale filler keys like "one" /
+ * "check" / "qa2" / "break" never reach the panel, picker or
+ * chips again — and merged when two keys clean to one label. A
+ * label subsumed by a longer one ("cycles" under "pomodoro
+ * cycles") is dropped before the limit is applied, so the limit
+ * counts distinct topics, not near-duplicates.
  */
 export function topTopicLabels(
   store: SignalStore,
   limit = 5,
   now: number = Date.now()
 ): string[] {
-  return Object.entries(store.topicHits)
+  const merged = new Map<string, SignalEntry>();
+  for (const [rawLabel, entry] of Object.entries(store.topicHits)) {
+    const label = cleanInterestLabel(rawLabel);
+    if (!label) continue;
+    const prev = merged.get(label);
+    merged.set(label, {
+      count: (prev?.count ?? 0) + entry.count,
+      lastAt: Math.max(prev?.lastAt ?? 0, entry.lastAt),
+    });
+  }
+  const ranked = [...merged.entries()]
     .map(([label, entry]) => ({
       label,
       score:
@@ -276,8 +297,11 @@ export function topTopicLabels(
       (a, b) =>
         b.score - a.score || (a.label < b.label ? -1 : a.label > b.label ? 1 : 0)
     )
-    .slice(0, Math.max(1, Math.min(limit, 10)))
     .map((entry) => entry.label);
+  return dedupeSubsumedLabels(ranked).slice(
+    0,
+    Math.max(1, Math.min(limit, 10))
+  );
 }
 
 /**
