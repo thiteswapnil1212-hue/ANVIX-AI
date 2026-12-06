@@ -150,7 +150,9 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=
 BYOK_ENCRYPTION_KEY=...
 ```
 
-Supabase is required (sign-in is required, there is no guest mode): add `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` to `.env.local`, run the migrations in `supabase/migrations/` in order (starting with `0001_base.sql` — see `supabase/README.md`) once in the Supabase SQL editor (profiles, conversations, messages, projects with row-level security), and add your deployment URL under Authentication → URL Configuration in the Supabase dashboard.
+Supabase is required (sign-in is required, there is no guest mode): add `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` to `.env.local`, run the migrations in `supabase/migrations/` in order, `0001` through `0026` (see `supabase/README.md`) once in the Supabase SQL editor (profiles, conversations, messages, projects with row-level security), and add your deployment URL under Authentication → URL Configuration in the Supabase dashboard.
+
+Deploying: automatic Git deployments are OFF (`vercel.json`: `git.deploymentEnabled: false`) — pushing to `main` does not deploy. Create a deployment manually (Vercel dashboard or API) once per finished lane, then check it is READY before calling it live.
 
 ## Project structure
 
