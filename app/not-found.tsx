@@ -48,7 +48,7 @@ export default function NotFound() {
 
         <h1 className="mx-auto mt-4 max-w-md text-4xl font-semibold tracking-[-0.03em] text-white sm:text-5xl">
           This page{" "}
-          <span className="bg-gradient-to-r from-[#D4AF37] via-[#E4C766] to-[#D4AF37] bg-clip-text text-transparent">
+          <span className="text-[#D4AF37]">
             doesn&apos;t exist.
           </span>
         </h1>
