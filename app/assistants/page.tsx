@@ -341,11 +341,6 @@ function AssistantsPageContent() {
               that role. Public assistants can be shared with a link;
               anyone opening it can copy it into their own account.
             </p>
-            <p className="mt-2 max-w-xl text-xs leading-5 text-zinc-500">
-              Reference files are not attached yet — the app has no
-              stored-file plumbing for assistants, so attach files per
-              message in chat for now.
-            </p>
             <AssistantsHeroArt compact />
           </div>
           <AssistantsHeroArt />
@@ -387,8 +382,8 @@ function AssistantsPageContent() {
             Starters
           </h2>
           <p className="mt-1 text-sm text-zinc-500">
-            Try one now — no account needed. Sign in to save a copy you
-            can edit.
+            Try one now in chat — or save a copy to your account and
+            edit it.
           </p>
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
             {STARTER_ASSISTANTS.map((starter) => (
