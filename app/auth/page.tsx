@@ -370,7 +370,7 @@ export default function AuthPage() {
                 <br />
                 Build with
                 <br />
-                <span className="bg-gradient-to-r from-[#f2df9c] via-[#d4b35e] to-[#a88330] bg-clip-text text-transparent">
+                <span className="text-[#d4b35e]">
                   intelligence.
                 </span>
               </h1>
