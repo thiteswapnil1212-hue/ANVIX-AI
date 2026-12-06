@@ -85,8 +85,10 @@ ANVIX learns from what you actually do — never from a fixed list. Labels and t
 ```mermaid
 flowchart LR
     CHATS["Your chats<br/>conversations + messages"] --> SIG["Signals — lib/personalisation-signals.ts<br/>topics, taps, counts per user"]
-    SIG --> INF["Inference — /api/personalisation/infer<br/>at most once a day (24 h cooldown)<br/>lib/personalisation-inference.ts"]
+    CHATS --> INF["Inference — /api/personalisation/infer<br/>at most once a day (24 h cooldown)<br/>reads your messages from Supabase directly"]
     INF --> LAB["Labels — profiles.inferred_interests<br/>your words only, no fixed list"]
+    SIG --> CHIPS
+    SIG --> FILT
     LAB --> CHIPS["Dynamic home chips<br/>recent topics + Continue items"]
     LAB --> FILT["Assistant filtering — lib/assistant-relevance.ts<br/>relevant iff matchScore ≥ 0.5"]
     INF --> GEN["Generated assistants — up to 2–3<br/>stored in assistants with origin marker"]
