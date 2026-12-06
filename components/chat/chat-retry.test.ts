@@ -104,9 +104,13 @@ test("chat retry: Retry resends the same prompt through the existing send path",
   );
   assert.ok(
     chatLayout.includes(
-      "void handleSend(promptMessage.content, options);"
+      "void handleSend(promptMessage.content, options, { isResend: true });"
     ),
     "retry must call the existing send path with the same prompt — no second send path"
+  );
+  assert.ok(
+    chatLayout.includes("isResend: true"),
+    "RL P1: a retry re-sends an existing turn, so it is flagged as a resend and never counts as follow-through evidence"
   );
   assert.ok(
     chatLayout.includes(
