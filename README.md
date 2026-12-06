@@ -26,6 +26,13 @@ Retired models are not offered: Gemini 2.5 Flash shut down 1 Dec 2026 (Google au
 
 Chat supports Markdown + GFM rendering and streaming responses (`/api/chat`, plain text by default or opt-in NDJSON events with `events: true`). Thinking text and sources are local display data — they persist in browser storage but are not synced to Supabase.
 
+### ✏️ Message actions — pin, regenerate, edit, export
+
+- **Pin** — pin a message and it stays pinned across regenerates and reloads (the `pinned` flag is stored with the message in Supabase).
+- **Regenerate** — ask for a fresh answer to the same prompt; the previous answer is kept as an alternate variant you can switch back to.
+- **Edit** — edit your message and resend it; the turn is re-answered from the edited text.
+- **Export** — download a chat as Markdown (`.md`) or plain text (`.txt`) from the browser, or export all chats as a ZIP (`lib/chat/chat-export.ts`).
+
 ### 🛠️ Generation workflows
 
 - **Generate** (`/generate`) — describe an app and watch its files arrive one by one over SSE (`/api/build/stream`), with the classic one-shot endpoint (`/api/build`) as a fallback. Every project passes deterministic validation (broken JSON, duplicate paths, missing imports); a one-pass auto-fix repairs what it can, and repairable JSON comma mistakes are fixed deterministically before the project ships.
