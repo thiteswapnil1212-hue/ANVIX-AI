@@ -168,16 +168,7 @@ export default function GenerateHero({
             >
               Turn your idea into
               <br className="hidden sm:block" />{" "}
-              <span
-                className="
-                  bg-gradient-to-r
-                  from-[#D4AF37]
-                  via-[#E4C766]
-                  to-[#D4AF37]
-                  bg-clip-text
-                  text-transparent
-                "
-              >
+              <span className="text-[#D4AF37]">
                 a working app.
               </span>
             </h2>
