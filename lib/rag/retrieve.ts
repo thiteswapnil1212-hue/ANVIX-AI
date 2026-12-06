@@ -5,12 +5,13 @@
  * or missing space id means NO retrieval at all (never fall back to
  * unscoped documents when the user is in a Space context); (2) skip
  * the embedding call entirely when the scope has zero `ready`
- * documents; (3) embed the query, call `match_rag_chunks` (top 20 —
- * the function has no space filter, so over-fetch then filter to the
- * scope in code), keep the top 5 in-scope chunks; (4) return the
- * chunks + one `GroundingSource` per matched document
- * (`uri: "rag:<documentId>"` — SourcesRow renders non-http URIs as
- * plain chips, never links).
+ * documents; (3) embed the query, call `match_rag_chunks` with the
+ * space filter (migration 0025 — the filter runs inside the
+ * function, before the limit, so in-scope chunks below the old
+ * global top 20 are no longer missed), keep the top 5 in-scope
+ * chunks; (4) return the chunks + one `GroundingSource` per matched
+ * document (`uri: "rag:<documentId>"` — SourcesRow renders
+ * non-http URIs as plain chips, never links).
  *
  * Retrieval NEVER fails the chat: any error returns null and the
  * route answers from model knowledge as if no documents existed.
@@ -24,8 +25,15 @@ import type { GroundingSource } from "@/lib/gemini/grounding.ts";
 import { embedQuery } from "./embed.ts";
 
 export const RAG_RETRIEVAL_TOP_K = 5;
-/** Over-fetch: match_rag_chunks has no space filter. */
-const RAG_MATCH_CANDIDATES = 20;
+/**
+ * Over-fetch: the pre-0025 function clamped match_count to 20 and
+ * had no space filter, so in-scope chunks below the global top 20
+ * were dropped by the code-side filter. Migration 0025 filters by
+ * space inside the function and raises the clamp to 100 — fetch
+ * that many and let the code-side space filter below stay as
+ * defence in depth.
+ */
+const RAG_MATCH_CANDIDATES = 100;
 
 export interface RagRetrievedChunk {
   documentId: string;
@@ -62,6 +70,15 @@ export async function retrieveRagContext(
     spaceId: string | null | undefined;
     query: string;
     apiKey: string | undefined;
+    /**
+     * Test-only override for the embedding call (default: the real
+     * embedQuery). The chat route passes nothing — live callers are
+     * unchanged.
+     */
+    embedQueryFn?: (
+      apiKey: string | undefined,
+      text: string
+    ) => Promise<number[]>;
   }
 ): Promise<RagContext | null> {
   const spaceId =
@@ -91,18 +108,46 @@ export async function retrieveRagContext(
     const { count, error: countError } = await countQuery;
     if (countError || !count || count === 0) return null;
 
-    const queryEmbedding = await embedQuery(input.apiKey, input.query);
+    const queryEmbedding = await (input.embedQueryFn ?? embedQuery)(
+      input.apiKey,
+      input.query
+    );
     // pgvector's input form is the string '[1,2,3]': a JSON array arg
     // would arrive as a Postgres array literal, which does not cast
     // to vector(768) through PostgREST rpc.
-    const { data: matches, error: matchError } = await client.rpc(
+    // A4 item 19 / migration 0025: the space filter runs inside
+    // the function now. Until the migration is applied live, the
+    // 3-argument call errors (unknown function form) — fall back
+    // to the old 2-argument call so RAG keeps working across the
+    // deploy window; the code-side space filter below still
+    // applies, only the below-top-20 miss remains until the apply.
+    const embeddingArg = `[${queryEmbedding.join(",")}]`;
+    let matches: unknown;
+    const { data: scoped, error: scopedError } = await client.rpc(
       "match_rag_chunks",
       {
-        query_embedding: `[${queryEmbedding.join(",")}]`,
+        query_embedding: embeddingArg,
         match_count: RAG_MATCH_CANDIDATES,
+        filter_space_id: spaceId,
       }
     );
-    if (matchError || !Array.isArray(matches)) return null;
+    if (!scopedError && Array.isArray(scoped)) {
+      matches = scoped;
+    } else {
+      console.warn(
+        "RAG space-filtered match failed, falling back to unscoped match:",
+        scopedError
+      );
+      const { data: unscoped, error: unscopedError } = await client.rpc(
+        "match_rag_chunks",
+        {
+          query_embedding: embeddingArg,
+          match_count: RAG_MATCH_CANDIDATES,
+        }
+      );
+      if (unscopedError || !Array.isArray(unscoped)) return null;
+      matches = unscoped;
+    }
 
     const rows = matches as MatchRow[];
     if (rows.length === 0) return null;
@@ -123,7 +168,10 @@ export async function retrieveRagContext(
     for (const row of rows) {
       const doc = byId.get(row.document_id);
       if (!doc || doc.status !== "ready") continue;
-      // Scope filter (match_rag_chunks cannot filter by space).
+      // Scope filter, kept as defence in depth: migration 0025
+      // already filters by space inside match_rag_chunks, but a
+      // row that slips through (e.g. the pre-apply fallback call)
+      // must still never leak across spaces.
       if (spaceId === null ? doc.space_id !== null : doc.space_id !== spaceId) {
         continue;
       }
