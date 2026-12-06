@@ -22,9 +22,27 @@ test("generateChatTitle is unchanged: empty, short, and truncated", () => {
   );
   assert.equal(
     generateChatTitle("a  very   long   prompt that keeps going on"),
-    "a very long prompt that keeps go..."
+    "a very long prompt that keeps..."
   );
   assert.equal(generateChatTitle("  hello   world  "), "hello world");
+});
+
+test("generateChatTitle never cuts mid-word (A4 item 13)", () => {
+  // The old cut left "go" from "going" — a mid-word fragment that
+  // became a fake topic word ("sem amd") in the dynamic chips.
+  assert.equal(
+    generateChatTitle("semester exam amd admission process steps"),
+    "semester exam amd admission..."
+  );
+  assert.equal(
+    generateChatTitle("what is photosynthesis in simple words"),
+    "what is photosynthesis in simple..."
+  );
+  // A single word longer than 32 chars has no boundary — hard cut.
+  assert.equal(
+    generateChatTitle("supercalifragilisticexpialidociousness"),
+    "supercalifragilisticexpialidocio..."
+  );
 });
 
 test("dedupeRepeatedPrompt collapses a prompt written twice", () => {
@@ -69,12 +87,13 @@ test("buildImageChatTitle holds the prompt once, never twice", () => {
     buildImageChatTitle("a simple image of a red bicycle"),
     "a simple image of a red bicycle"
   );
-  // Still truncated like every other chat title.
+  // Still truncated like every other chat title — at a word
+  // boundary now (A4 item 13), never mid-word.
   assert.equal(
     buildImageChatTitle(
       "a very long image prompt that keeps going on and on and on"
     ),
-    "a very long image prompt that ke..."
+    "a very long image prompt that..."
   );
 });
 
