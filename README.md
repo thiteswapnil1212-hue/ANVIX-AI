@@ -68,7 +68,7 @@ Supabase authentication (email + password, with password reset) with per-user cl
 ANVIX learns from what you actually do — never from a fixed list. Labels and topics are inferred from your own chats only (`lib/personalisation.ts`, `lib/personalisation-signals.ts`); there is no profession list or preset profile anywhere.
 
 - **Dynamic home chips** — the home slate mixes your recent topics and "Continue" items with the standard templates, re-ranked fresh every session.
-- **Relevant assistants first** — the AssistantPicker shows only the starters relevant to your labels, with a "Show all assistants (N more)" toggle; your saved assistants are always shown.
+- **Relevant assistants first** — the AssistantPicker ranks starters by label relevance, but your selected starter is never hidden and no-match falls back to the full list (`lib/assistant-relevance.ts`); there are only 2 starters (`lib/assistants.ts`). Your saved assistants are always shown.
 - **"For you" assistants** — a once-a-day inference run proposes up to 2–3 assistants built from your own chats and labels, shown in a "For you" section above the catalogue. Dismiss one (delete it on `/assistants` — there is no dismiss × in the picker) and that exact name is never proposed again.
 - **Transparency + Clear** — the Personalise panel shows what was inferred and why; Clear wipes the labels, signals and profile copy.
 
