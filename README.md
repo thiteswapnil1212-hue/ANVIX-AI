@@ -89,6 +89,10 @@ Tables `shares`, `share_links`, `share_comments`, `share_reports`; `app/share/[t
 
 `user_prompt_templates` table; `components/chat/TemplatePicker.tsx`; `components/ai/PromptEditor.tsx`.
 
+### 🔑 Bring your own key (BYOK)
+
+`user_api_keys` table; `app/api/byok/route.ts`; `lib/byok/` (Gemini provider); `components/settings/ApiKeysPanel.tsx`; keys AES-256-GCM-encrypted.
+
 ### 🔐 Full app shell
 
 Supabase authentication (email + password, with password reset) with per-user cloud sync for chats and generated projects — plus per-user settings and a pricing page. Sign-in is required: there is no guest mode, and there is no "Continue with Google" button — the Google provider is deliberately OFF in Supabase.
