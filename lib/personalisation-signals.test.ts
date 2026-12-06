@@ -164,6 +164,39 @@ test("topTopicLabels ranks the most-discussed topic first", () => {
   ]);
 });
 
+test("topTopicLabels drops stale filler keys and subsumed labels (A4 item 11)", () => {
+  // Stored keys pre-date the Q2-5 filter (the QA panel showed
+  // exactly these): they must never surface again, and "cycles"
+  // must not sit next to "pomodoro cycles".
+  const store = emptySignalStore();
+  store.topicHits = {
+    one: { count: 4, lastAt: NOW },
+    check: { count: 5, lastAt: NOW },
+    qa2: { count: 7, lastAt: NOW },
+    break: { count: 3, lastAt: NOW },
+    cycles: { count: 3, lastAt: NOW },
+    "pomodoro cycles": { count: 2, lastAt: NOW },
+    cricket: { count: 1, lastAt: NOW },
+  };
+  assert.deepEqual(topTopicLabels(store, 5, NOW), [
+    "pomodoro cycles",
+    "cricket",
+  ]);
+});
+
+test("topTopicLabels merges keys that clean to one label (A4 item 11)", () => {
+  const store = emptySignalStore();
+  store.topicHits = {
+    "cricket.": { count: 2, lastAt: NOW },
+    cricket: { count: 3, lastAt: NOW },
+    gardening: { count: 1, lastAt: NOW },
+  };
+  assert.deepEqual(topTopicLabels(store, 5, NOW), [
+    "cricket",
+    "gardening",
+  ]);
+});
+
 test("recentTopicLabels returns only topics hit inside the window", () => {
   const store = emptySignalStore();
   store.topicHits = {
