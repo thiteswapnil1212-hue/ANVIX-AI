@@ -4,6 +4,8 @@ import assert from "node:assert/strict";
 import {
   canonicalWord,
   cleanInterestLabel,
+  daySeedMs,
+  dedupeSubsumedLabels,
   extractInterestLabels,
   freshRank,
   freshScore,
@@ -321,6 +323,37 @@ test("cleanInterestLabel strips filler words from one label, or empties it (Q2-5
   assert.equal(cleanInterestLabel("cricket"), "cricket");
   assert.equal(cleanInterestLabel("Gardening Tips"), "gardening tips");
   assert.equal(cleanInterestLabel("  "), "");
+});
+
+test("cleanInterestLabel drops a bare 'break' (A4 item 11)", () => {
+  // "take a break" is all filler — no topic. The noun sense is
+  // covered by the adjacent word, so it survives there.
+  assert.equal(cleanInterestLabel("take a break"), "");
+  assert.equal(cleanInterestLabel("coffee break"), "coffee");
+  assert.equal(cleanInterestLabel("spring break plans"), "spring plans");
+});
+
+test("dedupeSubsumedLabels drops a label its longer label already names (A4 item 11)", () => {
+  assert.deepEqual(
+    dedupeSubsumedLabels(["cycles", "pomodoro cycles", "cricket"]),
+    ["pomodoro cycles", "cricket"]
+  );
+  assert.deepEqual(
+    dedupeSubsumedLabels(["france", "capital france"]),
+    ["capital france"]
+  );
+  // Same-length word permutations subsume each other — neither is
+  // dropped, so the topic is never lost entirely.
+  assert.deepEqual(dedupeSubsumedLabels(["a b", "b a"]), ["a b", "b a"]);
+  assert.deepEqual(dedupeSubsumedLabels([]), []);
+});
+
+test("daySeedMs is stable within a day and changes the next day (A4 item 13)", () => {
+  const morning = new Date(2026, 11, 5, 9, 30).getTime();
+  const evening = new Date(2026, 11, 5, 23, 45).getTime();
+  const nextMorning = new Date(2026, 11, 6, 9, 30).getTime();
+  assert.equal(daySeedMs(morning), daySeedMs(evening));
+  assert.notEqual(daySeedMs(morning), daySeedMs(nextMorning));
 });
 
 test("labelsForMessage folds spelling variants to one shared word", () => {
