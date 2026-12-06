@@ -212,16 +212,7 @@ export default function PricingPage() {
               Build faster.
               <br />
 
-              <span
-                className="
-                  bg-gradient-to-r
-                  from-[#D4AF37]
-                  via-[#E4C766]
-                  to-[#D4AF37]
-                  bg-clip-text
-                  text-transparent
-                "
-              >
+              <span className="text-[#D4AF37]">
                 Think bigger.
               </span>
             </h2>
