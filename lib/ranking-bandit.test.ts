@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import {
+  BANDIT_ENABLED,
   BANDIT_MAX,
   BANDIT_REWARDS,
   BANDIT_TAU_MS,
@@ -10,6 +11,7 @@ import {
   MIN_BANDIT_TAPS,
   banditCohort,
   banditGateOn,
+  banditRankingOn,
   banditTerm,
   decayFactor,
   decayedValue,
@@ -156,6 +158,42 @@ test("bandit cohort is stable per user and split across users", () => {
   );
   const banditCount = cohorts.filter((c) => c === "bandit").length;
   assert.ok(banditCount > 60 && banditCount < 140);
+});
+
+test("bandit cohort pins known users, so a hash change is caught (RL P2)", () => {
+  // Pinned assignments (FNV-1a over the user id): if the hash or the
+  // split ever changes, these fail loudly instead of silently
+  // re-rolling every user's P3 cohort mid-evaluation.
+  assert.equal(banditCohort("user-1"), "bandit");
+  assert.equal(banditCohort("user-2"), "rules");
+  assert.equal(banditCohort("user-3"), "bandit");
+  assert.equal(banditCohort("alice"), "rules");
+  assert.equal(banditCohort("bob"), "bandit");
+  assert.equal(banditCohort("carol"), "bandit");
+  assert.equal(banditCohort("dave"), "rules");
+  // 50/50 holds at scale (exactly 500/1000 for `user-<n>` ids).
+  const cohorts = Array.from({ length: 1000 }, (_, i) =>
+    banditCohort(`user-${i}`)
+  );
+  const banditCount = cohorts.filter((c) => c === "bandit").length;
+  assert.ok(banditCount > 400 && banditCount < 600);
+});
+
+test("banditRankingOn needs switch + gate + bandit cohort, all three (RL P2)", () => {
+  // The kill-switch ships on: flipping it is the revert, and this
+  // pin makes the flip a deliberate test change, not a quiet edit.
+  assert.equal(BANDIT_ENABLED, true);
+  // Bandit cohort, at the gate: on.
+  assert.equal(banditRankingOn("user-1", 100, 10), true);
+  assert.equal(banditRankingOn("user-1", 1000, 100), true);
+  // Below either gate threshold: off, even in the bandit cohort.
+  assert.equal(banditRankingOn("user-1", 99, 10), false);
+  assert.equal(banditRankingOn("user-1", 100, 9), false);
+  assert.equal(banditRankingOn("user-1", 0, 0), false);
+  // Rules cohort, far past the gate: off forever (the P3 control).
+  assert.equal(banditRankingOn("user-2", 1000, 100), false);
+  // Unbound: off (fail closed — a guest render never joins).
+  assert.equal(banditRankingOn("", 1000, 100), false);
 });
 
 test("follow-through is due only on a genuine 2nd message in window", () => {
