@@ -82,6 +82,23 @@ ANVIX learns from what you actually do — never from a fixed list. Labels and t
 - At most once a day, the inference run (`/api/personalisation/infer`, `lib/personalisation-inference.ts`) reads your own chats and labels and proposes up to 2–3 assistants from them. Proposals are stored in the `assistants` table with an `origin` marker (migration 0024), which is what lets the picker show them in the "For you" section.
 - Dismissing one writes its name to `dismissed_generated_assistants`, and the proposer excludes dismissed names — so a dismissed assistant is never proposed again, however the model re-spells it.
 
+```mermaid
+flowchart LR
+    CHATS["Your chats<br/>conversations + messages"] --> SIG["Signals — lib/personalisation-signals.ts<br/>topics, taps, counts per user"]
+    SIG --> INF["Inference — /api/personalisation/infer<br/>at most once a day (24 h cooldown)<br/>lib/personalisation-inference.ts"]
+    INF --> LAB["Labels — profiles.inferred_interests<br/>your words only, no fixed list"]
+    LAB --> CHIPS["Dynamic home chips<br/>recent topics + Continue items"]
+    LAB --> FILT["Assistant filtering — lib/assistant-relevance.ts<br/>relevant iff matchScore ≥ 0.5"]
+    INF --> GEN["Generated assistants — up to 2–3<br/>stored in assistants with origin marker"]
+    GEN --> FORYOU["For you section<br/>above the catalogue"]
+    FILT --> PICK["AssistantPicker<br/>relevant first · Show all toggle"]
+    LAB --> PANEL["PersonalisePanel<br/>shows what was inferred + why"]
+    PANEL --> CLEAR["Clear — wipes labels,<br/>signals and profile copy"]
+    DIS["Dismiss a For you assistant<br/>→ dismissed_generated_assistants<br/>→ never proposed again"] -.-> GEN
+```
+
+Cold start (no chats yet) means no labels — the home slate is the standard templates and the picker shows the full catalogue, with nothing hidden.
+
 ### 📈 Learned ranking (RL) — home chips learn from your taps
 
 The home-chip order is learned with a Thompson-sampling bandit (`lib/ranking-bandit.ts`, `lib/ranking-bandit-sync.ts`) — each chip is an arm with a Beta(α, β) belief, sampled when the slate is ranked. This is **not LLM fine-tuning**: no model weights change; only the ranking of the existing templates is learned.
