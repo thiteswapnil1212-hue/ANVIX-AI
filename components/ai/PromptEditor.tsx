@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 import {
@@ -39,6 +39,13 @@ import {
 } from "@/lib/api/generate";
 
 const MAX_CHARS = 2000;
+
+// A signed-out visitor's typed prompt, stashed before the trip to
+// /auth: the landing unmounts on navigation, so useState alone loses
+// it. Same per-tab sessionStorage handover as the landing → /generate
+// prefill ("anvix.generatePrefill"); single-use, cleared on read
+// (audit A5 item 24).
+const PENDING_PROMPT_KEY = "anvix.landingPrompt";
 
 type Status = "idle" | "loading" | "success" | "error";
 
@@ -79,6 +86,23 @@ export default function PromptEditor() {
   >(null);
   const [submittedPrompt, setSubmittedPrompt] = useState("");
 
+  // Restore a prompt stashed before sign-in (see handleGenerate):
+  // the visitor typed it, went to /auth, and came back to an empty
+  // box before this fix. Cleared on read so a later visit starts
+  // empty.
+  useEffect(() => {
+    try {
+      const pending = sessionStorage.getItem(PENDING_PROMPT_KEY);
+      if (pending) {
+        sessionStorage.removeItem(PENDING_PROMPT_KEY);
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- browser storage is an external system that only exists after mount; lazy init would break hydration
+        setPrompt(pending.slice(0, MAX_CHARS));
+      }
+    } catch {
+      // Storage unavailable (private mode) — start with an empty prompt.
+    }
+  }, []);
+
   // Preload the lazy generator chunks on first interaction (focus or
   // first keystroke), never on mount — preloading on mount would
   // defeat the split. Fires once; the first Generate click then
@@ -113,10 +137,19 @@ export default function PromptEditor() {
     if (loading || authLoading) return;
 
     // No guest generation: a signed-out visitor goes to sign in
-    // instead of burning shared quota anonymously. The typed prompt
-    // stays in the box for when they come back; carrying it through
-    // sign-in (pre-fill) is a follow-up, not this lane.
+    // instead of burning shared quota anonymously. Stash the typed
+    // prompt first — the landing unmounts on navigation, so without
+    // the stash the prompt would be lost and the visitor would have
+    // to retype it after sign-in.
     if (!user) {
+      if (trimmedPrompt) {
+        try {
+          sessionStorage.setItem(PENDING_PROMPT_KEY, trimmedPrompt);
+        } catch {
+          // Storage unavailable — sign-in must still work; the prompt
+          // is lost, but the visitor can retype it.
+        }
+      }
       router.push("/auth?next=/");
       return;
     }
