@@ -149,8 +149,11 @@ test("A2 item 2: Regenerate passes the old answer's pin to the fresh answer", ()
 });
 
 test("A2 item 2: handleSend stamps the carried pin on the new assistant message", () => {
+  // RL P1: `extra` also carries `isResend` — retry / edit /
+  // regenerate re-send an existing turn, so they are flagged and
+  // never count as follow-through evidence for the bandit.
   assert.ok(
-    chatLayout.includes("extra?: { seedVariants?: string[]; pinned?: boolean }"),
+    chatLayout.includes("extra?: { seedVariants?: string[]; pinned?: boolean; isResend?: boolean }"),
     "handleSend's extra must carry the pin alongside the seed variants"
   );
   assert.ok(
