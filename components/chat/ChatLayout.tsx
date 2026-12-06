@@ -103,6 +103,7 @@ import {
   getPromptTemplate,
 } from "@/lib/prompt-templates";
 import {
+  daySeedMs,
   freshRank,
   labelsForMessage,
 } from "@/lib/personalisation";
@@ -452,10 +453,13 @@ export default function ChatLayout() {
   // the ranking input — taps + chat topics, observed only, never
   // asked. `signalVersion` bumps after a tap so the empty-state
   // chips re-rank from the fresh store; `feedSeed` is fixed at
-  // mount (one session = one seed) so the exploration picks are
-  // stable within a session and different on the next open.
+  // mount to the START OF THE CURRENT DAY (A4 item 13), so the
+  // exploration picks are stable within a day and different the
+  // next day. A `Date.now()` seed reshuffled the whole chip set on
+  // every reload — the home chips looked different on each visit
+  // for no reason.
   const [signalVersion, setSignalVersion] = useState(0);
-  const [feedSeed] = useState(() => Date.now());
+  const [feedSeed] = useState(() => daySeedMs());
 
   // Personalisation (P3): the last inference run, as cached locally
   // (refreshed from the profile row when it loads). Drives the
