@@ -124,7 +124,7 @@ flowchart LR
     ARM --> DECAY["Decay — τ = 14 days<br/>applied at read time"]
     DECAY --> SYNC["Sync — lib/ranking-bandit-sync.ts<br/>ranking_arm_stats · restore on sign-in"]
     SYNC --> GATE{"Gate + cohort?<br/>≥100 impressions AND ≥10 taps<br/>+ bandit cohort (user-id hash)"}
-    GATE -->|yes| BLEND["Blend — scoreItem − countScore + banditTerm<br/>capped 2.0 · lib/ranking-bandit.ts"]
+    GATE -->|yes| BLEND["Blend — scoreItem − countScore + banditTerm<br/>cap 2.0 applies to banditTerm alone<br/>lib/ranking-bandit.ts"]
     GATE -->|no| RULES["Pure rule ranking"]
     BLEND --> SLATE
     RULES --> SLATE
