@@ -50,6 +50,14 @@ ANVIX learns from what you actually do — never from a fixed list. Labels and t
 - **"For you" assistants** — a once-a-day inference run proposes up to 2–3 assistants built from your own chats and labels, shown in a "For you" section above the catalogue. Dismiss one and it is never proposed again.
 - **Transparency + Clear** — the Personalise panel shows what was inferred and why; Clear wipes the labels, signals and profile copy.
 
+### 📈 Learned ranking (RL) — home chips learn from your taps
+
+The home-chip order is learned with a Thompson-sampling bandit (`lib/ranking-bandit.ts`, `lib/ranking-bandit-sync.ts`) — each chip is an arm with a Beta(α, β) belief, sampled when the slate is ranked. This is **not LLM fine-tuning**: no model weights change; only the ranking of the existing templates is learned.
+
+- **P1 (log-only) and P2 (ranking switch) are both live.** P1 recorded taps and follow-throughs without changing the order; P2 blends the learned term into the home slate.
+- **Your data only, past a gate** — the bandit switches on only for your own data past ≥100 chip impressions AND ≥10 taps; below that, pure rule ranking applies. A stable 50/50 cohort split by user-id hash decides who gets the bandit order.
+- **Kill-switch** — `BANDIT_ENABLED` in `lib/ranking-bandit.ts` turns the learned ranking off for everyone, reverting to pure rules. Learned stats decay over 14 days and sync to the cloud, restoring on sign-in.
+
 ## How it works
 
 ```mermaid
