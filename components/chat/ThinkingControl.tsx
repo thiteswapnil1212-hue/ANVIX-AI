@@ -9,6 +9,13 @@ import type { ThinkingChoice } from "@/lib/chat-modes";
  * always shows the current level, so the state is visible without
  * opening anything. Replaces the thinking section that used to live
  * 2 taps deep inside the mode dropdown.
+ *
+ * Naming (audit A5 item 33): "Fast" is both a chat MODE and a
+ * thinking level, so a bare "switch to Fast" read as a mode switch
+ * — with Fast mode already on, "Thinking effort: Off. Activate to
+ * switch to Fast." sounded broken. Every label here qualifies the
+ * level as *thinking* ("Thinking: Off", "Tap for Fast thinking"),
+ * so it can never be read as the mode.
  */
 
 const THINKING_ORDER: ThinkingChoice[] = ["off", "fast", "deep"];
@@ -46,8 +53,8 @@ export default function ThinkingControl({
       type="button"
       disabled={disabled}
       onClick={() => onThinkingSelect(next)}
-      title={`Thinking: ${THINKING_LABELS[thinking]} — ${THINKING_HINTS[thinking]} Tap for ${THINKING_LABELS[next]}.`}
-      aria-label={`Thinking effort: ${THINKING_LABELS[thinking]}. Activate to switch to ${THINKING_LABELS[next]}.`}
+      title={`Thinking: ${THINKING_LABELS[thinking]} — ${THINKING_HINTS[thinking]} Tap for ${THINKING_LABELS[next]} thinking.`}
+      aria-label={`Thinking effort: ${THINKING_LABELS[thinking]}. Tap for ${THINKING_LABELS[next]} thinking.`}
       className={`
         flex shrink-0 items-center gap-1.5
         rounded-full border px-3 py-1.5
@@ -64,7 +71,7 @@ export default function ThinkingControl({
       `}
     >
       <Brain className="h-3.5 w-3.5" aria-hidden="true" />
-      Think: {THINKING_LABELS[thinking]}
+      Thinking: {THINKING_LABELS[thinking]}
     </button>
   );
 }
