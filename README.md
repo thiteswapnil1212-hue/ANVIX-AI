@@ -48,6 +48,11 @@ Chat supports Markdown + GFM rendering and streaming responses (`/api/chat`, pla
 - **Compare** — a side-by-side second answer to the same prompt, opt-in per message (`ComparePanel`); it answers through a free OpenRouter model and needs your own OpenRouter key, kept in your browser.
 - **Voice dictation** — dictate instead of typing, via the mic button (`components/chat/DictationButton.tsx`, `lib/chat/dictation.ts`).
 
+### ⏱️ Limits — caps that bite
+
+- **Message variants are session-only** — regenerating keeps the previous answer as an alternate you can switch back to, but only until reload: variants are never written to Supabase, and regenerate is capped at 5 per conversation per session (`MAX_REGENERATES_PER_CONVERSATION`, `lib/chat/message-variants.ts`).
+- **Compare is capped** — 5 compares/day per user, on top of OpenRouter's own 50/day per key. Default model `nvidia/nemotron-3.5-super-vl:free`, from a six-model free list; the route notes "Free providers may train on prompts" (`lib/openrouter.ts`, `app/api/compare/route.ts`).
+
 ### 🛠️ Generation workflows
 
 - **Generate** (`/generate`) — describe an app and watch its files arrive one by one over SSE (`/api/build/stream`), with the classic one-shot endpoint (`/api/build`) as a manual option from the error state — never a silent fallback. Every project passes deterministic validation (broken JSON, duplicate paths, missing imports); a one-pass auto-fix repairs what it can, and repairable JSON comma mistakes are fixed deterministically before the project ships.
