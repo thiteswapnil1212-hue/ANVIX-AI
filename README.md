@@ -191,6 +191,37 @@ flowchart LR
 
 The agentic loop runs only on the Gemini Deep path — never on the Groq leg (Groq stays one-shot) — and is skipped when the message has attachments. Any loop failure falls back to the plain Deep answer, never an error.
 
+### Data model — Supabase (migrations 0001–0026)
+
+```mermaid
+flowchart TB
+    AUTH[("auth.users<br/>Supabase Auth")]
+    PROF["profiles<br/>id → auth.users · display_name<br/>inferred_interests · personalisation_counts"]
+    CONV["conversations<br/>id · user_id → auth.users<br/>folder · tags"]
+    MSG["messages<br/>id · conversation_id → conversations<br/>user_id → auth.users · pinned"]
+    PROJ["projects<br/>id · user_id → auth.users"]
+    SPACE["spaces<br/>id · user_id → auth.users"]
+    DOC["rag_documents<br/>id · space_id → spaces"]
+    CHUNK["rag_chunks<br/>id · document_id → rag_documents<br/>content · embedding vector(768)"]
+    ASST["assistants<br/>id · owner_id → auth.users<br/>origin marker (0024)"]
+    TPL["user_prompt_templates<br/>id · owner_id → auth.users<br/>source_message_id (0023)"]
+    ARM["ranking_arm_stats<br/>PK (user_id, surface, arm_id)<br/>successes · failures · impressions · taps"]
+    DIS["dismissed_generated_assistants<br/>PK (user_id, name)"]
+    AUTH --> PROF
+    AUTH --> CONV
+    CONV --> MSG
+    AUTH --> PROJ
+    AUTH --> SPACE
+    SPACE --> DOC
+    DOC --> CHUNK
+    AUTH --> ASST
+    AUTH --> TPL
+    AUTH --> ARM
+    AUTH --> DIS
+```
+
+Every table has row-level security with an "own rows" policy — a signed-in user can only read and write their own rows. Also in the same database (not drawn): `memories`, `shares` (+ `share_comments`, `share_reports`), `api_keys`, `google_connections`, `research_runs`. Migration 0027 (unique assistant-name index + `assistant_id`) is written but not applied — it is not part of this model yet.
+
 ## Tech stack
 
 | Layer | Choice |
