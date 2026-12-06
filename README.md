@@ -230,7 +230,7 @@ Every table has row-level security; writes are own-rows only, but reads have pub
 |---|---|
 | Framework | Next.js 16 (App Router) · React 19 · TypeScript |
 | Styling | Tailwind CSS v4 · shadcn/ui · Framer Motion · lucide-react |
-| AI | Gemini via `@google/generative-ai` (chat, build, agent — 3.5 Flash-Lite primary, 3.8 Flash fallback) · Groq (Deep reasoning chain: GPT-OSS 120B → 20B → Qwen 3.8 27B) · `@google/genai` (RAG embeddings only, `gemini-embedding-001`) |
+| AI | Gemini via `@google/generative-ai` (chat, build, agent — 3.5 Flash-Lite primary, 3.8 Flash fallback) · Groq (Deep reasoning chain: GPT-OSS 120B → 20B → Qwen 3.8 27B) · `@google/genai` (RAG embeddings, `gemini-embedding-001`, + Gemini Live voice via `/api/live/token`) |
 | Data | Supabase (Auth + Postgres + RLS) for accounts and cloud sync · browser localStorage for per-user personalisation caches and display data |
 | Tests | Node test runner (`node --test`, `npm test`) — 1,145 tests passing, 0 failing (verified by running the suite in this repo) |
 
