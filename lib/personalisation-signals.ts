@@ -851,3 +851,106 @@ export function seedSignalCounts(
     return false;
   }
 }
+
+/**
+ * One arm's cloud ledger row, ready to seed (RL P2 restore path):
+ * the decayed success/failure sums + the raw impression count for
+ * one arm, as `ranking_arm_stats` holds them (migration 0026).
+ * Taps are NOT seeded here — taps live in templateTaps and are
+ * seeded by `seedSignalCounts` from the profile row; the cloud
+ * row's taps column is the evaluation numerator only.
+ */
+export interface ArmStatsSeed {
+  armId: string;
+  successes: number;
+  failures: number;
+  impressions: number;
+  /** Epoch ms the cloud sums were last updated. */
+  updatedAt: number;
+}
+
+/**
+ * Seed the local bandit ledger from the cloud rows (P2 restore
+ * path): only when the local store holds NO arm stats and NO arm
+ * impressions yet — a fresh device or cleared storage. When the
+ * local store already has ledger data, the cloud rows are left
+ * alone (no merge: last-write-wins across devices would silently
+ * drop the other device's newer events). Only the ledger keys are
+ * seeded — taps, topics, dismissals and rotation memory recorded
+ * locally survive, same as `seedSignalCounts`. Returns true when
+ * it seeded. Never throws.
+ *
+ * A1 item 9: when `options.userId` is given, the seed is gated on
+ * the device's seed attribution, exactly like `seedSignalCounts`
+ * — if this device has handled counts for other users but never
+ * for this one, the rows cannot be attributed to this user on this
+ * device (the poisoned-row shape) and the seed is refused; the
+ * store starts empty and this user's own behaviour rebuilds it.
+ * Without a userId (older callers / tests) the gate does not apply.
+ */
+export function seedArmStats(
+  rows: ArmStatsSeed[],
+  options?: { userId?: string }
+): boolean {
+  try {
+    const store = readSignalStore();
+    if (
+      Object.keys(store.armStats).length > 0 ||
+      Object.keys(store.armImpressions).length > 0
+    ) {
+      return false;
+    }
+    const armStats: Record<string, BanditArmState> = {};
+    const armImpressions: Record<string, SignalEntry> = {};
+    for (const row of rows) {
+      if (
+        !row ||
+        typeof row !== "object" ||
+        typeof row.armId !== "string" ||
+        !row.armId ||
+        row.armId.startsWith("dynamic:") ||
+        typeof row.successes !== "number" ||
+        !(row.successes >= 0) ||
+        typeof row.failures !== "number" ||
+        !(row.failures >= 0) ||
+        typeof row.impressions !== "number" ||
+        !(row.impressions >= 0) ||
+        typeof row.updatedAt !== "number" ||
+        !(row.updatedAt >= 0)
+      ) {
+        continue;
+      }
+      armStats[row.armId] = {
+        successes: row.successes,
+        failures: row.failures,
+        updatedAt: row.updatedAt,
+      };
+      armImpressions[row.armId] = {
+        count: row.impressions,
+        lastAt: row.updatedAt,
+      };
+    }
+    if (
+      Object.keys(armStats).length === 0 &&
+      Object.keys(armImpressions).length === 0
+    ) {
+      return false;
+    }
+    if (options?.userId) {
+      const users = readSeedAttribution();
+      const seen = Object.keys(users);
+      if (seen.length > 0 && users[options.userId] === undefined) {
+        return false;
+      }
+    }
+    writeRaw({
+      ...store,
+      armStats,
+      armImpressions,
+      updatedAt: new Date().toISOString(),
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
