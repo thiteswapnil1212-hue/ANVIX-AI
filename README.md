@@ -26,7 +26,7 @@ Chat offers named modes instead of raw model ids (`lib/chat-modes.ts`): **Fast**
 
 Retired models are not offered: Gemini 2.5 Flash shut down 1 Dec 2026 (Google auto-routes it to 3.5 Flash-Lite), and Gemini 2.5 Flash-Lite and Gemini 2.0 Flash return 404 ("no longer available"). The build/agent chains fall back from 3.5 Flash-Lite to Gemini 3.8 Flash — both on the Gemini free tier.
 
-Chat supports Markdown + GFM rendering and streaming responses (`/api/chat`, plain text by default or opt-in NDJSON events with `events: true`). Thinking text and sources are local display data — they persist in browser storage but are not synced to Supabase.
+Chat supports Markdown + GFM rendering and streaming responses (`/api/chat`, plain text by default or opt-in NDJSON events with `events: true`). Thinking text and sources are stored per message in Supabase (`messages.thinking`, `messages.sources`, migration 0002) and read back on reload — only the toggle choice (Off/Fast/Deep) lives in browser storage (`components/chat/ChatInput.tsx`).
 
 ### ✏️ Message actions — pin, regenerate, edit, export
 
@@ -167,7 +167,7 @@ flowchart TB
     SIG --> DB
 ```
 
-Sign-in is required — there is no guest mode, so every path above runs as a signed-in user against that user's own rows (RLS). The browser keeps only per-user personalisation caches and display data (thinking text, sources) in localStorage; chats and projects live in Supabase.
+Sign-in is required — there is no guest mode, so every path above runs as a signed-in user against that user's own rows (RLS). The browser keeps only per-user personalisation caches and display data in localStorage; chats and projects live in Supabase.
 
 `lib/gemini/fallback.ts` retries the model on retryable failures, falling back from 3.5 Flash-Lite to 3.8 Flash after both attempts on the primary fail.
 
