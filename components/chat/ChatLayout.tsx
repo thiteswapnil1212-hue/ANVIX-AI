@@ -123,9 +123,13 @@ import {
   triggerPersonalisationInference,
 } from "@/lib/personalisation-profile";
 import {
+  consumeChipSource,
   dismissedIdList,
   readSignalStore,
   recentTopicLabels,
+  recordArmShown,
+  recordBanditEvent,
+  recordChipSource,
   recordDismissed,
   recordShownIds,
   recordTemplateTap,
@@ -134,6 +138,10 @@ import {
   setSignalStoreUserId,
   topTopicLabels,
 } from "@/lib/personalisation-signals";
+import {
+  CHIP_SOURCE_FRESH_MS,
+  followThroughChipId,
+} from "@/lib/ranking-bandit";
 import {
   forkConversation,
   normalizeFolderName,
@@ -487,6 +495,10 @@ export default function ChatLayout() {
     // Personalisation (P1): observe the tap — the empty-state chips
     // re-rank from the fresh store (signalVersion bumps below).
     recordTemplateTap(templateId);
+    // RL P1 (log-only): remember the chip that filled the composer
+    // — if the next send starts a conversation, it is tagged with
+    // this chip so a 2nd message counts as follow-through.
+    pendingChipSourceRef.current = { chipId: templateId, at: Date.now() };
     setSignalVersion((version) => version + 1);
     setComposerSeed({
       text: template.prompt,
@@ -634,6 +646,15 @@ export default function ChatLayout() {
   const lastSendOptionsRef = useRef(
     new Map<string, ChatSendOptions>()
   );
+  // RL P1 (log-only): the chip that filled the composer, awaiting
+  // the send that starts a conversation — set by
+  // handleUseTemplate / handleUseDynamicChip, consumed (one-shot)
+  // when handleSend creates the conversation. A ref, not state:
+  // the send reads it synchronously in the same tick as the tap.
+  const pendingChipSourceRef = useRef<{
+    chipId: string;
+    at: number;
+  } | null>(null);
   const cloudSyncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Per-conversation "load earlier" availability (a full 100-message
   // page means older messages may exist).
@@ -1389,6 +1410,12 @@ export default function ChatLayout() {
   // the ignored-chip demotion cover both sets.
   useEffect(() => {
     if (messages.length !== 0 || isTyping) return;
+    // RL P1 (log-only): the same render is one impression per shown
+    // home chip — and the previously shown set's untapped arms are
+    // ignores. Runs BEFORE recordShownIds: the ignore derivation
+    // reads the OLD shown set. Ranking does not read any of this
+    // yet. Dynamic chips are not template arms and are skipped.
+    recordArmShown(rankedHomeTemplates.map((template) => template.id));
     recordShownIds([
       ...rankedHomeTemplates.map((template) => template.id),
       ...dynamicChips.map((chip) => chip.id),
@@ -2390,7 +2417,10 @@ export default function ChatLayout() {
       // to one answer text. Without this the Pinned strip loses
       // the message on Regenerate (the old message is truncated
       // away and the fresh one is born unpinned).
-      extra?: { seedVariants?: string[]; pinned?: boolean }
+      // RL P1: resends (retry / edit / regenerate) re-send an
+      // existing turn — they are NOT a new user message, so they
+      // must never count as follow-through evidence.
+      extra?: { seedVariants?: string[]; pinned?: boolean; isResend?: boolean }
     ): Promise<boolean> => {
     const trimmedPrompt = prompt.trim();
 
@@ -2457,6 +2487,22 @@ export default function ChatLayout() {
       setOpenArtifact(null);
       setSidePanel(null);
 
+      // RL P1 (log-only): tag the conversation with the chip that
+      // filled the composer, so a 2nd user message counts as
+      // follow-through evidence for that chip. One-shot and
+      // fresh-only (10 min): a stale fill (the user wandered to
+      // another chat first) must not tag the wrong conversation.
+      // Dynamic chips are skipped by the record itself (topics,
+      // not template arms).
+      const pendingChip = pendingChipSourceRef.current;
+      pendingChipSourceRef.current = null;
+      if (
+        pendingChip &&
+        Date.now() - pendingChip.at <= CHIP_SOURCE_FRESH_MS
+      ) {
+        recordChipSource(newId, pendingChip.chipId, Date.now());
+      }
+
       // Wave 2 Spaces: a chat started inside a Space filter joins
       // that Space once its cloud row exists — queued here, drained
       // by the sync effect after the upsert lands.
@@ -2471,6 +2517,33 @@ export default function ChatLayout() {
     // Narrowed once here: the updaters below are closures, and TS
     // does not carry `let` narrowing into them.
     const targetConversationId = workingConversationId;
+
+    // RL P1 (log-only): follow-through — the 2nd user message in a
+    // chip-started chat is +1.0 success evidence that the tap was
+    // useful, not a misclick. The ref list still holds the prior
+    // turns here (the new message is appended below), so exactly
+    // one prior user message means this send IS the 2nd. The
+    // source is consumed ONLY on that send — consuming earlier
+    // (e.g. on the 1st message) would destroy the tag before the
+    // 2nd message arrives. Resends never count (see
+    // `extra.isResend`). Log-only: the ledger gains the point,
+    // the ranking does not move.
+    if (!extra?.isResend) {
+      const priorUserMessages = (
+        messagesByIdRef.current[targetConversationId] ?? []
+      ).filter((message) => message.role === "user").length;
+      if (priorUserMessages === 1) {
+        const sourceChipId = followThroughChipId(
+          priorUserMessages,
+          false,
+          consumeChipSource(targetConversationId),
+          Date.now()
+        );
+        if (sourceChipId) {
+          recordBanditEvent(sourceChipId, "follow-through", Date.now());
+        }
+      }
+    }
 
     // Wave 1 feature 1: remember these options as this
     // conversation's last-used, so an edit/regenerate resend has
@@ -3022,6 +3095,10 @@ export default function ChatLayout() {
   // still feeds the next ranking.
   const handleUseDynamicChip = useCallback((chip: DynamicChip) => {
     recordTemplateTap(chip.id);
+    // RL P1 (log-only): same source tagging as a static chip — the
+    // record itself skips dynamic ids (topics, not template arms),
+    // so a dynamic-started chat never enters the bandit ledger.
+    pendingChipSourceRef.current = { chipId: chip.id, at: Date.now() };
     setSignalVersion((version) => version + 1);
     setComposerSeed({
       text: chip.prompt,
@@ -3125,7 +3202,9 @@ export default function ChatLayout() {
       const options =
         sendOptionsByAssistantIdRef.current.get(assistantMessageId);
       if (!options) return;
-      void handleSend(promptMessage.content, options);
+      // RL P1: a retry re-sends an existing turn — not a new user
+      // message, so it must never count as follow-through.
+      void handleSend(promptMessage.content, options, { isResend: true });
     },
     [activeConversationId, handleSend]
   );
@@ -3203,7 +3282,9 @@ export default function ChatLayout() {
         }
       }
       truncateMessages(activeConversationId, index);
-      void handleSend(nextText, options);
+      // RL P1: an edit resends the edited turn — not a new user
+      // message, so it must never count as follow-through.
+      void handleSend(nextText, options, { isResend: true });
     },
     [activeConversationId, handleSend, truncateMessages]
   );
@@ -3254,9 +3335,12 @@ export default function ChatLayout() {
       // A2 item 2: the pin belongs to the slot — carry it onto the
       // fresh answer, or the Pinned strip loses the message the
       // moment Regenerate truncates the old one away.
+      // RL P1: a regenerate re-sends an existing turn — not a new
+      // user message, so it must never count as follow-through.
       void handleSend(promptMessage.content, options, {
         seedVariants,
         ...(assistantMessage.pinned === true ? { pinned: true } : {}),
+        isResend: true,
       });
     },
     [
