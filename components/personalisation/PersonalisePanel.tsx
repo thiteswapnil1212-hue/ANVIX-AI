@@ -14,6 +14,7 @@ import {
   readCachedInferredLabels,
   setPersonalisationUserId,
 } from "@/lib/personalisation-profile";
+import { banditRankingOn } from "@/lib/ranking-bandit";
 import {
   clearSignalStore,
   readSignalStore,
@@ -119,6 +120,23 @@ export default function PersonalisePanel({
     Object.keys(store.topicHits).length > 0 ||
     Object.keys(store.dismissedIds ?? {}).length > 0 ||
     store.lastShownIds.length > 0;
+
+  // RL P2: is the learned ranking actually on for this user right
+  // now — the same predicate the home slate uses (kill-switch,
+  // data gate, cohort), read from the same store. Below the gate
+  // (or in the rules cohort) the line says OFF even though taps
+  // are still being recorded underneath.
+  const banditOn = banditRankingOn(
+    user?.id ?? "",
+    Object.values(store.armImpressions).reduce(
+      (sum, entry) => sum + entry.count,
+      0
+    ),
+    Object.values(store.templateTaps).reduce(
+      (sum, entry) => sum + entry.count,
+      0
+    )
+  );
 
   // Clear wipes everything personalisation knows: the local signal
   // store, the cached inferred labels, AND the profile columns
@@ -244,12 +262,13 @@ export default function PersonalisePanel({
           the bottom — or out of the home chips entirely.
         </p>
 
-        {/* RL P1 (log-only): honest transparency — taps are being
-            recorded for learned ranking, but the ranking itself
-            still uses the standard order. */}
+        {/* RL P2: honest transparency — whether the learned ranking
+            is actually on for this user (same predicate as the home
+            slate), not just that taps are recorded. */}
         <p className="mt-3 text-[11px] leading-4 text-zinc-500">
-          Learning from your taps: recording (ranking still uses the
-          standard order).
+          {banditOn
+            ? "Learning from your taps: ON — your most-tapped suggestions show first."
+            : "Learning from your taps: OFF — ranking still uses the standard order."}
         </p>
 
         <div className="mt-4 flex items-center gap-2">
