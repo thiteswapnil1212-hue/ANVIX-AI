@@ -121,6 +121,7 @@ import {
   syncPersonalisationCounts,
   triggerPersonalisationInference,
 } from "@/lib/personalisation-profile";
+import { restoreArmStats } from "@/lib/ranking-bandit-sync";
 import {
   consumeChipSource,
   dismissedIdList,
@@ -138,6 +139,7 @@ import {
   topTopicLabels,
 } from "@/lib/personalisation-signals";
 import {
+  banditRankingOn,
   CHIP_SOURCE_FRESH_MS,
   followThroughChipId,
 } from "@/lib/ranking-bandit";
@@ -952,6 +954,11 @@ export default function ChatLayout() {
         // attributed to this user does not seed an empty store.
         seedSignalCounts(profile.personalisationCounts, { userId });
       }
+      // RL P2: restore the bandit ledger from the cloud rows on
+      // sign-in (a fresh device picks its learned ranking up).
+      // Fire-and-forget: a failed fetch or a refused seed just
+      // rebuilds the ledger from this user's own behaviour.
+      void restoreArmStats(userId);
       // A NULL/undefined interests list is "this user has no
       // labels" — it MUST overwrite the cache with [], never "keep
       // whatever is cached": a fresh account's NULL used to skip
@@ -1318,10 +1325,27 @@ export default function ChatLayout() {
   // Inference (P3): the model-inferred labels (profile row, cached
   // locally) lead the label list, then the local topic labels —
   // deduped, inferred first.
+  //
+  // RL P2 (ranking switch): the home slate blends the learned
+  // bandit term when `banditRankingOn` says so — kill-switch on,
+  // the user's own data past the gate (≥100 impressions AND ≥10
+  // taps), and the bandit cohort of the P3 A/B split. Otherwise the
+  // freshRank call below is exactly today's rule ranking (bandit
+  // off). `user?.id` is a memo dep so an account switch re-ranks
+  // from the new user's own ledger, never the previous user's.
   const rankedHomeTemplates = useMemo(() => {
     const store = readSignalStore();
     const dismissedIds = dismissedIdList(store);
     const dismissedSet = new Set(dismissedIds);
+    const impressions = Object.values(store.armImpressions).reduce(
+      (sum, entry) => sum + entry.count,
+      0
+    );
+    const taps = Object.values(store.templateTaps).reduce(
+      (sum, entry) => sum + entry.count,
+      0
+    );
+    const banditOn = banditRankingOn(user?.id ?? "", impressions, taps);
     return freshRank({
       items: PROMPT_TEMPLATES.map((template) => ({
         ...template,
@@ -1341,6 +1365,8 @@ export default function ChatLayout() {
         6 + dismissedIds.length
       ),
       seed: feedSeed,
+      banditStates: store.armStats,
+      banditOn,
     })
       .filter((template) => !dismissedSet.has(template.id))
       .slice(0, 6);
@@ -1350,6 +1376,7 @@ export default function ChatLayout() {
   }, [
     signalVersion,
     feedSeed,
+    user?.id,
   ]);
 
   // Dynamic chips (P4): follow-ups on the user's OWN recent
