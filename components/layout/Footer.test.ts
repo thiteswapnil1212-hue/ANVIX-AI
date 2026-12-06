@@ -29,10 +29,10 @@ test("Q1 footer: landing footer links /terms and /privacy", () => {
   assert.ok(page.includes("<Footer />"), "the landing page must render it");
 });
 
-test("Q1 footer: Contact points at the GitHub repo named in /terms and /privacy — no invented email", () => {
+test("Q1 footer: GitHub link points at the repo named in /terms and /privacy — no invented email", () => {
   assert.ok(
     footer.includes("https://github.com/thiteswapnil1212-hue/ANVIX-AI"),
-    "Contact must link the project's GitHub repository, the contact destination named in app/terms and app/privacy"
+    "the GitHub link must point at the project's GitHub repository, the contact destination named in app/terms and app/privacy"
   );
   assert.ok(
     !footer.includes("mailto:"),
