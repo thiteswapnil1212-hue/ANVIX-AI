@@ -93,6 +93,10 @@ Tables `shares`, `share_links`, `share_comments`, `share_reports`; `app/share/[t
 
 `user_api_keys` table; `app/api/byok/route.ts`; `lib/byok/` (Gemini provider); `components/settings/ApiKeysPanel.tsx`; keys AES-256-GCM-encrypted.
 
+### 🌐 Public API (v1)
+
+`app/api/v1/chat`, `app/api/v1/keys`; `api_keys` table; keys prefixed `anvix_live_` (`lib/api-keys.ts`); `docs/public-api.md`.
+
 ### 🔐 Full app shell
 
 Supabase authentication (email + password, with password reset) with per-user cloud sync for chats and generated projects — plus per-user settings and a pricing page. Sign-in is required: there is no guest mode, and there is no "Continue with Google" button — the Google provider is deliberately OFF in Supabase.
