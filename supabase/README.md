@@ -66,7 +66,7 @@ Old comments that say "schema.sql" mean the base, i.e. 0001.
 
 ## How to apply from scratch (fresh project)
 
-Run 0001 → 0018 in order. On a fresh database every file applies
+Run 0001 → 0026 in order. On a fresh database every file applies
 cleanly (0015's reconciliation steps are no-ops-or-correct by
 construction: the 0010 shapes are what a fresh chain produces, and the
 backfills move them to the code's shapes).
