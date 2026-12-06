@@ -258,7 +258,7 @@ GROQ_API_KEY=...
 NEXT_PUBLIC_SUPABASE_URL=
 NEXT_PUBLIC_SUPABASE_ANON_KEY=
 
-# Optional — your-own-key encryption (32 random bytes, base64).
+# Optional — your-own-key encryption. 32 random bytes, base64, is the recommendation, not a requirement: any string ≥16 chars is accepted and SHA-256-derived (`lib/byok/crypto.ts`).
 # Without it, BYOK keys cannot be stored.
 BYOK_ENCRYPTION_KEY=...
 ```
