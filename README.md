@@ -52,6 +52,7 @@ Chat supports Markdown + GFM rendering and streaming responses (`/api/chat`, pla
 
 - **Message variants are session-only** — regenerating keeps the previous answer as an alternate you can switch back to, but only until reload: variants are never written to Supabase, and regenerate is capped at 5 per conversation per session (`MAX_REGENERATES_PER_CONVERSATION`, `lib/chat/message-variants.ts`).
 - **Compare is capped** — 5 compares/day per user, on top of OpenRouter's own 50/day per key. Default model `nvidia/nemotron-3.5-super-vl:free`, from a six-model free list; the route notes "Free providers may train on prompts" (`lib/openrouter.ts`, `app/api/compare/route.ts`).
+- **Image + voice caps** — image generation 10/day (`IMAGE_DAILY_CAP`), TTS 5/day (`TTS_DAILY_CAP`) (`lib/daily-cap.ts`; `app/api/image/route.ts`, `app/api/tts/route.ts`).
 
 ### 🛠️ Generation workflows
 
