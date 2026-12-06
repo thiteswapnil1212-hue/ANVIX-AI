@@ -94,7 +94,6 @@ import ChatInput, { type ChatSendOptions } from "./ChatInput";
 import ShareButton from "@/components/share/ShareButton";
 import ArtifactViewer from "./ArtifactViewer";
 import ResearchPanel from "./ResearchPanel";
-import VoiceChatButton from "@/components/voice/VoiceChatButton";
 import AppShell from "@/components/layout/AppShell";
 import { parseChatEvents, type ChatEvent } from "@/lib/chat-events";
 import { advanceDisplayedContent } from "@/lib/chat/paced-reveal";
@@ -4301,18 +4300,6 @@ export default function ChatLayout() {
                     >
                       Dismiss
                     </button>
-                  </div>
-                )}
-
-                {/* S2: on the empty state the full voice-chat block
-                    sits directly above the composer, in the same
-                    max-w-5xl column — part of the input cluster,
-                    not a stray element mid-void. Same component and
-                    behaviour, only its anchor moved; it renders
-                    nowhere else. */}
-                {messages.length === 0 && !isTyping && (
-                  <div className="mb-2 flex justify-center">
-                    <VoiceChatButton />
                   </div>
                 )}
 
