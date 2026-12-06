@@ -77,6 +77,10 @@ Telegram + web push + Resend email (`docs/notifications.md`); routes `app/api/no
 
 Tables `shares`, `share_links`, `share_comments`, `share_reports`; `app/share/[token]/`, `app/api/share/[token]/`; `SUPABASE_SERVICE_ROLE_KEY` is required or sharing 503s.
 
+### 🧠 Memories
+
+`memories` table (migration 0001); `app/api/memory/extract`, `lib/memory.ts`; memories feed the chat system prompt (`buildSystemPrompt`).
+
 ### 🔐 Full app shell
 
 Supabase authentication (email + password, with password reset) with per-user cloud sync for chats and generated projects — plus per-user settings and a pricing page. Sign-in is required: there is no guest mode, and there is no "Continue with Google" button — the Google provider is deliberately OFF in Supabase.
