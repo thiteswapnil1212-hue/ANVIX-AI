@@ -38,11 +38,13 @@ const EXPECTED_SECTIONS: Array<[string, string]> = [
   ["/chat", "Chat"],
   ["/assistants", "Assistants"],
   ["/dashboard", "Dashboard"],
-  ["/calendar", "Calendar"],
   ["/pricing", "Pricing"],
 ];
 
-test("F6: the menu lists all six sections plus Chat, with the real routes", () => {
+// A4 item 14: Calendar is out of the nav until the /calendar build
+// lands — the page is a dead end today, so the menu must not list
+// it. Six entries (Home + 4 sections + Chat), not seven.
+test("F6: the menu lists all five sections plus Chat, with the real routes", () => {
   const items = section(
     sectionsMenu,
     "export const SECTIONS_NAV_ITEMS",
@@ -54,11 +56,15 @@ test("F6: the menu lists all six sections plus Chat, with the real routes", () =
       `the menu must list ${label} (${href})`
     );
   }
-  // The six sections the task names, plus Chat as the current one.
+  assert.ok(
+    !items.includes('href: "/calendar"'),
+    "the menu must not list Calendar until the /calendar build lands"
+  );
+  // The five sections the task names, plus Chat as the current one.
   assert.equal(
     (items.match(/href: "/g) ?? []).length,
-    7,
-    "the menu must list exactly 7 entries (Home + 5 sections + Chat)"
+    6,
+    "the menu must list exactly 6 entries (Home + 4 sections + Chat)"
   );
 });
 
