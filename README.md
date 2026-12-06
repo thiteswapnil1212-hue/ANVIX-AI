@@ -111,7 +111,7 @@ The home-chip order is learned with a Thompson-sampling bandit (`lib/ranking-ban
 
 ```mermaid
 flowchart LR
-    SLATE["Home slate — 6 chips<br/>lib/personalisation.ts freshRank"] --> SHOW["Chip shown<br/>recordArmShown → impression +1"]
+    SLATE["Home slate — up to 8 chips<br/>6 static + up to 2 dynamic<br/>dynamic chips are not bandit arms<br/>lib/personalisation.ts freshRank"] --> SHOW["Chip shown<br/>recordArmShown → impression +1"]
     SHOW --> USER{"What you do"}
     USER -->|tap| TAP["Tap — success +1.0"]
     USER -->|2nd message in 24 h| FT["Follow-through — success +1.0 extra"]
