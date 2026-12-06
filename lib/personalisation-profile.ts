@@ -33,6 +33,11 @@ import {
   signalCountsForProfile,
   type SignalStore,
 } from "./personalisation-signals.ts";
+import {
+  deleteArmStats,
+  resetArmStatsSyncSession,
+  syncArmStats,
+} from "./ranking-bandit-sync.ts";
 import type { ProfilePersonalisationCounts } from "./supabase/cloud-mapping.ts";
 
 /**
@@ -402,6 +407,9 @@ export async function sendPersonalisationCountsKeepalive(
  * goes out as a keepalive REST PATCH first (P2-5), so it can land
  * after the tab closes; a failed or unavailable keepalive falls
  * back to the injected updater (the old best-effort path).
+ * RL P2: the bandit ledger syncs alongside (same call, same
+ * cadence) via `syncArmStats` — best-effort, and never affects
+ * this function's return value.
  * Returns false when the columns are not applied live yet (kept
  * local only). Never throws.
  */
@@ -415,6 +423,15 @@ export async function syncPersonalisationCounts(
 ): Promise<boolean> {
   try {
     const store = overrides?.store ?? readSignalStore();
+    // RL P2: the bandit ledger syncs alongside the counts, on the
+    // same page-hide cadence — best-effort, never affects the counts
+    // result, and runs before the empty-counts early return below
+    // (an impressions-only ledger must still sync when there are no
+    // taps/topics yet). A failed arm sync just retries next hide.
+    await syncArmStats(userId, {
+      store,
+      keepalive: overrides?.keepalive,
+    });
     const counts = signalCountsForProfile(store);
     if (
       Object.keys(counts.templateTaps).length === 0 &&
@@ -483,12 +500,23 @@ export async function clearPersonalisationData(
     // Tolerant: the local clear already happened; the profile
     // columns stay until the live apply (or the next sync).
   }
+  // RL P2: Clear wipes the cloud ledger too, or the learned order
+  // would resurrect from ranking_arm_stats on the next sign-in.
+  // Best-effort and tolerant like the profile part above.
+  try {
+    await deleteArmStats(userId);
+  } catch {
+    // Tolerant: the local clear already happened.
+  }
 }
 
 /** Reset the once-per-session trigger + sync guards, and unbind the cache. Called by tests AND by AuthProvider.signOut (A1 item 6) — sign-out must re-arm the inference trigger for the next user of a shared browser, even on a page where ChatLayout never mounted (so no bind change fires). */
 export function resetPersonalisationProfileSession(): void {
   triggeredThisSession = false;
   lastSyncedCountsByUser.clear();
+  // RL P2: a second user of a shared browser must not inherit the
+  // first user's arm-stats "already synced" guard either.
+  resetArmStatsSyncSession();
   cachedLabels = null;
   cachedUpdatedAt = undefined;
   boundUserId = null;
