@@ -41,6 +41,13 @@ Chat supports Markdown + GFM rendering and streaming responses (`/api/chat`, pla
 - **Tags** — lowercase tags stored with each conversation in Supabase (the `folder` and `tags` columns, migration 0012).
 - **Search** — find a conversation from the sidebar search box (press `/` to focus it).
 
+### ⚡ Delivery — paced reveal, deterministic answers, Compare, voice
+
+- **Paced reveal** — streamed answers render at 60 chars per 100 ms tick (600 chars/s), so a burst arrives steadily instead of dumping at once (`lib/chat/paced-reveal.ts`).
+- **Deterministic answers** — where a question is computable, Deep mode settles it by computing the exact answer (the agentic loop's Python step, e.g. fixed month lengths) instead of asking the model to guess (`lib/chat/reasoning-quality.ts`, `lib/chat/agentic-loop.ts`).
+- **Compare** — a side-by-side second answer to the same prompt, opt-in per message (`ComparePanel`); it answers through a free OpenRouter model and needs your own OpenRouter key, kept in your browser.
+- **Voice dictation** — dictate instead of typing, via the mic button (`components/chat/DictationButton.tsx`, `lib/chat/dictation.ts`).
+
 ### 🛠️ Generation workflows
 
 - **Generate** (`/generate`) — describe an app and watch its files arrive one by one over SSE (`/api/build/stream`), with the classic one-shot endpoint (`/api/build`) as a fallback. Every project passes deterministic validation (broken JSON, duplicate paths, missing imports); a one-pass auto-fix repairs what it can, and repairable JSON comma mistakes are fixed deterministically before the project ships.
