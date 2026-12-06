@@ -69,7 +69,7 @@ ANVIX learns from what you actually do — never from a fixed list. Labels and t
 
 - **Dynamic home chips** — the home slate mixes your recent topics and "Continue" items with the standard templates, re-ranked fresh every session.
 - **Relevant assistants first** — the AssistantPicker shows only the starters relevant to your labels, with a "Show all assistants (N more)" toggle; your saved assistants are always shown.
-- **"For you" assistants** — a once-a-day inference run proposes up to 2–3 assistants built from your own chats and labels, shown in a "For you" section above the catalogue. Dismiss one and it is never proposed again.
+- **"For you" assistants** — a once-a-day inference run proposes up to 2–3 assistants built from your own chats and labels, shown in a "For you" section above the catalogue. Dismiss one (delete it on `/assistants` — there is no dismiss × in the picker) and that exact name is never proposed again.
 - **Transparency + Clear** — the Personalise panel shows what was inferred and why; Clear wipes the labels, signals and profile copy.
 
 #### How it is stored — one key per user, fail closed
@@ -80,7 +80,7 @@ ANVIX learns from what you actually do — never from a fixed list. Labels and t
 #### Generated assistants — how a "For you" assistant is born
 
 - At most once a day, the inference run (`/api/personalisation/infer`, `lib/personalisation-inference.ts`) reads your own chats and labels and proposes up to 2–3 assistants from them. Proposals are stored in the `assistants` table with an `origin` marker (migration 0024), which is what lets the picker show them in the "For you" section.
-- Dismissing one writes its name to `dismissed_generated_assistants`, and the proposer excludes dismissed names — so a dismissed assistant is never proposed again, however the model re-spells it.
+- Dismissing one — deleting the generated assistant on `/assistants` (`app/assistants/page.tsx`) — writes its normalised name (trimmed, lowercased, whitespace collapsed) to `dismissed_generated_assistants`, and the proposer excludes dismissed names. The match is exact on the normalised name only, so a reworded name (the same idea spelled differently) can still be re-proposed.
 
 ```mermaid
 flowchart LR
@@ -94,7 +94,7 @@ flowchart LR
     FILT --> PICK["AssistantPicker<br/>relevant first · Show all toggle"]
     LAB --> PANEL["PersonalisePanel<br/>shows what was inferred + why"]
     PANEL --> CLEAR["Clear — wipes labels,<br/>signals and profile copy"]
-    DIS["Dismiss a For you assistant<br/>→ dismissed_generated_assistants<br/>→ never proposed again"] -.-> GEN
+    DIS["Delete a For you assistant on /assistants<br/>→ dismissed_generated_assistants (normalised name)<br/>→ exact name never proposed again"] -.-> GEN
 ```
 
 Cold start (no chats yet) means no labels — the home slate is the standard templates and the picker shows the full catalogue, with nothing hidden.
