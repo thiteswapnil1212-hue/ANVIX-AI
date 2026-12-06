@@ -5,6 +5,7 @@ import { Sparkles, X } from "lucide-react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import {
   cleanInterestLabel,
+  dedupeSubsumedLabels,
   normalizeInterestLabels,
 } from "@/lib/personalisation";
 import {
@@ -99,13 +100,18 @@ export default function PersonalisePanel({
   // (the exact shape `mergeInferredLabels` uses for ranking), so
   // stale filler labels like "one" / "reply" never show as topics.
   // All-filler labels drop out; a mixed label keeps only its
-  // content words. Inference, counting and Clear are untouched —
-  // the next inference run self-heals the stored labels anyway.
+  // content words. A4 item 11: a label subsumed by a longer one
+  // ("cycles" under "pomodoro cycles") is dropped as well, so the
+  // panel never lists the same topic twice. Inference, counting
+  // and Clear are untouched — the next inference run self-heals
+  // the stored labels anyway.
   // `hasSignals` still counts the raw cache, so Clear stays
   // available to purge even an all-filler cache.
   const cachedInferredLabels = readCachedInferredLabels();
-  const inferredLabels = normalizeInterestLabels(
-    cachedInferredLabels.map((label) => cleanInterestLabel(label))
+  const inferredLabels = dedupeSubsumedLabels(
+    normalizeInterestLabels(
+      cachedInferredLabels.map((label) => cleanInterestLabel(label))
+    )
   );
   const hasSignals =
     cachedInferredLabels.length > 0 ||
