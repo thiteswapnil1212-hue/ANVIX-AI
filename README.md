@@ -131,18 +131,26 @@ npm test         # node test suite
 npm run lint     # eslint
 ```
 
-Create `.env.local` before running. Verified variable:
+Create `.env.local` before running. Verified variables:
 
 ```bash
-# Google Generative AI key (required for chat + generation)
+# Required — Google Gemini API key (chat + generation)
 GEMINI_API_KEY=...
 
-# Optional — enables accounts + cloud sync (without these, guest mode):
+# Optional — Groq key for Deep-mode reasoning (free, no card).
+# Without it, Deep uses Gemini 3.8 Flash + reasoning prompt.
+GROQ_API_KEY=...
+
+# Required for sign-in + cloud sync (there is no guest mode):
 NEXT_PUBLIC_SUPABASE_URL=
 NEXT_PUBLIC_SUPABASE_ANON_KEY=
+
+# Optional — your-own-key encryption (32 random bytes, base64).
+# Without it, BYOK keys cannot be stored.
+BYOK_ENCRYPTION_KEY=...
 ```
 
-Accounts are optional: to enable Supabase auth + cloud sync, add `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` to `.env.local`, run the migrations in `supabase/migrations/` in order (starting with `0001_base.sql` — see `supabase/README.md`) once in the Supabase SQL editor (profiles, conversations, messages, projects with row-level security), and add your deployment URL under Authentication → URL Configuration in the Supabase dashboard.
+Supabase is required (sign-in is required, there is no guest mode): add `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` to `.env.local`, run the migrations in `supabase/migrations/` in order (starting with `0001_base.sql` — see `supabase/README.md`) once in the Supabase SQL editor (profiles, conversations, messages, projects with row-level security), and add your deployment URL under Authentication → URL Configuration in the Supabase dashboard.
 
 ## Project structure
 
