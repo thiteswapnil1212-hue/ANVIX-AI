@@ -15,6 +15,8 @@
  * New users with no behaviour yet get the GENERAL neutral set.
  */
 
+import { banditTerm, type BanditArmState } from "./ranking-bandit.ts";
+
 /** One inferred interest label — free text, open vocabulary. */
 export type InterestLabel = string;
 
@@ -481,6 +483,19 @@ export interface FreshRankInput<T extends RankableItem> {
   limit?: number;
   /** Session/day seed for the exploration picks. */
   seed?: number;
+  /**
+   * RL P2 (home slate only): the bandit ledger per arm. When
+   * `banditOn` is true, the learned term replaces the hand-tuned
+   * usage-count term in the score (same 0–2 scale, capped at 2.0
+   * inside `banditTerm`) — match, recency, dismiss and the explore
+   * interleave are unchanged. When false/absent, the score is
+   * exactly today's rule score; `scoreItem` is never touched, so
+   * the TemplatePicker keeps rule ranking.
+   */
+  banditStates?: Readonly<Record<string, BanditArmState>>;
+  banditOn?: boolean;
+  /** Injectable random for the Beta sample (tests pin the blend). */
+  banditRandom?: () => number;
   now?: number;
 }
 
@@ -490,6 +505,13 @@ export interface FreshRankInput<T extends RankableItem> {
  * after the show clears it). The penalty (5) exceeds the max base
  * score (4.5), so an ignored item always sorts below every
  * non-ignored one — it cannot reappear immediately at the top.
+ *
+ * RL P2: with `banditOn`, the base score's usage-count term is
+ * replaced by the learned `banditTerm` for this arm (same 0–2
+ * scale) — the blend is `scoreItem − countScore + banditTerm`, so
+ * match, recency and dismiss come from the untouched `scoreItem`
+ * and only the count term is swapped. One Beta sample per arm per
+ * render (here, once per item), never per comparison.
  */
 export function freshScore(
   item: RankableItem,
@@ -500,6 +522,9 @@ export function freshScore(
     dismissedIds?: readonly string[];
     lastShownIds?: readonly string[];
     lastShownAt?: number;
+    banditStates?: Readonly<Record<string, BanditArmState>>;
+    banditOn?: boolean;
+    banditRandom?: () => number;
     now?: number;
   } = {}
 ): number {
@@ -508,16 +533,31 @@ export function freshScore(
     dismissedIds = [],
     lastShownIds = [],
     lastShownAt = 0,
+    banditStates,
+    banditOn = false,
+    banditRandom,
     now = Date.now(),
   } = opts;
+  const usage = taps[item.id] ?? null;
   const base = scoreItem({
     id: item.id,
     text: item.text,
     labels,
-    usage: taps[item.id] ?? null,
+    usage,
     dismissedIds,
     now,
   });
+  // RL P2 blend (home slate only): the learned term replaces the
+  // hand-tuned usage-count term — same formula `scoreItem` uses
+  // for it (`min(count, 10) / 10 * 2`), repeated here deliberately
+  // so `scoreItem` itself stays untouched for the picker. Capped
+  // at 2.0 inside `banditTerm`, so a zero-match arm can never win
+  // on taps alone.
+  const blended = banditOn
+    ? base -
+      (Math.min(usage?.count ?? 0, 10) / 10) * 2 +
+      banditTerm(banditStates?.[item.id], now, banditRandom)
+    : base;
   const hot = hotLabels.some((label) => matchScore(label, item.text) > 0)
     ? FRESH_HOT_BOOST
     : 0;
@@ -525,7 +565,7 @@ export function freshScore(
   const ignored =
     lastShownIds.includes(item.id) &&
     (!tap || tap.lastAt <= lastShownAt);
-  return base + hot - (ignored ? FRESH_IGNORED_PENALTY : 0);
+  return blended + hot - (ignored ? FRESH_IGNORED_PENALTY : 0);
 }
 
 /**
@@ -541,6 +581,9 @@ export function freshScore(
  * - Fill: if exploration runs short, the next-best by fresh score.
  * - `limit >= items.length` (picker): the whole list in the same
  *   mixed order — no fixed sorted list.
+ * - RL P2: with `banditOn`, the exploitation score blends the
+ *   learned bandit term (see `freshScore`) — the home slate only;
+ *   callers that omit it get exactly today's rule ranking.
  * Cold start: all fresh scores tie at 0, so exploitation keeps the
  * default order and the mix differs only by the seeded exploration
  * picks — the GENERAL neutral set, visibly varied per open.
@@ -558,12 +601,24 @@ export function freshRank<T extends RankableItem>(
     lastShownAt = 0,
     limit = items.length,
     seed = 0,
+    banditStates,
+    banditOn = false,
+    banditRandom,
     now = Date.now(),
   } = input;
   const take = Math.max(0, Math.min(limit, items.length));
   if (take === 0 || items.length === 0) return [];
 
-  const opts = { hotLabels, dismissedIds, lastShownIds, lastShownAt, now };
+  const opts = {
+    hotLabels,
+    dismissedIds,
+    lastShownIds,
+    lastShownAt,
+    banditStates,
+    banditOn,
+    banditRandom,
+    now,
+  };
   const scored = items.map((item, index) => ({
     item,
     index,
