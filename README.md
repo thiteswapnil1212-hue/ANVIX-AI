@@ -35,11 +35,11 @@ Chat supports Markdown + GFM rendering and streaming responses (`/api/chat`, pla
 ### 📁 Workspaces & dashboard
 
 - **Workspaces** — edit generated code, ask the agent for changes (with undo/redo), and export the whole project as a ZIP file.
-- **Dashboard** — cloud projects when signed in, local projects in guest mode.
+- **Dashboard** — your cloud projects, synced per account.
 
 ### 🔐 Full app shell
 
-Supabase authentication (email, Google, password reset) with per-user cloud sync for chats and generated projects — guest mode with browser-only storage when Supabase is not configured — plus per-user settings and a pricing page.
+Supabase authentication (email + password, with password reset) with per-user cloud sync for chats and generated projects — plus per-user settings and a pricing page. Sign-in is required: there is no guest mode, and there is no "Continue with Google" button — the Google provider is deliberately OFF in Supabase.
 
 ## How it works
 
