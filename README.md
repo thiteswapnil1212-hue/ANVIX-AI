@@ -220,7 +220,7 @@ flowchart TB
     AUTH --> DIS
 ```
 
-Every table has row-level security with an "own rows" policy — a signed-in user can only read and write their own rows. Also in the same database (not drawn): `memories`, `shares` (+ `share_comments`, `share_reports`), `api_keys`, `google_connections`, `research_runs`.
+Every table has row-level security; writes are own-rows only, but reads have public/share-link exceptions: `assistants` has an `assistants: public read` policy (`is_public = true`, migration 0001), `share_comments` are readable via an active share link (migration 0007), and `share_reports` are readable by the share owner (migration 0001). Also in the same database (not drawn): `memories`, `shares` (+ `share_comments`, `share_reports`), `api_keys`, `google_connections`, `research_runs`.
 
 ## Tech stack
 
