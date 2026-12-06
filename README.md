@@ -167,7 +167,7 @@ flowchart TB
     SIG --> DB
 ```
 
-Sign-in is required — there is no guest mode, so every path above runs as a signed-in user against that user's own rows (RLS). The browser keeps only per-user personalisation caches and display data in localStorage; chats and projects live in Supabase.
+Sign-in is required — there is no guest mode, so every path above runs as a signed-in user against that user's own rows (RLS). The browser keeps much more than personalisation caches in localStorage: a full project copy (`anvix.generatedProject`), your OpenRouter key (`anvix-openrouter-key`), the BYOK flag (`anvix:useOwnKey`), assistant selection (`anvix-chat-assistant`), the mode/thinking/web/research toggles, the landing prompt (sessionStorage), the agent prompt, the generate prefill, legacy guest chats (read once for migration) and the sign-in nudge dismissal (`anvix-signin-nudge-dismissed`) — alongside the per-user personalisation caches; chats and projects live in Supabase.
 
 `lib/gemini/fallback.ts` retries the model on retryable failures, falling back from 3.5 Flash-Lite to 3.8 Flash after both attempts on the primary fail.
 
