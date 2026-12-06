@@ -138,6 +138,16 @@ test("mergeInferredLabels puts inferred first and dedupes", () => {
   assert.deepEqual(mergeInferredLabels(["gardening"], []), ["gardening"]);
 });
 
+test("mergeInferredLabels drops a label subsumed by a longer one (A4 item 11)", () => {
+  assert.deepEqual(
+    mergeInferredLabels(["pomodoro cycles"], ["cycles", "cricket"]),
+    ["pomodoro cycles", "cricket"]
+  );
+  assert.deepEqual(mergeInferredLabels(["capital france"], ["france"]), [
+    "capital france",
+  ]);
+});
+
 test("buildInferencePrompt carries the chats and no topic examples", () => {
   const prompt = buildInferencePrompt([
     "How often should I water tomato plants?",
