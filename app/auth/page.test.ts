@@ -101,3 +101,38 @@ test("Q3 Pages: the OR divider renders only when a social button follows it", ()
     "no guest button may be re-added — guest mode was removed"
   );
 });
+
+test("A5 item 25: a signed-in user never sees the sign-in form — render guard", () => {
+  // The redirect used to live only in a useEffect, so the full form
+  // flashed first for an already signed-in visitor. The render guard
+  // must short-circuit before the form's return.
+  assert.ok(
+    page.includes("if (!isRecovery && (authLoading || user)) {"),
+    "the render path must guard on loading-or-signed-in, exempting recovery sessions"
+  );
+  const guardAt = page.indexOf("if (!isRecovery && (authLoading || user)) {");
+  const guardBlock = page.slice(guardAt, guardAt + 700);
+  assert.ok(
+    guardBlock.includes("Checking your session…"),
+    "the guard must show a loading state while the session is being checked"
+  );
+  assert.ok(
+    guardBlock.includes("already signed in"),
+    "the guard must show a redirecting state for a signed-in user"
+  );
+  assert.ok(
+    guardBlock.includes('role="status"'),
+    "the guard state must be announced to assistive tech"
+  );
+  // The guard must come before the form's return, and the effect
+  // redirect must still exist to do the actual navigation.
+  const formReturnAt = page.indexOf("return (\n    <main");
+  assert.ok(
+    guardAt !== -1 && formReturnAt !== -1 && guardAt < formReturnAt,
+    "the guard must run before the form renders"
+  );
+  assert.ok(
+    page.includes("router.replace(nextTarget)"),
+    "the effect redirect must still navigate a signed-in user away"
+  );
+});
