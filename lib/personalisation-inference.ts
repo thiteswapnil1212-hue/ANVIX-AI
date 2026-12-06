@@ -30,6 +30,7 @@ import {
 } from "./generated-assistants.ts";
 import {
   cleanInterestLabel,
+  dedupeSubsumedLabels,
   extractInterestLabels,
   labelsForMessage,
   normalizeInterestLabels,
@@ -70,14 +71,18 @@ export function shouldRunInference(
  * before the filter grew — is cleaned here instead of bypassing
  * the filter into ranking and dynamic chips. All-filler labels
  * drop out (normalise drops the blank); a mixed label keeps only
- * its content words.
+ * its content words. A4 item 11: a label subsumed by a longer one
+ * ("cycles" under "pomodoro cycles") is dropped as well, so the
+ * ranking never sees the same topic twice.
  */
 export function mergeInferredLabels(
   inferred: string[],
   local: string[]
 ): string[] {
-  return normalizeInterestLabels(
-    [...inferred, ...local].map((label) => cleanInterestLabel(label))
+  return dedupeSubsumedLabels(
+    normalizeInterestLabels(
+      [...inferred, ...local].map((label) => cleanInterestLabel(label))
+    )
   );
 }
 
