@@ -85,6 +85,12 @@ const STOPWORDS: ReadonlySet<string> = new Set([
   "begin", "begins", "began", "beginning",
   "come", "comes", "came", "coming",
   "take", "takes", "took", "taking",
+  // A4 item 11: "break" showed as a topic fragment ("More on
+  // break") from "take a break"-style messages — a generic verb
+  // like "take" above. The noun sense is covered by the adjacent
+  // word ("coffee break" keeps "coffee", "spring break" keeps
+  // "spring"); a bare "break" on its own is not a topic.
+  "break", "breaks", "broke", "broken", "breaking",
   "short", "long", "easy", "quick", "brief", "detailed",
   "general", "basic", "full",
   "good", "great", "nice", "important", "different",
@@ -185,6 +191,45 @@ export function normalizeInterestLabels(labels: string[]): string[] {
     out.push(normalized);
   }
   return out;
+}
+
+/**
+ * Drop a label whose every word already appears in another label
+ * of the list — the shorter label adds nothing the longer one
+ * does not already name ("cycles" under "pomodoro cycles",
+ * "france" under "capital france"). The longer, more specific
+ * label is kept; order is first-seen. A4 item 11: the stored
+ * QA labels held both "cycles" and "pomodoro cycles" as separate
+ * topics, and the panel showed both.
+ */
+export function dedupeSubsumedLabels(labels: string[]): string[] {
+  const normalized = normalizeInterestLabels(labels);
+  return normalized.filter((label) => {
+    const words = label.split(" ");
+    return !normalized.some((other) => {
+      const otherWords = other.split(" ");
+      // Strictly longer only: two same-length word permutations
+      // ("a b" vs "b a") subsume each other, and dropping both
+      // would lose the topic entirely.
+      return (
+        otherWords.length > words.length &&
+        words.every((word) => otherWords.includes(word))
+      );
+    });
+  });
+}
+
+/**
+ * Day-stable seed for the fresh feed (A4 item 13): the epoch ms of
+ * local midnight for `now`. The exploration picks are stable
+ * within one day and change the next day — a `Date.now()` seed at
+ * mount reshuffled the whole chip set on every reload, so the home
+ * chips looked different on each visit for no reason.
+ */
+export function daySeedMs(now: number = Date.now()): number {
+  const day = new Date(now);
+  day.setHours(0, 0, 0, 0);
+  return day.getTime();
 }
 
 /**
