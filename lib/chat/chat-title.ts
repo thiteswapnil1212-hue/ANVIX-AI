@@ -15,7 +15,13 @@
  * the plain builder and are untouched.
  */
 
-/** Collapse whitespace and shorten to the 32-char sidebar title. */
+/**
+ * Collapse whitespace and shorten to the 32-char sidebar title.
+ * The cut is at a word boundary, never mid-word: a mid-word cut
+ * ("sem amd") becomes a fake topic word when the title feeds the
+ * dynamic chips (A4 item 13). A single word longer than 32 chars
+ * has no boundary to cut at, so it is cut hard.
+ */
 export function generateChatTitle(value: string): string {
   const cleaned = value.replace(/\s+/g, " ").trim();
 
@@ -23,9 +29,20 @@ export function generateChatTitle(value: string): string {
     return "New chat";
   }
 
-  return cleaned.length > 32
-    ? `${cleaned.slice(0, 32).trim()}...`
-    : cleaned;
+  if (cleaned.length <= 32) {
+    return cleaned;
+  }
+
+  // The head already ends on a word boundary when the next
+  // character is a space — keep the fitting word. Otherwise back
+  // off to the last space inside the head.
+  const head = cleaned.slice(0, 32);
+  if (cleaned[32] === " ") {
+    return `${head}...`;
+  }
+  const lastSpace = head.lastIndexOf(" ");
+  const cut = lastSpace > 0 ? head.slice(0, lastSpace) : head;
+  return `${cut}...`;
 }
 
 /**
