@@ -206,8 +206,23 @@ supabase/
 
 ## Roadmap
 
-- [ ] Unlock OpenAI, DeepSeek, and xAI providers (UI already scaffolded — needs keys + route wiring). Note: Deep mode previously used a DeepSeek model — the R1-distill via Groq, wired in the groq-r1-deep lane (2026-11-27) — but Groq decommissioned it on 2025-10-02 and the chain was swapped to GPT-OSS 120B + Qwen 3.8 27B on 2026-11-28; the roadmap item is about the remaining scaffolded providers, not Deep reasoning.
-- [ ] A second verified-live Gemini model in the chains (3.8 Flash and 3.5 Flash-Lite both answer live; Gemini 4-hydrogen was removed from the Deep chain on 2026-11-27 — it fails deterministically on this stack's legacy GenerateContent path and is only revisit-worthy after a migration to the `@google/genai` SDK)
+Done — live on `main`:
+
+- [x] RAG that works — `gemini-embedding-001` (768 dims) replaced the shut-down `text-embedding-004`; per-space retrieval filter (migration 0025).
+- [x] Personalisation — behaviour-inferred labels, dynamic chips, per-user assistant filtering, generated "For you" assistants.
+- [x] Learned ranking — Thompson-sampling bandit over home chips (P1 log-only, P2 ranking switch), per-user data gate, kill-switch.
+- [x] A second verified-live Gemini model in the chains (3.8 Flash and 3.5 Flash-Lite both answer live).
+- [x] Side-by-side comparison — Compare gives a second answer per message (needs your own OpenRouter key).
+
+Planned (no dates):
+
+- [ ] Unlock OpenAI, DeepSeek, and xAI providers (UI already scaffolded — needs keys + route wiring). Note: Deep mode previously used a DeepSeek model — the R1-distill via Groq, wired in the groq-r1-deep lane (2026-11-27) — but Groq decommissioned it on 2025-10-02 and the chain is now GPT-OSS 120B → 20B → Qwen 3.8 27B; the roadmap item is about the remaining scaffolded providers, not Deep reasoning.
 - [ ] Runnable in-browser preview for generated projects (today the preview is a placeholder)
-- [ ] Side-by-side multi-model comparison view
 - [ ] Inspectable/editable prompt pipeline per generation stage
+
+Decision-gated (needs a call first, no dates):
+
+- [ ] Server-side usage caps backend (usage caps are display-only today; rate limits live in memory, per server instance)
+- [ ] /calendar full build (the page exists; the full build is undecided)
+- [ ] Profile-photo upload (avatar is a monogram today; no upload path exists)
+- [ ] Pricing page content (paid tiers undecided — no invented tiers)
