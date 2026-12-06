@@ -50,7 +50,7 @@ Chat supports Markdown + GFM rendering and streaming responses (`/api/chat`, pla
 
 ### 🛠️ Generation workflows
 
-- **Generate** (`/generate`) — describe an app and watch its files arrive one by one over SSE (`/api/build/stream`), with the classic one-shot endpoint (`/api/build`) as a fallback. Every project passes deterministic validation (broken JSON, duplicate paths, missing imports); a one-pass auto-fix repairs what it can, and repairable JSON comma mistakes are fixed deterministically before the project ships.
+- **Generate** (`/generate`) — describe an app and watch its files arrive one by one over SSE (`/api/build/stream`), with the classic one-shot endpoint (`/api/build`) as a manual option from the error state — never a silent fallback. Every project passes deterministic validation (broken JSON, duplicate paths, missing imports); a one-pass auto-fix repairs what it can, and repairable JSON comma mistakes are fixed deterministically before the project ships.
 - **Workspace agent** (`/api/agent`, `/api/agent/stream`) — ask for edits in plain language; the agent's plan is validated, applied to the project in the workspace, and can be undone/redone. Edits that fail validation are retried, and quota/availability failures surface as honest 503s instead of misleading errors.
 - **Sandbox** (`/api/sandbox`) — sandboxed execution route. It honestly reports "not available in this environment" on hosted deployments (it needs local Docker) and is not reachable from the UI.
 
