@@ -261,6 +261,31 @@ export default function AuthPage() {
     }
   }
 
+  // A signed-in visitor must never see the sign-in form: the redirect
+  // above runs in an effect, so without a render guard the full form
+  // flashes first (audit A5 item 25). While the session is still
+  // being checked we show a neutral loading state instead of the
+  // form — the check is timeout-bounded in AuthProvider, so this
+  // cannot hang. Recovery sessions stay: they need the
+  // set-a-new-password form on this page.
+  if (!isRecovery && (authLoading || user)) {
+    return (
+      <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#080808] text-white">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 overflow-hidden"
+        >
+          <div className="absolute -left-40 -top-40 h-[450px] w-[450px] rounded-full bg-[#c9a44c]/[0.08] blur-[130px]" />
+        </div>
+        <p className="relative text-sm text-white/55" role="status">
+          {authLoading
+            ? "Checking your session…"
+            : "You're already signed in — taking you back…"}
+        </p>
+      </main>
+    );
+  }
+
   return (
     <main className="relative min-h-screen overflow-hidden bg-[#080808] text-white">
       {/* Background glow */}
