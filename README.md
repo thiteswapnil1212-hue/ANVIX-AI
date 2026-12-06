@@ -98,16 +98,37 @@ The home-chip order is learned with a Thompson-sampling bandit (`lib/ranking-ban
 ## How it works
 
 ```mermaid
-flowchart LR
-    User([You<br/>plain language]) --> UI["Chat · Generate · Workspace<br/>Next.js App Router"]
-    UI --> API["API routes<br/>/api/chat · /api/build · /api/agent"]
-    API --> FB["lib/gemini/fallback.ts<br/>retries on failure"]
-    FB --> Gem["Gemini 3.5 Flash-Lite<br/>primary · 3.8 Flash fallback"]
-    Gem --> Stream["Streamed response (SSE)<br/>/api/build/stream · /api/agent/stream"]
-    Stream --> WS["Workspace<br/>validate · auto-fix · undo/redo · ZIP"]
-    WS --> Store["Supabase · signed in<br/>chats + projects"]
-    WS --> Guest["Browser localStorage · guest"]
+flowchart TB
+    User([You — plain language]) --> UI["Next.js 16 App Router · React 19<br/>/chat · /generate · /workspace · /assistants · /settings"]
+    UI --> CL["components/chat/ChatLayout<br/>ChatSidebar · ThreadRow · AssistantPicker · MessageActions"]
+    UI --> PP["components/personalisation/PersonalisePanel<br/>transparency + Clear"]
+    CL --> API["API routes — chat + build<br/>/api/chat · /api/build · /api/agent · /api/generate"]
+    CL --> RAG["API routes — documents<br/>/api/rag/documents · /api/rag/documents/[id]"]
+    CL --> PER["API routes — personalisation<br/>/api/personalisation/infer"]
+    CL --> ACC["API routes — account<br/>/api/usage · /api/byok · /api/compare"]
+    API --> MODES["lib/chat-modes.ts<br/>Fast · Smart · Deep"]
+    MODES --> GEM["lib/gemini/fallback.ts<br/>3.5 Flash-Lite → 3.8 Flash"]
+    MODES --> GROQ["lib/groq/config.ts<br/>GPT-OSS 120B → 20B → Qwen 3.8 27B"]
+    GEM --> LOOP["lib/chat/agentic-loop.ts<br/>plan → act (≤5 steps) → verify"]
+    LOOP --> PACE["lib/chat/paced-reveal.ts<br/>60 chars / 100 ms tick = 600 chars/s"]
+    API --> GEN["lib/gemini + lib/project/<br/>validate · auto-fix · ZIP export"]
+    RAG --> EMB["lib/rag/embed.ts<br/>gemini-embedding-001 · 768 dims"]
+    EMB --> RET["lib/rag/retrieve.ts<br/>match_rag_chunks + space filter"]
+    PER --> INF["lib/personalisation-inference.ts<br/>once-a-day labels + assistants"]
+    PER --> BAND["lib/ranking-bandit.ts<br/>Thompson sampling · gate 100/10"]
+    BAND --> SYNC["lib/ranking-bandit-sync.ts<br/>cloud sync · restore on sign-in"]
+    CL --> CLOUD["lib/supabase/cloud.ts<br/>chat + project sync"]
+    GEN --> WS["Workspace<br/>validate · auto-fix · undo/redo · ZIP"]
+    WS --> CLOUD
+    PP --> SIG["lib/personalisation-signals.ts<br/>per-user store · fail closed"]
+    CLOUD --> DB[("Supabase Postgres + RLS<br/>profiles · conversations · messages<br/>assistants · ranking_arm_stats<br/>user_prompt_templates")]
+    RET --> DB
+    INF --> DB
+    SYNC --> DB
+    SIG --> DB
 ```
+
+Sign-in is required — there is no guest mode, so every path above runs as a signed-in user against that user's own rows (RLS). The browser keeps only per-user personalisation caches and display data (thinking text, sources) in localStorage; chats and projects live in Supabase.
 
 `lib/gemini/fallback.ts` retries the model on retryable failures, falling back from 3.5 Flash-Lite to 3.8 Flash after both attempts on the primary fail.
 
