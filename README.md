@@ -33,6 +33,12 @@ Chat supports Markdown + GFM rendering and streaming responses (`/api/chat`, pla
 - **Edit** — edit your message and resend it; the turn is re-answered from the edited text.
 - **Export** — download a chat as Markdown (`.md`) or plain text (`.txt`) from the browser, or export all chats as a ZIP (`lib/chat/chat-export.ts`).
 
+### 🗂️ Organise — folders, tags, search
+
+- **Folders** — put a chat in a folder and filter the sidebar by it (`FolderChips`, `normalizeFolderName` in `components/chat/`).
+- **Tags** — lowercase tags stored with each conversation in Supabase (the `folder` and `tags` columns, migration 0012).
+- **Search** — find a conversation from the sidebar search box (press `/` to focus it).
+
 ### 🛠️ Generation workflows
 
 - **Generate** (`/generate`) — describe an app and watch its files arrive one by one over SSE (`/api/build/stream`), with the classic one-shot endpoint (`/api/build`) as a fallback. Every project passes deterministic validation (broken JSON, duplicate paths, missing imports); a one-pass auto-fix repairs what it can, and repairable JSON comma mistakes are fixed deterministically before the project ships.
