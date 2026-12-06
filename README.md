@@ -61,6 +61,7 @@ The home-chip order is learned with a Thompson-sampling bandit (`lib/ranking-ban
 ### 📚 Retrieval (RAG) — your documents, embedded with Gemini
 
 - **Embeddings** — `gemini-embedding-001` via the `@google/genai` SDK (`lib/rag/embed.ts`), 768 dimensions, asserted on every call. The old `text-embedding-004` was shut down by Google on 2026-01-14 (every call 404'd), so RAG never worked before this fix.
+- **Retrieval** — chat retrieval calls `match_rag_chunks` with the current space as a filter (`lib/rag/retrieve.ts`). Migration 0025 (`supabase/migrations/0025_rag_match_space_filter.sql`, applied live) filters by space *inside* the database function and raises the candidate clamp from 20 to 100 — in-scope chunks ranked below the old global top 20 used to be dropped before the code-side filter ever saw them. The code-side space filter stays as defence in depth.
 
 ## How it works
 
