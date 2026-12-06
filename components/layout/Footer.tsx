@@ -10,12 +10,14 @@ import InstallPrompt from "@/components/pwa/InstallPrompt";
  *
  * The landing had no <footer> anywhere: /terms and /privacy were
  * reachable only from the auth Sign Up form. The footer links them
- * here, plus Contact — which points at the project's GitHub
+ * here, plus GitHub — which points at the project's GitHub
  * repository, the contact destination named in app/terms and
  * app/privacy ("Questions ... can be raised through the project's
  * GitHub repository: github.com/thiteswapnil1212-hue/ANVIX-AI").
  * There is no contact email or /contact page in the codebase, so
- * none is invented here.
+ * none is invented here. The link is labelled "GitHub", not
+ * "Contact" (audit A5 item 23): "Contact" promised a contact page
+ * or email that does not exist.
  *
  * Install strip: <InstallPrompt quiet /> renders nothing until the
  * browser offers installation, so the old page-level <section>
@@ -111,7 +113,7 @@ export default function Footer() {
               rel="noreferrer"
               className="text-sm text-zinc-400 transition hover:text-[#D4AF37]"
             >
-              Contact
+              GitHub
             </a>
           </nav>
 
