@@ -200,7 +200,7 @@ export default function ThreadRow({
                 </p>
 
                 {thread.preview && (
-                  <p className="mt-1 truncate text-[10px] leading-4 text-zinc-500">
+                  <p className="mt-1 line-clamp-2 break-words text-[10px] leading-4 text-zinc-500">
                     {thread.preview}
                   </p>
                 )}
