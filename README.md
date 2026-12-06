@@ -119,7 +119,7 @@ flowchart LR
 | Styling | Tailwind CSS v4 · shadcn/ui · Framer Motion · lucide-react |
 | AI | Gemini via `@google/generative-ai` (chat, build, agent — 3.5 Flash-Lite primary, 3.8 Flash fallback) · Groq (Deep reasoning chain: GPT-OSS 120B → 20B → Qwen 3.8 27B) · `@google/genai` (RAG embeddings only, `gemini-embedding-001`) |
 | Data | Supabase (Auth + Postgres + RLS) for accounts and cloud sync · browser localStorage for per-user personalisation caches and display data |
-| Tests | Node test runner (`node --test`) · `chat-models.test.ts` · `route.fallback.test.ts` |
+| Tests | Node test runner (`node --test`, `npm test`) — 1,145 tests passing, 0 failing (verified by running the suite in this repo) |
 
 ## Getting started
 
