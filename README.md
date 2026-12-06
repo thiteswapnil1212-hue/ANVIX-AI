@@ -72,6 +72,11 @@ ANVIX learns from what you actually do — never from a fixed list. Labels and t
 - **"For you" assistants** — a once-a-day inference run proposes up to 2–3 assistants built from your own chats and labels, shown in a "For you" section above the catalogue. Dismiss one and it is never proposed again.
 - **Transparency + Clear** — the Personalise panel shows what was inferred and why; Clear wipes the labels, signals and profile copy.
 
+#### How it is stored — one key per user, fail closed
+
+- The local signal store lives under `anvix-personalisation-counts-v1:<userId>` — one key per user (`lib/personalisation-signals.ts`). The store is bound to the signed-in user on every render; unbound reads return an empty store and unbound writes do nothing, so one account's taps and topics can never leak into another account's ranking on a shared browser. Old payloads under the bare key are never read.
+- Sign-out clears both the inferred-labels cache and the signal store, then unbinds — and re-arms the once-per-session inference trigger for the next user. This is the shared sign-out path, so it holds for every sign-out button in the app.
+
 ### 📈 Learned ranking (RL) — home chips learn from your taps
 
 The home-chip order is learned with a Thompson-sampling bandit (`lib/ranking-bandit.ts`, `lib/ranking-bandit-sync.ts`) — each chip is an arm with a Beta(α, β) belief, sampled when the slate is ranked. This is **not LLM fine-tuning**: no model weights change; only the ranking of the existing templates is learned.
