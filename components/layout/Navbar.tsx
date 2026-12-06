@@ -22,7 +22,6 @@ const links = [
   { href: "/chat", label: "Chat" },
   { href: "/assistants", label: "Assistants" },
   { href: "/dashboard", label: "Dashboard" },
-  { href: "/calendar", label: "Calendar" },
   { href: "/pricing", label: "Pricing" },
 ];
 
@@ -54,9 +53,12 @@ export default function Navbar() {
   // desktop 2026-12-01): the global Navbar hides on /chat at every
   // viewport, so the 68px bar no longer eats message space — the
   // chat's own sidebar is the only chrome. The Generate /
-  // Assistants / Dashboard / Calendar / Pricing links stay reachable
+  // Assistants / Dashboard / Pricing links stay reachable
   // from every other page, and the sidebar footer still shows the
   // account on /chat.
+  // A4 item 14: Calendar is out of the nav until the /calendar
+  // build lands — the page is a dead end today ("not available on
+  // this deployment yet"), so no nav item may lead to it.
   const isChatPage = pathname === "/chat" || pathname.startsWith("/chat/");
 
   const closeMenu = useCallback(() => {
