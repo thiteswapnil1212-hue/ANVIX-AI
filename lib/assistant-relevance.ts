@@ -61,6 +61,13 @@ export interface StarterSplit<T> {
 /**
  * Split the starter catalogue by relevance for one user. Saved
  * assistants are NOT passed here — they are always shown in full.
+ *
+ * A4 item 12: when labels exist but NO starter matches (and none
+ * is selected), the list falls back to the full catalogue — the
+ * cold-start behaviour. Showing an empty "Starters" heading with
+ * nothing under it is a dead end; the user still needs to see
+ * what exists, and "Show all" cannot rescue a list that is empty
+ * before it is even offered.
  */
 export function splitStartersByRelevance<T extends RelevantAssistantLike>(
   starters: readonly T[],
@@ -74,6 +81,9 @@ export function splitStartersByRelevance<T extends RelevantAssistantLike>(
     (starter) =>
       isAssistantRelevant(starter, labels) || starter.name === selectedName
   );
+  if (visible.length === 0) {
+    return { visible: [...starters], hiddenCount: 0, filtered: false };
+  }
   const hiddenCount = starters.length - visible.length;
   return { visible, hiddenCount, filtered: hiddenCount > 0 };
 }
