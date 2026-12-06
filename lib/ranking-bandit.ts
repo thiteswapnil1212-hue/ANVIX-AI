@@ -184,6 +184,38 @@ export function banditGateOn(impressions: number, taps: number): boolean {
 }
 
 /**
+ * Kill-switch (RL P2): the single constant that reverts every user
+ * to pure rule ranking. Flip to `false` and the home slate ranks by
+ * the hand-tuned rules again — no logic change, no redeploy of
+ * ranking code, and the P1 event recording keeps running underneath
+ * so the ledger is still there when the switch flips back. Lives
+ * here (not in ChatLayout) so the home slate and the Personalise
+ * panel read the same switch and can never disagree about whether
+ * learning is on.
+ */
+export const BANDIT_ENABLED = true;
+
+/**
+ * Is the bandit actually ranking for this user right now — the one
+ * predicate the home slate and the transparency line both use.
+ * All three must hold: the kill-switch on, the user's own data past
+ * the gate, and the P3 A/B cohort. Anything else is rule ranking.
+ * Empty user id → false (fail closed — an unbound render never
+ * joins the bandit cohort).
+ */
+export function banditRankingOn(
+  userId: string,
+  impressions: number,
+  taps: number
+): boolean {
+  return (
+    BANDIT_ENABLED &&
+    banditGateOn(impressions, taps) &&
+    banditCohort(userId) === "bandit"
+  );
+}
+
+/**
  * The P3 A/B cohort: a stable 50/50 split by a hash of the user id
  * (FNV-1a), assigned once, never re-rolled. Empty id → "rules"
  * (fail closed — an unbound render never joins the bandit cohort).
