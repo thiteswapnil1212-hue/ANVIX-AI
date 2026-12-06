@@ -244,6 +244,14 @@ export default function PersonalisePanel({
           the bottom — or out of the home chips entirely.
         </p>
 
+        {/* RL P1 (log-only): honest transparency — taps are being
+            recorded for learned ranking, but the ranking itself
+            still uses the standard order. */}
+        <p className="mt-3 text-[11px] leading-4 text-zinc-500">
+          Learning from your taps: recording (ranking still uses the
+          standard order).
+        </p>
+
         <div className="mt-4 flex items-center gap-2">
           <button
             type="button"
