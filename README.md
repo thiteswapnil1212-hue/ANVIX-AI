@@ -44,7 +44,7 @@ Chat supports Markdown + GFM rendering and streaming responses (`/api/chat`, pla
 ### ⚡ Delivery — paced reveal, deterministic answers, Compare, voice
 
 - **Paced reveal** — streamed answers render at 60 chars per 100 ms tick (600 chars/s), so a burst arrives steadily instead of dumping at once (`lib/chat/paced-reveal.ts`).
-- **Deterministic answers** — where a question is computable, Deep mode settles it by computing the exact answer (the agentic loop's Python step, e.g. fixed month lengths) instead of asking the model to guess (`lib/chat/reasoning-quality.ts`, `lib/chat/agentic-loop.ts`).
+- **Deterministic answers** — only for classifier-matched compute/trap shapes (`lib/chat/reasoning-quality.ts`): the exact answer is bound only for deterministic trap shapes (months, siblings, bat-ball), months from a hardcoded table enumerated by a Python step; other questions still go through the model. The Gemini Deep path runs only when the agentic loop runs, and a quota-guard-unhealthy Deep falls back to a Groq vote + verify (`app/api/chat/route.ts`).
 - **Compare** — a side-by-side second answer to the same prompt, opt-in per message (`ComparePanel`); it answers through a free OpenRouter model and needs your own OpenRouter key, kept in your browser.
 - **Voice dictation** — dictate instead of typing, via the mic button (`components/chat/DictationButton.tsx`, `lib/chat/dictation.ts`).
 
