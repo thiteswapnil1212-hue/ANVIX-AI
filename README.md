@@ -73,6 +73,10 @@ Telegram + web push + Resend email (`docs/notifications.md`); routes `app/api/no
 
 `scheduled_tasks` table (migration 0010, cron expression, timezone default Asia/Kolkata, channels in_app/telegram/push); `app/api/tasks/`; `components/settings/ScheduledTasksSection.tsx`.
 
+### 🔗 Share links
+
+Tables `shares`, `share_links`, `share_comments`, `share_reports`; `app/share/[token]/`, `app/api/share/[token]/`; `SUPABASE_SERVICE_ROLE_KEY` is required or sharing 503s.
+
 ### 🔐 Full app shell
 
 Supabase authentication (email + password, with password reset) with per-user cloud sync for chats and generated projects — plus per-user settings and a pricing page. Sign-in is required: there is no guest mode, and there is no "Continue with Google" button — the Google provider is deliberately OFF in Supabase.
