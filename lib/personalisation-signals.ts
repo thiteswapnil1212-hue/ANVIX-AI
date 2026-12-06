@@ -4,7 +4,8 @@
  * hints, not user data that must survive — losing them only resets
  * the order to the general/inferred set, never breaks anything.
  *
- * Shape: `{ templateTaps, topicHits, dismissedIds, updatedAt }` under key
+ * Shape: `{ templateTaps, topicHits, dismissedIds, updatedAt,
+ * armImpressions, armStats, pendingFollowThrough }` under key
  * `anvix-personalisation-counts-v1:<userId>` — one key per user
  * (per-user personalisation): the store is bound to the signed-in
  * user (see `setSignalStoreUserId`), unbound reads return an empty
@@ -22,6 +23,13 @@ import {
   normalizeInterestLabel,
   recencyFactor,
 } from "./personalisation.ts";
+import {
+  BANDIT_REWARDS,
+  FOLLOW_THROUGH_WINDOW_MS,
+  decayFactor,
+  type BanditArmState,
+  type BanditEventKind,
+} from "./ranking-bandit.ts";
 
 export const PERSONALISATION_COUNTS_KEY =
   "anvix-personalisation-counts-v1";
@@ -77,8 +85,38 @@ export interface SignalStore {
   lastShownIds: string[];
   /** Epoch ms the last set was shown. */
   lastShownAt: number;
+  /**
+   * RL P1 (log-only): home-chip impressions by template id — how
+   * often each chip was shown (evaluation denominator + the data
+   * gate's impression count). Same entry shape as templateTaps.
+   * Dynamic chip ids (`dynamic:<slug>`) are never recorded here:
+   * they are topics, not template arms.
+   */
+  armImpressions: Record<string, SignalEntry>;
+  /**
+   * RL P1: the bandit ledger — decayed success/failure mass per
+   * arm (same shape as the `ranking_arm_stats` table, migration
+   * 0026). Local-only in P1; the cloud sync lands in P2. Ranking
+   * reads none of this yet.
+   */
+  armStats: Record<string, BanditArmState>;
+  /**
+   * RL P1: which chip started each conversation (the
+   * follow-through hookup) — conversation id → source chip +
+   * creation time. Consumed on the 2nd user message; entries
+   * older than the 24h follow-through window are pruned when a
+   * new one lands, so the record never grows without bound.
+   */
+  pendingFollowThrough: Record<string, ChipSource>;
   /** ISO timestamp of the last write. */
   updatedAt: string;
+}
+
+/** One chip-started conversation, awaiting its follow-through check. */
+export interface ChipSource {
+  chipId: string;
+  /** Epoch ms the conversation was created. */
+  createdAt: number;
 }
 
 export function emptySignalStore(): SignalStore {
@@ -88,6 +126,9 @@ export function emptySignalStore(): SignalStore {
     dismissedIds: {},
     lastShownIds: [],
     lastShownAt: 0,
+    armImpressions: {},
+    armStats: {},
+    pendingFollowThrough: {},
     updatedAt: new Date().toISOString(),
   };
 }
@@ -141,6 +182,66 @@ function asDismissedRecord(
   return out;
 }
 
+function isBanditArmState(value: unknown): value is BanditArmState {
+  if (!value || typeof value !== "object") return false;
+  const entry = value as Record<string, unknown>;
+  return (
+    typeof entry.successes === "number" &&
+    entry.successes >= 0 &&
+    typeof entry.failures === "number" &&
+    entry.failures >= 0 &&
+    typeof entry.updatedAt === "number" &&
+    entry.updatedAt >= 0
+  );
+}
+
+function asBanditArmRecord(
+  value: unknown
+): Record<string, BanditArmState> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return {};
+  }
+  const out: Record<string, BanditArmState> = {};
+  for (const [key, entry] of Object.entries(
+    value as Record<string, unknown>
+  )) {
+    if (key && isBanditArmState(entry)) {
+      out[key] = {
+        successes: entry.successes,
+        failures: entry.failures,
+        updatedAt: entry.updatedAt,
+      };
+    }
+  }
+  return out;
+}
+
+function isChipSource(value: unknown): value is ChipSource {
+  if (!value || typeof value !== "object") return false;
+  const entry = value as Record<string, unknown>;
+  return (
+    typeof entry.chipId === "string" &&
+    entry.chipId.length > 0 &&
+    typeof entry.createdAt === "number" &&
+    entry.createdAt >= 0
+  );
+}
+
+function asChipSourceRecord(value: unknown): Record<string, ChipSource> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return {};
+  }
+  const out: Record<string, ChipSource> = {};
+  for (const [key, entry] of Object.entries(
+    value as Record<string, unknown>
+  )) {
+    if (key && isChipSource(entry)) {
+      out[key] = { chipId: entry.chipId, createdAt: entry.createdAt };
+    }
+  }
+  return out;
+}
+
 /** Raw read: null when absent, malformed, unbound, or storage unavailable. */
 function readRaw(): SignalStore | null {
   try {
@@ -170,6 +271,12 @@ function readRaw(): SignalStore | null {
         typeof record.lastShownAt === "number" && record.lastShownAt >= 0
           ? record.lastShownAt
           : 0,
+      // RL P1 bandit fields are new: older stored JSON lacks them.
+      armImpressions: asEntryRecord(record.armImpressions),
+      armStats: asBanditArmRecord(record.armStats),
+      pendingFollowThrough: asChipSourceRecord(
+        record.pendingFollowThrough
+      ),
       updatedAt:
         typeof record.updatedAt === "string"
           ? record.updatedAt
@@ -218,6 +325,10 @@ export function recordTemplateTap(
   const store = readSignalStore();
   if (!templateId) return store;
   bump(store.templateTaps, templateId, now);
+  // RL P1 (log-only): the same tap is bandit evidence (+1.0
+  // success). Dynamic chips (`dynamic:<slug>`) are topics, not
+  // template arms — applyBanditEvent skips them.
+  applyBanditEvent(store, templateId, "tap", now);
   store.updatedAt = new Date(now).toISOString();
   writeRaw(store);
   return store;
@@ -351,6 +462,103 @@ export function recordShownIds(
 }
 
 /**
+ * Apply one bandit event to an already-read store (no read, no
+ * write — the caller owns persistence). Decays the arm's sums
+ * forward to `now` first, then adds the event's reward mass, so
+ * the stored sums are always decayed to their last update — the
+ * same shape the `ranking_arm_stats` table holds (migration
+ * 0026). Returns false (no change) for empty ids and for dynamic
+ * chip ids, which are topics, not template arms.
+ */
+function applyBanditEvent(
+  store: SignalStore,
+  armId: string,
+  kind: BanditEventKind,
+  now: number
+): boolean {
+  if (!armId || armId.startsWith("dynamic:")) return false;
+  const reward = BANDIT_REWARDS[kind];
+  const prev = store.armStats[armId] ?? {
+    successes: 0,
+    failures: 0,
+    updatedAt: 0,
+  };
+  const factor =
+    prev.updatedAt > 0 ? decayFactor(now - prev.updatedAt) : 1;
+  store.armStats[armId] = {
+    successes: prev.successes * factor + reward.success,
+    failures: prev.failures * factor + reward.failure,
+    updatedAt: now,
+  };
+  return true;
+}
+
+/**
+ * Record one bandit event for an arm (tap / follow-through /
+ * dismiss / ignore). Log-only in P1: nothing reads armStats yet.
+ * Returns the updated store. Never throws. No-op (no write) for
+ * empty or dynamic ids.
+ */
+export function recordBanditEvent(
+  armId: string,
+  kind: BanditEventKind,
+  now: number = Date.now()
+): SignalStore {
+  const store = readSignalStore();
+  if (!applyBanditEvent(store, armId, kind, now)) return store;
+  store.updatedAt = new Date(now).toISOString();
+  writeRaw(store);
+  return store;
+}
+
+/**
+ * Record one render of the home slate: one impression per shown
+ * template arm, plus an ignore (+0.1 failure) for every arm of
+ * the PREVIOUS shown set that was not tapped since the show —
+ * the same derivation `freshScore` uses for its ignored penalty.
+ * Dynamic chip ids are not arms and are ignored here (they ride
+ * along in `recordShownIds` for rotation memory only).
+ *
+ * No-op when the static set is unchanged (set equality): the
+ * rotation effect re-runs on re-ranks, and the same slate shown
+ * again is not a new impression. Call BEFORE `recordShownIds` —
+ * the ignore derivation reads the OLD lastShownIds/lastShownAt.
+ * Returns the (possibly updated) store. Never throws.
+ */
+export function recordArmShown(
+  ids: string[],
+  now: number = Date.now()
+): SignalStore {
+  const store = readSignalStore();
+  const shown = [
+    ...new Set(
+      ids.filter((id) => id.length > 0 && !id.startsWith("dynamic:"))
+    ),
+  ];
+  const prevStatic = store.lastShownIds.filter(
+    (id) => !id.startsWith("dynamic:")
+  );
+  if (
+    shown.length === prevStatic.length &&
+    shown.every((id) => prevStatic.includes(id))
+  ) {
+    return store;
+  }
+  for (const id of prevStatic) {
+    const tap = store.templateTaps[id];
+    if (!tap || tap.lastAt <= store.lastShownAt) {
+      applyBanditEvent(store, id, "ignore", now);
+    }
+  }
+  for (const id of shown) {
+    bump(store.armImpressions, id, now);
+  }
+  store.updatedAt = new Date(now).toISOString();
+  writeRaw(store);
+  return store;
+}
+
+/**
  * Record one "not interested" dismissal. The id stays dismissed
  * until the store is cleared — re-tapping the same suggestion does
  * not undismiss it; only Clear wipes it. Returns the updated
@@ -366,6 +574,9 @@ export function recordDismissed(
     ...(store.dismissedIds ?? {}),
     [id]: { at: now },
   };
+  // RL P1 (log-only): the dismissal is bandit evidence (+1.0
+  // failure). Dynamic ids are not template arms — skipped.
+  applyBanditEvent(store, id, "dismiss", now);
   store.updatedAt = new Date(now).toISOString();
   writeRaw(store);
   return store;
@@ -380,6 +591,56 @@ export function isDismissed(store: SignalStore, id: string): boolean {
 /** Dismissed ids, in dismissal order (insertion order). */
 export function dismissedIdList(store: SignalStore): string[] {
   return Object.keys(store.dismissedIds ?? {});
+}
+
+/**
+ * Remember which chip started a conversation (RL P1 follow-through
+ * hookup): the 2nd user message in this conversation counts as
+ * follow-through evidence for that chip. Stale entries (older
+ * than the 24h follow-through window) are pruned when a new one
+ * lands, so the record never grows without bound. Dynamic chips
+ * are topics, not template arms — never recorded. Returns the
+ * updated store. Never throws.
+ */
+export function recordChipSource(
+  conversationId: string,
+  chipId: string,
+  now: number = Date.now()
+): SignalStore {
+  const store = readSignalStore();
+  if (!conversationId || !chipId || chipId.startsWith("dynamic:")) {
+    return store;
+  }
+  for (const [id, entry] of Object.entries(store.pendingFollowThrough)) {
+    if (now - entry.createdAt > FOLLOW_THROUGH_WINDOW_MS) {
+      delete store.pendingFollowThrough[id];
+    }
+  }
+  store.pendingFollowThrough[conversationId] = {
+    chipId,
+    createdAt: now,
+  };
+  store.updatedAt = new Date(now).toISOString();
+  writeRaw(store);
+  return store;
+}
+
+/**
+ * Take (read + delete) a conversation's chip source, for the
+ * follow-through check on the 2nd user message. One-shot: a 3rd
+ * message can never re-trigger it. Returns null when the
+ * conversation was not chip-started. Never throws.
+ */
+export function consumeChipSource(
+  conversationId: string
+): ChipSource | null {
+  const store = readSignalStore();
+  const entry = store.pendingFollowThrough[conversationId] ?? null;
+  if (!entry) return null;
+  delete store.pendingFollowThrough[conversationId];
+  store.updatedAt = new Date().toISOString();
+  writeRaw(store);
+  return entry;
 }
 
 /**
