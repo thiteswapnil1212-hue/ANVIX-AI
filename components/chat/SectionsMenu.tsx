@@ -6,7 +6,6 @@ import { usePathname } from "next/navigation";
 import {
   ArrowUpRight,
   Bot,
-  CalendarDays,
   ChevronRight,
   Home,
   LayoutDashboard,
@@ -20,7 +19,7 @@ import {
  * F6 (sections arrow, 2026-12-03): the global Navbar hides on /chat
  * and F3's arrow only opens the sidebar — which lists chats and
  * Spaces, not the app's other sections. From /chat there was no way
- * to reach Generate / Assistants / Dashboard / Calendar / Pricing /
+ * to reach Generate / Assistants / Dashboard / Pricing /
  * Home. This menu is that way out: a gold arrow in the chat header
  * (rendered in every header state — mobile + desktop, sidebar open
  * + collapsed) that opens the section list. Chat is the current
@@ -33,7 +32,8 @@ import {
  * The section list + routes mirror Navbar's `links` (the canonical
  * source), with Home (`/`) first. Order matches the Navbar's
  * relative order: Home, Generate, Chat, Assistants, Dashboard,
- * Calendar, Pricing.
+ * Pricing. A4 item 14: Calendar stays out until the /calendar
+ * build lands — the page is a dead end today.
  */
 export type SectionsNavItem = {
   href: string;
@@ -47,7 +47,6 @@ export const SECTIONS_NAV_ITEMS: SectionsNavItem[] = [
   { href: "/chat", label: "Chat", icon: MessageSquare },
   { href: "/assistants", label: "Assistants", icon: Bot },
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/calendar", label: "Calendar", icon: CalendarDays },
   { href: "/pricing", label: "Pricing", icon: Tag },
 ];
 
