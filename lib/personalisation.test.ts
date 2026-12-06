@@ -608,3 +608,141 @@ test("freshRank recency boost lifts a last-24h topic above an older one", () => 
     ["a", "b"]
   );
 });
+
+// ------------------------------------------------- RL P2 bandit blend
+
+// A fixed near-1 random source pins the Beta sampler deterministically:
+// a fresh arm samples its uniform prior at exactly 1.0, a heavily
+// tapped arm at ~1.99, a heavily dismissed arm at ~0.01 (probed
+// against sampleBeta — if the sampler changes, these pins must be
+// re-probed, not silently loosened).
+const BANDIT_FIXED_RANDOM = () => 0.999999;
+
+test("bandit term is capped at 2.0, even for a massively tapped arm (RL P2)", () => {
+  const capped = freshScore(
+    { id: "a", text: "Cricket match highlights" },
+    [],
+    {},
+    {
+      banditStates: {
+        a: { successes: 1000, failures: 0, updatedAt: NOW },
+      },
+      banditOn: true,
+      banditRandom: BANDIT_FIXED_RANDOM,
+      now: NOW,
+    }
+  );
+  assert.ok(capped <= 2.0, `bandit term must never exceed 2.0, got ${capped}`);
+  assert.ok(capped > 1.9, `a 1000-success arm must sample near the cap, got ${capped}`);
+  // A fresh arm (no state) samples the uniform prior at exactly 1.0.
+  const fresh = freshScore(
+    { id: "a", text: "Cricket match highlights" },
+    [],
+    {},
+    { banditOn: true, banditRandom: BANDIT_FIXED_RANDOM, now: NOW }
+  );
+  assert.ok(Math.abs(fresh - 1) < 1e-9, `fresh arm must score 1.0, got ${fresh}`);
+});
+
+test("a zero-match arm cannot win on taps alone (RL P2)", () => {
+  const items = [
+    { id: "a", text: "Cricket match highlights" },
+    { id: "b", text: "Rose garden watering guide" },
+  ];
+  // "b" has 1000 decayed successes; "a" has a full label match and
+  // no bandit state (uniform prior, samples 1.0). The cap (2.0) is
+  // what keeps the tapped-but-irrelevant arm below the matched one.
+  const ranked = freshRank({
+    items,
+    labels: ["cricket"],
+    taps: {},
+    banditStates: {
+      b: { successes: 1000, failures: 0, updatedAt: NOW },
+    },
+    banditOn: true,
+    banditRandom: BANDIT_FIXED_RANDOM,
+    limit: 2,
+    now: NOW,
+  });
+  assert.deepEqual(
+    ranked.map((item) => item.id),
+    ["a", "b"]
+  );
+});
+
+test("bandit off is identical to rule ranking (RL P2 gate off)", () => {
+  const input = {
+    items: FEED_ITEMS,
+    labels: ["cricket"],
+    taps: {
+      a: { count: 5, lastAt: NOW },
+      b: { count: 5, lastAt: NOW },
+    },
+    limit: 6,
+    seed: 7,
+    now: NOW,
+  };
+  const rules = freshRank(input);
+  const states = {
+    a: { successes: 100, failures: 0, updatedAt: NOW },
+    b: { successes: 0, failures: 100, updatedAt: NOW },
+  };
+  // States present but the switch off: the order must not move.
+  const off = freshRank({
+    ...input,
+    banditStates: states,
+    banditOn: false,
+    banditRandom: BANDIT_FIXED_RANDOM,
+  });
+  assert.deepEqual(
+    off.map((item) => item.id),
+    rules.map((item) => item.id)
+  );
+});
+
+test("bandit on can overrule the count term when the ledger disagrees (RL P2)", () => {
+  const items = [
+    { id: "a", text: "Cricket match highlights" },
+    { id: "b", text: "Rose garden watering guide" },
+  ];
+  // "a" has 10 taps (rule count term 2.0 + recency 1.0 = 3.0) but a
+  // failure-heavy ledger (term ~0.01); "b" was never tapped but has
+  // a success-heavy ledger (term ~1.99). Rules rank "a" first; the
+  // bandit ranks "b" first — the switch actually switches.
+  const common = {
+    items,
+    labels: [],
+    taps: { a: { count: 10, lastAt: NOW } },
+    banditStates: {
+      a: { successes: 0, failures: 100, updatedAt: NOW },
+      b: { successes: 100, failures: 0, updatedAt: NOW },
+    },
+    banditRandom: BANDIT_FIXED_RANDOM,
+    limit: 2,
+    now: NOW,
+  };
+  assert.deepEqual(
+    freshRank({ ...common, banditOn: false }).map((item) => item.id),
+    ["a", "b"]
+  );
+  assert.deepEqual(
+    freshRank({ ...common, banditOn: true }).map((item) => item.id),
+    ["b", "a"]
+  );
+});
+
+test("scoreItem itself is untouched: the rule count term still applies (RL P2)", () => {
+  // The picker path calls scoreItem directly — it must keep the
+  // hand-tuned count term (10 taps = 2.0) exactly as before; only
+  // the home-slate freshRank swaps it for the bandit term.
+  assert.equal(
+    scoreItem({
+      id: "a",
+      text: "Cricket match highlights",
+      labels: ["cricket"],
+      usage: { count: 10, lastAt: NOW },
+      now: NOW,
+    }),
+    4
+  );
+});
