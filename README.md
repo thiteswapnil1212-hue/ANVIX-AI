@@ -70,7 +70,7 @@ ANVIX learns from what you actually do — never from a fixed list. Labels and t
 - **Dynamic home chips** — the home slate mixes your recent topics and "Continue" items with the standard templates, re-ranked fresh every session.
 - **Relevant assistants first** — the AssistantPicker ranks starters by label relevance, but your selected starter is never hidden and no-match falls back to the full list (`lib/assistant-relevance.ts`); there are only 2 starters (`lib/assistants.ts`). Your saved assistants are always shown.
 - **"For you" assistants** — a once-a-day inference run proposes up to 2–3 assistants built from your own chats and labels, shown in a "For you" section above the catalogue. Dismiss one (delete it on `/assistants` — there is no dismiss × in the picker) and that exact name is never proposed again.
-- **Transparency + Clear** — the Personalise panel shows what was inferred and why; Clear wipes the labels, signals and profile copy.
+- **Transparency + Clear** — the Personalise panel shows what was inferred and why; Clear wipes the local signal store (including the bandit ledger, chip dismissals and rotation memory), the cached labels, the profile's `inferred_interests`/`personalisation_counts`, and the cloud `ranking_arm_stats` — but NOT `dismissed_generated_assistants` rows and NOT the seed-attribution key `anvix-personalisation-seed-v1`, and it stamps `interests_updated_at` to now, so inference is blocked for 24 h after a Clear.
 
 #### How it is stored — one key per user, fail closed
 
@@ -95,7 +95,7 @@ flowchart LR
     GEN --> FORYOU["For you section<br/>above the catalogue"]
     FILT --> PICK["AssistantPicker<br/>relevant first · Show all toggle"]
     LAB --> PANEL["PersonalisePanel<br/>shows what was inferred + why"]
-    PANEL --> CLEAR["Clear — wipes labels,<br/>signals and profile copy"]
+    PANEL --> CLEAR["Clear — wipes labels, signals,<br/>profile copy + cloud arm stats<br/>but NOT dismissed names / seed key<br/>inference blocked 24 h"]
     DIS["Delete a For you assistant on /assistants<br/>→ dismissed_generated_assistants (normalised name)<br/>→ exact name never proposed again"] -.-> GEN
 ```
 
