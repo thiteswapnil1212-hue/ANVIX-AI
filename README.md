@@ -37,7 +37,7 @@ Chat supports Markdown + GFM rendering and streaming responses (`/api/chat`, pla
 
 ### 🗂️ Organise — folders, tags, search
 
-- **Folders** — put a chat in a folder and filter the sidebar by it (`FolderChips`, `normalizeFolderName` in `components/chat/`).
+- **Folders** — put a chat in a folder and filter the sidebar by it (`FolderChips` in `components/chat/`; `normalizeFolderName` in `lib/chat-organization.ts`).
 - **Tags** — lowercase tags stored with each conversation in Supabase (the `folder` and `tags` columns, migration 0012).
 - **Search** — find a conversation from the sidebar search box (press `/` to focus it).
 
