@@ -62,6 +62,23 @@ test("no labels/topics is a cold start: the full starter list, unfiltered", () =
   assert.equal(split.filtered, false);
 });
 
+test("labels matching no starter fall back to the full list (A4 item 12)", () => {
+  // Labels exist ("gardening" matches neither starter) but the
+  // picker must never show a bare "Starters" heading with nothing
+  // under it — no-match behaves like cold start.
+  const split = splitStartersByRelevance(
+    STARTER_ASSISTANTS,
+    ["gardening"],
+    null
+  );
+  assert.deepEqual(
+    split.visible.map((starter) => starter.name),
+    STARTER_ASSISTANTS.map((starter) => starter.name)
+  );
+  assert.equal(split.hiddenCount, 0);
+  assert.equal(split.filtered, false);
+});
+
 test("labels filter starters to the relevant ones only", () => {
   const split = splitStartersByRelevance(STARTER_ASSISTANTS, ["dsa"], null);
   assert.deepEqual(
