@@ -5,11 +5,15 @@ import {
   PERSONALISATION_COUNTS_KEY,
   PERSONALISATION_SEED_KEY,
   clearSignalStore,
+  consumeChipSource,
   emptySignalStore,
   isDismissed,
   readSeedAttribution,
   readSignalStore,
   recentTopicLabels,
+  recordArmShown,
+  recordBanditEvent,
+  recordChipSource,
   recordDismissed,
   recordSeedAttribution,
   recordShownIds,
@@ -436,6 +440,240 @@ test("seed without a userId keeps the old ungated behaviour (A1 item 9)", () => 
       readSignalStore().topicHits["photosynthesis"]?.count,
       7
     );
+  } finally {
+    unbindUser();
+    storage.uninstall();
+  }
+});
+
+// ------------------------------------------------------------ RL P1 bandit ledger
+
+test("bandit tap and dismiss feed the ledger, dynamic ids do not", () => {
+  const storage = installStorageStub();
+  bindUser();
+  try {
+    const tapped = recordTemplateTap("dsa-practice", NOW);
+    assert.equal(tapped.armStats["dsa-practice"].successes, 1);
+    assert.equal(tapped.armStats["dsa-practice"].failures, 0);
+    assert.equal(tapped.armStats["dsa-practice"].updatedAt, NOW);
+
+    // A dynamic chip tap still counts as a tap (existing
+    // behaviour) but is not a template arm — no ledger entry.
+    const dynamic = recordTemplateTap("dynamic:gardening", NOW);
+    assert.equal(dynamic.templateTaps["dynamic:gardening"].count, 1);
+    assert.equal(dynamic.armStats["dynamic:gardening"], undefined);
+
+    const dismissed = recordDismissed("dsa-practice", NOW);
+    assert.equal(dismissed.armStats["dsa-practice"].successes, 1);
+    assert.equal(dismissed.armStats["dsa-practice"].failures, 1);
+
+    const dynamicDismiss = recordDismissed("dynamic:gardening", NOW);
+    assert.equal(dynamicDismiss.armStats["dynamic:gardening"], undefined);
+
+    const followed = recordBanditEvent(
+      "dsa-practice",
+      "follow-through",
+      NOW
+    );
+    assert.equal(followed.armStats["dsa-practice"].successes, 2);
+
+    // Empty and dynamic ids are no-ops — the store is untouched.
+    const before = readSignalStore();
+    recordBanditEvent("", "tap", NOW);
+    recordBanditEvent("dynamic:gardening", "tap", NOW);
+    assert.deepEqual(readSignalStore().armStats, before.armStats);
+  } finally {
+    unbindUser();
+    storage.uninstall();
+  }
+});
+
+test("bandit sums decay forward between events", () => {
+  const storage = installStorageStub();
+  bindUser();
+  try {
+    const TAU_MS = 14 * 24 * 60 * 60 * 1000;
+    recordTemplateTap("dsa-practice", NOW);
+    const later = recordTemplateTap("dsa-practice", NOW + TAU_MS);
+    const expected = 1 * Math.exp(-1) + 1;
+    assert.ok(
+      Math.abs(
+        later.armStats["dsa-practice"].successes - expected
+      ) < 1e-9
+    );
+    assert.equal(later.armStats["dsa-practice"].updatedAt, NOW + TAU_MS);
+  } finally {
+    unbindUser();
+    storage.uninstall();
+  }
+});
+
+test("recordArmShown bumps impressions and logs ignores for the previous slate", () => {
+  const storage = installStorageStub();
+  bindUser();
+  try {
+    const T0 = NOW;
+    const T_TAP = NOW + 30 * 60 * 1000;
+    const T1 = NOW + 60 * 60 * 1000;
+    const T2 = NOW + 2 * 60 * 60 * 1000;
+
+    // Render 1: slate shown (mirrors the ChatLayout effect order —
+    // recordArmShown first, then recordShownIds).
+    const first = recordArmShown(["dsa-practice", "mock-interview-question"], T0);
+    assert.equal(first.armImpressions["dsa-practice"].count, 1);
+    assert.equal(first.armImpressions["mock-interview-question"].count, 1);
+    assert.deepEqual(first.armStats, {});
+    recordShownIds(["dsa-practice", "mock-interview-question"], T0);
+
+    // The user taps one chip, then the slate re-ranks.
+    recordTemplateTap("dsa-practice", T_TAP);
+    const second = recordArmShown(
+      ["aptitude-practice", "writing"],
+      T1
+    );
+    // The tapped chip is not an ignore (its tap entry exists from
+    // the tap itself, but with zero failures); the untapped one
+    // is (+0.1).
+    assert.equal(second.armStats["dsa-practice"].successes, 1);
+    assert.equal(second.armStats["dsa-practice"].failures, 0);
+    assert.ok(
+      Math.abs(
+        second.armStats["mock-interview-question"].failures - 0.1
+      ) < 1e-9
+    );
+    assert.equal(second.armImpressions["aptitude-practice"].count, 1);
+    assert.equal(second.armImpressions["writing"].count, 1);
+    recordShownIds(["aptitude-practice", "writing"], T1);
+
+    // Same slate again: no new impressions, no new ignores.
+    const third = recordArmShown(["writing", "aptitude-practice"], T2);
+    assert.equal(third.armImpressions["aptitude-practice"].count, 1);
+    assert.ok(
+      Math.abs(
+        third.armStats["mock-interview-question"].failures - 0.1
+      ) < 1e-9
+    );
+  } finally {
+    unbindUser();
+    storage.uninstall();
+  }
+});
+
+test("chip source is one-shot and prunes stale entries", () => {
+  const storage = installStorageStub();
+  bindUser();
+  try {
+    const recorded = recordChipSource("conv-1", "dsa-practice", NOW);
+    assert.deepEqual(recorded.pendingFollowThrough["conv-1"], {
+      chipId: "dsa-practice",
+      createdAt: NOW,
+    });
+    assert.deepEqual(consumeChipSource("conv-1"), {
+      chipId: "dsa-practice",
+      createdAt: NOW,
+    });
+    assert.equal(consumeChipSource("conv-1"), null);
+
+    // Dynamic chips are topics, not arms — never recorded.
+    recordChipSource("conv-2", "dynamic:gardening", NOW);
+    assert.equal(
+      readSignalStore().pendingFollowThrough["conv-2"],
+      undefined
+    );
+
+    // An entry older than the 24h window is pruned when a new one lands.
+    recordChipSource("conv-old", "dsa-practice", NOW - 25 * 60 * 60 * 1000);
+    recordChipSource("conv-new", "writing", NOW);
+    const pending = readSignalStore().pendingFollowThrough;
+    assert.equal(pending["conv-old"], undefined);
+    assert.equal(pending["conv-new"].chipId, "writing");
+  } finally {
+    unbindUser();
+    storage.uninstall();
+  }
+});
+
+test("bandit fields are per-user, fail closed unbound, and wiped by Clear", () => {
+  const storage = installStorageStub();
+  try {
+    bindUser("user-a");
+    recordTemplateTap("dsa-practice", NOW);
+    recordArmShown(["dsa-practice", "writing"], NOW);
+    recordChipSource("conv-1", "dsa-practice", NOW);
+
+    bindUser("user-b");
+    assert.deepEqual(readSignalStore().armStats, {});
+    assert.deepEqual(readSignalStore().armImpressions, {});
+    assert.deepEqual(readSignalStore().pendingFollowThrough, {});
+
+    // Unbound writes no-op: user-a's ledger survives untouched.
+    unbindUser();
+    recordArmShown(["dsa-practice"], NOW);
+    recordBanditEvent("dsa-practice", "tap", NOW);
+    bindUser("user-a");
+    assert.equal(readSignalStore().armStats["dsa-practice"].successes, 1);
+    assert.equal(
+      readSignalStore().armImpressions["dsa-practice"].count,
+      1
+    );
+
+    const cleared = clearSignalStore();
+    assert.deepEqual(cleared.armImpressions, {});
+    assert.deepEqual(cleared.armStats, {});
+    assert.deepEqual(cleared.pendingFollowThrough, {});
+  } finally {
+    unbindUser();
+    storage.uninstall();
+  }
+});
+
+test("stored JSON from before RL P1 (no bandit fields) still reads", () => {
+  const storage = installStorageStub();
+  bindUser();
+  try {
+    storage.set(
+      userKey(),
+      JSON.stringify({
+        templateTaps: { "cold-email": { count: 2, lastAt: NOW } },
+        topicHits: {},
+        dismissedIds: {},
+        lastShownIds: ["cold-email"],
+        lastShownAt: NOW,
+        updatedAt: new Date(NOW).toISOString(),
+      })
+    );
+    const store = readSignalStore();
+    assert.equal(store.templateTaps["cold-email"].count, 2);
+    assert.deepEqual(store.armImpressions, {});
+    assert.deepEqual(store.armStats, {});
+    assert.deepEqual(store.pendingFollowThrough, {});
+
+    // Malformed bandit fields are dropped, not trusted.
+    storage.set(
+      userKey(),
+      JSON.stringify({
+        templateTaps: {},
+        topicHits: {},
+        dismissedIds: {},
+        lastShownIds: [],
+        lastShownAt: 0,
+        armImpressions: { "dsa-practice": "garbage" },
+        armStats: {
+          "dsa-practice": { successes: "lots", failures: -1 },
+          writing: { successes: 2, failures: 0.5, updatedAt: NOW },
+        },
+        pendingFollowThrough: {
+          "conv-1": { chipId: 42, createdAt: "soon" },
+        },
+        updatedAt: new Date(NOW).toISOString(),
+      })
+    );
+    const reread = readSignalStore();
+    assert.deepEqual(reread.armImpressions, {});
+    assert.deepEqual(reread.armStats, {
+      writing: { successes: 2, failures: 0.5, updatedAt: NOW },
+    });
+    assert.deepEqual(reread.pendingFollowThrough, {});
   } finally {
     unbindUser();
     storage.uninstall();
