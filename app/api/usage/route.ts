@@ -37,6 +37,13 @@ export async function GET(request: Request) {
   const identity = `user:${userId}`;
   const token = getBearerToken(request);
 
+  // A6 item 36: the two reads are independent — the stored-key
+  // lookup used to wait for the usage query, so a slow
+  // usage_events read delayed the whole response (and the sidebar
+  // chip's "Loading usage" skeleton) by a round-trip. Start both
+  // now; the key result is awaited below.
+  const storedPromise = fetchStoredByokKey(userId, token);
+
   let meters: ReturnType<typeof buildQuotaMeters> | null = null;
   try {
     const { data, error } = await authed.client
@@ -63,7 +70,7 @@ export async function GET(request: Request) {
 
   // Own-key status so the UI can say the shared allowance doesn't
   // bind this caller.
-  const stored = await fetchStoredByokKey(userId, token);
+  const stored = await storedPromise;
   const byokActive = stored !== null;
 
   if (!meters) {
