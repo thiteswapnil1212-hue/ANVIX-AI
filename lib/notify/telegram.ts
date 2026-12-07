@@ -28,6 +28,25 @@ const MIN_MS_BETWEEN_MESSAGES = 1_000;
 const CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 const CODE_LENGTH = 8;
 
+/**
+ * Uniform random integer in [0, max) from crypto.getRandomValues,
+ * with rejection sampling (no modulo bias). B-P2-4: link codes used
+ * to come from Math.random, whose stream is weaker than the
+ * alphabet size suggests.
+ */
+function secureRandomInt(max: number): number {
+  const buf = new Uint32Array(1);
+  // Largest multiple of max that fits in 32 bits; values at or
+  // above it are rejected so every outcome is equally likely.
+  const limit = Math.floor(0x1_0000_0000 / max) * max;
+  let value: number;
+  do {
+    crypto.getRandomValues(buf);
+    value = buf[0] ?? 0;
+  } while (value >= limit);
+  return value % max;
+}
+
 export function isTelegramConfigured(): boolean {
   return Boolean(process.env.TELEGRAM_BOT_TOKEN);
 }
@@ -38,9 +57,10 @@ export function getTelegramBotUsername(): string | null {
 
 /** 8-character code from an unambiguous alphabet (no 0/O/1/I/l). */
 export function generateLinkCode(randomInt?: (max: number) => number): string {
-  const rand =
-    randomInt ??
-    ((max: number) => Math.floor(Math.random() * max));
+  // Default source is crypto.getRandomValues (B-P2-4) — never
+  // Math.random. Callers may still inject a deterministic source
+  // for tests.
+  const rand = randomInt ?? secureRandomInt;
   let code = "";
   for (let i = 0; i < CODE_LENGTH; i += 1) {
     code += CODE_ALPHABET[rand(CODE_ALPHABET.length)];
