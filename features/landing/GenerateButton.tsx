@@ -16,13 +16,24 @@ export default function GenerateButton({
 }: GenerateButtonProps) {
   const isDisabled = loading || disabled;
 
+  // F-P2-6: the disabled state used to be the same gold button at
+  // 55% opacity — it still read as enabled (gold = the brand's
+  // "go" colour, and the audit called it out live). Disabled is now
+  // unmistakably not-gold: flat zinc, muted text, no glow, no
+  // hover/active response at all. Hover classes are gated in JS,
+  // not left to Tailwind variant ordering, so a hovered disabled
+  // button can never turn gold again.
+  const interactiveClasses = isDisabled
+    ? ""
+    : "hover:bg-[#E5C158] hover:shadow-[0_0_30px_rgba(212,175,55,0.28)] active:scale-[0.98]";
+
   return (
     <button
       type="button"
       onClick={onClick}
       disabled={isDisabled}
       aria-busy={loading}
-      className="
+      className={`
         group relative mt-6 flex min-h-14 w-full
         items-center justify-center gap-2.5
         overflow-hidden rounded-2xl
@@ -32,20 +43,20 @@ export default function GenerateButton({
         shadow-[0_6px_24px_rgba(212,175,55,0.12)]
         transition-[transform,background-color,box-shadow]
         duration-200
-        hover:bg-[#E5C158]
-        hover:shadow-[0_0_30px_rgba(212,175,55,0.28)]
+        ${interactiveClasses}
         focus-visible:outline-none
         focus-visible:ring-2
         focus-visible:ring-[#F3D878]
         focus-visible:ring-offset-2
         focus-visible:ring-offset-[#09090B]
-        active:scale-[0.98]
         disabled:cursor-not-allowed
-        disabled:opacity-55
+        disabled:border-zinc-800
+        disabled:bg-zinc-800
+        disabled:text-zinc-500
         disabled:shadow-none
         disabled:active:scale-100
         motion-reduce:transition-none
-      "
+      `}
     >
       {/* Subtle shimmer */}
       {!isDisabled && (
@@ -78,12 +89,12 @@ export default function GenerateButton({
             <span>Generate App</span>
             <ArrowRight
               aria-hidden="true"
-              className="
+              className={`
                 h-5 w-5
                 transition-transform duration-200
-                group-hover:translate-x-1
+                ${isDisabled ? "" : "group-hover:translate-x-1"}
                 motion-reduce:transition-none
-              "
+              `}
               strokeWidth={2}
             />
           </>
