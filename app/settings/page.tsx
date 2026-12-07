@@ -164,6 +164,13 @@ function SettingsPageContent() {
   // after the load settles — otherwise a slow fetch looks identical
   // to a failure.
   const [memoriesLoading, setMemoriesLoading] = useState(true);
+  // A6 item 36: instructions have their own loading flag — the
+  // textarea used to render empty with no loading state while its
+  // fetch was in flight, so a slow load could overwrite text typed
+  // meanwhile (and Save could store the empty value over the real
+  // one). While loading the field is disabled, with an honest note.
+  const [customInstructionsLoading, setCustomInstructionsLoading] =
+    useState(true);
   const [memoriesStatus, setMemoriesStatus] = useState("");
   const [editingMemoryId, setEditingMemoryId] = useState<string | null>(null);
   const [editingMemoryText, setEditingMemoryText] = useState("");
@@ -171,6 +178,10 @@ function SettingsPageContent() {
   // BYOK + quota meter state.
   const [byokStatus, setByokStatus] = useState<ByokStatus | null>(null);
   const [byokLoaded, setByokLoaded] = useState(false);
+  // A6 item 36: usage has its own loaded flag — it used to share
+  // byokLoaded, so a hung /api/byok held "Loading your usage…"
+  // (and vice versa) even though the other call had answered.
+  const [usageLoaded, setUsageLoaded] = useState(false);
   const [byokKeyInput, setByokKeyInput] = useState("");
   const [byokMessage, setByokMessage] = useState("");
   const [byokSaving, setByokSaving] = useState(false);
@@ -187,23 +198,37 @@ function SettingsPageContent() {
       fetchUsage(),
     ]);
     setByokStatus(status);
+    setByokLoaded(true);
     setUsage(usageStatus);
+    setUsageLoaded(true);
   };
 
   useEffect(() => {
     // Signed-in-only page (AuthGate): the BYOK and usage fetches
-    // both need a session, so they run together once the user is
-    // known.
+    // both need a session, so they run once the user is known.
+    //
+    // A6 item 36: the two fetches settle INDEPENDENTLY — each
+    // section renders as soon as its own fetch answers. They used
+    // to share one Promise.all behind a single byokLoaded flag, so
+    // a hung /api/byok held "Loading your usage…" (and vice versa)
+    // for up to the 10 s abort even though the other call had
+    // already answered. The finally in each loader is the P6
+    // guarantee the page never sticks on "Loading…".
     let cancelled = false;
     void (async () => {
-      // P6: setByokLoaded(true) must run even if the refresh throws
-      // — the fetchers return null on failure, but a finally is the
-      // guarantee the page never sticks on "Loading…". With the
-      // 10 s abort in the fetchers, this settles within seconds.
       try {
-        await refreshByokAndUsage();
+        const status = await fetchByokStatus();
+        if (!cancelled) setByokStatus(status);
       } finally {
         if (!cancelled) setByokLoaded(true);
+      }
+    })();
+    void (async () => {
+      try {
+        const usageStatus = await fetchUsage();
+        if (!cancelled) setUsage(usageStatus);
+      } finally {
+        if (!cancelled) setUsageLoaded(true);
       }
     })();
     return () => {
@@ -269,20 +294,33 @@ function SettingsPageContent() {
   }, [user]);
 
   // Custom instructions + memories load with the account.
+  //
+  // A6 item 36: the two loads settle INDEPENDENTLY — each section
+  // renders as soon as its own fetch answers. They used to share
+  // one Promise.all, so a hung PostgREST request on either table
+  // held "Loading memories…" for up to its 10 s abort even though
+  // the other read had already answered.
   useEffect(() => {
     if (!user) return;
     let cancelled = false;
 
     void (async () => {
+      setCustomInstructionsLoading(true);
+      try {
+        const instructions = await fetchCustomInstructions(user.id);
+        if (!cancelled && instructions !== null) {
+          setCustomInstructions(instructions);
+        }
+      } finally {
+        if (!cancelled) setCustomInstructionsLoading(false);
+      }
+    })();
+
+    void (async () => {
       setMemoriesLoading(true);
       try {
-        const [instructions, rows] = await Promise.all([
-          fetchCustomInstructions(user.id),
-          fetchMemories(user.id),
-        ]);
-        if (cancelled) return;
-        if (instructions !== null) setCustomInstructions(instructions);
-        setMemories(rows);
+        const rows = await fetchMemories(user.id);
+        if (!cancelled) setMemories(rows);
       } finally {
         if (!cancelled) setMemoriesLoading(false);
       }
@@ -641,7 +679,7 @@ function SettingsPageContent() {
           </div>
 
           <div className="rounded-2xl border border-white/[0.07] bg-[#111113] p-5">
-            {!byokLoaded ? (
+            {!usageLoaded ? (
               <p className="text-sm leading-6 text-zinc-400">
                 Loading your usage…
               </p>
@@ -947,18 +985,22 @@ function SettingsPageContent() {
                 placeholder="e.g. Always reply in Hinglish. Prefer short answers with code examples."
                 rows={4}
                 maxLength={4000}
-                className="w-full rounded-lg border border-white/[0.08] bg-[#0D0D0D] px-3 py-2 text-sm leading-6 text-zinc-100 outline-none placeholder:text-zinc-600 focus:border-[#D4AF37]/40"
+                disabled={customInstructionsLoading}
+                className="w-full rounded-lg border border-white/[0.08] bg-[#0D0D0D] px-3 py-2 text-sm leading-6 text-zinc-100 outline-none placeholder:text-zinc-600 focus:border-[#D4AF37]/40 disabled:opacity-60"
               />
               <div className="flex flex-wrap items-center gap-3">
                 <button
                   type="button"
                   onClick={() => void saveCustomInstructionsForm()}
-                  className="inline-flex h-10 items-center rounded-lg bg-[#D4AF37] px-4 text-xs font-semibold text-black transition hover:bg-[#E2C259]"
+                  disabled={customInstructionsLoading}
+                  className="inline-flex h-10 items-center rounded-lg bg-[#D4AF37] px-4 text-xs font-semibold text-black transition hover:bg-[#E2C259] disabled:opacity-50"
                 >
                   Save instructions
                 </button>
                 <span className="text-[11px] text-zinc-600">
-                  {customInstructions.length}/4000 characters
+                  {customInstructionsLoading
+                    ? "Loading your instructions…"
+                    : `${customInstructions.length}/4000 characters`}
                 </span>
               </div>
               {customStatus && (
