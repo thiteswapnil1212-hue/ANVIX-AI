@@ -405,6 +405,8 @@ supabase/
 └── README.md       # the migration chain
 ```
 
+Also in the repo: `docs/` (google-calendar-setup.md, integrations.md, notifications.md, public-api.md) and PWA support (`app/sw.ts`, `app/serwist/`, `app/manifest.ts`).
+
 ## Roadmap
 
 Done — live on `main`:
