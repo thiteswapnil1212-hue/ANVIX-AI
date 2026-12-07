@@ -779,6 +779,15 @@ function SettingsPageContent() {
               </p>
             ) : (
               <div className="space-y-4">
+                {byokStatus?.keyStatus === "undecryptable" && (
+                  <p className="rounded-lg border border-amber-900/60 bg-amber-950/40 px-3 py-2 text-xs leading-5 text-amber-300">
+                    Your saved key can&apos;t be decrypted on this
+                    deployment — the server&apos;s encryption key may
+                    have changed — so your chats are using the shared
+                    key instead. Paste your key again below to re-save
+                    it (it is verified with Google before storing).
+                  </p>
+                )}
                 {byokStatus?.hasKey ? (
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <p className="text-sm leading-6 text-zinc-300">
