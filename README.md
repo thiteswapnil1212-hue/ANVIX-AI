@@ -35,6 +35,17 @@ Chat supports Markdown + GFM rendering and streaming responses (`/api/chat`, pla
 - **Edit** — edit your message and resend it; the turn is re-answered from the edited text.
 - **Export** — download a chat as Markdown (`.md`) or plain text (`.txt`) from the browser, or export all chats as a ZIP (`lib/chat/chat-export.ts`).
 
+### 🔍 Small live behaviours
+
+- **Conversation pin vs message pin** — pinning a whole conversation (`ChatLayout.tsx`) is separate from pinning one message inside it.
+- **Fork** — fork a conversation from any point (migration 0012: a fork is a new conversation row with the messages copied up to the fork point).
+- **Generated images persist** — a generated image is stored with its message (`generated_image`, migration 0019), not just in the browser.
+- **Find in chat, load earlier, rename, save as template** — find-in-chat (`lib/chat/find-in-chat.ts`), load-earlier-messages, conversation rename, and save-message-as-template all exist in the chat UI.
+- **Grounding degrades, then cools down** — a grounding-degraded notice shows when grounding is unavailable, and a grounding 429 starts a 5-minute cooldown before the next grounded attempt (`lib/gemini/grounding.ts`).
+- **Model-health cooldown** — a recently-429'd primary is skipped in favour of the fallback-first order (`app/api/chat/route.ts`).
+- **Deep quota latch** — 2× 429s in 10 min latches Deep off the primary until the next 08:00 UTC reset, probing the primary every 10th request (`lib/chat/reasoning-quality.ts`).
+- **Only 2 starters** — the starter catalogue is exactly 2 assistants (`lib/assistants.ts`); the rest of the picker is your saved + generated assistants.
+
 ### 🗂️ Organise — folders, tags, search
 
 - **Folders** — put a chat in a folder and filter the sidebar by it (`FolderChips` in `components/chat/`; `normalizeFolderName` in `lib/chat-organization.ts`).
