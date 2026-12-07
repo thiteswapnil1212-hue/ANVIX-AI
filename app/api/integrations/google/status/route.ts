@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getAuthedCaller } from "@/lib/supabase/server-user";
 import { isGoogleOAuthConfigured } from "@/lib/google/oauth";
 import { loadGoogleConnection } from "@/lib/google/connections";
+import { enforceRateLimit } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -15,6 +16,12 @@ export const dynamic = "force-dynamic";
  * the UI reads this state to render the connection panel).
  */
 export async function GET(request: Request) {
+  // A-P2-15 (2026-12-07, audit: read-only/status routes had no rate
+  // limit): a status check is cheap and UI-polled, so 30/min per
+  // caller is far above legit use and stops hammering.
+  const limited = await enforceRateLimit(request, "google-status", 30, 60_000);
+  if (limited) return limited;
+
   const configured = isGoogleOAuthConfigured();
   const caller = await getAuthedCaller(request);
   if (!caller) {
