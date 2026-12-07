@@ -157,7 +157,11 @@ export async function POST(req: Request) {
         return jsonError("Unsupported sandbox action.", 400);
     }
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Sandbox request failed.";
-    return jsonError(message, 400);
+    // A-P2-3: never return the raw upstream error.message to the
+    // client — it can leak provider internals or quota payloads.
+    // The detail stays server-side; the client gets the generic
+    // fallback string that was already in this code.
+    console.error("Sandbox request failed:", error);
+    return jsonError("Sandbox request failed.", 400);
   }
 }
