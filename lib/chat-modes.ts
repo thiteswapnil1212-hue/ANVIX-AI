@@ -12,7 +12,9 @@ import {
  * The UI shows named modes — Fast / Smart / Deep — never raw model ids.
  * Each mode picks a model (+ a fallback if the primary fails) and a
  * default thinking effort. The thinking toggle overrides the mode's
- * default; changing mode resets thinking to that mode's default.
+ * default; changing mode never touches thinking (F-P2-4) — the level
+ * stays exactly as the user set it, and the mode default only applies
+ * on first load, when no thinking choice is stored yet.
  *
  * Thinking choices map to Gemini 3 `thinking_level`s. Gemini 3 has no
  * true "off": Off maps to `minimal` (the lowest level) with
