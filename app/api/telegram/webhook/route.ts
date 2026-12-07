@@ -6,6 +6,7 @@ import {
   parseTelegramStartCode,
   sendTelegramMessage,
 } from "@/lib/notify/telegram";
+import { enforceRateLimit } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -64,6 +65,21 @@ function getAnonClient() {
 }
 
 export async function POST(request: Request) {
+  // A-P2-15 (2026-12-07, audit: secret-gated route with no
+  // brute-force throttle): generous 60/min per IP, applied BEFORE
+  // the secret comparison so secret guessing is bounded. 60/min is
+  // far above legitimate Telegram delivery (a few updates a minute
+  // per bot), so genuine updates and their retries are unaffected —
+  // only a guessing flood hits the 429, and its retries are
+  // throttled under the same per-IP budget.
+  const limited = await enforceRateLimit(
+    request,
+    "telegram-webhook",
+    60,
+    60_000
+  );
+  if (limited) return limited;
+
   if (!isTelegramConfigured()) {
     return NextResponse.json(
       { error: "Telegram bot is not configured." },
