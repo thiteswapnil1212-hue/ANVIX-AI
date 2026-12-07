@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import AppShell from "@/components/layout/AppShell";
+import { useAuth } from "@/components/auth/AuthProvider";
 import {
   ArrowRight,
   Check,
@@ -92,6 +93,7 @@ const faqs = [
 
 export default function PricingPage() {
   const router = useRouter();
+  const { user, loading: authLoading } = useAuth();
 
   function handlePlanClick() {
     // Early access: everything is free for now and there is no checkout,
@@ -340,8 +342,20 @@ export default function PricingPage() {
                   Your work, anywhere
                 </p>
 
+                {/* F-P2-5: the old copy said "Sign in to sync projects
+                    to your account" even while signed in. Signed-in
+                    users get the statement of fact; signed-out
+                    visitors keep the sign-in prompt. While the
+                    session check is pending, the line states the
+                    product capability ("Projects sync to your
+                    account") rather than either personal state, so
+                    first paint never claims the wrong one. */}
                 <p className="mt-0.5 text-[10px] text-zinc-600">
-                  Sign in to sync projects to your account
+                  {user
+                    ? "Your projects sync to your account"
+                    : authLoading
+                      ? "Projects sync to your account"
+                      : "Sign in to sync projects to your account"}
                 </p>
               </div>
             </div>
