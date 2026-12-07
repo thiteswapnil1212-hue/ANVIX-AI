@@ -356,7 +356,8 @@ app/
 │   ├── usage/        # usage counters
 │   ├── byok/         # your-own-key management
 │   ├── compare/      # second-answer comparison
-│   └── sandbox/      # sandboxed execution
+│   ├── sandbox/      # sandboxed execution
+│   └── account/ · assistants/ · calendar/ · followups/ · github/ · image/ · integrations/ · live/ · mcp/ · memory/ · models/ · notifications/ · push/ · research/ · share/ · spaces/ · tasks/ · telegram/ · tts/ · user-keys/ · v1/  # also present
 ├── assistants/     # assistant library pages
 ├── auth/           # authentication pages
 ├── calendar/       # calendar page (lists events, answers date questions)
@@ -365,7 +366,10 @@ app/
 ├── generate/       # generation UI
 ├── pricing/        # pricing page
 ├── settings/       # per-user settings
-└── workspace/      # workspaces
+├── workspace/      # workspaces
+├── privacy/        # privacy page
+├── terms/          # terms page
+└── share/          # shared-link viewer
 lib/
 ├── chat/           # modes, paced reveal, deterministic traps, agentic loop
 ├── gemini/         # Gemini client, streaming generation, auto-fix, grounding
@@ -378,12 +382,23 @@ lib/
 ├── byok/           # own-key encryption + resolution
 ├── project/        # project domain logic (validation, JSON repair, ZIP export)
 ├── rate-limit.ts   # request rate limiting (in-memory, per instance)
+├── api-keys.ts    # public API keys (anvix_live_ prefix)
+├── crypto/        # user-keys crypto
+├── daily-cap.ts   # daily caps (image, TTS, Compare)
+├── github/        # GitHub OAuth + export/import
+├── google/        # Google Calendar
+├── live/          # Gemini Live voice
+├── memory.ts      # memories
+├── notify/        # notifications
+├── openrouter.ts  # OpenRouter free-model Compare
 └── utils.ts
 components/
 ├── chat/           # ChatLayout, ChatSidebar, AssistantPicker, MessageActions, ComparePanel, FolderChips
 ├── personalisation/ # PersonalisePanel (transparency + Clear)
 ├── voice/          # voice chat button
 ├── settings/       # settings art (monogram avatar — no photo upload)
+├── ai/            # PromptEditor
+├── github/        # GitHubPanel
 └── ui/ layout/ generate/ workspace/ assistants/ ...  # shared UI
 supabase/
 ├── migrations/     # 0001–0026, run in order
