@@ -1262,6 +1262,22 @@ export default function ChatLayout() {
   const streamingFlushTimerRef = useRef<ReturnType<typeof setInterval> | null>(
     null
   );
+  // A6 item 42: wall-clock time of the last paced-reveal flush, so
+  // a throttled (hidden-tab) tick can catch up by elapsed time.
+  const streamingFlushLastTickRef = useRef<number | null>(null);
+
+  // A6 item 41: the paced-reveal interval is cleared in the send
+  // path's finally, but if ChatLayout unmounts mid-stream that
+  // finally never runs — clear the interval on unmount too.
+  useEffect(() => {
+    return () => {
+      if (streamingFlushTimerRef.current) {
+        clearInterval(streamingFlushTimerRef.current);
+        streamingFlushTimerRef.current = null;
+      }
+      streamingFlushLastTickRef.current = null;
+    };
+  }, []);
   const [streamingSnapshot, setStreamingSnapshot] =
     useState<StreamingState | null>(null);
 
@@ -1710,6 +1726,11 @@ export default function ChatLayout() {
     );
   }, []);
 
+  // A6 item 35: bound for one "show more" page load — see the race
+  // in handleLoadMoreConversations below. Matches the sidebar's
+  // LOAD_MORE_STUCK_MS so the stuck note and the timeout agree.
+  const LOAD_MORE_TIMEOUT_MS = 15_000;
+
   // Sidebar "show more": fetch the next 20-conversation page,
   // cursoring on the oldest loaded conversation's updated_at.
   // De-dupe by id: a conversation updated between pages can
@@ -1722,9 +1743,20 @@ export default function ChatLayout() {
         conversationListRef.current[
           conversationListRef.current.length - 1
         ];
-      const page = await fetchConversationList(user.id, {
-        before: oldest?.updatedAt,
-      });
+      // A6 item 35 (root fix): the page fetch has no timeout of its
+      // own — a hung PostgREST query never settles, `finally` never
+      // runs, and the button stays disabled forever. Race it against
+      // a null sentinel so the load always resolves: on timeout the
+      // page is treated as absent and the user can tap again. The
+      // late fetch, if it ever lands, is discarded by the race.
+      const page = await Promise.race([
+        fetchConversationList(user.id, {
+          before: oldest?.updatedAt,
+        }),
+        new Promise<null>((resolve) =>
+          setTimeout(() => resolve(null), LOAD_MORE_TIMEOUT_MS)
+        ),
+      ]);
       if (!page) return;
       const existingIds = new Set(
         conversationListRef.current.map((meta) => meta.id)
@@ -2678,16 +2710,25 @@ export default function ChatLayout() {
       displayedContent: "",
     };
     setStreamingSnapshot({ ...streamingRef.current });
+    streamingFlushLastTickRef.current = Date.now();
     streamingFlushTimerRef.current = setInterval(() => {
       const current = streamingRef.current;
       if (current) {
         // Paced reveal: the visible text eases toward the arrived
         // text at a steady rate instead of dumping each flush whole
         // (a Groq Deep burst is thousands of chars per flush).
+        // A6 item 42: timestamp-based — the reveal is based on the
+        // wall-clock time since the last tick, so a hidden tab
+        // (setInterval throttled to ~1/s) catches up instead of
+        // stalling at one tick's worth per second.
         // Thinking is unpaced — it streams live by design.
+        const now = Date.now();
+        const lastTick = streamingFlushLastTickRef.current;
+        streamingFlushLastTickRef.current = now;
         current.displayedContent = advanceDisplayedContent({
           arrived: current.content,
           displayed: current.displayedContent,
+          elapsedMs: lastTick === null ? undefined : now - lastTick,
         });
         setStreamingSnapshot({ ...current });
       }
@@ -2987,6 +3028,7 @@ export default function ChatLayout() {
         clearInterval(streamingFlushTimerRef.current);
         streamingFlushTimerRef.current = null;
       }
+      streamingFlushLastTickRef.current = null;
 
       // Backstop: commit whatever is still streaming (covers the stop
       // path and any exit that skipped the explicit commit). The guard
