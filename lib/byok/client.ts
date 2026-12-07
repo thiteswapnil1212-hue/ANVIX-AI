@@ -10,6 +10,7 @@
 
 import { getAuthHeaders } from "@/lib/api/auth-headers";
 import type { QuotaMeter } from "@/lib/usage/meter";
+import type { ByokKeyStatus } from "@/lib/byok/key-resolution";
 
 export const USE_OWN_KEY_STORAGE_KEY = "anvix:useOwnKey";
 
@@ -35,6 +36,13 @@ export interface ByokStatus {
   provider: string;
   encryptionConfigured: boolean;
   hasKey: boolean;
+  /**
+   * Whether the stored key still decrypts (A-P2-12): "undecryptable"
+   * means a key is stored but chats are running on the shared key,
+   * and Settings must warn. "unknown" means this deploy has no
+   * usable encryption secret, so decryptability cannot be tested.
+   */
+  keyStatus: ByokKeyStatus;
   keyLast4: string | null;
   verifiedAt: string | null;
 }
