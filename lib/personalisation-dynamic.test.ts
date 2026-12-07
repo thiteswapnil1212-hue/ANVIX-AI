@@ -379,3 +379,62 @@ test("short chip ids are unchanged by the hash (P2-7)", () => {
     "dynamic:cricket-batting-tips"
   );
 });
+
+// F-P1-1 (2026-12-07, live audit): on a 0-chat account the home
+// showed "More on photosynthesis" / "More on capital france"
+// under "Based on your recent chats". Those chips were NOT
+// invented — they were the account's STORED inferred labels,
+// which survive chat deletion until the next inference run or a
+// manual Clear. With hasChats: false the inferred-label half is
+// dropped outright; recent-chat topics (chat-derived, so absent
+// with 0 chats anyway) pass through unchanged.
+test("F-P1-1: a 0-chat account yields no chips from inferred labels alone", () => {
+  assert.deepEqual(
+    buildDynamicChips({
+      topics: [inferred("photosynthesis"), inferred("capital france")],
+      staticTexts: [],
+      hasChats: false,
+    }),
+    []
+  );
+  // The exact 0-chat composition ChatLayout builds: no recent
+  // topics (empty list) + stale stored labels, gated.
+  assert.deepEqual(
+    buildDynamicChips({
+      topics: [
+        ...recentChatTopics([]),
+        inferred("photosynthesis"),
+        inferred("capital france"),
+      ],
+      staticTexts: [],
+      hasChats: false,
+    }),
+    []
+  );
+});
+
+test("F-P1-1: the gate drops only the inferred half — recent chats still chip", () => {
+  const chips = buildDynamicChips({
+    topics: [
+      recent("Cricket batting tips"),
+      inferred("photosynthesis"),
+    ],
+    staticTexts: [],
+    hasChats: false,
+  });
+  assert.equal(chips.length, 1);
+  assert.equal(chips[0].topic, "Cricket batting tips");
+  assert.equal(chips[0].source, "recent-chat");
+});
+
+test("F-P1-1: with chats, inferred labels still chip (true and unset)", () => {
+  for (const hasChats of [true, undefined]) {
+    const chips = buildDynamicChips({
+      topics: [inferred("gardening"), inferred("recipes")],
+      staticTexts: [],
+      hasChats,
+    });
+    assert.equal(chips.length, 2);
+    assert.equal(chips[0].label, "More on gardening");
+  }
+});
