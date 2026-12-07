@@ -135,3 +135,62 @@ test("B-P1-4: a genuinely empty list still proceeds to deletion", () => {
     "deleteUser must still run after a successful empty list"
   );
 });
+
+// B-P2-3: a deleted user's display name survived on other people's
+// shares — only author_user_id was nulled by the cascade, while
+// author_name stayed — contradicting the deletion UI copy
+// ("Comments you left on other people's shares stay, with your
+// name removed"). The fix anonymises the caller's comments before
+// deleteUser. No live DB here, so these pin the mechanism in
+// source; the live check (a throwaway account's comments on
+// another share read "Anonymous" after deletion) is the user's
+// step — and it depends on the F0 verdict + migration 0029 having
+// applied, since the live share_comments may still be the dead
+// 0007 shape with no author_user_id column.
+test("B-P2-3: the handler anonymises the caller's share comments before deleteUser", () => {
+  const handler = route.indexOf("export async function DELETE");
+  const handlerBody = route.slice(handler);
+  const anonymise = handlerBody.indexOf('.from("share_comments")');
+  assert.ok(anonymise > -1, "the handler must touch share_comments");
+  const anonymiseBlock = handlerBody.slice(anonymise, anonymise + 300);
+  assert.ok(
+    anonymiseBlock.includes('.update({ author_name: "Anonymous" })'),
+    "the caller's comments must be renamed to 'Anonymous'"
+  );
+  assert.ok(
+    anonymiseBlock.includes('.eq("author_user_id", userId)'),
+    "the anonymisation must be scoped to the caller's own comments"
+  );
+  assert.ok(
+    anonymise < handlerBody.indexOf("admin.deleteUser"),
+    "the anonymisation must run before deleteUser — after it, the cascade nulls author_user_id and the rows are unfindable"
+  );
+});
+
+test("B-P2-3: a shape-mismatch anonymisation failure is logged, not fatal", () => {
+  // Defensive by design: if live share_comments is still the dead
+  // 0007 shape (no author_user_id column), the update errors —
+  // blocking an account deletion over a comments-table shape
+  // mismatch would be worse than a surviving display name.
+  const handler = route.indexOf("export async function DELETE");
+  const handlerBody = route.slice(handler);
+  const anonymise = handlerBody.indexOf('.from("share_comments")');
+  const block = handlerBody.slice(anonymise, anonymise + 600);
+  assert.ok(
+    block.includes("anonymiseError"),
+    "the anonymisation error must be captured, not thrown"
+  );
+  assert.ok(
+    block.includes("console.error"),
+    "a failed anonymisation must be logged"
+  );
+  // No 500/abort between the anonymisation and deleteUser.
+  const between = handlerBody.slice(
+    anonymise,
+    handlerBody.indexOf("admin.deleteUser")
+  );
+  assert.ok(
+    !between.includes("accountError(500"),
+    "a failed anonymisation must not abort the deletion"
+  );
+});
