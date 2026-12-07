@@ -6,6 +6,7 @@ import {
   GITHUB_TOKEN_COOKIE,
   GITHUB_TOKEN_MAX_AGE_SECONDS,
 } from "@/lib/github/server";
+import { verifyGitHubOAuthState } from "@/lib/github/oauth";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -14,7 +15,15 @@ export const dynamic = "force-dynamic";
  * GitHub OAuth callback: GET /api/github/callback?code=…&state=…
  *
  * Checks `state` against the cookie set by /api/github/auth, then
- * exchanges the code for a user access token using the Client
+ * verifies the HMAC signature on the state itself (A-P2-1): the
+ * state was signed for one ANVIX user id at the start of the flow,
+ * so a state minted for another user — or tampered with, or past
+ * its 10-minute expiry — cannot redeem a token here. The callback
+ * arrives from github.com as a plain browser redirect with no
+ * Bearer token, so the signed state (like Google's callback) is
+ * the binding; the user id it carries is the gate, and the token
+ * is set only in the browser that holds the state cookie.
+ * It then exchanges the code for a user access token using the Client
  * Secret (env GITHUB_OAUTH_CLIENT_SECRET — server-side only, never
  * shipped to the browser). The token is stored in an httpOnly
  * cookie scoped to /api/github: the browser can never read it, it
@@ -50,6 +59,17 @@ export async function GET(req: Request) {
     .find(([key]) => key === GITHUB_OAUTH_STATE_COOKIE)?.[1];
 
   if (!code || !state || !expectedState || state !== expectedState) {
+    return NextResponse.redirect(
+      settingsUrl({ github: "error", reason: "state_mismatch" })
+    );
+  }
+
+  // A-P2-1: the state must also verify as HMAC-signed for an ANVIX
+  // user (signed at the start by /api/github/auth). The cookie check
+  // above binds the flow to this browser; the signature binds it to
+  // the user who started it — a state minted for another user, or
+  // tampered with, or expired, fails here even if the cookie matches.
+  if (!verifyGitHubOAuthState(state)) {
     return NextResponse.redirect(
       settingsUrl({ github: "error", reason: "state_mismatch" })
     );
