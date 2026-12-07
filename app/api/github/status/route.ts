@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { enforceRateLimit } from "@/lib/rate-limit";
 import {
   GITHUB_TOKEN_COOKIE,
   getGitHubTokenFromRequest,
@@ -21,6 +22,13 @@ export const dynamic = "force-dynamic";
  * (and its cookie is cleared).
  */
 export async function GET(req: Request) {
+  // A-P2-15 (2026-12-07, audit: read-only/status routes had no rate
+  // limit): a status check is cheap and UI-polled, so 30/min per
+  // caller is far above legit use and stops hammering (this route
+  // also calls api.github.com live, so abuse costs upstream calls).
+  const limited = await enforceRateLimit(req, "github-status", 30, 60_000);
+  if (limited) return limited;
+
   const authed = await requireAuthedServerContext(req);
   if (authed instanceof Response) return authed;
 
