@@ -30,6 +30,15 @@
  * rate limit in app/api/chat/route.ts. Callers on their own key
  * (BYOK) are not bound by the shared guide; the meter still shows
  * their counts.
+ *
+ * Semantic (A-P2-4, 2026-12-07): the meter counts ATTEMPTS, not
+ * successes, in every scope. All six metered routes record before
+ * the model call — after validation + key resolution, so a rejected
+ * (400/401/500-config) request is not counted, but a request that
+ * reaches the provider is counted even when the provider then fails
+ * or times out, because the attempt still burned provider quota.
+ * The day caps are enforced against (G-01) must reuse this
+ * semantic; do not re-split attempts vs successes per scope.
  */
 
 export const USAGE_SCOPES = ["chat", "build", "agent", "generate"] as const;
