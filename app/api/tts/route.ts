@@ -39,15 +39,11 @@ export async function POST(request: Request) {
   // daily cap, as in /api/image.
   const authed = await requireAuthedServerContext(request);
   if (authed instanceof Response) return authed;
-  const capped = await enforceDailyCap(request, "tts", TTS_DAILY_CAP);
-  if (capped) {
-    const body = (await capped.json()) as Record<string, unknown>;
-    return Response.json(
-      { ...body, fallback: "web-speech" },
-      { status: 429 }
-    );
-  }
 
+  // A-P2-2: parse + validate BEFORE the daily cap. A malformed body
+  // or invalid text used to burn one of the 5 daily TTS units on a
+  // request that could never run. The cap is consumed only for
+  // requests that pass validation.
   let parsed: { text?: unknown };
   try {
     parsed = await request.json();
@@ -60,6 +56,10 @@ export async function POST(request: Request) {
     return Response.json({ error: validated.error }, { status: 400 });
   }
 
+  // The 410 free-window gate and the missing-key 503 are
+  // deterministic pre-flight failures too — a request that cannot
+  // run for either reason must not burn a unit either (same shape
+  // as the F2 Compare no-key check).
   if (!isGeminiTtsFree()) {
     return Response.json(
       {
@@ -80,6 +80,15 @@ export async function POST(request: Request) {
         fallback: "web-speech",
       },
       { status: 503 }
+    );
+  }
+
+  const capped = await enforceDailyCap(request, "tts", TTS_DAILY_CAP);
+  if (capped) {
+    const body = (await capped.json()) as Record<string, unknown>;
+    return Response.json(
+      { ...body, fallback: "web-speech" },
+      { status: 429 }
     );
   }
 
