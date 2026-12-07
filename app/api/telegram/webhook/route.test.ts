@@ -45,6 +45,33 @@ test("P1-13: webhook fails closed when TELEGRAM_WEBHOOK_SECRET is unset", () => 
   );
 });
 
+test("B-P1-3: webhook /unlink calls the RPC through the service role, not anon", () => {
+  // Migration 0028 revoked the unlink RPC's anon/authenticated
+  // grants, so the anon client can no longer call it — the
+  // secret-checked webhook is the only remaining RPC caller.
+  // The /unlink branch must use the service-role client, and no
+  // anon-client unlink call may remain.
+  assert.ok(
+    route.includes('serviceSupabase.rpc("unlink_telegram_account"'),
+    "the /unlink branch must call the RPC through serviceSupabase"
+  );
+  assert.ok(
+    !route.includes('client.rpc("unlink_telegram_account"'),
+    "no anon-client unlink RPC call may remain"
+  );
+  const unlink = route.indexOf('text.trim() === "/unlink"');
+  assert.ok(unlink > -1, "the /unlink branch must exist");
+  assert.ok(
+    route.indexOf('serviceSupabase.rpc("unlink_telegram_account"') > unlink,
+    "the service-role unlink call must sit inside the /unlink branch"
+  );
+  // The link RPC is intentionally untouched here (B-P2-4, F8).
+  assert.ok(
+    route.includes('client.rpc("link_telegram_account"'),
+    "the /start <code> linking RPC still goes through the anon client"
+  );
+});
+
 test("P1-13: webhook rejects a mismatched secret token and passes a match", () => {
   assert.ok(
     route.includes('request.headers.get("x-telegram-bot-api-secret-token")'),
