@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 
 import { GITHUB_TOKEN_COOKIE } from "@/lib/github/server";
 import { requireAuthedServerContext } from "@/lib/supabase/server-auth";
+import { enforceRateLimit } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -14,6 +15,12 @@ export const dynamic = "force-dynamic";
  * token never survives into the next user of a shared browser.
  */
 export async function POST(req: Request) {
+  // A-P1-4 (2026-12-07, audit: state-changing route with no rate limit):
+  // disconnecting is a rare, deliberate action — 10/min per caller is far
+  // above legit use (sign-out calls this once) and stops repeated calls.
+  const limited = await enforceRateLimit(req, "github-disconnect", 10, 60_000);
+  if (limited) return limited;
+
   const authed = await requireAuthedServerContext(req);
   if (authed instanceof Response) return authed;
 
