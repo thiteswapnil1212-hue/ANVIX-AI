@@ -96,10 +96,22 @@ type AuthedClientFactory = (
 
 /**
  * Fetch the caller's stored BYOK key row via their own authed client
- * (RLS: own row only). Returns null on every failure path — Supabase
- * unconfigured, no token, no row, or the table not created yet
- * (migration 0005 not run) — so callers always fall back to the shared
- * key instead of erroring.
+ * through the `get_own_byok_key` SECURITY DEFINER RPC (migration
+ * 0030). Returns null on every failure path — Supabase unconfigured,
+ * no token, no row, or the RPC not created yet (migration 0030 not
+ * run) — so callers always fall back to the shared key instead of
+ * erroring.
+ *
+ * Why an RPC, not a direct select: migration 0005 revokes
+ * SELECT (encrypted_key) from `authenticated`, so the direct select
+ * this function used to run failed (42501) on every call and a
+ * stored key could never be read back (B-P1-2). The RPC is the
+ * single read path now — it returns only the caller's own row
+ * (auth.uid() = p_user_id inside the function) and only the four
+ * columns below, and the 0005 revoke stays. The comment in 0005
+ * saying "only the service-role client can read it" was never true
+ * in code; the RPC, called through the caller's own authed client,
+ * is what reads it.
  *
  * Columns are the live `user_api_keys` shape from migration
  * 0005_byok_keys.sql: `encrypted_key`, `key_hint` (last 4 chars),
@@ -117,22 +129,27 @@ export async function fetchStoredByokKey(
 
   try {
     const { data, error } = await client
-      .from("user_api_keys")
-      .select("encrypted_key, key_hint, is_valid, last_validated_at")
-      .eq("user_id", userId)
-      .eq("provider", "gemini")
-      .eq("is_valid", true)
+      .rpc("get_own_byok_key", { p_user_id: userId, p_provider: "gemini" })
       .maybeSingle();
 
-    if (error || !data || typeof data.encrypted_key !== "string") {
+    // The RPC is untyped in the client (no generated Database
+    // types), so treat the row as unknown and narrow it here —
+    // the same pattern lib/api-keys.ts uses for verify_api_key.
+    const row = (data ?? null) as Record<string, unknown> | null;
+    if (
+      error ||
+      !row ||
+      row.is_valid !== true ||
+      typeof row.encrypted_key !== "string"
+    ) {
       return null;
     }
     return {
-      encryptedKey: data.encrypted_key,
-      keyLast4: typeof data.key_hint === "string" ? data.key_hint : "",
+      encryptedKey: row.encrypted_key,
+      keyLast4: typeof row.key_hint === "string" ? row.key_hint : "",
       verifiedAt:
-        typeof data.last_validated_at === "string"
-          ? data.last_validated_at
+        typeof row.last_validated_at === "string"
+          ? row.last_validated_at
           : null,
     };
   } catch {
