@@ -32,6 +32,7 @@ import { enforceRateLimit } from "@/lib/rate-limit";
 import { resolveCallerApiKey } from "@/lib/byok/key-resolution";
 import { requireAuthedServerContext } from "@/lib/supabase/server-auth";
 import { normalizeInterestLabels } from "@/lib/personalisation";
+import { isDismissedAssistantExpired } from "@/lib/generated-assistants";
 import {
   runPersonalisationInference,
   type StoredInferenceProfile,
@@ -148,10 +149,21 @@ export async function POST(request: Request) {
     readDismissedAssistantNames: async () => {
       const { data, error } = await client
         .from("dismissed_generated_assistants")
-        .select("name")
+        .select("name, dismissed_at")
         .eq("user_id", userId);
       if (error || !data) return [];
-      return (data as { name: unknown }[])
+      // Item 40: a dismissal expires after 90 days (dismissed_at
+      // is the clock — see lib/generated-assistants.ts), so an old
+      // dismissal stops blocking its name. Rows without a
+      // timestamp (pre-0024 rows should not exist, but be safe)
+      // never expire.
+      const now = Date.now();
+      return (data as { name: unknown; dismissed_at?: unknown }[])
+        .filter(
+          (row) =>
+            typeof row.dismissed_at !== "string" ||
+            !isDismissedAssistantExpired(row.dismissed_at, now)
+        )
         .map((row) => (typeof row.name === "string" ? row.name : ""))
         .filter((name) => name.length > 0);
     },
@@ -163,6 +175,15 @@ export async function POST(request: Request) {
     // are stored — deliberately: a proposal stored without its
     // origin could never be shown in "For you" or deduped, so
     // dropping it is safer than storing it unmarked.
+    // Item 37: a concurrent run may have stored the same name
+    // between this run's dedupe read and this insert — the 0027
+    // unique (owner_id, name) index then rejects the row with
+    // Postgres 23505. That is a lost race, not a failure: skip
+    // the row silently and keep counting the rest, so the run
+    // never errors and never surfaces a duplicate-key error.
+    // Never upsert here: an upsert would overwrite the other
+    // run's row — or a hand-made assistant that happens to share
+    // the name — with this run's copy.
     storeGeneratedAssistants: async (proposals) => {
       let stored = 0;
       for (const proposal of proposals) {
@@ -183,7 +204,16 @@ export async function POST(request: Request) {
           is_public: false,
           origin: "generated",
         });
-        if (!error) stored += 1;
+        if (!error) {
+          stored += 1;
+        } else if (
+          (error as { code?: unknown }).code === "23505"
+        ) {
+          // Lost the race to a concurrent run — the assistant
+          // already exists under this name, which is the outcome
+          // the dedupe wanted anyway. Skip it, count nothing.
+          continue;
+        }
       }
       return stored;
     },
