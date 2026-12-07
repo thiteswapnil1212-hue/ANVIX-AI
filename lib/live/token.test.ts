@@ -13,7 +13,7 @@ import {
 
 test("live model ids are the researched pair, primary first", () => {
   assert.equal(LIVE_MODEL_PRIMARY, "gemini-3.8-live");
-  assert.equal(LIVE_MODEL_FALLBACK, "gemini-3.1-flash-live-preview");
+  assert.equal(LIVE_MODEL_FALLBACK, "gemini-4-live");
   assert.equal(LIVE_SESSION_CAP_MS, 15 * 60 * 1000);
   assert.equal(isLiveModelId("gemini-3.8-live"), true);
   assert.equal(isLiveModelId("gemini-2.5-flash"), false);
