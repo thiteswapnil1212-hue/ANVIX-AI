@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
+import { serviceSupabase } from "@/lib/supabase/server";
 import {
   isTelegramConfigured,
   parseTelegramStartCode,
@@ -30,6 +31,14 @@ export const dynamic = "force-dynamic";
  *
  * Only private chats are linked — a code sent in a group would hand the
  * user's notifications to that group.
+ *
+ * The /unlink branch calls `unlink_telegram_account()` through the
+ * service-role client, not the anon client: migration 0028 revoked
+ * the RPC's anon/authenticated grants (B-P1-3 — the anon grant let
+ * anyone unlink any chat by chat id via PostgREST), so the
+ * secret-checked webhook is the only caller left. The /start
+ * <code> linking RPC still goes through the anon client; its own
+ * anon grant is B-P2-4, a separate F8 fix.
  */
 
 interface TelegramChat {
@@ -101,14 +110,24 @@ export async function POST(request: Request) {
   }
 
   if (text.trim() === "/unlink") {
-    const client = getAnonClient();
-    if (client) {
-      await client.rpc("unlink_telegram_account", { p_chat_id: chatId });
+    // B-P1-3: the unlink RPC is service-role-only since migration
+    // 0028, so the anon client cannot call it — and this branch is
+    // reachable only after the webhook-secret gate above, so a
+    // forged update can never reach it.
+    if (serviceSupabase) {
+      await serviceSupabase.rpc("unlink_telegram_account", {
+        p_chat_id: chatId,
+      });
+      await sendTelegramMessage(
+        chatId,
+        "Unlinked — ANVIX will no longer send you Telegram notifications. Link again anytime from Settings."
+      );
+    } else {
+      await sendTelegramMessage(
+        chatId,
+        "Could not unlink right now — the server is not connected to its database. Please try again later."
+      );
     }
-    await sendTelegramMessage(
-      chatId,
-      "Unlinked — ANVIX will no longer send you Telegram notifications. Link again anytime from Settings."
-    );
     return NextResponse.json({ ok: true });
   }
 
