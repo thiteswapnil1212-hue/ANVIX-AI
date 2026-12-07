@@ -30,6 +30,10 @@ import { withTimeout } from "@/lib/live/voice-timeout";
  * left the gate on "Checking your session…" until the gate's own 5 s
  * fallback link appeared. 10 s, then the gate resolves and
  * onAuthStateChange still delivers the real session if it ever lands.
+ *
+ * F-P2-1: the same 10 s bounds the hang fallback below (one null
+ * vote alone never resolves loading, so a hung INITIAL_SESSION
+ * needs its own bound).
  */
 const GET_SESSION_TIMEOUT_MS = 10_000;
 
@@ -97,6 +101,43 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
 
     let cancelled = false;
 
+    // F-P2-1 (session-hydration race): the initial session check
+    // used to have TWO owners of the first paint — getSession() and
+    // the onAuthStateChange subscription — and either one could
+    // resolve `loading` with `user: null` while the other still had
+    // a session to deliver, so the landing first painted the
+    // logged-out variant ("Sign In") and then flipped to the
+    // signed-in Account menu. Now a session always wins and
+    // signed-out is only resolved when BOTH paths agree there is no
+    // session: a non-null session from either path sets it and
+    // resolves loading at once; a null only counts as a vote, and
+    // loading resolves as signed-out only on the second null vote.
+    // Later events (SIGNED_IN, SIGNED_OUT, TOKEN_REFRESHED) stay
+    // authoritative on their own — they are post-initial, not
+    // first-paint guesses.
+    let initialResolved = false;
+    let sawSession = false;
+    let nullVotes = 0;
+    const applyInitialSession = (session: Session | null) => {
+      if (session) {
+        sawSession = true;
+        if (cancelled) return;
+        setSession(session);
+        if (!initialResolved) {
+          initialResolved = true;
+          setLoading(false);
+        }
+        return;
+      }
+      if (sawSession || initialResolved) return;
+      nullVotes += 1;
+      if (nullVotes >= 2 && !cancelled) {
+        initialResolved = true;
+        setSession(null);
+        setLoading(false);
+      }
+    };
+
     withTimeout(
       supabase.auth.getSession(),
       GET_SESSION_TIMEOUT_MS,
@@ -104,16 +145,38 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
     )
       .then(({ data }) => {
         if (cancelled) return;
-        setSession(data.session);
-        setLoading(false);
+        applyInitialSession(data.session);
       })
       .catch(() => {
-        if (!cancelled) setLoading(false);
+        // The 10 s bound (P2-19): a hung getSession must not hold
+        // the gate on "Checking your session…" forever. This resolves
+        // loading, never the session — if INITIAL_SESSION still
+        // delivers one afterwards, applyInitialSession sets it.
+        if (cancelled || initialResolved) return;
+        initialResolved = true;
+        setLoading(false);
       });
+
+    // Hang fallback for the other half of the pair: getSession()
+    // can resolve null while INITIAL_SESSION never arrives — one
+    // null vote alone never resolves loading, so without this the
+    // gate could sit on "Checking your session…" past the bound.
+    // Same 10 s as the getSession race above.
+    const hangFallback = setTimeout(() => {
+      if (cancelled || initialResolved) return;
+      initialResolved = true;
+      setLoading(false);
+    }, GET_SESSION_TIMEOUT_MS);
 
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event, nextSession) => {
+      if (cancelled) return;
+      if (event === "INITIAL_SESSION") {
+        applyInitialSession(nextSession);
+        return;
+      }
+      if (nextSession) sawSession = true;
       setSession(nextSession);
       setLoading(false);
       if (event === "PASSWORD_RECOVERY") {
@@ -122,15 +185,17 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
         event === "USER_UPDATED" ||
         event === "SIGNED_IN" ||
         event === "SIGNED_OUT" ||
-        event === "INITIAL_SESSION" ||
         event === "TOKEN_REFRESHED"
       ) {
+        // INITIAL_SESSION returns early above, so it never reaches
+        // this branch.
         setIsPasswordRecovery(false);
       }
     });
 
     return () => {
       cancelled = true;
+      clearTimeout(hangFallback);
       subscription.unsubscribe();
     };
   }, []);
