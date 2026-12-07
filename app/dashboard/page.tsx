@@ -45,6 +45,15 @@ function DashboardPageContent() {
   const { user } = useAuth();
   const [project, setProject] = useState<StoredProject | null>(null);
   const [cloudProjects, setCloudProjects] = useState<CloudProject[]>([]);
+  // F-P1-2: the cloud fetch is async, so first paint used to render
+  // the empty panel before the fetch settled, and a failed fetch
+  // (null) left that panel up permanently. Track the fetch state so
+  // the section shows a skeleton while loading and an honest failure
+  // note on error — the empty panel only renders once loading has
+  // settled with genuinely nothing to show.
+  const [cloudProjectsLoading, setCloudProjectsLoading] = useState(true);
+  const [cloudProjectsFailed, setCloudProjectsFailed] = useState(false);
+  const [cloudProjectsReload, setCloudProjectsReload] = useState(0);
 
   useEffect(() => {
     if (!user) return;
@@ -52,15 +61,29 @@ function DashboardPageContent() {
 
     void (async () => {
       const projects = await fetchProjects(user.id);
-      if (!cancelled && projects) {
+      if (cancelled) return;
+      if (projects) {
         setCloudProjects(projects);
+      } else {
+        // fetchProjects returns null on error (or no client) — a
+        // silent failure, not an empty account.
+        setCloudProjectsFailed(true);
       }
+      setCloudProjectsLoading(false);
     })();
 
     return () => {
       cancelled = true;
     };
-  }, [user]);
+  }, [user, cloudProjectsReload]);
+
+  // Retry after a failed load: reset the fetch flags, then bump the
+  // counter so the effect above re-runs the fetch.
+  const retryCloudProjects = () => {
+    setCloudProjectsLoading(true);
+    setCloudProjectsFailed(false);
+    setCloudProjectsReload((count) => count + 1);
+  };
 
   const openCloudProject = (cloudProject: CloudProject) => {
     try {
@@ -229,8 +252,58 @@ function DashboardPageContent() {
               )}
             </div>
 
-            {project || visibleCloudProjects.length > 0 ? (
+            {cloudProjectsLoading ? (
+              // F-P1-2: skeleton while the cloud fetch is in flight —
+              // never flash the empty panel before the load settles.
+              <div
+                role="status"
+                aria-label="Loading your projects"
+                className="flex min-h-[250px] flex-col justify-center gap-4 rounded-2xl border border-zinc-800 bg-[#0D0D0D] px-6 py-6"
+              >
+                <div className="h-4 w-40 animate-pulse rounded bg-zinc-800" />
+                <div className="h-12 animate-pulse rounded-xl bg-zinc-800/70" />
+                <div className="h-12 animate-pulse rounded-xl bg-zinc-800/70" />
+              </div>
+            ) : cloudProjectsFailed && !project ? (
+              // F-P1-2: the fetch failed — say so honestly instead of
+              // presenting the failure as an empty account.
+              <div className="flex min-h-[250px] flex-col items-center justify-center rounded-2xl border border-dashed border-zinc-800 bg-[#0D0D0D] px-6 text-center">
+                <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl border border-zinc-800 bg-zinc-900">
+                  <FolderGit2 className="h-5 w-5 text-zinc-500" />
+                </div>
+
+                <h3 className="text-sm font-medium text-white">
+                  {"Couldn't load your saved projects"}
+                </h3>
+
+                <p className="mt-2 max-w-sm text-xs leading-5 text-zinc-500">
+                  Something went wrong while loading your projects. Your
+                  saved projects are still there — try loading them again.
+                </p>
+
+                <button
+                  type="button"
+                  onClick={retryCloudProjects}
+                  className="mt-5 inline-flex items-center gap-2 rounded-lg border border-zinc-800 bg-zinc-900 px-3.5 py-2 text-xs font-medium text-zinc-200 transition hover:border-zinc-700 hover:text-white"
+                >
+                  Try again
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            ) : project || visibleCloudProjects.length > 0 ? (
               <div className="grid gap-4">
+                {cloudProjectsFailed && (
+                  <p className="rounded-xl border border-zinc-800 bg-[#0D0D0D] px-4 py-3 text-xs leading-5 text-zinc-400">
+                    {"Couldn't load your saved projects — showing the project saved in this browser. "}
+                    <button
+                      type="button"
+                      onClick={retryCloudProjects}
+                      className="font-medium text-[#D4AF37] underline underline-offset-2 hover:text-[#E2C259]"
+                    >
+                      Try again
+                    </button>
+                  </p>
+                )}
                 {project && (
                   <ProjectCard
                     title={projectName}
