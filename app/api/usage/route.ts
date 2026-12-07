@@ -8,6 +8,7 @@ import {
 } from "@/lib/usage/meter";
 import { getBearerToken } from "@/lib/supabase/server";
 import { requireAuthedServerContext } from "@/lib/supabase/server-auth";
+import { enforceRateLimit } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -28,6 +29,14 @@ export const dynamic = "force-dynamic";
  */
 
 export async function GET(request: Request) {
+  // A-P2-15 (2026-12-07, audit: read-only/status routes had no rate
+  // limit): the meter is the route the audit named as the realistic
+  // hammering target, so it gets the same light 30/min per caller
+  // as the other status routes — far above UI polling, and it runs
+  // before auth so unauthenticated hammering is throttled too.
+  const limited = await enforceRateLimit(request, "usage", 30, 60_000);
+  if (limited) return limited;
+
   const authed = await requireAuthedServerContext(request);
   if (authed instanceof Response) return authed;
 
