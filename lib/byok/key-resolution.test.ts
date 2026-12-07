@@ -240,10 +240,10 @@ test("fetchStoredByokKey returns null when the table/client is missing or errors
   // No client (Supabase unconfigured).
   assert.equal(await fetchStoredByokKey("u1", "tok", () => null), null);
 
-  // Query throws (e.g. table not created yet): null, not a throw.
+  // RPC throws (e.g. migration 0030 not run yet): null, not a throw.
   const throwingClient = {
-    from: () => {
-      throw new Error("relation does not exist");
+    rpc: () => {
+      throw new Error("function does not exist");
     },
   };
   assert.equal(
@@ -256,17 +256,15 @@ test("fetchStoredByokKey returns null when the table/client is missing or errors
     null
   );
 
-  // Query returns an error row: null. The stub chains `.eq` like the
-  // real query builder so a shape mismatch surfaces here, not live.
-  const chain: Record<string, unknown> = {};
-  chain.eq = () => chain;
-  chain.maybeSingle = async () => ({
-    data: null,
-    error: { code: "PGRST205", message: "table not found" },
-  });
+  // RPC returns an error row: null. The stub exposes `.rpc` +
+  // `.maybeSingle` like the real client so a shape mismatch
+  // surfaces here, not live.
   const errorClient = {
-    from: () => ({
-      select: () => chain,
+    rpc: () => ({
+      maybeSingle: async () => ({
+        data: null,
+        error: { code: "42883", message: "function does not exist" },
+      }),
     }),
   };
   assert.equal(
@@ -280,33 +278,28 @@ test("fetchStoredByokKey returns null when the table/client is missing or errors
   );
 });
 
-/** Chainable query-builder stub that records the select + eq filters. */
-function mockQueryClient(row: Record<string, unknown> | null) {
-  const calls: { select: string; eq: [string, unknown][] } = {
-    select: "",
-    eq: [],
+/** RPC stub that records the function name + params. */
+function mockRpcClient(row: Record<string, unknown> | null) {
+  const calls: { fn: string; params: Record<string, unknown> } = {
+    fn: "",
+    params: {},
   };
-  const chain: Record<string, unknown> = {};
-  chain.eq = (column: string, value: unknown) => {
-    calls.eq.push([column, value]);
-    return chain;
-  };
-  chain.maybeSingle = async () => ({ data: row, error: null });
   return {
     calls,
     client: {
-      from: () => ({
-        select: (columns: string) => {
-          calls.select = columns;
-          return chain;
-        },
-      }),
+      rpc: (fn: string, params: Record<string, unknown>) => {
+        calls.fn = fn;
+        calls.params = params;
+        return {
+          maybeSingle: async () => ({ data: row, error: null }),
+        };
+      },
     },
   };
 }
 
-test("fetchStoredByokKey reads the live user_api_keys columns", async () => {
-  const { calls, client } = mockQueryClient({
+test("fetchStoredByokKey reads the stored key through get_own_byok_key (B-P1-2)", async () => {
+  const { calls, client } = mockRpcClient({
     encrypted_key: ENCRYPTED_OWN,
     key_hint: "90ab",
     is_valid: true,
@@ -325,21 +318,35 @@ test("fetchStoredByokKey reads the live user_api_keys columns", async () => {
       verifiedAt: "2026-11-22T00:00:00Z",
     }
   );
-  // Pins the query to migration 0005_byok_keys.sql: the old
-  // `key_last4` / `verified_at` columns do not exist live.
+  // Pins the read to migration 0030: the RPC — not a direct select
+  // of encrypted_key, which the 0005 column revoke blocks (42501)
+  // — and the caller's own id + the gemini provider.
+  assert.equal(calls.fn, "get_own_byok_key");
+  assert.deepEqual(calls.params, { p_user_id: "u1", p_provider: "gemini" });
+});
+
+test("fetchStoredByokKey treats an invalid row as absent (B-P1-2)", async () => {
+  // The old direct select filtered is_valid in the query; the RPC
+  // returns the row and the mapping filters it instead.
+  const { client } = mockRpcClient({
+    encrypted_key: ENCRYPTED_OWN,
+    key_hint: "90ab",
+    is_valid: false,
+    last_validated_at: "2026-11-22T00:00:00Z",
+  });
   assert.equal(
-    calls.select,
-    "encrypted_key, key_hint, is_valid, last_validated_at"
+    await fetchStoredByokKey(
+      "u1",
+      "tok",
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      () => client as any
+    ),
+    null
   );
-  assert.deepEqual(calls.eq, [
-    ["user_id", "u1"],
-    ["provider", "gemini"],
-    ["is_valid", true],
-  ]);
 });
 
 test("fetchStoredByokKey maps a missing hint/verification to empty values", async () => {
-  const { client } = mockQueryClient({
+  const { client } = mockRpcClient({
     encrypted_key: ENCRYPTED_OWN,
     key_hint: null,
     is_valid: true,
