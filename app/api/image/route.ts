@@ -63,9 +63,11 @@ async function handleImageRequest(request: Request) {
   // (or blocks) a real user's daily allowance.
   const authed = await requireAuthedServerContext(request);
   if (authed instanceof Response) return authed;
-  const capped = await enforceDailyCap(request, "image", IMAGE_DAILY_CAP);
-  if (capped) return capped;
 
+  // A-P2-2: parse + validate BEFORE the daily cap. A malformed body
+  // or an invalid prompt used to burn one of the 10 daily image
+  // units on a request that could never run. The cap is consumed
+  // only for requests that pass validation.
   let body: ImageRequestBody;
   try {
     body = await request.json();
@@ -75,6 +77,9 @@ async function handleImageRequest(request: Request) {
 
   const validated = validateImagePrompt(body.prompt);
   if (!validated.ok) return jsonError(validated.error, 400);
+
+  const capped = await enforceDailyCap(request, "image", IMAGE_DAILY_CAP);
+  if (capped) return capped;
 
   const width = typeof body.width === "number" ? body.width : undefined;
   const height = typeof body.height === "number" ? body.height : undefined;
