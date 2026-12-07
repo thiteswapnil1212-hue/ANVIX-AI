@@ -33,6 +33,16 @@ export const dynamic = "force-dynamic";
  *   returns 500 and says so honestly — never "deleted" on a
  *   partial run. A failure before (c) leaves the account intact,
  *   so the user can safely retry.
+ * - Step (b) is fail-closed too (B-P1-4): `listStoragePaths`
+ *   distinguishes "listed, genuinely empty" from "list failed"
+ *   and from "hit the path/depth cap" in its return type. A list
+ *   error aborts with 500 "account unchanged, try again" — it
+ *   must never read as "no files" and let the irreversible
+ *   deleteUser run while files survive orphaned. The caps abort
+ *   with an honest 500 instead of silently truncating the list
+ *   and deleting only part of the user's files. (Unreachable via
+ *   the app today — RAG caps at 10 documents per user, paths are
+ *   2 levels deep — but the route must not depend on that.)
  * - `share_comments` the user left on OTHER people's shares are
  *   `ON DELETE SET NULL`: they survive anonymised (author null).
  *   Correct as-is — deleting them would alter other people's
@@ -45,17 +55,38 @@ function accountError(status: number, message: string): NextResponse {
   return NextResponse.json({ error: message }, { status });
 }
 
-/** Recursively collect every object path under a storage prefix. */
+/**
+ * Storage-list outcome — the distinction B-P1-4 exists for:
+ * - `ok`: the prefix was fully listed; `paths` may be empty (the
+ *   user genuinely has no files) or hold every object path.
+ * - `list-error`: a Storage list call errored (or returned no
+ *   data). This is NOT "no files" — the caller must abort, never
+ *   proceed to deleteUser.
+ * - `truncated`: the walk hit the path cap or the depth limit, so
+ *   the list is incomplete. The caller must abort with an honest
+ *   error, never delete only the paths it happened to collect.
+ */
+type StorageListResult =
+  | { status: "ok"; paths: string[] }
+  | { status: "list-error" }
+  | { status: "truncated" };
+
+/**
+ * Recursively collect every object path under a storage prefix.
+ * Fail-closed: any list error, or hitting the caps, is reported
+ * in the return type instead of silently returning a partial (or
+ * empty) list.
+ */
 async function listStoragePaths(
   client: SupabaseClient,
   prefix: string,
   depth = 0
-): Promise<string[]> {
-  if (depth > 4) return [];
+): Promise<StorageListResult> {
+  if (depth > 4) return { status: "truncated" };
   const { data, error } = await client.storage
     .from("user-files")
     .list(prefix, { limit: 1000 });
-  if (error || !data) return [];
+  if (error || !data) return { status: "list-error" };
 
   const paths: string[] = [];
   for (const entry of data) {
@@ -65,13 +96,17 @@ async function listStoragePaths(
     // into them, collect the rest as files.
     const metadata = (entry as { metadata?: unknown }).metadata;
     if (metadata === null || metadata === undefined) {
-      paths.push(...(await listStoragePaths(client, path, depth + 1)));
+      const sub = await listStoragePaths(client, path, depth + 1);
+      if (sub.status !== "ok") return sub;
+      paths.push(...sub.paths);
     } else {
       paths.push(path);
     }
-    if (paths.length >= MAX_STORAGE_PATHS) break;
+    if (paths.length >= MAX_STORAGE_PATHS) {
+      return { status: "truncated" };
+    }
   }
-  return paths.slice(0, MAX_STORAGE_PATHS);
+  return { status: "ok", paths };
 }
 
 export async function DELETE(request: Request) {
@@ -118,9 +153,34 @@ export async function DELETE(request: Request) {
     );
   }
 
-  // (b) Storage objects under <userId>/ (not cascaded).
+  // (b) Storage objects under <userId>/ (not cascaded). Fail
+  // closed: a list error or a hit cap aborts BEFORE the
+  // irreversible deleteUser — a failed list must never read as
+  // "no files", and a truncated list must never delete only part
+  // of the user's files.
   try {
-    const paths = await listStoragePaths(service, userId);
+    const listed = await listStoragePaths(service, userId);
+    if (listed.status === "list-error") {
+      console.error(
+        "Account delete: storage list failed for user",
+        userId
+      );
+      return accountError(
+        500,
+        "Account deletion did not complete — your account is unchanged. Try again."
+      );
+    }
+    if (listed.status === "truncated") {
+      console.error(
+        "Account delete: storage list hit the path/depth cap for user",
+        userId
+      );
+      return accountError(
+        500,
+        "Account deletion did not complete — your account is unchanged. Your stored files could not be fully listed, so nothing was deleted."
+      );
+    }
+    const paths = listed.paths;
     if (paths.length > 0) {
       const { error: storageError } = await service.storage
         .from("user-files")
