@@ -29,7 +29,7 @@ import {
  * (Google's cap) — a visible timer counts down and the session stops
  * itself at zero. If the primary model (`gemini-3.8-live`) cannot
  * connect, the button mints a second token for the fallback
- * (`gemini-3.1-flash-live-preview`) and tries once more; if that fails
+ * (`gemini-4-live`) and tries once more; if that fails
  * too, it says so instead of pretending to listen.
  *
  * This has NOT been verified end-to-end against Google (no live Gemini
