@@ -115,7 +115,13 @@ export async function POST(request: Request) {
         headers: {
           "Content-Type": "application/json",
           Authorization: `Bearer ${openRouterKey}`,
-          "HTTP-Referer": "https://anvix.ai",
+          // A-P2-16: the referer must be the real deployment origin
+          // (NEXT_PUBLIC_SITE_URL when set). It used to claim
+          // https://anvix.ai, a domain this app does not live on,
+          // so comparisons were attributed to the wrong domain.
+          "HTTP-Referer":
+            process.env.NEXT_PUBLIC_SITE_URL ??
+            "https://anvix-ai.vercel.app",
           "X-Title": "ANVIX AI",
         },
         body: JSON.stringify(
