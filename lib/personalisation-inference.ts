@@ -8,8 +8,11 @@
  * those chats (generated assistants, "For you"): the prompt asks
  * for one JSON object with labels + assistant proposals, so the
  * assistant step costs no extra model call. Proposals are stored
- * only on a MODEL-source run — never on the deterministic fallback,
- * which cannot write assistant prompts.
+ * on a MODEL-source run — and on the model-empty path, when the
+ * reply's labels parse to zero but its proposals are valid (A6
+ * item 38: proposals are stored independently of labels) — never
+ * on the deterministic fallback, which cannot write assistant
+ * prompts.
  *
  * This module is the PURE core: no Supabase client, no fetch, no
  * `window` — the route (`app/api/personalisation/infer/route.ts`)
@@ -257,8 +260,10 @@ export interface InferenceRunResult {
   cached: boolean;
   stored: boolean;
   /**
-   * Assistant proposals STORED this run (model source only, after
-   * the by-name dedupe against existing + dismissed names). [] on
+   * Assistant proposals STORED this run. Model source stores them;
+   * the model-empty path stores them too when the reply carried
+   * valid proposals even though its labels parsed to zero (A6 item
+   * 38 — proposals are stored independently of labels). [] on
    * every other path — cached, deterministic, cold start.
    */
   assistants: GeneratedAssistantProposal[];
@@ -290,15 +295,20 @@ async function tryCall<T>(
  *
  * Order: (1) fewer than 5 messages → extractor labels, nothing
  * stored; (2) a run inside the last 24h → the cached labels, no
- * model call; (3) model call → parse → store when labels parse,
- * and store the surviving assistant proposals with them; (4) any
- * model failure (no key, error, empty/unparsable reply) →
+ * model call; (3) model call → parse → store labels when they
+ * parse, and store the surviving assistant proposals whenever the
+ * reply carried any — proposals are stored independently of labels
+ * (A6 item 38), so a reply whose labels parse to zero still stores
+ * its valid proposals instead of dropping them with the fallback;
+ * (4) any model failure (no key, error, empty/unparsable reply) →
  * extractor labels, and only the timestamp is stored (24h backoff
  * so a broken key is not retried on every page load). Fallback
  * labels are NEVER stored as inferred labels — the transparency
  * panel shows only true model labels as inferred — and the
- * deterministic fallback NEVER stores assistant proposals (the
- * extractor cannot write assistant prompts).
+ * deterministic fallback NEVER invents assistant proposals (the
+ * extractor cannot write assistant prompts); the only proposals a
+ * fallback path ever stores are the ones the model itself sent on
+ * the model-empty path.
  */
 export async function runPersonalisationInference(
   deps: InferenceRunDeps
@@ -382,7 +392,11 @@ export async function runPersonalisationInference(
         profile,
         messages,
         updatedAtIso,
-        "model-empty"
+        "model-empty",
+        // A6 item 38: the labels parsed to zero, but the reply may
+        // still carry valid proposals — store those, independently
+        // of the labels, instead of dropping them with the fallback.
+        parsed.assistants
       );
     } catch {
       return await fallback(
@@ -443,7 +457,11 @@ async function fallback(
   profile: StoredInferenceProfile | null,
   messages: string[],
   updatedAtIso: string,
-  reason: string
+  reason: string,
+  // Model-sent proposals only (the model-empty path). The
+  // deterministic paths pass none — the extractor cannot write
+  // assistant prompts, so a pure fallback never stores proposals.
+  proposals: GeneratedAssistantProposal[] = []
 ): Promise<InferenceRunResult> {
   // Backoff only: the timestamp moves so the broken/empty model is
   // not retried today, but the extractor's labels are NOT stored as
@@ -451,12 +469,13 @@ async function fallback(
   if (profile?.rowExists) {
     await tryCall(() => deps.storeTimestampOnly(updatedAtIso), false);
   }
+  const assistants = await storeAssistantProposals(deps, proposals);
   return {
     labels: extractInterestLabels(messages, INFERENCE_LABEL_LIMIT),
     source: "deterministic",
     cached: false,
     stored: false,
-    assistants: [],
+    assistants,
     updatedAt: updatedAtIso,
     reason,
   };
