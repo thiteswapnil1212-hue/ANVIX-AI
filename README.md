@@ -113,6 +113,10 @@ Distinct from dictation: `components/voice/VoiceChatButton.tsx`; `app/api/live/t
 
 `google_connections` table (migration 0001, encrypted tokens); `app/api/integrations/google/`, `app/api/calendar/{ask,events}`; `app/calendar/page.tsx`; `docs/google-calendar-setup.md`.
 
+### 🐙 GitHub integration
+
+`app/api/github/{auth,callback,disconnect,export,import,repos,status}`; `components/github/GitHubPanel.tsx`; `lib/github/`.
+
 ### 🔐 Full app shell
 
 Supabase authentication (email + password, with password reset) with per-user cloud sync for chats and generated projects — plus per-user settings and a pricing page. Sign-in is required: there is no guest mode, and there is no "Continue with Google" button — the Google provider is deliberately OFF in Supabase.
