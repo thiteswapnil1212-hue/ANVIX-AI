@@ -105,6 +105,14 @@ Distinct from dictation: `components/voice/VoiceChatButton.tsx`; `app/api/live/t
 
 `app/api/mcp/route.ts` (tools `anvix_chat`, `anvix_calendar_today`, `anvix_calendar_create`); `lib/mcp/server.ts`.
 
+### 🔬 Research runs
+
+`research_runs` table (migration 0013); `app/api/research/`; `components/settings/PastResearchRuns.tsx`; `components/chat/ResearchPanel.tsx`.
+
+### 🔬 Research runs
+
+`research_runs` table (migration 0013); `app/api/research/`; `components/settings/PastResearchRuns.tsx`; `components/chat/ResearchPanel.tsx`.
+
 ### 🔐 Full app shell
 
 Supabase authentication (email + password, with password reset) with per-user cloud sync for chats and generated projects — plus per-user settings and a pricing page. Sign-in is required: there is no guest mode, and there is no "Continue with Google" button — the Google provider is deliberately OFF in Supabase.
