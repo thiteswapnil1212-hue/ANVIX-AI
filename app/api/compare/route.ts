@@ -44,6 +44,8 @@ type CompareRequestBody = {
  * BYOK ONLY, opt-in per message, demo lane:
  * - No key → 400 with `needsKey: true`. ANVIX holds no shared
  *   OpenRouter key, so the shared 50 requests/day is never burned.
+ *   The no-key 400 costs no daily-cap unit (A-P1-5) — the cap is
+ *   checked only after the key is known present.
  * - Only `:free` models are ever requested; anything else is a 400.
  * - Hard per-user cap: 5 compares/day on top of OpenRouter's own
  *   50/day per key. Two models per question doubles token burn, so
@@ -53,17 +55,11 @@ type CompareRequestBody = {
 export async function POST(request: Request) {
   const limited = await enforceRateLimit(request, "compare", 5, 60_000);
   if (limited) return limited;
-  // Fail-closed auth wall: no valid session, no compare. Before the
-  // daily cap, as in /api/image — and before the caller's own key is
-  // even looked at.
+  // Fail-closed auth wall: no valid session, no compare. The daily cap
+  // runs AFTER the key check below (A-P1-5): a caller with no key gets
+  // the 400 without burning one of their 5 daily compares.
   const authed = await requireAuthedServerContext(request);
   if (authed instanceof Response) return authed;
-  const capped = await enforceDailyCap(
-    request,
-    "compare",
-    COMPARE_DAILY_CAP
-  );
-  if (capped) return capped;
 
   let body: CompareRequestBody;
   try {
@@ -97,6 +93,16 @@ export async function POST(request: Request) {
       { status: 400 }
     );
   }
+
+  // Daily cap LAST among the cheap checks: only a request that can
+  // actually run (authed, valid prompt, key present) consumes one of
+  // the 5 daily compares.
+  const capped = await enforceDailyCap(
+    request,
+    "compare",
+    COMPARE_DAILY_CAP
+  );
+  if (capped) return capped;
 
   const model = resolveCompareModel(body.model);
 
