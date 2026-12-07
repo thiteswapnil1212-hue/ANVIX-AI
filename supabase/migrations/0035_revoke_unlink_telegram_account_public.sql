@@ -1,0 +1,44 @@
+-- ANVIX AI — migration 0035: revoke the PUBLIC grant on
+-- unlink_telegram_account()
+--
+-- Run in the Supabase SQL Editor on the ANVIX project ONLY
+-- (ref blhmsgqggprlujkjkyke). NEVER run against the SkillGrid project
+-- (ref afyprzeoadhsaojbqmgf).
+--
+-- Idempotent — safe to re-run (REVOKE of a privilege not held is a
+-- no-op warning).
+-- Deploy order: this file lands in the repo first, live apply second
+-- (dashboard step), app code first. The webhook's /unlink path was
+-- rewired in F3 to call this RPC through the service-role client, so
+-- a deploy before the live apply cannot break it — the service role
+-- is not affected by a PUBLIC revoke. Until the live apply, an
+-- anonymous caller can still unlink any chat by chat id — expected,
+-- not a bug; the live re-test (anonymous POST
+-- /rest/v1/rpc/unlink_telegram_account must be rejected) closes it.
+--
+-- WHY IT EXISTS (audit B-P1-3 follow-up, 2026-12-07)
+--   Migration 0028 revoked EXECUTE from `anon, authenticated` and
+--   granted it to `service_role` — and 0028 was applied live and
+--   reported "Success". But a live check the same day proved the
+--   hole was still open: `has_function_privilege` returned true for
+--   BOTH anon and authenticated. The reason is Postgres's default
+--   function grant: a new function is executable by PUBLIC, and
+--   PUBLIC covers every role — revoking from anon and authenticated
+--   by name does not remove the PUBLIC entry. (Migration 0030 got
+--   this right for get_own_byok_key: it revokes from PUBLIC.)
+--   This migration removes that PUBLIC entry. After the live apply,
+--   the only caller is the service-role client inside the
+--   secret-checked webhook (app/api/telegram/webhook/route.ts,
+--   /unlink branch), plus the existing ANVIX-authed route
+--   (app/api/notifications/telegram/unlink/route.ts), which deletes
+--   the link row directly under RLS and never calls this RPC.
+--   0028 itself is NEVER edited in place (it is already pushed and
+--   applied live) — the revoke lives here, in 0035.
+--
+--   Live proof after the apply: `has_function_privilege('anon',
+--   'public.unlink_telegram_account(text)', 'execute')` must be
+--   false, and an anonymous POST /rest/v1/rpc/unlink_telegram_account
+--   must be rejected, while the bot's /unlink still works.
+
+revoke execute on function public.unlink_telegram_account(text)
+  from public;
