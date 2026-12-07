@@ -208,15 +208,26 @@ export async function POST(request: Request) {
   for (const task of (due ?? []) as DueTask[]) {
     // Claim first: advance next_run_at before running, so a retry
     // cannot double-run this task.
+    //
+    // A-P2-14: if nextRunForCron fails, NEVER write null to
+    // next_run_at — a null next run never satisfies the due query
+    // (.lte("next_run_at", now)), so the task would be parked
+    // forever with no error recorded. Leave next_run_at untouched
+    // so the task is due again next minute, and log the failure.
     const next = nextRunForCron(task.cron, now, task.timezone);
-    const claimedNext = next.ok ? next.nextRunAt : null;
-    await service
-      .from("scheduled_tasks")
-      .update({
-        next_run_at: claimedNext,
-        updated_at: now.toISOString(),
-      })
-      .eq("id", task.id);
+    if (next.ok) {
+      await service
+        .from("scheduled_tasks")
+        .update({
+          next_run_at: next.nextRunAt,
+          updated_at: now.toISOString(),
+        })
+        .eq("id", task.id);
+    } else {
+      console.error(
+        `Scheduled task ${task.id}: could not compute next run for cron "${task.cron}" (${task.timezone}): ${next.error}; leaving next_run_at untouched.`
+      );
+    }
 
     try {
       const answer = await generateShortText(
