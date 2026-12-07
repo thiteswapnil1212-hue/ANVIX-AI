@@ -43,10 +43,22 @@ export const dynamic = "force-dynamic";
  *   and deleting only part of the user's files. (Unreachable via
  *   the app today — RAG caps at 10 documents per user, paths are
  *   2 levels deep — but the route must not depend on that.)
- * - `share_comments` the user left on OTHER people's shares are
- *   `ON DELETE SET NULL`: they survive anonymised (author null).
- *   Correct as-is — deleting them would alter other people's
- *   shares.
+ * - Step (b2) is the B-P2-3 anonymisation: `share_comments` the
+ *   user left on OTHER people's shares survive (deleting them
+ *   would alter other people's shares), but their `author_name`
+ *   is set to "Anonymous" before deleteUser — the deletion UI
+ *   promises "Comments you left on other people's shares stay,
+ *   with your name removed." It runs before (c) because the
+ *   cascade nulls `author_user_id`, after which these rows are
+ *   unfindable by user id. It is deliberately defensive, not
+ *   fail-closed: if the live `share_comments` is still the dead
+ *   0007 shape (no `author_user_id` column — F0 verdict owed,
+ *   migration 0029 not yet applied live), the update errors and
+ *   the route logs it and continues. A surviving display name is
+ *   low-sensitivity, and blocking an account deletion over a
+ *   comments-table shape mismatch would be worse. Once the F0
+ *   verdict confirms the canonical shape live (and 0029 has
+ *   applied), this step is exact.
  */
 
 const MAX_STORAGE_PATHS = 1000;
@@ -201,6 +213,25 @@ export async function DELETE(request: Request) {
     return accountError(
       500,
       "Account deletion did not complete — your account is unchanged. Try again."
+    );
+  }
+
+  // (b2) Anonymise the caller's comments on OTHER people's shares
+  // (B-P2-3): they survive deletion, but with the name removed —
+  // the deletion UI promises exactly that. This must run BEFORE
+  // deleteUser: the cascade nulls author_user_id, after which
+  // these rows are unfindable by user id. Defensive, not
+  // fail-closed (see the header): a shape-mismatch error is
+  // logged and deletion continues.
+  const { error: anonymiseError } = await service
+    .from("share_comments")
+    .update({ author_name: "Anonymous" })
+    .eq("author_user_id", userId);
+  if (anonymiseError) {
+    console.error(
+      "Account delete: share_comments anonymisation failed for user",
+      userId,
+      anonymiseError
     );
   }
 
