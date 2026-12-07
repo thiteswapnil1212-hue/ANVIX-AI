@@ -1,6 +1,8 @@
 import { createHash, randomBytes } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
+import { serviceSupabase } from "./supabase/server.ts";
+
 /**
  * Public API keys (`anvix_live_...`).
  *
@@ -229,8 +231,15 @@ export async function verifyApiKey(
     dailyCap: Number(row.daily_cap),
   };
   // Best-effort usage stamp; never blocks the call.
+  // B-P2-1 (migration 0031): `touch_api_key` is executable only by
+  // the service role — the anon/authenticated grants are revoked,
+  // so the caller's (anon) client can no longer call it. Stamp
+  // through the service-role client when configured; otherwise fall
+  // back to the passed client and let the (best-effort) call fail
+  // silently, exactly as it does when the RPC is not installed.
   try {
-    await client.rpc("touch_api_key", { p_key_hash: hashApiKey(key) });
+    const touchClient = serviceSupabase ?? client;
+    await touchClient.rpc("touch_api_key", { p_key_hash: hashApiKey(key) });
   } catch {
     // ignore
   }
