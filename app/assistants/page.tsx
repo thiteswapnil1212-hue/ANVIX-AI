@@ -542,8 +542,17 @@ function AssistantsPageContent() {
             )}
           </div>
 
-          {loading ? (
-            <p className="mt-4 text-sm text-zinc-400">Checking your account…</p>
+          {/* F-P2-3: `assistants` is null while the fetch is in flight,
+              and the old code fell through to the list branch then —
+              an empty grid, i.e. a blank area under "Your assistants"
+              with no message at all. The empty state below only
+              renders once the load has settled empty. (AuthGate
+              guarantees `user` is non-null here, so a null list
+              always means "still loading", never "signed out".) */}
+          {loading || assistants === null ? (
+            <p className="mt-4 text-sm text-zinc-400">
+              {loading ? "Checking your account…" : "Loading your assistants…"}
+            </p>
           ) : !configured ? (
             <p className="mt-4 rounded-2xl border border-white/[0.07] bg-[#111113] p-5 text-sm leading-6 text-zinc-400">
               Accounts are not connected on this deployment yet — the
@@ -557,7 +566,8 @@ function AssistantsPageContent() {
             <div className="mt-4 flex flex-col items-center rounded-2xl border border-white/[0.07] bg-[#111113] p-8 text-center">
               <EmptyAssistantsArt />
               <p className="mt-4 text-sm leading-6 text-zinc-400">
-                No assistants yet. Create one, or save a copy of a starter.
+                You have no assistants yet. Create one, or save a copy
+                of a starter.
               </p>
             </div>
           ) : (
