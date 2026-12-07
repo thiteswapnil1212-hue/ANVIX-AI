@@ -27,7 +27,13 @@ export const maxDuration = 60;
  * says so instead of storing an unreadable file.
  * `spaceId`, when given, must be a Space the caller owns (verified
  * by an RLS read); otherwise the document is unscoped ("My
- * documents", `space_id = null`).
+ * documents", `space_id = null`). The database enforces the same
+ * rule (migration 0034: the rag_documents policy rejects a Space
+ * the caller does not own), so this check is the friendly pre-upload
+ * 400 — it runs before the file is stored, while the policy is the
+ * backstop. Do not remove this check as "redundant": without it a
+ * foreign spaceId would upload the file and only then fail at the
+ * insert with a 500.
  */
 
 const MAX_RAG_DOCUMENTS_PER_USER = 10;
@@ -122,7 +128,10 @@ export async function POST(request: Request) {
       : null;
   if (spaceId) {
     // Verify the Space is the caller's (RLS read — a foreign id
-    // returns no row, never another user's space).
+    // returns no row, never another user's space). The DB policy
+    // (migration 0034) enforces the same rule on insert; this check
+    // stays so a foreign space fails fast with a 400 before the
+    // file is uploaded.
     const { data: space, error: spaceError } = await caller.client
       .from("spaces")
       .select("id")
