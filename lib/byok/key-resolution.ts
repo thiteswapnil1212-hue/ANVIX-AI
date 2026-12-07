@@ -73,7 +73,10 @@ export function resolveApiKeySource(options: {
     // server-side (no key material, no user id) so a deployment
     // with undecryptable stored keys shows up in Vercel logs.
     // Decrypt behaviour is unchanged: shared key, never an error.
-    // (P2-20.)
+    // (P2-20.) The user-facing half is `getStoredKeyStatus` below:
+    // the BYOK status route reports `keyStatus: "undecryptable"`
+    // so Settings warns instead of showing the key as stored
+    // (A-P2-12).
     console.warn(
       "[ANVIX BYOK] Stored own key could not be decrypted; " +
         "falling back to the shared key."
@@ -85,6 +88,45 @@ export function resolveApiKeySource(options: {
   }
 
   return { key: null, source: "none", userId: null };
+}
+
+/**
+ * User-facing status of a stored BYOK key, for the Settings panel
+ * (A-P2-12, audit 2026-12-07): a stored key that fails to decrypt
+ * used to look exactly like a healthy stored key to the user —
+ * Settings showed `hasKey: true` while chats silently ran on the
+ * shared key.
+ *   - "absent" — no stored key row.
+ *   - "ok" — a stored key exists and decrypts under this deploy's secret.
+ *   - "undecryptable" — a stored key exists but does not decrypt
+ *     (e.g. BYOK_ENCRYPTION_KEY was rotated): chats fall back to
+ *     the shared key, and Settings must warn + invite a re-save.
+ *   - "unknown" — a stored key exists but this deploy has no usable
+ *     encryption secret, so decryptability cannot even be tested
+ *     (the Settings panel already shows its not-configured message
+ *     for that case).
+ * `secret` is a test seam — routes omit it and use the env secret.
+ * Never throws; a decrypt failure is a status, not an error.
+ *
+ * Deliberately NOT marking the row invalid here: a decrypt failure
+ * cannot tell "secret rotated" (the key is genuinely dead) from
+ * "secret misconfigured on this deploy" (every key would read as
+ * undecryptable), so mass-invalidating rows on a status read could
+ * destroy good keys. Re-saving already re-verifies (the POST route
+ * verifies against Google before storing), so the warning + re-save
+ * is the safe half of the fix.
+ */
+export type ByokKeyStatus = "ok" | "undecryptable" | "absent" | "unknown";
+
+export function getStoredKeyStatus(
+  encryptedKey: string | null,
+  secret: string | null | undefined = getByokEncryptionSecret()
+): ByokKeyStatus {
+  if (!encryptedKey) return "absent";
+  if (!secret) return "unknown";
+  return decryptApiKey(encryptedKey, secret) !== null
+    ? "ok"
+    : "undecryptable";
 }
 
 /** Last 4 chars of a key, for display — never the key itself. */
