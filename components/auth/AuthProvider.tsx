@@ -33,6 +33,18 @@ import { withTimeout } from "@/lib/live/voice-timeout";
  */
 const GET_SESSION_TIMEOUT_MS = 10_000;
 
+/**
+ * Bound for the best-effort GitHub disconnect during sign-out
+ * (A6 item 34): the disconnect fetch had no timeout, so a cold or
+ * stalled /api/github/disconnect round-trip held the UI on
+ * "Signing out…" for ~10 s before the real sign-out even started.
+ * The route's own token verify is capped at 2 s server-side, so a
+ * healthy disconnect finishes well inside this bound; a timed-out
+ * disconnect is ignored like any other disconnect failure and
+ * sign-out proceeds.
+ */
+const GITHUB_DISCONNECT_TIMEOUT_MS = 2_000;
+
 interface AuthContextValue {
   /** True when this deployment has Supabase env vars set. */
   configured: boolean;
@@ -133,10 +145,21 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
     // token survived sign-out and the next user of a shared browser
     // inherited the previous user's GitHub identity.
     try {
-      await fetch("/api/github/disconnect", {
-        method: "POST",
-        headers: await getAuthHeaders(),
-      });
+      // A6 item 34: bounded — the disconnect is best-effort and must
+      // never gate sign-out. withTimeout races the whole step
+      // (header retrieval + fetch) against the bound; on timeout the
+      // rejection is ignored below and sign-out proceeds. The
+      // in-flight fetch may still complete in the background and
+      // clear the cookie.
+      await withTimeout(
+        (async () =>
+          fetch("/api/github/disconnect", {
+            method: "POST",
+            headers: await getAuthHeaders(),
+          }))(),
+        GITHUB_DISCONNECT_TIMEOUT_MS,
+        "GitHub disconnect timed out."
+      );
     } catch {
       // Ignore: the cookie clear is best-effort.
     }
