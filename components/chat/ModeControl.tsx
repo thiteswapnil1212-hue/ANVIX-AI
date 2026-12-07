@@ -9,8 +9,10 @@ import {
 /**
  * Mode as a segmented control (P2 rebuild) — always visible in the
  * composer's control row, one tap to switch. Replaces the mode
- * dropdown that used to hide while the user typed. Changing mode
- * resets thinking to that mode's default (handled by the parent).
+ * dropdown that used to hide while the user typed. F-P2-4: picking
+ * a mode never touches the thinking level — mode and thinking are
+ * independent controls, and thinking changes only via the Thinking
+ * control.
  */
 
 interface ModeControlProps {
