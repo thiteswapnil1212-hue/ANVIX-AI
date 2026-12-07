@@ -182,3 +182,57 @@ test("P2-19: the initial getSession is bounded by a 10 s timeout", () => {
     "the timeout must reuse the shared withTimeout helper"
   );
 });
+
+// F-P2-1 (session-hydration race): the landing first painted the
+// logged-out variant ("Sign In") and then flipped to the signed-in
+// Account menu, because getSession() and the subscription each owned
+// the first paint and either could resolve loading with user null
+// while the other still had a session to deliver. The fix is a
+// single agreement rule: a session from either path wins at once,
+// a null is only a vote, and signed-out resolves only when both
+// paths agree there is no session.
+test("F-P2-1: first paint resolves only when both session paths agree", () => {
+  // Neither path may resolve loading with user null on its own:
+  // the old unconditional shapes must be gone.
+  assert.ok(
+    !provider.includes("setSession(data.session);\n        setLoading(false);"),
+    "getSession must not resolve loading unconditionally — its result goes through the agreement rule"
+  );
+  assert.ok(
+    provider.includes("applyInitialSession(data.session)"),
+    "the getSession result must go through the agreement rule"
+  );
+  assert.ok(
+    provider.includes('if (event === "INITIAL_SESSION") {\n        applyInitialSession(nextSession);'),
+    "INITIAL_SESSION must go through the same agreement rule"
+  );
+  // A session always wins over a null from the other path: once
+  // one is seen, later nulls are ignored, never clobber it.
+  assert.ok(
+    provider.includes("if (sawSession || initialResolved) return;"),
+    "a null vote after a session (or after resolution) must be ignored"
+  );
+  assert.ok(
+    provider.includes("if (nullVotes >= 2 && !cancelled) {"),
+    "signed-out must resolve only on the second null vote"
+  );
+  // The subscription must not set state after unmount.
+  const subAt = provider.indexOf("supabase.auth.onAuthStateChange");
+  assert.ok(subAt !== -1, "the subscription must exist");
+  const subBody = provider.slice(subAt, subAt + 400);
+  assert.ok(
+    subBody.includes("if (cancelled) return;"),
+    "the subscription callback must check cancelled before setting state"
+  );
+  // The 10 s bound still covers a hung check: a hang fallback
+  // resolves loading (never the session) if INITIAL_SESSION never
+  // arrives, and it is cleaned up on unmount.
+  assert.ok(
+    provider.includes("const hangFallback = setTimeout(() => {"),
+    "a hang fallback must exist for a missing INITIAL_SESSION"
+  );
+  assert.ok(
+    provider.includes("clearTimeout(hangFallback);"),
+    "the hang fallback must be cleared on unmount"
+  );
+});
