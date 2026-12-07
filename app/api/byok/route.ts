@@ -8,6 +8,7 @@ import {
 } from "@/lib/byok/crypto";
 import {
   fetchStoredByokKey,
+  getStoredKeyStatus,
   isValidGeminiKeyFormat,
   verifyGeminiKey,
 } from "@/lib/byok/key-resolution";
@@ -25,13 +26,20 @@ export const dynamic = "force-dynamic";
  * revoke. All server-side; the plaintext key is accepted here, verified
  * against Google, encrypted, and stored — it is never logged and never
  * sent back to the client. The client only ever sees `hasKey`,
- * `keyLast4` ("…wXYZ") and `verifiedAt`.
+ * `keyStatus`, `keyLast4` ("…wXYZ") and `verifiedAt`.
  *
  * Requires sign-in (a stored key belongs to a user) and a configured
  * `BYOK_ENCRYPTION_KEY`. Without the encryption secret the route says
  * so with a 503 instead of storing anything weakly. Without the
  * `user_api_keys` table (migration 0005_byok_keys.sql not run yet) it
  * also says so, instead of failing silently.
+ *
+ * GET also reports `keyStatus` (A-P2-12): "ok" / "undecryptable" /
+ * "absent" / "unknown" — a stored key that no longer decrypts (e.g.
+ * the server's encryption key was rotated) is reported as
+ * undecryptable instead of looking like a healthy stored key, so
+ * Settings can warn and the user re-saves instead of silently
+ * burning the shared key.
  */
 
 function jsonError(error: string, status: number) {
@@ -76,6 +84,9 @@ export async function GET(request: Request) {
     provider: "gemini",
     encryptionConfigured: secret !== null,
     hasKey: stored !== null,
+    // A-P2-12: a stored key that no longer decrypts is surfaced,
+    // not hidden behind hasKey: true.
+    keyStatus: getStoredKeyStatus(stored?.encryptedKey ?? null, secret),
     keyLast4: stored?.keyLast4 ?? null,
     verifiedAt: stored?.verifiedAt ?? null,
   });
