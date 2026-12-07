@@ -79,6 +79,13 @@ interface ChatSidebarProps {
    * the chips live in ChatLayout.
    */
   onPersonalisationCleared?: () => void;
+  /**
+   * F-P1-1: loaded chat count from ChatLayout (list + chip-only
+   * metas), passed straight to the Personalise panel. Undefined
+   * while the list is still loading — unknown, not zero — so the
+   * panel only hides its labels once 0 chats is a resolved fact.
+   */
+  personalisationChatCount?: number;
   /** True while the export is being assembled. */
   exportingAllChats?: boolean;
   /** Spaces (Wave 2): list, active filter, and handlers. */
@@ -191,6 +198,7 @@ function ChatSidebar({
   syncTone,
   hideCollapse = false,
   onPersonalisationCleared,
+  personalisationChatCount,
 }: ChatSidebarProps) {
   const [query, setQuery] = useState("");
   const [collapsed, setCollapsed] = useState(false);
@@ -992,6 +1000,7 @@ function ChatSidebar({
         open={personaliseOpen}
         onClose={() => setPersonaliseOpen(false)}
         onClear={onPersonalisationCleared}
+        chatCount={personalisationChatCount}
       />
     </aside>
   );
