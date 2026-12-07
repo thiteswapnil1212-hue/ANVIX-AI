@@ -32,6 +32,10 @@ const settingsPage = readFileSync(
   new URL("../../app/settings/page.tsx", import.meta.url),
   "utf8"
 );
+const assistantsPage = readFileSync(
+  new URL("../../app/assistants/page.tsx", import.meta.url),
+  "utf8"
+);
 
 test("memories fix: reads are bounded by a 10 s timeout", () => {
   assert.ok(
@@ -168,5 +172,114 @@ test("P2-17: saveCustomInstructions / memory edit/delete prove a row was matched
       "no memory row matched"
     ),
     "deleteMemory must say the memory row did not match"
+  );
+});
+
+// A6 items 39 + 40 — dismissal by stable id, and un-dismiss.
+// Same source-pinning style as above: assistants-memory.ts is not
+// importable under node --test (extensionless "./client" import +
+// "@/" alias), so these pin the mechanism the live check verifies:
+// a renamed-then-deleted assistant stays dismissed, and a
+// dismissal can be undone from /assistants.
+
+test("A6 item 39: dismissal records the stable assistant id, with a name-only retry pre-apply", () => {
+  const body = functionBody(memorySource, "dismissGeneratedAssistant");
+  assert.ok(
+    body.includes("assistantId?: string | null"),
+    "dismissGeneratedAssistant must accept the stable assistant id"
+  );
+  assert.ok(
+    body.includes("assistant_id: assistantId"),
+    "the upsert must record the assistant id"
+  );
+  assert.ok(
+    body.includes("isMissingColumnError(error)"),
+    "a missing assistant_id column (pre-0027 apply) must retry name-only, the origin retry pattern"
+  );
+  assert.ok(
+    body.includes('.upsert({ user_id: userId, name: key }, { onConflict: "user_id,name" })'),
+    "the retry must upsert name-only on the same (user_id, name) key"
+  );
+});
+
+test("A6 item 40: the dismissed list reads the id and hides expired dismissals", () => {
+  const body = functionBody(
+    memorySource,
+    "fetchDismissedGeneratedAssistants"
+  );
+  assert.ok(
+    body.includes('"user_id, name, dismissed_at, assistant_id"'),
+    "the list must select the assistant id with the name"
+  );
+  assert.ok(
+    body.includes("isMissingColumnError(error)"),
+    "the list must retry without the id column pre-0027 apply"
+  );
+  assert.ok(
+    body.includes("isDismissedAssistantExpired"),
+    "the list must hide expired (90-day) dismissals"
+  );
+  assert.ok(
+    body.includes(".abortSignal(signal)"),
+    "the list must pass the timeout signal to the query"
+  );
+  assert.ok(
+    body.includes("} catch (caught) {"),
+    "the list must catch its own throw and return null, never reject"
+  );
+});
+
+test("A6 item 40: un-dismiss clears by stable id first, then by name, and proves a row matched", () => {
+  const body = functionBody(memorySource, "undismissGeneratedAssistant");
+  assert.ok(
+    body.includes('.eq("assistant_id", dismissal.assistantId)'),
+    "un-dismiss must delete by the stable id first — one assistant can hold several dismissal rows (pre-rename + delete-time names)"
+  );
+  assert.ok(
+    body.includes('.eq("name", key)'),
+    "un-dismiss must fall back to the name for pre-0027 rows, which have no id"
+  );
+  assert.ok(
+    body.includes(".maybeSingle()"),
+    "the name fallback must use maybeSingle so zero rows is data=null, not an error"
+  );
+  assert.ok(
+    body.includes("no dismissal row matched"),
+    "un-dismiss must fail when no row matched, not report success"
+  );
+});
+
+test("A6 items 39 + 40: /assistants dismisses by id, blocks the pre-rename name, and offers un-dismiss", () => {
+  assert.ok(
+    assistantsPage.includes(
+      "await dismissGeneratedAssistant(user.id, target.name, target.id);"
+    ),
+    "delete must dismiss by the stable id as well as the name at delete time"
+  );
+  assert.ok(
+    assistantsPage.includes("previous?.origin === \"generated\""),
+    "the rename block must apply to generated assistants only"
+  );
+  assert.ok(
+    assistantsPage.includes(
+      "normalizeAssistantName(previous.name) !=="
+    ),
+    "the rename block must fire only when the normalised name actually changed"
+  );
+  assert.ok(
+    assistantsPage.includes("Dismissed suggestions"),
+    "the page must show a dismissed-suggestions section"
+  );
+  assert.ok(
+    assistantsPage.includes("Allow again"),
+    "the section must offer an Allow again un-dismiss per row"
+  );
+  assert.ok(
+    assistantsPage.includes("fetchDismissedGeneratedAssistants"),
+    "the page must load the dismissed list"
+  );
+  assert.ok(
+    assistantsPage.includes("undismissGeneratedAssistant"),
+    "the page must wire Allow again to the un-dismiss call"
   );
 });
