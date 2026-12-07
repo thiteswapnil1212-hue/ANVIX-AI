@@ -15,13 +15,17 @@ import {
   type StarterAssistant,
   type StoredAssistantSelection,
 } from "@/lib/assistants";
+import { normalizeAssistantName } from "@/lib/generated-assistants";
 import {
   createAssistant,
   deleteAssistant,
   dismissGeneratedAssistant,
   fetchAssistants,
+  fetchDismissedGeneratedAssistants,
   fetchPublicAssistantByShareToken,
+  undismissGeneratedAssistant,
   updateAssistant,
+  type DismissedGeneratedAssistant,
 } from "@/lib/supabase/assistants-memory";
 
 /**
@@ -170,6 +174,14 @@ function AssistantsPageContent() {
   const [shared, setShared] = useState<AssistantRecord | null>(null);
   const [sharedStatus, setSharedStatus] = useState("");
   const [copyStatus, setCopyStatus] = useState("");
+  // A6 item 40: dismissed generated suggestions, with an
+  // "Allow again" un-dismiss. Null = unavailable (table not
+  // applied live yet); the section renders only when there is
+  // something to allow again.
+  const [dismissed, setDismissed] = useState<
+    DismissedGeneratedAssistant[] | null
+  >(null);
+  const [dismissedStatus, setDismissedStatus] = useState("");
 
   const load = useCallback(async () => {
     if (!user) return;
@@ -203,6 +215,26 @@ function AssistantsPageContent() {
       }
       setLoadError("");
       setAssistants(rows);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [user]);
+
+  const loadDismissed = useCallback(async () => {
+    if (!user) return;
+    setDismissed(await fetchDismissedGeneratedAssistants(user.id));
+  }, [user]);
+
+  // Load once per account (same inlined-fetch shape as the
+  // assistants effect above — calling a state-setting callback
+  // from an effect trips the set-state-in-effect lint rule).
+  useEffect(() => {
+    if (!user) return;
+    let cancelled = false;
+    void (async () => {
+      const rows = await fetchDismissedGeneratedAssistants(user.id);
+      if (!cancelled) setDismissed(rows);
     })();
     return () => {
       cancelled = true;
@@ -246,6 +278,31 @@ function AssistantsPageContent() {
       );
       return;
     }
+    // A6 item 39: renaming a generated assistant frees its old
+    // name for re-proposal — the model would suggest the same
+    // topic again under the old name while the renamed twin still
+    // exists. Record the pre-rename name as blocked under the
+    // same stable id, so the dismissal survives the rename;
+    // deleting later records the new name under the same id, and
+    // un-dismissing by id clears both. User-created rows are
+    // never blocked — only generated ones are re-proposed.
+    if (editor.id) {
+      const previous = assistants?.find(
+        (assistant) => assistant.id === editor.id
+      );
+      if (
+        previous?.origin === "generated" &&
+        normalizeAssistantName(previous.name) !==
+          normalizeAssistantName(saved.name)
+      ) {
+        await dismissGeneratedAssistant(
+          user.id,
+          previous.name,
+          previous.id
+        );
+        await loadDismissed();
+      }
+    }
     setEditorStatus("Saved.");
     setEditorOpen(false);
     setEditor(emptyEditor);
@@ -263,9 +320,35 @@ function AssistantsPageContent() {
     const ok = await deleteAssistant(user.id, id);
     if (ok) {
       if (target?.origin === "generated") {
-        await dismissGeneratedAssistant(user.id, target.name);
+        // A6 item 39: dismiss by the stable id as well as the
+        // name at delete time — the id is what links this row to
+        // a pre-rename name blocked earlier, so un-dismissing by
+        // id clears both.
+        await dismissGeneratedAssistant(user.id, target.name, target.id);
+        await loadDismissed();
       }
       await load();
+    }
+  };
+
+  // A6 item 40: undo a dismissal — the suggestion may be
+  // proposed again by the next inference run.
+  const allowDismissedAgain = async (
+    dismissal: DismissedGeneratedAssistant
+  ) => {
+    if (!user) return;
+    setDismissedStatus("Allowing again…");
+    const ok = await undismissGeneratedAssistant(user.id, {
+      assistantId: dismissal.assistantId,
+      name: dismissal.name,
+    });
+    if (ok) {
+      setDismissedStatus(`“${dismissal.name}” can be suggested again.`);
+      await loadDismissed();
+    } else {
+      setDismissedStatus(
+        "Could not allow that suggestion again. Try again."
+      );
     }
   };
 
@@ -557,6 +640,48 @@ function AssistantsPageContent() {
             <p className="mt-3 text-xs text-zinc-500">{copyStatus}</p>
           )}
         </section>
+
+        {/* DISMISSED SUGGESTIONS — A6 item 40: the un-dismiss
+            affordance. Only renders when there is a dismissal to
+            undo; a dismissal expires after 90 days on its own, so
+            expired rows never appear here. The chat picker's
+            "For you" section shows live suggestions only and has
+            no room for this list — this page is where suggestions
+            are deleted, so it is where they are allowed again. */}
+        {dismissed !== null && dismissed.length > 0 && (
+          <section>
+            <h2 className="text-xl font-semibold tracking-tight text-white">
+              Dismissed suggestions
+            </h2>
+            <p className="mt-1 text-sm text-zinc-500">
+              Generated assistants you deleted or renamed away. They
+              won’t be suggested again for 90 days — allow one again
+              to let it come back.
+            </p>
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              {dismissed.map((row) => (
+                <div
+                  key={`${row.assistantId ?? ""}:${row.name}`}
+                  className="flex items-center justify-between gap-3 rounded-2xl border border-white/[0.07] bg-[#111113] p-5"
+                >
+                  <h3 className="min-w-0 truncate text-sm font-semibold text-zinc-100">
+                    {row.name}
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => void allowDismissedAgain(row)}
+                    className="inline-flex h-9 shrink-0 items-center rounded-lg border border-white/[0.1] px-3.5 text-xs font-medium text-zinc-300 transition hover:border-white/[0.2] hover:text-white"
+                  >
+                    Allow again
+                  </button>
+                </div>
+              ))}
+            </div>
+            {dismissedStatus && (
+              <p className="mt-3 text-xs text-zinc-500">{dismissedStatus}</p>
+            )}
+          </section>
+        )}
 
         {/* EDITOR */}
         {editorOpen && user && (
