@@ -48,3 +48,66 @@ test("Q3 Pages: /calendar still gates the events UI on a live connection", () =>
     "the ask / day-view / add-event sections must still render only when connected"
   );
 });
+
+// F-P1-3 (audit, proven live 7 Dec): /calendar showed internal setup
+// text to the signed-in user in both unconfigured branches — the
+// deployment's sign-in not being set up (!configured) and Google
+// calendar not being set up on the deployment (status.configured
+// false). Both now say, in plain language, that calendar isn't
+// available yet, nothing is wrong on the user's side, and chat still
+// works — with no Connect button added (there is nothing to connect
+// to until calendar is set up) and no date promised.
+test("F-P1-3: /calendar unconfigured branches use honest user-facing copy", () => {
+  // JSX wraps the copy across source lines, so match against
+  // whitespace-normalised source (same source-reading pin as above).
+  const text = page.replace(/\s+/g, " ");
+  assert.ok(
+    text.includes("Calendar isn&apos;t available yet."),
+    "both unconfigured branches must say calendar isn't available yet"
+  );
+  assert.ok(
+    text.includes("Nothing is wrong on your side"),
+    "the copy must say nothing is wrong on the user's side"
+  );
+  assert.ok(
+    text.includes("Chat still works in the meantime."),
+    "the copy must say what still works (chat) while calendar is unavailable"
+  );
+  assert.ok(
+    text.includes("No Google account is connected, and nothing has been"),
+    "the not-configured branch must stay honest that no account is connected and nothing was shared"
+  );
+  assert.ok(
+    text.includes(
+      "the option to connect will appear here once calendar is set up"
+    ),
+    "the copy may say the connect option appears once calendar is set up, without promising a date"
+  );
+});
+
+test("F-P1-3: /calendar unconfigured branches show no internal setup wording", () => {
+  for (const internal of [
+    "docs/",
+    "OAuth",
+    "environment variables",
+    "client ID",
+    "client secret",
+    "token encryption key",
+    "Supabase",
+    "deployment",
+    "The owner needs to set up",
+  ]) {
+    assert.ok(
+      !page.includes(internal),
+      `the page must not show internal wording to the user: ${internal}`
+    );
+  }
+});
+
+test("F-P1-3: /calendar adds no Connect button to the unconfigured branches", () => {
+  assert.equal(
+    page.split("Connect Google Calendar").length - 1,
+    1,
+    "the only Connect Google Calendar affordance must stay the one in the configured-but-not-connected branch"
+  );
+});
