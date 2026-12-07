@@ -295,7 +295,7 @@ flowchart TB
     AUTH --> DIS
 ```
 
-Every table has row-level security; writes are own-rows only, but reads have public/share-link exceptions: `assistants` has an `assistants: public read` policy (`is_public = true`, migration 0001), `share_comments` are readable via an active share link (migration 0007), and `share_reports` are readable by the share owner (migration 0001). Also in the same database (not drawn): `memories`, `shares` (+ `share_comments`, `share_reports`), `api_keys`, `google_connections`, `research_runs`.
+Every table has row-level security; writes are own-rows only, but reads have public/share-link exceptions: `assistants` has an `assistants: public read` policy (`is_public = true`, migration 0001), `share_comments` are readable via an active share link (migration 0007), and `share_reports` are readable by the share owner (migration 0001). Also in the same database (not drawn): `memories`, `shares` (+ `share_comments`, `share_reports`), `api_keys`, `google_connections`, `research_runs`, `push_subscriptions`, `telegram_links`, `telegram_link_codes`, `scheduled_tasks`, `assistant_files`, `custom_assistants`, `space_conversations`, `usage_ledger`, `user_api_keys`, `share_links`.
 
 ## Tech stack
 
