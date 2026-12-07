@@ -6,10 +6,12 @@
  * Live model per Google's own AI Studio model card
  * (https://aistudio.google.com/docs/models/gemini-4-live, verified
  * 2026-12-07): Gemini 4 Live replaces both `gemini-3.8-live` and
- * `gemini-3.8-live-extended-thinking`, so the legacy preview
- * `gemini-3.1-flash-live-preview` it replaces here is no longer the
- * fallback. The client tries the primary first and falls back
- * automatically, and reports the failure honestly if both fail.
+ * `gemini-3.8-live-extended-thinking`. It replaces the previous
+ * fallback `gemini-3.1-flash-live-preview`, which Google lists as
+ * "Legacy Live API preview" — both ids of the original pair were
+ * verified against Google's provider pages 2026-12-04. The client
+ * tries the primary first and falls back automatically, and reports
+ * the failure honestly if both fail.
  *
  * NOTE: the primary is itself superseded by the same card — Google
  * says to change the model string from `gemini-3.8-live` to
