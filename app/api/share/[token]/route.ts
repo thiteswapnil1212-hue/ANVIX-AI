@@ -8,6 +8,7 @@ import {
   loadSharedProject,
 } from "@/lib/share/store";
 import { isShareToken } from "@/lib/share/share";
+import { enforceRateLimit } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -26,9 +27,17 @@ export const dynamic = "force-dynamic";
  * 404: unknown token. 410: revoked or expired.
  */
 export async function GET(
-  _req: Request,
+  request: Request,
   { params }: { params: Promise<{ token: string }> }
 ) {
+  // A-P2-15 (2026-12-07, audit: read-only/status routes had no rate
+  // limit): token-gated public read, so this keys per IP (no Bearer
+  // token to key by user). 30/min per IP is far above a human opening
+  // a shared link, and it runs before the token check so token
+  // guessing is bounded too.
+  const limited = await enforceRateLimit(request, "share-read", 30, 60_000);
+  if (limited) return limited;
+
   const { token } = await params;
 
   if (!isShareToken(token)) {
