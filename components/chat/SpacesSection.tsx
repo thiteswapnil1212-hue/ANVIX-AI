@@ -18,6 +18,14 @@ import type { Space } from "@/lib/chat/spaces-api";
  * Delete (two-tap confirm; chats survive, ungrouped). "+ New space"
  * opens an inline form (name + optional instructions).
  *
+ * A6 item 35 (c): the ACTIVE Space also gets a card under the rows
+ * showing its shared instructions (from the `spaces` prop — the
+ * Space model carries `instructions`, so no new plumbing was
+ * needed) with an edit affordance. Its documents are NOT shown
+ * here: no document list reaches this component's props, and GET
+ * /api/rag/documents takes no space filter — the card points at
+ * Settings → "Chat with your documents" instead of faking a list.
+ *
  * State (spaces, active filter) lives in ChatLayout; this component
  * only owns its form/menu state.
  */
@@ -62,6 +70,10 @@ export default function SpacesSection({
   const [confirmingDeleteId, setConfirmingDeleteId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+
+  // A6 item 35 (c): the Space the filter is on, if any — its
+  // instructions render in the card below the rows.
+  const activeSpace = spaces.find((space) => space.id === activeSpaceId) ?? null;
 
   const run = async (fn: () => Promise<void>) => {
     setBusy(true);
@@ -306,6 +318,62 @@ export default function SpacesSection({
           </div>
         );
       })}
+
+      {activeSpace && (
+        <div
+          aria-label={`Active Space ${activeSpace.name}`}
+          className="mb-1 ml-2 mt-2 space-y-1.5 rounded-lg border border-[#D4AF37]/25 bg-[#D4AF37]/[0.04] p-2.5"
+        >
+          <p className="text-[11px] font-semibold text-zinc-200">
+            In Space: {activeSpace.name}
+            <span className="ml-1.5 font-normal text-zinc-500">
+              {activeSpace.conversationCount}{" "}
+              {activeSpace.conversationCount === 1 ? "chat" : "chats"}
+            </span>
+          </p>
+          {activeSpace.instructions ? (
+            <p
+              title={activeSpace.instructions}
+              className="line-clamp-4 whitespace-pre-wrap break-words text-[11px] leading-4 text-zinc-400"
+            >
+              {activeSpace.instructions}
+            </p>
+          ) : (
+            <p className="text-[11px] leading-4 text-zinc-500">
+              No shared instructions yet.
+            </p>
+          )}
+          <div className="flex flex-wrap gap-2 pt-0.5">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                setEditingId(activeSpace.id);
+                setEditingMode("instructions");
+                setEditValue(activeSpace.instructions);
+                setMenuOpenId(null);
+                setConfirmingDeleteId(null);
+              }}
+              className="text-[11px] font-medium text-[#D4AF37] hover:text-yellow-300 disabled:opacity-50"
+            >
+              {activeSpace.instructions
+                ? "Edit instructions…"
+                : "Add instructions…"}
+            </button>
+            <button
+              type="button"
+              onClick={() => onSelectSpace(null)}
+              className="text-[11px] font-medium text-zinc-400 hover:text-zinc-200"
+            >
+              Show all chats
+            </button>
+          </div>
+          <p className="text-[10px] leading-4 text-zinc-600">
+            Documents for this Space live in Settings → Chat with your
+            documents.
+          </p>
+        </div>
+      )}
 
       {formOpen && (
         <div className="mb-1 ml-2 mt-1 space-y-2 rounded-lg border border-white/[0.07] bg-[#151518] p-2">
