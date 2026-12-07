@@ -50,6 +50,8 @@ export default function GitHubPanel() {
   const [status, setStatus] = useState<GitHubStatus | null>(null);
   const [statusError, setStatusError] = useState<string | null>(null);
   const [disconnecting, setDisconnecting] = useState(false);
+  const [connecting, setConnecting] = useState(false);
+  const [connectError, setConnectError] = useState<string | null>(null);
 
   const [repoUrl, setRepoUrl] = useState("");
   const [importing, setImporting] = useState<string | null>(null);
@@ -96,6 +98,39 @@ export default function GitHubPanel() {
       cancelled = true;
     };
   }, []);
+
+  // A-P2-1: the OAuth start is fetched with the caller's Bearer
+  // token, not a plain navigation — /api/github/auth signs the
+  // state for the signed-in user, and a plain <a href> carries no
+  // ANVIX identity (the session lives in browser storage). The
+  // route returns { authorizeUrl }; the browser navigates there.
+  async function handleConnect() {
+    setConnecting(true);
+    setConnectError(null);
+    try {
+      const response = await fetch("/api/github/auth", {
+        headers: await getAuthHeaders(),
+      });
+      const data = (await response.json()) as {
+        authorizeUrl?: string;
+        error?: string;
+        message?: string;
+      };
+      if (!response.ok || !data.authorizeUrl) {
+        setConnectError(
+          data.message ??
+            data.error ??
+            "Could not start the GitHub connection. Try again."
+        );
+        return;
+      }
+      window.location.assign(data.authorizeUrl);
+    } catch {
+      setConnectError("Could not reach the server. Try again.");
+    } finally {
+      setConnecting(false);
+    }
+  }
 
   async function handleDisconnect() {
     setDisconnecting(true);
@@ -217,13 +252,20 @@ export default function GitHubPanel() {
             </button>
           </div>
         ) : (
-          <a
-            href="/api/github/auth"
-            className="inline-flex items-center gap-2 rounded-lg bg-[#D4AF37] px-4 py-2 text-xs font-semibold text-black transition hover:bg-[#E2C259]"
-          >
-            <GitHubMark className="h-3.5 w-3.5" />
-            Connect GitHub
-          </a>
+          <div>
+            <button
+              type="button"
+              onClick={() => void handleConnect()}
+              disabled={connecting}
+              className="inline-flex items-center gap-2 rounded-lg bg-[#D4AF37] px-4 py-2 text-xs font-semibold text-black transition hover:bg-[#E2C259] disabled:opacity-50"
+            >
+              <GitHubMark className="h-3.5 w-3.5" />
+              {connecting ? "Starting…" : "Connect GitHub"}
+            </button>
+            {connectError && (
+              <p className="mt-2 text-[11px] text-red-300">{connectError}</p>
+            )}
+          </div>
         )}
       </div>
 
