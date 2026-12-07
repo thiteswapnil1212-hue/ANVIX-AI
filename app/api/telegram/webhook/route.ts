@@ -1,4 +1,3 @@
-import { createClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
 import { serviceSupabase } from "@/lib/supabase/server";
 import {
@@ -38,8 +37,11 @@ export const dynamic = "force-dynamic";
  * the RPC's anon/authenticated grants (B-P1-3 — the anon grant let
  * anyone unlink any chat by chat id via PostgREST), so the
  * secret-checked webhook is the only caller left. The /start
- * <code> linking RPC still goes through the anon client; its own
- * anon grant is B-P2-4, a separate F8 fix.
+ * <code> branch does the same for `link_telegram_account()`:
+ * migration 0032 revoked that RPC's anon/authenticated grants too
+ * (B-P2-4 — the anon grant made it an unauthenticated success
+ * oracle), and made the code consume atomic, so the secret-checked
+ * webhook through the service-role client is the only caller left.
  */
 
 interface TelegramChat {
@@ -51,17 +53,6 @@ interface TelegramChat {
 interface TelegramMessage {
   chat?: TelegramChat;
   text?: string;
-}
-
-function getAnonClient() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!url || !anonKey) return null;
-  try {
-    return createClient(url, anonKey);
-  } catch {
-    return null;
-  }
 }
 
 export async function POST(request: Request) {
@@ -156,8 +147,11 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true });
   }
 
-  const client = getAnonClient();
-  if (!client) {
+  // B-P2-4: the link RPC is service-role-only since migration
+  // 0032, so the anon client cannot call it — and this branch is
+  // reachable only after the webhook-secret gate above, so a
+  // forged update can never reach it.
+  if (!serviceSupabase) {
     await sendTelegramMessage(
       chatId,
       "ANVIX could not link your account right now — the server is not connected to its database. Please try again later."
@@ -165,7 +159,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true });
   }
 
-  const { data, error } = await client.rpc("link_telegram_account", {
+  const { data, error } = await serviceSupabase.rpc("link_telegram_account", {
     p_code: code,
     p_chat_id: chatId,
     p_chat_username: chatUsername,
