@@ -3,6 +3,7 @@ import {
   getAuthenticatedCaller,
   isMissingTableError,
 } from "@/lib/notify/auth";
+import { enforceRateLimit } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -14,6 +15,12 @@ export const dynamic = "force-dynamic";
  * the user stops being sent pushes they can no longer receive.
  */
 export async function POST(request: Request) {
+  // A-P1-4 (2026-12-07, audit: state-changing route with no rate limit):
+  // unsubscribing is a once-per-browser action — 10/min per caller is far
+  // above legit use and stops subscribe/unsubscribe churn scripts.
+  const limited = await enforceRateLimit(request, "push-unsubscribe", 10, 60_000);
+  if (limited) return limited;
+
   const caller = await getAuthenticatedCaller(request);
   if (!caller) {
     return NextResponse.json(
