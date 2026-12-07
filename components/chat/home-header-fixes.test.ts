@@ -86,3 +86,107 @@ test("home fix 3: the sidebar header is 64px tall too (py-3 + 40px mark)", () =>
     "the sidebar header logo must stay the 40px mark"
   );
 });
+
+// F-P1-1 (2026-12-07, live audit): on a 0-chat account the home
+// showed stale stored inferred labels ("More on photosynthesis")
+// under "Based on your recent chats" — the labels survive chat
+// deletion until the next inference run or a manual Clear. These
+// tests pin the wiring the pure-function tests cannot: the gate
+// in ChatLayout, and the chat-count plumbing down to the panel.
+// No jsdom in this suite, so they read source like the tests above.
+const chatSidebar = readFileSync(
+  new URL("./ChatSidebar.tsx", import.meta.url),
+  "utf8"
+);
+const personalisePanel = readFileSync(
+  new URL("../personalisation/PersonalisePanel.tsx", import.meta.url),
+  "utf8"
+);
+
+test("F-P1-1: ChatLayout gates the inferred-label half on loaded chat existence", () => {
+  const memo = chatLayout.slice(
+    chatLayout.indexOf("const dynamicChips = useMemo"),
+    chatLayout.indexOf("Rotation memory: record the shown set")
+  );
+  assert.ok(memo.length > 0, "the dynamicChips memo must exist");
+  // The gate: list fetch resolved AND at least one loaded
+  // conversation (list + chip-only metas).
+  assert.ok(
+    memo.includes("conversationsLoaded &&"),
+    "the gate must require conversationsLoaded (no flash while loading)"
+  );
+  assert.ok(
+    memo.includes("conversationList.length + chipTopicMetas.length > 0"),
+    "the gate must count loaded conversations (list + chip metas)"
+  );
+  assert.ok(
+    memo.includes("hasChats,"),
+    "the gate must be passed into buildDynamicChips"
+  );
+  // The memo must recompute when the list load resolves.
+  assert.ok(
+    memo.includes("conversationsLoaded,"),
+    "conversationsLoaded must be a memo dep so the gate flips on load"
+  );
+});
+
+test("F-P1-1: ChatLayout passes the loaded chat count to both sidebars", () => {
+  const occurrences = chatLayout.split("personalisationChatCount={").length - 1;
+  assert.equal(
+    occurrences,
+    2,
+    "both ChatSidebar instances (desktop + mobile drawer) must get the count"
+  );
+  assert.ok(
+    chatLayout.includes("conversationsLoaded\n                  ? conversationList.length + chipTopicMetas.length"),
+    "the count must be undefined while loading, not zero"
+  );
+});
+
+test("F-P1-1: ChatSidebar forwards the count to the Personalise panel", () => {
+  assert.ok(
+    chatSidebar.includes("personalisationChatCount?: number"),
+    "ChatSidebar must accept the optional count prop"
+  );
+  assert.ok(
+    chatSidebar.includes("chatCount={personalisationChatCount}"),
+    "ChatSidebar must pass the count into PersonalisePanel"
+  );
+});
+
+test("F-P1-1: the panel hides both label sections on a 0-chat account, fallback shows", () => {
+  assert.ok(
+    personalisePanel.includes("chatCount?: number"),
+    "PersonalisePanel must accept the optional chatCount prop"
+  );
+  assert.ok(
+    personalisePanel.includes("const hasNoChats = chatCount === 0;"),
+    "the panel must treat exactly 0 (not undefined) as no chats"
+  );
+  assert.ok(
+    personalisePanel.includes("shownInferredLabels.length > 0"),
+    "the model-inferred section must render the gated list"
+  );
+  assert.ok(
+    personalisePanel.includes("shownLabels.length > 0"),
+    "the local-topic section must render the gated list"
+  );
+  assert.ok(
+    personalisePanel.includes("shownInferredLabels.length === 0"),
+    "the 'Nothing inferred yet' fallback must follow the gated lists"
+  );
+  // Clear stays available to purge the stale labels: hasSignals
+  // still counts the RAW cache, not the gated lists.
+  const hasSignals = personalisePanel.slice(
+    personalisePanel.indexOf("const hasSignals ="),
+    personalisePanel.indexOf("const banditOn =")
+  );
+  assert.ok(
+    hasSignals.includes("cachedInferredLabels.length > 0"),
+    "hasSignals must still count the raw cached labels so Clear stays enabled"
+  );
+  assert.ok(
+    !hasSignals.includes("shownInferredLabels"),
+    "hasSignals must not read the gated lists"
+  );
+});
