@@ -293,25 +293,23 @@ function CalendarPageContent() {
             </p>
           ) : !configured ? (
             <p className="mt-4 text-sm leading-6 text-zinc-400">
-              Accounts are not connected on this deployment yet — the
-              Supabase environment variables are missing. Calendar needs a
-              signed-in account.
+              Calendar isn&apos;t available yet. Nothing is wrong on your
+              side — please check back later. Chat still works in the
+              meantime.
             </p>
           ) : statusError ? (
             <p className="mt-4 text-sm text-zinc-400">{statusError}</p>
           ) : status && !status.configured ? (
             <div className="mt-4 space-y-2">
               <p className="text-sm font-medium text-zinc-200">
-                Calendar is not available on this deployment yet.
+                Calendar isn&apos;t available yet.
               </p>
               <p className="text-sm leading-6 text-zinc-400">
-                The owner needs to set up Google OAuth first (client ID,
-                client secret and token encryption key). No Google account
-                is connected, and nothing has been sent to Google. Setup
-                steps:{" "}
-                <span className="text-zinc-200">
-                  docs/google-calendar-setup.md
-                </span>
+                No Google account is connected, and nothing has been
+                shared with Google. Nothing is wrong on your side — the
+                option to connect will appear here once calendar is set
+                up. Please check back later; chat still works in the
+                meantime.
               </p>
             </div>
           ) : status && !status.connected ? (
