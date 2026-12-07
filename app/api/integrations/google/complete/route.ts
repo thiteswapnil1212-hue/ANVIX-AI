@@ -4,6 +4,7 @@ import {
   GOOGLE_SETUP_COOKIE,
   verifySetupPayload,
 } from "@/lib/google/setup-cookie";
+import { enforceRateLimit } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -18,6 +19,13 @@ export const dynamic = "force-dynamic";
  * whether the save succeeds or not (single use).
  */
 export async function POST(request: Request) {
+  // A-P1-4 (2026-12-07, audit: state-changing route with no rate limit):
+  // completing a Google connect happens once per OAuth flow — 10/min per
+  // caller is far above legit use. The 429 returns WITHOUT clearing the
+  // single-use setup cookie, so a rate-limited attempt can be retried.
+  const limited = await enforceRateLimit(request, "google-complete", 10, 60_000);
+  if (limited) return limited;
+
   const caller = await getAuthedCaller(request);
   const rawCookie = request.headers
     .get("cookie")
