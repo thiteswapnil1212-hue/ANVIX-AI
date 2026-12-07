@@ -4,6 +4,7 @@ import {
   getTelegramBotUsername,
   isTelegramConfigured,
 } from "@/lib/notify/telegram";
+import { enforceRateLimit } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -13,6 +14,17 @@ export const dynamic = "force-dynamic";
  * this user linked? Auth required.
  */
 export async function GET(request: Request) {
+  // A-P2-15 (2026-12-07, audit: read-only/status routes had no rate
+  // limit): a status check is cheap and UI-polled, so 30/min per
+  // caller is far above legit use and stops hammering.
+  const limited = await enforceRateLimit(
+    request,
+    "telegram-status",
+    30,
+    60_000
+  );
+  if (limited) return limited;
+
   const caller = await getAuthenticatedCaller(request);
   if (!caller) {
     return NextResponse.json(
