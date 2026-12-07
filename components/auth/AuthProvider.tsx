@@ -204,29 +204,38 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
     if (!supabase) return false;
     // Clear the GitHub token cookie first, while the session is
     // still valid (the disconnect route requires ANVIX auth).
-    // Best-effort: sign-out must never fail because of it, and a
-    // failed Supabase sign-out below keeps the session — and the
-    // token — untouched. Without this, the `repo`-scope GitHub
-    // token survived sign-out and the next user of a shared browser
+    // Best-effort, but not silent (A-P2-1): a failed first attempt
+    // (offline, flaky network, or a non-2xx) is retried once before
+    // sign-out completes, so a transient failure does not leave the
+    // `repo`-scope token for the next user of a shared browser.
+    // Sign-out itself must never fail because of this — after the
+    // retry, a still-failing disconnect proceeds, and a failed
+    // Supabase sign-out below keeps the session — and the token —
+    // untouched. Without this, the `repo`-scope GitHub token
+    // survived sign-out and the next user of a shared browser
     // inherited the previous user's GitHub identity.
-    try {
-      // A6 item 34: bounded — the disconnect is best-effort and must
-      // never gate sign-out. withTimeout races the whole step
-      // (header retrieval + fetch) against the bound; on timeout the
-      // rejection is ignored below and sign-out proceeds. The
-      // in-flight fetch may still complete in the background and
-      // clear the cookie.
-      await withTimeout(
-        (async () =>
-          fetch("/api/github/disconnect", {
-            method: "POST",
-            headers: await getAuthHeaders(),
-          }))(),
-        GITHUB_DISCONNECT_TIMEOUT_MS,
-        "GitHub disconnect timed out."
-      );
-    } catch {
-      // Ignore: the cookie clear is best-effort.
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      try {
+        // A6 item 34: bounded — the disconnect is best-effort and must
+        // never gate sign-out. withTimeout races the whole step
+        // (header retrieval + fetch) against the bound; on timeout the
+        // rejection is ignored below and sign-out proceeds. The
+        // in-flight fetch may still complete in the background and
+        // clear the cookie.
+        const response = await withTimeout(
+          (async () =>
+            fetch("/api/github/disconnect", {
+              method: "POST",
+              headers: await getAuthHeaders(),
+            }))(),
+          GITHUB_DISCONNECT_TIMEOUT_MS,
+          "GitHub disconnect timed out."
+        );
+        if (response.ok) break;
+      } catch {
+        // Retry once below; a second failure falls through and
+        // sign-out proceeds — see the comment above.
+      }
     }
     // A1 item 43: the local clear ALWAYS runs, even when the server
     // sign-out below fails — local per-account data must not
