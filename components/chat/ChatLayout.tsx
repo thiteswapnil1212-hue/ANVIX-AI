@@ -1406,7 +1406,22 @@ export default function ChatLayout() {
   // zero dynamic chips — the static general set only, no filler.
   const dynamicChips = useMemo(() => {
     const store = readSignalStore();
+    // F-P1-1: the inferred-label half is STORED labels — they
+    // survive chat deletion until the next inference run or a
+    // manual Clear, so on a 0-chat account they are stale QA junk
+    // ("More on photosynthesis") that must never become chips or
+    // the "Based on your recent chats" heading. Gate them on real
+    // chat existence: the list fetch resolved AND at least one
+    // loaded conversation (list + chip-only metas) exists. While
+    // the list is still loading, conversationsLoaded is false, so
+    // no stale labels flash either. Recent-chat topics need no
+    // gate — they are chat-derived, so with 0 chats there are
+    // none, and dynamicChips is [] (no chips, no heading).
+    const hasChats =
+      conversationsLoaded &&
+      conversationList.length + chipTopicMetas.length > 0;
     return buildDynamicChips({
+      hasChats,
       topics: [
         // P2-6: all loaded conversations, not just the newest few
         // of the first page — the widening effect below loads more
@@ -1443,6 +1458,9 @@ export default function ChatLayout() {
     rankedHomeTemplates,
     conversationList,
     chipTopicMetas,
+    // F-P1-1: the hasChats gate above reads this — the memo must
+    // recompute when the list load resolves (false → true).
+    conversationsLoaded,
   ]);
 
   // Rotation memory: record the shown set once the empty state
@@ -3616,6 +3634,15 @@ export default function ChatLayout() {
               syncLabel={footerSyncLabel}
               syncTone={footerSyncTone}
               onPersonalisationCleared={handlePersonalisationCleared}
+              // F-P1-1: the loaded chat count for the Personalise
+              // panel — undefined while the list is still loading
+              // (unknown, not zero), so the panel only hides its
+              // stale labels once 0 chats is a resolved fact.
+              personalisationChatCount={
+                conversationsLoaded
+                  ? conversationList.length + chipTopicMetas.length
+                  : undefined
+              }
             />
           </div>
         </aside>
@@ -3761,6 +3788,14 @@ export default function ChatLayout() {
                   syncLabel={footerSyncLabel}
                   syncTone={footerSyncTone}
                   onPersonalisationCleared={handlePersonalisationCleared}
+                  // F-P1-1: same loaded chat count as the desktop
+                  // sidebar above — the drawer instance's panel
+                  // must hide stale labels on a 0-chat account too.
+                  personalisationChatCount={
+                    conversationsLoaded
+                      ? conversationList.length + chipTopicMetas.length
+                      : undefined
+                  }
                 />
               </div>
             </aside>
