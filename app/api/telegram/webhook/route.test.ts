@@ -40,7 +40,7 @@ test("P1-13: webhook fails closed when TELEGRAM_WEBHOOK_SECRET is unset", () => 
     "the /unlink handler must sit after the fail-closed gate"
   );
   assert.ok(
-    route.indexOf('client.rpc("link_telegram_account"') > unconfigured,
+    route.indexOf('serviceSupabase.rpc("link_telegram_account"') > unconfigured,
     "the /start <code> linking RPC must sit after the fail-closed gate"
   );
 });
@@ -65,10 +65,51 @@ test("B-P1-3: webhook /unlink calls the RPC through the service role, not anon",
     route.indexOf('serviceSupabase.rpc("unlink_telegram_account"') > unlink,
     "the service-role unlink call must sit inside the /unlink branch"
   );
-  // The link RPC is intentionally untouched here (B-P2-4, F8).
+  // The link RPC is service-role-only too since migration 0032
+  // (B-P2-4, F8): the anon grant made it an unauthenticated
+  // success oracle, and the code consume is now atomic.
   assert.ok(
-    route.includes('client.rpc("link_telegram_account"'),
-    "the /start <code> linking RPC still goes through the anon client"
+    route.includes('serviceSupabase.rpc("link_telegram_account"'),
+    "the /start <code> linking RPC must call through serviceSupabase"
+  );
+  assert.ok(
+    !route.includes('client.rpc("link_telegram_account"'),
+    "no anon-client link RPC call may remain"
+  );
+  assert.ok(
+    !route.includes("getAnonClient"),
+    "the anon-client helper must be gone — nothing in this route may build an anon client"
+  );
+});
+
+test("B-P2-4: webhook /start <code> links through the service role, not anon", () => {
+  // Migration 0032 revoked the link RPC's anon/authenticated
+  // grants, so the anon client can no longer call it — the
+  // secret-checked webhook is the only remaining RPC caller, and
+  // the code consume is a single atomic UPDATE ... RETURNING.
+  assert.ok(
+    route.includes('serviceSupabase.rpc("link_telegram_account"'),
+    "the /start <code> branch must call the RPC through serviceSupabase"
+  );
+  assert.ok(
+    !route.includes('client.rpc("link_telegram_account"'),
+    "no anon-client link RPC call may remain"
+  );
+  const start = route.indexOf('parseTelegramStartCode(text)');
+  assert.ok(start > -1, "the /start <code> branch must exist");
+  assert.ok(
+    route.indexOf('serviceSupabase.rpc("link_telegram_account"') > start,
+    "the service-role link call must sit inside the /start <code> branch"
+  );
+  // A missing service client must still answer 200 with an
+  // in-chat "could not link" message (Telegram retries non-2xx).
+  const linkCall = route.indexOf(
+    'serviceSupabase.rpc("link_telegram_account"'
+  );
+  const guard = route.slice(0, linkCall);
+  assert.ok(
+    guard.includes("if (!serviceSupabase)"),
+    "the link branch must guard on a missing service client before calling the RPC"
   );
 });
 
