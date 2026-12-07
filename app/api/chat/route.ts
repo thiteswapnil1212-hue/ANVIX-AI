@@ -1038,7 +1038,7 @@ export async function POST(request: Request) {
       // grounded Gemini answer only happens if the Groq chain fails
       // and the Gemini leg runs grounded. The thinking toggle maps
       // onto Groq's `reasoning_effort` (Off→low, Fast→medium,
-      // Deep→high; supported by both chain models per Groq's own
+      // Deep→high; supported by all three chain models per Groq's own
       // reasoning docs) and still controls the Gemini fallback path
       // and the Deep reasoning prompt.
       //
