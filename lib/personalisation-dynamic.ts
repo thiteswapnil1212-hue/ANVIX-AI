@@ -340,6 +340,18 @@ export interface BuildDynamicChipsInput {
   lastShownIds?: readonly string[];
   /** Cap per render (default MAX_DYNAMIC_CHIPS). */
   limit?: number;
+  /**
+   * F-P1-1: false = the account has NO loaded chats (the list
+   * fetch resolved with zero conversations). Inferred-label topics
+   * are then dropped outright — they are STORED labels that
+   * survive chat deletion until the next inference run or a
+   * manual Clear, so on a 0-chat account they are stale QA junk
+   * ("More on photosynthesis") that must never become chips.
+   * Recent-chat topics need no gate: they are chat-derived, so
+   * with 0 chats there are none. Undefined (default) = unknown /
+   * legacy caller — inferred labels pass through as before.
+   */
+  hasChats?: boolean;
 }
 
 /** True when two phrases are the same topic (either direction scores at/above threshold). */
@@ -355,6 +367,9 @@ function sameTopic(a: string, b: string): boolean {
  * topics only — no fixed library is ever consulted.
  *
  * - Cold start (no topics): [] — static general set only.
+ * - F-P1-1: `hasChats: false` drops inferred-label topics — the
+ *   stored labels outlive their chats, so on a 0-chat account
+ *   they are stale and must never render as chips.
  * - No content word: a topic that is only stopwords (e.g. a bare
  *   verb) is skipped — it never renders as a chip (P1-6).
  * - Dedupe: a topic already covered by a static chip in this
@@ -377,6 +392,7 @@ export function buildDynamicChips(
     dismissedIds = [],
     lastShownIds = [],
     limit = MAX_DYNAMIC_CHIPS,
+    hasChats,
   } = input;
   const take = Math.max(0, limit);
   if (take === 0 || topics.length === 0) return [];
@@ -389,6 +405,13 @@ export function buildDynamicChips(
   for (const topic of topics) {
     const phrase = topic.phrase.trim();
     if (!phrase) continue;
+    // F-P1-1: on a 0-chat account the inferred-label half is
+    // stale stored labels, not the user's history — drop it.
+    // Recent-chat topics pass through (they cannot exist with
+    // 0 chats, and are the honest half when chats do exist).
+    if (hasChats === false && topic.source === "inferred-label") {
+      continue;
+    }
     const id = dynamicChipId(phrase);
     if (!id || seenIds.has(id) || dismissedSet.has(id)) continue;
     if (
