@@ -16,6 +16,7 @@ import {
   majorityVoteFinalNumber,
   nextDeepQuotaResetMs,
   numbersAgree,
+  parseAllButCondition,
   parseBatBallCondition,
   parseMonthsCondition,
   parseRateCondition,
@@ -640,6 +641,7 @@ test("bat-ball condition: bat-ball and book-pen parse to the cheaper item", () =
     currency: "Rs",
     askedItem: "ball",
     askedIsCheaper: true,
+    minorUnit: 1,
   });
   const bookPen = REASONING_EVAL_QUESTIONS.find((x) => x.id === "book-pen");
   assert.deepEqual(parseBatBallCondition(bookPen!.prompt), {
@@ -648,10 +650,39 @@ test("bat-ball condition: bat-ball and book-pen parse to the cheaper item", () =
     currency: "Rs",
     askedItem: "pen",
     askedIsCheaper: true,
+    minorUnit: 1,
   });
 });
 
-test("bat-ball condition: odd difference and decimal amounts stay uncovered", () => {
+test("bat-ball condition: decimal amounts parse in minor units; odd difference and 3-decimal amounts stay uncovered", () => {
+  // $1.10 together, $1.00 more → the ball costs 5 cents (minorUnit 100).
+  assert.deepEqual(
+    parseBatBallCondition(
+      "A bat and a ball cost $1.10 together. The bat costs $1.00 more than the ball. How much does the ball cost?"
+    ),
+    {
+      total: 1.1,
+      diff: 1,
+      currency: "$",
+      askedItem: "ball",
+      askedIsCheaper: true,
+      minorUnit: 100,
+    }
+  );
+  // The expensive item asked: ($1.10 + $1.00) / 2 = $1.05.
+  assert.deepEqual(
+    parseBatBallCondition(
+      "A bat and a ball cost $1.10 together. The bat costs $1.00 more than the ball. How much does the bat cost?"
+    ),
+    {
+      total: 1.1,
+      diff: 1,
+      currency: "$",
+      askedItem: "bat",
+      askedIsCheaper: false,
+      minorUnit: 100,
+    }
+  );
   // (110 - 99) is odd → the price would be fractional, not covered.
   assert.equal(
     parseBatBallCondition(
@@ -659,10 +690,17 @@ test("bat-ball condition: odd difference and decimal amounts stay uncovered", ()
     ),
     null
   );
-  // Decimal currency ($1.10) is not parsed — stays on the model path.
+  // A half-cent price ($1.10 - $1.05 = $0.05, odd in cents) is not covered.
   assert.equal(
     parseBatBallCondition(
-      "A bat and a ball cost $1.10 together. The bat costs $1.00 more than the ball. How much does the ball cost?"
+      "A bat and a ball cost $1.10 together. The bat costs $1.05 more than the ball. How much does the ball cost?"
+    ),
+    null
+  );
+  // More than 2 decimal places is not a currency amount.
+  assert.equal(
+    parseBatBallCondition(
+      "A bat and a ball cost $1.105 together. The bat costs $1.000 more than the ball. How much does the ball cost?"
     ),
     null
   );
@@ -670,6 +708,23 @@ test("bat-ball condition: odd difference and decimal amounts stay uncovered", ()
     parseBatBallCondition("A bat costs Rs 50."),
     null
   );
+});
+
+test("all-but condition: the number after 'all but' is what remains", () => {
+  const sheep = REASONING_EVAL_QUESTIONS.find(
+    (x) => x.id === "sheep-all-but-12"
+  );
+  assert.deepEqual(parseAllButCondition(sheep!.prompt), { remain: 12 });
+  assert.deepEqual(
+    parseAllButCondition("There are 40 birds. All but 7 fly away. How many are left?"),
+    { remain: 7 }
+  );
+  // A decimal count is not a count of things.
+  assert.equal(
+    parseAllButCondition("All but 1.5 of the sheep die. How many are left?"),
+    null
+  );
+  assert.equal(parseAllButCondition("How many sheep are left?"), null);
 });
 
 test("rate condition: machines-widgets and cats-mice parse", () => {
