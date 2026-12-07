@@ -191,8 +191,11 @@ test("P3: panel shows the model-inferred labels in their own labelled section", 
     panel.includes('aria-label="Model-inferred topics"'),
     "the inferred list must be labelled for assistive tech"
   );
+  // F-P1-1: the render condition is the gated list (shown labels),
+  // not the raw inferred list — the section still shows only when
+  // there are labels to show.
   assert.ok(
-    panel.includes("inferredLabels.length > 0"),
+    panel.includes("shownInferredLabels.length > 0"),
     "the inferred section must show only when there are inferred labels"
   );
 });
@@ -206,8 +209,16 @@ test("P3: Clear wipes local + profile, and counts inferred labels as signals", (
     panel.includes("clearCachedInferredLabels()"),
     "Clear must also drop the cached inferred labels"
   );
+  // F-P1-1: the render condition is now the gated list — the raw
+  // cache is what keeps Clear enabled (hasSignals below), so pin
+  // both: the section shows when there are shown labels, and
+  // hasSignals still counts the raw cached labels.
   assert.ok(
-    panel.includes("inferredLabels.length > 0"),
+    panel.includes("shownInferredLabels.length > 0"),
+    "the inferred section must show when there are shown inferred labels"
+  );
+  assert.ok(
+    panel.includes("cachedInferredLabels.length > 0"),
     "Clear must stay enabled while inferred labels exist"
   );
   assert.ok(
