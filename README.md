@@ -117,6 +117,10 @@ Distinct from dictation: `components/voice/VoiceChatButton.tsx`; `app/api/live/t
 
 `app/api/github/{auth,callback,disconnect,export,import,repos,status}`; `components/github/GitHubPanel.tsx`; `lib/github/`.
 
+### 👤 Account, settings & usage
+
+Account deletion (`lib/account-deletion.ts`, `DeleteAccountSection.tsx`); display name + custom instructions (up to 4000 chars, `profiles.custom_instructions`, `app/settings/page.tsx`); `components/chat/ModelGuide.tsx`; follow-ups (`app/api/followups/route.ts`, `FollowUpChips.tsx`); usage dashboard (`app/api/usage/route.ts`, `app/dashboard/page.tsx`, `usage_events`/`usage_ledger`).
+
 ### 🔐 Full app shell
 
 Supabase authentication (email + password, with password reset) with per-user cloud sync for chats and generated projects — plus per-user settings and a pricing page. Sign-in is required: there is no guest mode, and there is no "Continue with Google" button — the Google provider is deliberately OFF in Supabase.
