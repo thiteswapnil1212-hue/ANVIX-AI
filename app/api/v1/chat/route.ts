@@ -6,6 +6,8 @@ import {
   verifyApiKey,
   PUBLIC_API_GLOBAL_DAILY_CAP,
 } from "@/lib/api-keys";
+import { recordUsage } from "@/lib/usage/meter";
+import { flushUsageInBackground } from "@/lib/usage/server-flush";
 import { CHAT_MODEL_ID } from "@/lib/gemini/model-config";
 
 export const runtime = "nodejs";
@@ -23,6 +25,13 @@ const MAX_PROMPT_CHARS = 8000;
  * missing): per-key per-minute limit + per-key hard daily cap from the
  * key's row, plus a global daily ceiling across all keys, all on the
  * app's shared Gemini key. See docs/public-api.md for the BYOK tie-in.
+ *
+ * A-P2-5: public-API calls ARE recorded into the owner's own meter
+ * (chat scope, per key owner — see the recordUsage call below), so
+ * they show in the Settings meters like any other chat send. The
+ * "daily" cap here is a rolling 24-hour window per key (86,400,000 ms
+ * sliding), NOT a UTC calendar day like lib/daily-cap.ts — the 429
+ * copy says so honestly ("resets 24 hours after your first request").
  */
 export async function POST(request: Request) {
   const candidate = extractApiKey(request);
@@ -76,7 +85,7 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         error:
-          "This API key has used its daily allowance. It resets tomorrow.",
+          "This API key has used its daily allowance. It resets 24 hours after your first request.",
         retryAfterSeconds: day.retryAfterSeconds,
       },
       {
@@ -97,7 +106,7 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         error:
-          "The public API has used its shared daily allowance. Try again tomorrow.",
+          "The public API has used its shared daily allowance. It resets 24 hours after the first request in the window.",
         retryAfterSeconds: global.retryAfterSeconds,
       },
       {
@@ -131,6 +140,13 @@ export async function POST(request: Request) {
       { status: 503 }
     );
   }
+
+  // A-P2-5: record this public-API call into the key owner's own
+  // meter (chat scope), like a first-party chat send — attempts
+  // semantic (A-P2-4): after validation + key resolution, before
+  // the model call, so a failed provider call still counts.
+  recordUsage("chat", `user:${verified.userId}`);
+  flushUsageInBackground(request);
 
   try {
     const genAI = new GoogleGenerativeAI(apiKey);
