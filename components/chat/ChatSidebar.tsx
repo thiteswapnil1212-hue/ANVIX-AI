@@ -119,6 +119,13 @@ const GROUP_ORDER = [
   "Older",
 ];
 
+// A6 item 35 (a): a page load that has not settled after this long
+// is stuck, not merely slow — the sidebar says so instead of
+// leaving a dead "Loading more chats…" button with no explanation.
+// The flag itself lives in ChatLayout (a hung fetch there is what
+// sticks it; see the report) — this only surfaces the stuck state.
+const LOAD_MORE_STUCK_MS = 15_000;
+
 function getDayStart(date: Date) {
   return new Date(
     date.getFullYear(),
@@ -187,6 +194,9 @@ function ChatSidebar({
 }: ChatSidebarProps) {
   const [query, setQuery] = useState("");
   const [collapsed, setCollapsed] = useState(false);
+  // A6 item 35 (a): true once a "load more" has been in flight
+  // longer than LOAD_MORE_STUCK_MS — see the effect below.
+  const [loadMoreStuck, setLoadMoreStuck] = useState(false);
   // P6 #11: the New-chat shortcut is Cmd+K on macOS, Ctrl+K
   // elsewhere — the kbd hint must match the platform.
   // useSyncExternalStore (not a render-time read, not setState in
@@ -295,6 +305,26 @@ function ChatSidebar({
     renameInputRef.current?.focus();
     renameInputRef.current?.select();
   }, [renamingId]);
+
+  // A6 item 35 (a): stuck-load watchdog. A load that settles clears
+  // the flag (and this timer) via the prop; a load that never
+  // settles trips the note after LOAD_MORE_STUCK_MS. The timer is
+  // re-armed on every loadingMoreThreads change, so a fresh load
+  // never inherits a stale stuck state.
+  useEffect(() => {
+    if (!loadingMoreThreads) {
+      // Microtask setState: react-hooks/set-state-in-effect forbids
+      // a synchronous setState in the effect body (same pattern as
+      // ChatLayout's bound-cache sync).
+      queueMicrotask(() => setLoadMoreStuck(false));
+      return;
+    }
+    const timer = setTimeout(
+      () => setLoadMoreStuck(true),
+      LOAD_MORE_STUCK_MS
+    );
+    return () => clearTimeout(timer);
+  }, [loadingMoreThreads]);
 
   useEffect(() => {
     function handleKeyboard(event: KeyboardEvent) {
@@ -425,9 +455,15 @@ function ChatSidebar({
 
     // Space filter (Wave 2): when a Space is active, show only its
     // chats. ChatLayout computes the id set from the membership map.
+    // A6 item 35: the filter must never hide the OPEN chat — a Space
+    // with 0 chats emptied the sidebar even with a chat open, because
+    // the set was empty and every thread was dropped. The open chat
+    // always stays visible; the filter only hides the other chats.
     if (spaceFilteredThreadIds) {
-      filtered = filtered.filter((thread) =>
-        spaceFilteredThreadIds.has(thread.id)
+      filtered = filtered.filter(
+        (thread) =>
+          spaceFilteredThreadIds.has(thread.id) ||
+          thread.id === activeThread
       );
     }
 
@@ -457,10 +493,45 @@ function ChatSidebar({
       pinned: pinnedThreads,
       grouped: groupedThreads,
     };
-  }, [threads, normalizedQuery, folderFilter, tagFilter, spaceFilteredThreadIds]);
+  }, [threads, normalizedQuery, folderFilter, tagFilter, spaceFilteredThreadIds, activeThread]);
 
   const hasThreads = threads.length > 0;
   const hasResults = pinned.length > 0 || grouped.length > 0;
+
+  // A6 item 35 (a): the "Show more chats" button used to live only
+  // inside the hasResults branch, so a Space/search filter that
+  // emptied the list removed pagination entirely — the user could
+  // not load more chats while filtered. It is built once here and
+  // rendered in both the results branch and the "No matching chats"
+  // branch, so pagination stays reachable whenever more chats exist.
+  const loadMoreSection = hasMoreThreads ? (
+    <div>
+      <button
+        type="button"
+        onClick={onLoadMoreThreads}
+        disabled={loadingMoreThreads}
+        className="
+          w-full rounded-xl border border-[#2A2A2E]
+          bg-[#151518] px-3 py-2.5 text-xs font-medium
+          text-zinc-400 transition
+          hover:border-[#D4AF37]/30 hover:text-zinc-200
+          disabled:opacity-50
+        "
+      >
+        {loadingMoreThreads ? "Loading more chats…" : "Show more chats"}
+      </button>
+      {loadMoreStuck && (
+        <p className="mt-2 px-1 text-[11px] leading-4 text-zinc-500">
+          Still loading — this is taking longer than usual. Check your
+          connection; the button enables again once the load finishes.
+        </p>
+      )}
+    </div>
+  ) : null;
+
+  // A6 item 35 (a): the active Space shown in the "No matching
+  // chats" copy, so the empty-filter state names the filter.
+  const activeSpace = spaces.find((space) => space.id === activeSpaceId);
 
   const renderThread = (thread: SidebarThread) => (
     <ThreadRow
@@ -696,24 +767,7 @@ function ChatSidebar({
                 </section>
               ))}
 
-              {hasMoreThreads && (
-                <button
-                  type="button"
-                  onClick={onLoadMoreThreads}
-                  disabled={loadingMoreThreads}
-                  className="
-                    w-full rounded-xl border border-[#2A2A2E]
-                    bg-[#151518] px-3 py-2.5 text-xs font-medium
-                    text-zinc-400 transition
-                    hover:border-[#D4AF37]/30 hover:text-zinc-200
-                    disabled:opacity-50
-                  "
-                >
-                  {loadingMoreThreads
-                    ? "Loading more chats…"
-                    : "Show more chats"}
-                </button>
-              )}
+              {loadMoreSection}
             </div>
           ) : hasThreads ? (
             <div className="px-2 py-12 text-center">
@@ -721,12 +775,16 @@ function ChatSidebar({
                 <Search className="h-4 w-4 text-zinc-500" />
               </div>
               <p className="mt-3 text-xs font-medium text-zinc-400">
-                No matching chats
+                {activeSpace
+                  ? `No chats in “${activeSpace.name}” yet`
+                  : "No matching chats"}
               </p>
               <p className="mt-1 text-[10px] leading-4 text-zinc-500">
-                Search covers titles and message text in loaded chats
+                {activeSpace
+                  ? "This Space has no chats yet — open a chat and move it here, or clear the filter to see all chats."
+                  : `Search covers titles and message text in loaded chats
                 — open a chat once to include its messages.
-                Try another term or clear the filters.
+                Try another term or clear the filters.`}
               </p>
               <button
                 type="button"
@@ -734,11 +792,18 @@ function ChatSidebar({
                   setQuery("");
                   setFolderFilter(null);
                   setTagFilter(null);
+                  // A6 item 35: the old clear left the Space filter
+                  // on — the list stayed empty with no way out from
+                  // this branch except re-tapping the Space row.
+                  onSelectSpace(null);
                 }}
                 className="mt-3 text-[11px] font-medium text-[#D4AF37] hover:text-yellow-300"
               >
                 Clear search &amp; filters
               </button>
+              {loadMoreSection && (
+                <div className="mt-4 text-left">{loadMoreSection}</div>
+              )}
             </div>
           ) : conversationsLoading ? (
             // Q1-2: the first list fetch has not resolved yet — a
