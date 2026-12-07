@@ -647,9 +647,16 @@ function ChatInput({
       return;
     }
 
-    // Changing mode resets thinking to that mode's default.
+    // F-P2-4: mode and thinking are INDEPENDENT controls — picking a
+    // mode never touches the thinking level. The old code reset
+    // thinking to the new mode's default here, so picking Deep
+    // silently set Thinking Deep, and Deep → Thinking Off → Fast
+    // left Thinking at Off (Fast's default) with nothing in the
+    // labels explaining either change. Thinking now changes only
+    // via the Thinking control (handleThinkingSelect); its first
+    // load still defaults from the mode (readStoredThinking), and
+    // both choices persist independently in local storage.
     setSelectedMode(mode.id);
-    setThinking(defaultThinkingForMode(mode.id));
     textareaRef.current?.focus();
   }
 
