@@ -47,12 +47,24 @@ interface PersonalisePanelProps {
    * keep the old personalised order until the next tap/send/reload.
    */
   onClear?: () => void;
+  /**
+   * F-P1-1: loaded chat count from ChatLayout (via ChatSidebar).
+   * 0 = the list fetch resolved with no chats — the stored labels
+   * are stale (they survive chat deletion until the next inference
+   * run or a manual Clear), so the panel shows the "Nothing
+   * inferred yet" fallback instead of listing them. Undefined =
+   * unknown (still loading, or a caller that does not pass it) —
+   * the panel renders labels as before. `hasSignals` / Clear are
+   * untouched: Clear stays available to purge the stale labels.
+   */
+  chatCount?: number;
 }
 
 export default function PersonalisePanel({
   open,
   onClose,
   onClear,
+  chatCount,
 }: PersonalisePanelProps) {
   const [cleared, setCleared] = useState(false);
   const { user } = useAuth();
@@ -114,6 +126,16 @@ export default function PersonalisePanel({
       cachedInferredLabels.map((label) => cleanInterestLabel(label))
     )
   );
+  // F-P1-1: a 0-chat account has no chats to infer from — the
+  // labels above are stale stored values, not this account's
+  // history. Hide BOTH label sections (model-inferred and local
+  // topics) so the render below falls through to the "Nothing
+  // inferred yet" fallback. The stored labels themselves are
+  // untouched — the next inference run self-heals them, and
+  // Clear below still purges them.
+  const hasNoChats = chatCount === 0;
+  const shownInferredLabels = hasNoChats ? [] : inferredLabels;
+  const shownLabels = hasNoChats ? [] : labels;
   const hasSignals =
     cachedInferredLabels.length > 0 ||
     Object.keys(store.templateTaps).length > 0 ||
@@ -211,7 +233,7 @@ export default function PersonalisePanel({
           far, in your own words:
         </p>
 
-        {inferredLabels.length > 0 ? (
+        {shownInferredLabels.length > 0 ? (
           <div className="mt-3">
             <p className="text-[11px] font-medium text-zinc-500">
               Inferred from your chats
@@ -220,7 +242,7 @@ export default function PersonalisePanel({
               className="mt-1.5 flex flex-wrap gap-1.5"
               aria-label="Model-inferred topics"
             >
-              {inferredLabels.map((label) => (
+              {shownInferredLabels.map((label) => (
                 <li
                   key={label}
                   className="
@@ -236,9 +258,9 @@ export default function PersonalisePanel({
           </div>
         ) : null}
 
-        {labels.length > 0 ? (
+        {shownLabels.length > 0 ? (
           <ul className="mt-3 flex flex-wrap gap-1.5" aria-label="Inferred topics">
-            {labels.map((label) => (
+            {shownLabels.map((label) => (
               <li
                 key={label}
                 className="
@@ -251,7 +273,7 @@ export default function PersonalisePanel({
               </li>
             ))}
           </ul>
-        ) : inferredLabels.length === 0 ? (
+        ) : shownInferredLabels.length === 0 ? (
           <p className="mt-3 rounded-lg border border-zinc-800 bg-[#151518] px-3 py-2.5 text-xs leading-5 text-zinc-400">
             Nothing inferred yet — it learns as you chat.
           </p>
