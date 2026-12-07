@@ -214,14 +214,14 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
     // untouched. Without this, the `repo`-scope GitHub token
     // survived sign-out and the next user of a shared browser
     // inherited the previous user's GitHub identity.
+    // A6 item 34: bounded — the disconnect is best-effort and must
+    // never gate sign-out. withTimeout races the whole step
+    // (header retrieval + fetch) against the bound; on timeout the
+    // rejection is ignored below and sign-out proceeds. The
+    // in-flight fetch may still complete in the background and
+    // clear the cookie.
     for (let attempt = 0; attempt < 2; attempt += 1) {
       try {
-        // A6 item 34: bounded — the disconnect is best-effort and must
-        // never gate sign-out. withTimeout races the whole step
-        // (header retrieval + fetch) against the bound; on timeout the
-        // rejection is ignored below and sign-out proceeds. The
-        // in-flight fetch may still complete in the background and
-        // clear the cookie.
         const response = await withTimeout(
           (async () =>
             fetch("/api/github/disconnect", {
@@ -233,8 +233,9 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
         );
         if (response.ok) break;
       } catch {
-        // Retry once below; a second failure falls through and
-        // sign-out proceeds — see the comment above.
+        // Ignore: the cookie clear is best-effort.
+        // The loop retries once; a second failure falls through
+        // and sign-out proceeds — see the comment above.
       }
     }
     // A1 item 43: the local clear ALWAYS runs, even when the server
