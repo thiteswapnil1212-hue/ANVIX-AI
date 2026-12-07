@@ -368,6 +368,27 @@ export function parseSiblingsCondition(
   };
 }
 
+export type AllButCondition = {
+  /** How many remain ("all but 12 die" → 12 remain). */
+  remain: number;
+};
+
+/**
+ * The all-but condition, parsed from the question's own words: the
+ * number right after "all but" IS the answer — "all but 12 die"
+ * means 12 remain, whatever the starting count was. Returns null
+ * when no whole count follows "all but" (a decimal count like
+ * "all but 1.5" is not a count of things and stays on the model
+ * path).
+ */
+export function parseAllButCondition(prompt: string): AllButCondition | null {
+  const match = prompt.match(/\ball but\s+(\d+)(?!\.\d)\b/i);
+  if (!match) return null;
+  const remain = Number(match[1]);
+  if (remain <= 0) return null;
+  return { remain };
+}
+
 export type BatBallCondition = {
   /** Combined price ("Rs 110 together"). */
   total: number;
@@ -379,32 +400,69 @@ export type BatBallCondition = {
   askedItem: string;
   /** True when the asked item is the cheaper one (named after "more than"). */
   askedIsCheaper: boolean;
+  /**
+   * Minor-unit scale for the amounts: 1 for whole amounts, 100 for
+   * two-decimal amounts ($1.10). The deterministic program computes
+   * in whole minor units (cents) so its printed number stays a
+   * single integer, and the answer composer formats it back
+   * (5 → $0.05).
+   */
+  minorUnit: number;
 };
+
+/**
+ * Parse a currency amount ("1,100" / "1.10") into its value and its
+ * minor-unit scale. More than 2 decimal places is not a currency
+ * amount this shape covers — null, stays on the model path.
+ */
+function parseCurrencyAmount(
+  raw: string
+): { value: number; minorUnit: number } | null {
+  const dot = raw.indexOf(".");
+  const decimals = dot === -1 ? 0 : raw.length - dot - 1;
+  if (decimals > 2) return null;
+  const value = Number(raw.replace(/,/g, ""));
+  if (!Number.isFinite(value) || value <= 0) return null;
+  return { value, minorUnit: 10 ** decimals };
+}
 
 /**
  * The bat-and-ball condition, parsed from the question's own words:
  * "A bat and a ball cost Rs 110 together. The bat costs Rs 100
  * more than the ball. How much does the ball cost?" → total 110,
- * diff 100, asked item "ball" (the cheaper one). Integer currency
- * amounts only — a decimal amount ($1.10) is NOT parsed, so it
- * stays on the model path instead of risking a wrong unit
- * conversion. Returns null unless the structure matches exactly and
- * the price divides evenly (an odd (total ± diff) would be a
- * fractional price, which this shape does not cover).
+ * diff 100, asked item "ball" (the cheaper one). Decimal amounts
+ * parse too ("$1.10 together ... $1.00 more" → total 1.1, diff 1,
+ * minorUnit 100); the evenness check runs in whole minor units, so
+ * a half-cent price stays uncovered exactly like an odd
+ * (total ± diff) did for whole amounts. Returns null unless the
+ * structure matches exactly and the price divides evenly.
  */
 export function parseBatBallCondition(
   prompt: string
 ): BatBallCondition | null {
-  const totalMatch = prompt.match(/\b(Rs|\$)\s*([\d,]+)\s+together\b/i);
+  const totalMatch = prompt.match(
+    // No \b before the currency: "$" is a non-word char, so there
+    // is no word boundary between a space and "$" — \b(Rs|\$) could
+    // only ever match "Rs", and every "$" amount silently failed
+    // the total match. A start-or-whitespace anchor matches both.
+    /(?:^|\s)(Rs|\$)\s*([\d,]+(?:\.\d+)?)\s+together\b/i
+  );
   const diffMatch = prompt.match(
-    /\b(\w+)\s+costs?\s+(Rs|\$)\s*([\d,]+)\s+more than the\s+(\w+)\b/i
+    /\b(\w+)\s+costs?\s+(Rs|\$)\s*([\d,]+(?:\.\d+)?)\s+more than the\s+(\w+)\b/i
   );
   const askedMatch = prompt.match(/\bhow much does the\s+(\w+)\s+cost\b/i);
   if (!totalMatch || !diffMatch || !askedMatch) return null;
   const currency = totalMatch[1];
   if (diffMatch[2] !== currency) return null;
-  const total = Number(totalMatch[2].replace(/,/g, ""));
-  const diff = Number(diffMatch[3].replace(/,/g, ""));
+  const totalAmount = parseCurrencyAmount(totalMatch[2]);
+  const diffAmount = parseCurrencyAmount(diffMatch[3]);
+  if (!totalAmount || !diffAmount) return null;
+  const total = totalAmount.value;
+  const diff = diffAmount.value;
+  // The program computes in the finer of the two scales (100 when
+  // either amount has decimals), so both amounts are whole minor
+  // units at that scale.
+  const minorUnit = Math.max(totalAmount.minorUnit, diffAmount.minorUnit);
   const cheaperItem = diffMatch[4].toLowerCase();
   const expensiveItem = diffMatch[1].toLowerCase();
   const askedItem = askedMatch[1].toLowerCase();
@@ -413,9 +471,16 @@ export function parseBatBallCondition(
     return null;
   }
   const askedIsCheaper = askedItem === cheaperItem;
-  const numerator = askedIsCheaper ? total - diff : total + diff;
-  if (numerator % 2 !== 0) return null;
-  return { total, diff, currency, askedItem, askedIsCheaper };
+  // Evenness in whole minor units: a half-cent price is not covered,
+  // the same rule the old odd-(total ± diff) check enforced for
+  // whole amounts.
+  const totalMinor = Math.round(total * minorUnit);
+  const diffMinor = Math.round(diff * minorUnit);
+  const numeratorMinor = askedIsCheaper
+    ? totalMinor - diffMinor
+    : totalMinor + diffMinor;
+  if (numeratorMinor % 2 !== 0) return null;
+  return { total, diff, currency, askedItem, askedIsCheaper, minorUnit };
 }
 
 export type RateCondition = {
