@@ -157,6 +157,18 @@ export async function POST(req: Request) {
     );
   }
 
+  // Quota meter: count this ATTEMPT, before generation starts — the
+  // A-P2-4 semantic for all six metered routes. A failed call still
+  // burned provider quota, so counting only finished generations hid
+  // real usage from the meter (and would under-count the day caps
+  // are enforced against, G-01). Best-effort flush — see the image
+  // route.
+  recordUsage(
+    "generate",
+    callerIdentity(await resolveRateLimitKey(req, "generate"))
+  );
+  flushUsageInBackground(req);
+
   try {
     const genAI = new GoogleGenerativeAI(apiKey);
 
@@ -203,16 +215,6 @@ export async function POST(req: Request) {
         { status: 502 }
       );
     }
-
-    // Quota meter: count this finished generation. The chat and
-    // agent routes already record; generate never did, so Generate
-    // could never move above 0. Best-effort flush — see the image
-    // route.
-    recordUsage(
-      "generate",
-      callerIdentity(await resolveRateLimitKey(req, "generate"))
-    );
-    flushUsageInBackground(req);
 
     return NextResponse.json({
       success: true,
