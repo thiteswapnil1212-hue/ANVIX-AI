@@ -53,6 +53,29 @@ export function normalizeAssistantName(name: string): string {
 }
 
 /**
+ * Item 40: a dismissal blocks its name for this long, then stops
+ * blocking — a deleted suggestion may come back next quarter, it is
+ * not banned forever. The clock is the row's dismissed_at (0024);
+ * there is no expiry column, and expired rows are left in place,
+ * never deleted by the app — they are simply ignored by the
+ * never-re-propose check and hidden from the un-dismiss list.
+ * 90 days: long enough that a deletion feels permanent, short
+ * enough that a topic can return.
+ */
+export const DISMISSED_ASSISTANT_EXPIRY_MS = 90 * 24 * 60 * 60 * 1000;
+
+/** True when a dismissal at `dismissedAt` no longer blocks. */
+export function isDismissedAssistantExpired(
+  dismissedAt: string | null | undefined,
+  now: number = Date.now()
+): boolean {
+  if (!dismissedAt) return false;
+  const at = Date.parse(dismissedAt);
+  if (Number.isNaN(at)) return false;
+  return now - at >= DISMISSED_ASSISTANT_EXPIRY_MS;
+}
+
+/**
  * Validate + clean one raw proposal. Returns null when it cannot be
  * an assistant: not an object, no name, or no instructions. Overlong
  * descriptions/instructions are truncated (never dropped for length
