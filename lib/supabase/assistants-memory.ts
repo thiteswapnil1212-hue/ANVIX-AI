@@ -8,7 +8,10 @@ import {
   type AssistantRecord,
   type AssistantInput,
 } from "@/lib/assistants";
-import { normalizeAssistantName } from "@/lib/generated-assistants";
+import {
+  isDismissedAssistantExpired,
+  normalizeAssistantName,
+} from "@/lib/generated-assistants";
 import { MAX_FACT_CHARS, type MemoryRecord } from "@/lib/memory";
 
 /**
@@ -293,25 +296,191 @@ export async function fetchPublicAssistantByShareToken(
  * inference run never re-proposes that name. The name is stored
  * normalised (lowercase, single spaces); the (user_id, name)
  * primary key makes the record itself the dedupe, so this upserts
- * on conflict. Tolerant: before migration 0024 lands, the table
- * does not exist and this returns false — the deletion already
- * happened, so the only cost is that the name could be re-proposed
- * once. Never throws.
+ * on conflict.
+ *
+ * A6 item 39 (0027): the dismissal is ALSO tied to the assistant's
+ * stable id, not just its current name — a rename-then-delete used
+ * to defeat never-re-propose, because only the renamed name was
+ * blocked while the model re-proposed the original one. The page
+ * records the pre-rename name at rename time and the current name
+ * at delete time, both under the same assistant id, so the two
+ * rows belong to one assistant and un-dismissing by id clears
+ * both. Tolerant: before migration 0027 lands, the column does
+ * not exist and this retries without it (the origin retry
+ * pattern) — the dismissal is name-only, as in 0024. Before
+ * migration 0024 lands, the table does not exist and this returns
+ * false — the deletion already happened, so the only cost is that
+ * the name could be re-proposed once. Never throws.
  */
 export async function dismissGeneratedAssistant(
   userId: string,
-  name: string
+  name: string,
+  assistantId?: string | null
 ): Promise<boolean> {
   if (!supabase) return false;
   const key = normalizeAssistantName(name);
   if (!key) return false;
   const { error } = await supabase
     .from("dismissed_generated_assistants")
-    .upsert({ user_id: userId, name: key }, { onConflict: "user_id,name" });
-  if (error) {
-    console.warn("Unable to dismiss generated assistant.", error);
+    .upsert(
+      assistantId
+        ? { user_id: userId, name: key, assistant_id: assistantId }
+        : { user_id: userId, name: key },
+      { onConflict: "user_id,name" }
+    );
+  if (!error) return true;
+  // 0027: the assistant_id column does not exist until the
+  // migration is applied live — retry name-only so the dismissal
+  // still lands instead of failing the delete flow.
+  if (assistantId && isMissingColumnError(error)) {
+    const { error: legacyError } = await supabase
+      .from("dismissed_generated_assistants")
+      .upsert({ user_id: userId, name: key }, { onConflict: "user_id,name" });
+    if (!legacyError) return true;
+    console.warn("Unable to dismiss generated assistant.", legacyError);
     return false;
   }
+  console.warn("Unable to dismiss generated assistant.", error);
+  return false;
+}
+
+/** One dismissed generated assistant, for the un-dismiss list. */
+export interface DismissedGeneratedAssistant {
+  /** Stable id of the deleted assistant (null on pre-0027 rows). */
+  assistantId: string | null;
+  /** Name as dismissed (normalised) — shown in the list. */
+  name: string;
+  dismissedAt: string | null;
+}
+
+/**
+ * List the user's dismissed generated assistants for the
+ * un-dismiss affordance (A6 item 40) on /assistants. Expired
+ * dismissals (90 days, dismissed_at is the clock) are hidden —
+ * they already stopped blocking, so there is nothing to allow
+ * again. Null means "unavailable" (table not applied live yet, or
+ * a failed read), never an empty list the caller could mistake
+ * for "none dismissed". Never throws.
+ */
+export async function fetchDismissedGeneratedAssistants(
+  userId: string
+): Promise<DismissedGeneratedAssistant[] | null> {
+  if (!supabase) return null;
+
+  const db = supabase;
+
+  const { signal, cancel } = timeoutSignal();
+  try {
+    const runQuery = async (columns: string) =>
+      db
+        .from("dismissed_generated_assistants")
+        .select(columns)
+        .eq("user_id", userId)
+        .order("dismissed_at", { ascending: false })
+        .abortSignal(signal);
+
+    let { data, error } = await runQuery(
+      "user_id, name, dismissed_at, assistant_id"
+    );
+
+    // 0027: until the migration is applied live the column does
+    // not exist — retry without it so dismissed names still list.
+    if (error && isMissingColumnError(error)) {
+      ({ data, error } = await runQuery("user_id, name, dismissed_at"));
+    }
+
+    if (error || !data) {
+      console.warn(
+        "Unable to load dismissed assistants.",
+        error?.code,
+        error
+      );
+      return null;
+    }
+
+    const now = Date.now();
+    return (
+      data as unknown as {
+        name: unknown;
+        dismissed_at: unknown;
+        assistant_id?: unknown;
+      }[]
+    )
+      .map((row) => ({
+        assistantId:
+          typeof row.assistant_id === "string" ? row.assistant_id : null,
+        name: typeof row.name === "string" ? row.name : "",
+        dismissedAt:
+          typeof row.dismissed_at === "string" ? row.dismissed_at : null,
+      }))
+      .filter((row) => row.name.length > 0)
+      .filter((row) => !isDismissedAssistantExpired(row.dismissedAt, now));
+  } catch (caught) {
+    console.warn("Unable to load dismissed assistants.", caught);
+    return null;
+  } finally {
+    cancel();
+  }
+}
+
+/**
+ * Undo a dismissal (A6 item 40): the name may be proposed again by
+ * the next inference run. Un-dismiss by the stable id when the row
+ * has one — one assistant can hold several dismissal rows (the
+ * pre-rename name + the name at delete time), and clearing by id
+ * removes them all at once. Pre-0027 rows have no id, so the name
+ * is the fallback (the (user_id, name) key matches exactly one
+ * row). False when no row matched or the delete failed — the page
+ * reports that instead of claiming the suggestion is allowed
+ * again. Never throws.
+ */
+export async function undismissGeneratedAssistant(
+  userId: string,
+  dismissal: { assistantId?: string | null; name: string }
+): Promise<boolean> {
+  if (!supabase) return false;
+
+  if (dismissal.assistantId) {
+    const { data, error } = await supabase
+      .from("dismissed_generated_assistants")
+      .delete()
+      .eq("user_id", userId)
+      .eq("assistant_id", dismissal.assistantId)
+      .select("user_id");
+    if (!error && Array.isArray(data) && data.length > 0) return true;
+    if (error && !isMissingColumnError(error)) {
+      // A real failure (not the pre-apply missing column): warn
+      // and still try the name fallback below — the named row is
+      // the one the user asked to allow again.
+      console.warn("Unable to un-dismiss generated assistant.", error);
+    }
+    // No row matched by id, or the column is not applied live yet:
+    // fall through to the name delete.
+  }
+
+  const key = normalizeAssistantName(dismissal.name);
+  if (!key) return false;
+
+  const { data, error } = await supabase
+    .from("dismissed_generated_assistants")
+    .delete()
+    .eq("user_id", userId)
+    .eq("name", key)
+    .select("user_id")
+    .maybeSingle();
+
+  if (error) {
+    console.warn("Unable to un-dismiss generated assistant.", error);
+    return false;
+  }
+
+  if (!data) {
+    console.warn(
+      "Unable to un-dismiss generated assistant: no dismissal row matched."
+    );
+    return false;
+  }
+
   return true;
 }
 
