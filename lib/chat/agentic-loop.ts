@@ -57,11 +57,13 @@ import {
 } from "../gemini/code-execution.ts";
 import {
   MONTH_LENGTHS,
+  parseAllButCondition,
   parseBatBallCondition,
   parseMonthsCondition,
   parseRateCondition,
   parseSiblingsCondition,
   trapShape,
+  type AllButCondition,
   type BatBallCondition,
   type MonthsCondition,
   type RateCondition,
@@ -314,16 +316,27 @@ export function buildComputeLoopStep(): LoopStep {
  * Covered shapes: months, siblings, bat-ball (both classifier
  * shapes — "bat-ball" and "more-than-together" share the same
  * (total ± diff) / 2 computation; the book-pen eval question is the
- * more-than-together shape), rate. NOT covered: reading traps
- * (all-but, Moses, rooster, survivors, apples-take) — Python cannot
- * settle those, and a wrong code answer would be worse than no
- * step; the abstract "X is D more than Y, together T" phrasing
- * (no currency, no "costs") — no eval question pins its wording,
- * so it stays on the model path; decimal bat-ball amounts ($1.10)
- * — integer currency only, to avoid a wrong unit conversion.
+ * more-than-together shape), rate, all-but. The all-but answer is
+ * the number after "all but" itself, so the program is `remain = N`
+ * — the reading is encoded in code, not re-derived by the model.
+ * NOT covered: reading traps (Moses, rooster, survivors,
+ * apples-take) — Python cannot settle those, and a wrong code
+ * answer would be worse than no step; the abstract "X is D more
+ * than Y, together T" phrasing (no currency, no "costs") — no eval
+ * question pins its wording, so it stays on the model path.
+ * Decimal bat-ball amounts ($1.10) parse in minor units: the
+ * program prints whole cents (an integer, so the strict binding
+ * still applies) and the answer composer formats them back
+ * (5 → $0.05).
  */
 
 export type DeterministicTrapStep =
+  | {
+      shape: "all-but";
+      step: LoopStep;
+      program: string;
+      condition: AllButCondition;
+    }
   | {
       shape: "months";
       step: LoopStep;
@@ -366,6 +379,13 @@ function deterministicComputeStep(
   };
 }
 
+function allButProgram(condition: AllButCondition): string {
+  // The remainder is stated in the question ("all but 12 die"):
+  // the program binds that number to a name and prints it, so the
+  // model runs the reading instead of re-deriving it.
+  return `remain = ${condition.remain}\nprint(remain)`;
+}
+
 function monthsProgram(condition: MonthsCondition): string {
   const days = MONTH_LENGTHS.map(([, d]) => d).join(", ");
   const op = condition.qualifier === "exactly" ? "==" : ">=";
@@ -384,10 +404,17 @@ function siblingsProgram(condition: SiblingsCondition): string {
 }
 
 function batBallProgram(condition: BatBallCondition): string {
-  const { total, diff, askedIsCheaper } = condition;
+  // In whole minor units (cents when the amounts had decimals):
+  // the printed number stays a single integer, so the strict
+  // binding in validateDeterministicResult still applies, and the
+  // answer composer formats it back (5 → $0.05). Whole amounts use
+  // minorUnit 1, so their program text is unchanged ((110 - 100) // 2).
+  const { total, diff, askedIsCheaper, minorUnit } = condition;
+  const totalMinor = Math.round(total * minorUnit);
+  const diffMinor = Math.round(diff * minorUnit);
   const numerator = askedIsCheaper
-    ? `${total} - ${diff}`
-    : `${total} + ${diff}`;
+    ? `${totalMinor} - ${diffMinor}`
+    : `${totalMinor} + ${diffMinor}`;
   return (
     `assert (${numerator}) % 2 == 0, "the price must be a whole number"\n` +
     `print((${numerator}) // 2)`
@@ -416,6 +443,19 @@ export function buildDeterministicTrapStep(
   prompt: string
 ): DeterministicTrapStep | null {
   switch (trapShape(prompt)) {
+    case "all-but": {
+      const condition = parseAllButCondition(prompt);
+      if (!condition) return null;
+      return {
+        shape: "all-but",
+        step: deterministicComputeStep(
+          allButProgram(condition),
+          "Count what remains"
+        ),
+        program: allButProgram(condition),
+        condition,
+      };
+    }
     case "months": {
       const condition = parseMonthsCondition(prompt);
       if (!condition) return null;
@@ -535,6 +575,11 @@ export function composeDeterministicTrapAnswer(
   count: string
 ): string | null {
   switch (step.shape) {
+    case "all-but": {
+      const { remain } = step.condition;
+      if (remain !== Number(count)) return null;
+      return `All but ${remain} means ${remain} remain.\nAnswer: ${count}`;
+    }
     case "months": {
       const { threshold, qualifier } = step.condition;
       const matching = MONTH_LENGTHS.filter(([, days]) =>
@@ -568,8 +613,15 @@ export function composeDeterministicTrapAnswer(
       );
     }
     case "bat-ball": {
-      const { currency, askedItem } = step.condition;
-      return `The ${askedItem} costs ${currency} ${count}.\nAnswer: ${count}`;
+      const { currency, askedItem, minorUnit } = step.condition;
+      // The bound number is in minor units (cents) when the amounts
+      // had decimals — format it back so "$1.10 / $1.00 more" answers
+      // "$0.05", not "$5". Whole amounts (minorUnit 1) are unchanged.
+      const price =
+        minorUnit === 1
+          ? count
+          : (Number(count) / minorUnit).toFixed(Math.log10(minorUnit));
+      return `The ${askedItem} costs ${currency} ${price}.\nAnswer: ${price}`;
     }
     case "rate": {
       const { targetUnits, targetItems, unitNoun, itemNoun, verb } =
