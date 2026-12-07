@@ -1,6 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 
+import {
+  DISMISSED_ASSISTANT_EXPIRY_MS,
+  isDismissedAssistantExpired,
+  type GeneratedAssistantProposal,
+} from "./generated-assistants.ts";
 import {
   buildInferencePrompt,
   mergeInferredLabels,
@@ -11,7 +17,6 @@ import {
   INFERENCE_COOLDOWN_MS,
   type InferenceRunDeps,
 } from "./personalisation-inference.ts";
-import type { GeneratedAssistantProposal } from "./generated-assistants.ts";
 
 // Fixtures use everyday non-profession topics (gardening, cricket,
 // recipes) — the hard rule: no profession list or examples anywhere,
@@ -482,6 +487,175 @@ test("an empty model reply falls back to the extractor", async () => {
   assert.equal(result.source, "deterministic");
   assert.equal(result.reason, "model-empty");
   assert.ok(result.labels.length > 0);
+});
+
+// A6 item 38 — a reply whose labels parse to zero used to drop its
+// valid proposals with the fallback: storeAssistantProposals ran
+// only inside `if (labels.length > 0)`. Proposals are stored
+// independently of labels now — the labels still fall back to the
+// extractor, but the model-sent proposals land.
+test("model-empty reply stores its valid proposals even though labels parse to zero", async () => {
+  const { deps, calls, storedAssistants } = baseDeps({
+    generateLabels: async () => {
+      calls.model += 1;
+      return JSON.stringify({
+        // Bare verbs only — the stopword filter parses these to [].
+        labels: ["lagaye", "batao"],
+        assistants: [
+          {
+            name: "Tomato Gardener",
+            description: "Watering and feeding help for tomato plants.",
+            instructions: "Answer tomato questions briefly.",
+          },
+        ],
+      });
+    },
+  });
+  const result = await runPersonalisationInference(deps);
+  assert.equal(result.source, "deterministic");
+  assert.equal(result.reason, "model-empty");
+  assert.ok(result.labels.length > 0, "labels fall back to the extractor");
+  assert.equal(calls.storeLabels, 0, "fallback labels are never stored");
+  assert.equal(calls.storeTimestamp, 1, "backoff still applies");
+  assert.equal(calls.storeAssistants, 1);
+  assert.deepEqual(
+    storedAssistants[0].map((assistant) => assistant.name),
+    ["Tomato Gardener"]
+  );
+  assert.deepEqual(
+    result.assistants.map((assistant) => assistant.name),
+    ["Tomato Gardener"]
+  );
+});
+
+test("model-empty proposals are still deduped against dismissed names", async () => {
+  const { deps, calls, storedAssistants } = baseDeps({
+    generateLabels: async () => {
+      calls.model += 1;
+      return JSON.stringify({
+        labels: ["lagaye"],
+        assistants: [
+          {
+            name: "Tomato Gardener",
+            description: "Watering help.",
+            instructions: "Answer tomato questions briefly.",
+          },
+          {
+            name: "Cricket Companion",
+            description: "Chat about the match.",
+            instructions: "Talk cricket scores and players.",
+          },
+        ],
+      });
+    },
+    readDismissedAssistantNames: async () => ["tomato gardener"],
+  });
+  const result = await runPersonalisationInference(deps);
+  assert.equal(result.reason, "model-empty");
+  assert.equal(calls.storeAssistants, 1);
+  assert.deepEqual(
+    storedAssistants[0].map((assistant) => assistant.name),
+    ["Cricket Companion"]
+  );
+  assert.deepEqual(
+    result.assistants.map((assistant) => assistant.name),
+    ["Cricket Companion"]
+  );
+});
+
+test("model-empty reply with no proposals stores nothing", async () => {
+  const { deps, calls } = baseDeps({
+    generateLabels: async () => {
+      calls.model += 1;
+      return JSON.stringify({ labels: ["lagaye"], assistants: [] });
+    },
+  });
+  const result = await runPersonalisationInference(deps);
+  assert.equal(result.reason, "model-empty");
+  assert.equal(calls.storeAssistants, 0);
+  assert.deepEqual(result.assistants, []);
+});
+
+// A6 item 40 — a dismissal expires after 90 days (dismissed_at is
+// the clock): an old dismissal stops blocking its name, and the
+// un-dismiss list hides it because there is nothing left to undo.
+test("dismissal expiry: 90 days, never on a missing or garbage timestamp", () => {
+  const now = Date.parse("2026-12-06T10:00:00.000Z");
+  assert.equal(
+    DISMISSED_ASSISTANT_EXPIRY_MS,
+    90 * 24 * 60 * 60 * 1000
+  );
+  assert.equal(
+    isDismissedAssistantExpired(
+      new Date(now - 60_000).toISOString(),
+      now
+    ),
+    false
+  );
+  assert.equal(
+    isDismissedAssistantExpired(
+      new Date(now - DISMISSED_ASSISTANT_EXPIRY_MS + 1000).toISOString(),
+      now
+    ),
+    false
+  );
+  assert.equal(
+    isDismissedAssistantExpired(
+      new Date(now - DISMISSED_ASSISTANT_EXPIRY_MS).toISOString(),
+      now
+    ),
+    true
+  );
+  assert.equal(
+    isDismissedAssistantExpired(
+      new Date(now - DISMISSED_ASSISTANT_EXPIRY_MS - 1000).toISOString(),
+      now
+    ),
+    true
+  );
+  assert.equal(isDismissedAssistantExpired(null, now), false);
+  assert.equal(isDismissedAssistantExpired(undefined, now), false);
+  assert.equal(isDismissedAssistantExpired("not-a-date", now), false);
+});
+
+// A6 items 37 + 40 — the route is the store path, and it is not
+// importable under node --test (NextResponse, Supabase client), so
+// — like the P3 tests in cloud.test.ts — these pin the mechanism
+// the live check verifies, so a later edit cannot silently break
+// it: a concurrent duplicate must be swallowed per row (23505),
+// and the dismissed read must honour the 90-day expiry.
+const inferRouteSource = readFileSync(
+  new URL(
+    "../app/api/personalisation/infer/route.ts",
+    import.meta.url
+  ),
+  "utf8"
+);
+
+test("route: a 23505 unique-violation is skipped, never fails the run (A6 item 37)", () => {
+  const storeBody = inferRouteSource.slice(
+    inferRouteSource.indexOf("storeGeneratedAssistants: async (proposals)")
+  );
+  assert.match(storeBody, /"23505"/);
+  assert.ok(
+    storeBody.includes("Lost the race to a concurrent run"),
+    "the 23505 branch must say it is a lost race, not an error"
+  );
+  assert.ok(
+    !/upsert/i.test(storeBody),
+    "the store path must never upsert — an upsert would overwrite the other run's row or a hand-made assistant sharing the name"
+  );
+});
+
+test("route: the dismissed read honours the 90-day expiry (A6 item 40)", () => {
+  assert.ok(
+    inferRouteSource.includes("dismissed_at"),
+    "the dismissed read must select dismissed_at, the expiry clock"
+  );
+  assert.ok(
+    inferRouteSource.includes("isDismissedAssistantExpired"),
+    "the dismissed read must filter expired dismissals"
+  );
 });
 
 test("fewer than 5 messages returns extractor labels and stores nothing", async () => {
