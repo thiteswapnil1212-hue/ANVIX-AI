@@ -7,6 +7,7 @@ import { sendPushToUser } from "@/lib/notify/web-push.ts";
 import { sendTelegramToUser } from "@/lib/notify/telegram.ts";
 import { nextRunForCron } from "@/lib/scheduled-tasks/cron.ts";
 import { getServiceClient } from "@/lib/supabase/server-user.ts";
+import { enforceRateLimit } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -164,6 +165,15 @@ async function deliverFailureNotice(
 }
 
 export async function POST(request: Request) {
+  // A-P2-15 (2026-12-07, audit: secret-gated route with no
+  // brute-force throttle): generous 60/min per IP, applied BEFORE
+  // the secret comparison so secret guessing is bounded at line
+  // rate. 60/min is far above the legitimate caller — the external
+  // scheduler calls once a minute — and a 429 here costs nothing:
+  // the scheduler retries next minute and due tasks stay due.
+  const limited = await enforceRateLimit(request, "tasks-run", 60, 60_000);
+  if (limited) return limited;
+
   if (!isAuthorized(request)) {
     // 503, not 401: without CRON_SECRET configured the runner is not
     // set up at all, and a wrong secret must not reveal whether the
