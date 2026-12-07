@@ -109,9 +109,9 @@ Distinct from dictation: `components/voice/VoiceChatButton.tsx`; `app/api/live/t
 
 `research_runs` table (migration 0013); `app/api/research/`; `components/settings/PastResearchRuns.tsx`; `components/chat/ResearchPanel.tsx`.
 
-### 🔬 Research runs
+### 📅 Google Calendar
 
-`research_runs` table (migration 0013); `app/api/research/`; `components/settings/PastResearchRuns.tsx`; `components/chat/ResearchPanel.tsx`.
+`google_connections` table (migration 0001, encrypted tokens); `app/api/integrations/google/`, `app/api/calendar/{ask,events}`; `app/calendar/page.tsx`; `docs/google-calendar-setup.md`.
 
 ### 🔐 Full app shell
 
@@ -340,7 +340,7 @@ app/
 │   └── sandbox/      # sandboxed execution
 ├── assistants/     # assistant library pages
 ├── auth/           # authentication pages
-├── calendar/       # calendar page (full build pending)
+├── calendar/       # calendar page (lists events, answers date questions)
 ├── chat/           # chat UI
 ├── dashboard/      # usage dashboard
 ├── generate/       # generation UI
@@ -390,6 +390,6 @@ Planned (no dates):
 Decision-gated (needs a call first, no dates):
 
 - [ ] Server-side usage caps backend (usage caps are display-only today; rate limits live in memory, per server instance)
-- [ ] /calendar full build (the page exists; the full build is undecided)
+- [ ] /calendar full build (the page already lists events and answers date questions; the full build is undecided)
 - [ ] Profile-photo upload (avatar is a monogram today; no upload path exists)
 - [ ] Pricing page content (the page already lists three tiers — Launch / Accelerate / Enterprise, all Free; paid tiers undecided — no invented tiers)
