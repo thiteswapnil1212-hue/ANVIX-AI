@@ -6,18 +6,24 @@ import {
   hourStartIso,
 } from "./meter.ts";
 import type { UsageFlushRow, UsageScope } from "./meter.ts";
-import {
-  createAuthedServerClient,
-  getBearerToken,
-  getServerSupabase,
-} from "../supabase/server.ts";
+import { serviceSupabase } from "../supabase/server.ts";
 
-/** Resolve the Supabase client a usage flush writes through, or null. */
-function resolveFlushClient(request: Request): SupabaseClient | null {
-  const token = getBearerToken(request);
-  return (
-    (token ? createAuthedServerClient(token) : null) ?? getServerSupabase()
-  );
+/**
+ * Resolve the Supabase client a usage flush writes through, or null.
+ *
+ * B-P2-1 (migration 0031): `increment_usage` is executable only by
+ * the service role — the anon/authenticated grants are revoked, so
+ * the old client (the caller's authed client, or the anon-key client
+ * for guests) can no longer call the RPC at all. The flush is
+ * server-side only and the RPC is SECURITY DEFINER, so it goes
+ * through the service-role client instead. When the service key is
+ * not configured there is nothing to flush to and the call is a
+ * no-op — same as today when Supabase is unconfigured; a failed
+ * write leaves the count staged in memory, so the same instance
+ * still reports it and the bulk flush retries later.
+ */
+function resolveFlushClient(): SupabaseClient | null {
+  return serviceSupabase;
 }
 
 /** One bucket increment written via the `increment_usage` RPC. */
@@ -47,7 +53,10 @@ function makeIncrementUsageSink(client: SupabaseClient) {
  * instead so the count is current on the next read.
  */
 export function flushUsageInBackground(request: Request): void {
-  const client = resolveFlushClient(request);
+  // `request` is kept so the seven route call sites are unchanged;
+  // the flush client no longer derives from the caller (B-P2-1).
+  void request;
+  const client = resolveFlushClient();
   if (!client) return;
 
   void flushUsageBuckets(makeIncrementUsageSink(client)).catch(
@@ -72,7 +81,10 @@ export function flushChatUsageWriteThrough(
   scope: UsageScope,
   now: Date = new Date()
 ): void {
-  const client = resolveFlushClient(request);
+  // `request` is kept so the chat route call site is unchanged; the
+  // flush client no longer derives from the caller (B-P2-1).
+  void request;
+  const client = resolveFlushClient();
   if (!client) return;
 
   void flushUsageBucketNow(
