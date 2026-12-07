@@ -103,6 +103,63 @@ test("P2-18: clearStoredOpenRouterKey removes the compare key", () => {
   );
 });
 
+test("A6 item 34: the sign-out GitHub disconnect is bounded by a 2 s timeout", () => {
+  const signOutAt = provider.indexOf("const signOut = useCallback");
+  assert.ok(signOutAt !== -1, "signOut must exist");
+  const signOutBody = provider.slice(signOutAt);
+  // The disconnect is a best-effort cookie clear, but it ran as an
+  // unbounded fetch ahead of the real sign-out, so a cold or stalled
+  // /api/github/disconnect round-trip held the UI on "Signing out…"
+  // for ~10 s. It must be raced against a short bound.
+  assert.ok(
+    provider.includes("const GITHUB_DISCONNECT_TIMEOUT_MS = 2_000;"),
+    "the disconnect step must be bounded at 2 s"
+  );
+  const disconnectAt = signOutBody.indexOf("/api/github/disconnect");
+  assert.ok(disconnectAt !== -1, "signOut must still call the disconnect route");
+  const disconnectWindow = signOutBody.slice(
+    Math.max(0, disconnectAt - 600),
+    disconnectAt + 300
+  );
+  assert.ok(
+    disconnectWindow.includes("withTimeout("),
+    "the disconnect fetch must be raced against the timeout"
+  );
+  assert.ok(
+    disconnectWindow.includes("GITHUB_DISCONNECT_TIMEOUT_MS"),
+    "the disconnect race must use the disconnect bound"
+  );
+  // The bound must cover header retrieval too: getAuthHeaders() calls
+  // getSession(), which has no timeout of its own — awaiting it
+  // outside the race would leave the same hang in place.
+  assert.ok(
+    disconnectWindow.includes("await getAuthHeaders()"),
+    "the disconnect headers must be fetched inside the bounded step"
+  );
+  // Best-effort semantics preserved: a timed-out (or otherwise
+  // failed) disconnect must NOT fail sign-out — the failure is
+  // swallowed and the server sign-out still runs.
+  const catchAt = signOutBody.indexOf("// Ignore: the cookie clear is best-effort.");
+  assert.ok(
+    catchAt !== -1 && catchAt > disconnectAt,
+    "a failed/timed-out disconnect must be ignored, not fail sign-out"
+  );
+  const disconnectBlock = signOutBody.slice(disconnectAt, catchAt);
+  assert.ok(
+    !disconnectBlock.includes("return false"),
+    "the disconnect step must never return false from signOut"
+  );
+  // The disconnect still runs first, while the session is valid
+  // (the route requires ANVIX auth), and before the real sign-out.
+  const supabaseSignOutAt = signOutBody.indexOf("supabase.auth.signOut()");
+  assert.ok(
+    disconnectAt !== -1 &&
+      supabaseSignOutAt !== -1 &&
+      disconnectAt < supabaseSignOutAt,
+    "the disconnect must still run before the Supabase sign-out"
+  );
+});
+
 test("P2-19: the initial getSession is bounded by a 10 s timeout", () => {
   assert.ok(
     provider.includes("const GET_SESSION_TIMEOUT_MS = 10_000;"),
