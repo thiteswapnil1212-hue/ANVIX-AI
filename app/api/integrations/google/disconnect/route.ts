@@ -4,6 +4,7 @@ import {
   deleteGoogleConnection,
   loadGoogleConnection,
 } from "@/lib/google/connections";
+import { enforceRateLimit } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -16,6 +17,12 @@ export const dynamic = "force-dynamic";
  * ignored — the local delete is what matters.
  */
 export async function POST(request: Request) {
+  // A-P1-4 (2026-12-07, audit: state-changing route with no rate limit):
+  // disconnecting is a rare, deliberate action — 10/min per caller is far
+  // above legit use and stops repeated disconnect + Google-revoke calls.
+  const limited = await enforceRateLimit(request, "google-disconnect", 10, 60_000);
+  if (limited) return limited;
+
   const caller = await getAuthedCaller(request);
   if (!caller) {
     return NextResponse.json(
