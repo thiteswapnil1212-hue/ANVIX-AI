@@ -79,3 +79,179 @@ test("P6 sidebar: imported guests merge in afterwards without switching threads"
     "the active thread is picked exactly once, from the cloud list — never re-picked after the import merge"
   );
 });
+
+// A6 item 35: sidebar "Loading more chats…" disabled + Space filter
+// empties the list. Diagnosis (code, not guessed):
+//   (a) handleLoadMoreConversations sets loadingMoreConversations
+//       then awaits fetchConversationList, which has NO timeout /
+//       AbortSignal / retry (lib/supabase/cloud.ts) — a hung query
+//       never settles, so the try/finally never resets the flag and
+//       the button stays disabled forever; the guard also swallows
+//       every later click. The initial-list effect retries 3x, the
+//       load-more path retries 0x. The real fix (timeout/abort in
+//       the fetch or the handler) lives in ChatLayout/cloud.ts —
+//       NOT this lane's files — so the sidebar-side fixes here are:
+//       pagination stays rendered while filtered, a stuck-load note
+//       after 15s, and a clear-filter escape hatch.
+//   (b) spaceFilteredThreadIds is an empty Set for a 0-chat Space,
+//       and the old filter dropped every thread — including the open
+//       chat. The open chat must always survive the filter.
+//   (c) a Space's instructions ARE reachable (spaces[].instructions)
+//       but were only visible behind the ⋯ → Instructions… editor;
+//       its documents are NOT reachable from the sidebar's props
+//       (GET /api/rag/documents takes no space filter), so the card
+//       points at Settings instead of faking a list.
+//
+// No jsdom in this suite, so — like the P6 tests above — these pin
+// the mechanism in source; the live check verifies the behaviour
+// (open chat stays listed under a 0-chat Space; "Show more chats"
+// reachable while filtered; active Space instructions visible).
+const chatSidebar = readFileSync(
+  new URL("./ChatSidebar.tsx", import.meta.url),
+  "utf8"
+);
+const spacesSection = readFileSync(
+  new URL("./SpacesSection.tsx", import.meta.url),
+  "utf8"
+);
+
+test("A6 item 35 (b): the Space filter never hides the open chat", () => {
+  const filterAt = chatSidebar.indexOf(
+    "if (spaceFilteredThreadIds) {"
+  );
+  assert.ok(filterAt !== -1, "the Space filter must exist");
+  const block = chatSidebar.slice(filterAt, filterAt + 400);
+  assert.ok(
+    block.includes("spaceFilteredThreadIds.has(thread.id)"),
+    "the filter must still keep the Space's own chats"
+  );
+  assert.ok(
+    block.includes("thread.id === activeThread"),
+    "the open chat must survive the filter even when it is not in the Space"
+  );
+  const memoDeps = chatSidebar.indexOf(
+    "spaceFilteredThreadIds, activeThread]);"
+  );
+  assert.ok(
+    memoDeps !== -1,
+    "the filter memo must depend on activeThread, or a thread switch would not re-filter"
+  );
+});
+
+test("A6 item 35 (a): pagination renders while the list is filtered empty", () => {
+  assert.ok(
+    chatSidebar.includes("const loadMoreSection = hasMoreThreads ? ("),
+    "the load-more control must be built once, outside the results branch"
+  );
+  const noResultsAt = chatSidebar.indexOf("No chats in");
+  assert.ok(noResultsAt !== -1, "the filtered-empty branch must exist");
+  const afterNoResults = chatSidebar.slice(noResultsAt, noResultsAt + 2500);
+  assert.ok(
+    afterNoResults.includes("{loadMoreSection}"),
+    "the no-results branch must also render the load-more control"
+  );
+  assert.ok(
+    chatSidebar.includes('disabled={loadingMoreThreads}'),
+    "the button must disable only while a load is actually in flight"
+  );
+});
+
+test("A6 item 35 (a): a stuck load says so after 15s instead of sitting dead", () => {
+  assert.ok(
+    chatSidebar.includes("const LOAD_MORE_STUCK_MS = 15_000;"),
+    "the stuck threshold must be 15s"
+  );
+  assert.ok(
+    chatSidebar.includes("Still loading — this is taking longer than usual."),
+    "the stuck note must explain the dead button"
+  );
+  const watchdogAt = chatSidebar.indexOf("() => setLoadMoreStuck(true)");
+  assert.ok(watchdogAt !== -1, "the watchdog timer must set the stuck state");
+  const watchdogBlock = chatSidebar.slice(
+    Math.max(0, watchdogAt - 1200),
+    watchdogAt + 200
+  );
+  assert.ok(
+    watchdogBlock.includes("clearTimeout(timer)"),
+    "the watchdog timer must be cleared when the load settles"
+  );
+  assert.ok(
+    watchdogBlock.includes("if (!loadingMoreThreads) {"),
+    "the watchdog must reset when no load is in flight"
+  );
+});
+
+test("A6 item 35 (a+b): clearing from the empty-filter state also clears the Space filter", () => {
+  const clearAt = chatSidebar.indexOf("Clear search &amp; filters");
+  assert.ok(clearAt !== -1, "the clear-filters button must exist");
+  const before = chatSidebar.slice(Math.max(0, clearAt - 900), clearAt);
+  assert.ok(
+    before.includes("onSelectSpace(null);"),
+    "clearing must also clear the Space filter, or the list stays empty with no way out"
+  );
+});
+
+test("A6 item 35 (c): the active Space card shows its instructions, with an edit path", () => {
+  assert.ok(
+    spacesSection.includes(
+      "const activeSpace = spaces.find((space) => space.id === activeSpaceId) ?? null;"
+    ),
+    "the card must resolve the active Space from the spaces prop"
+  );
+  assert.ok(
+    spacesSection.includes("aria-label={`Active Space ${activeSpace.name}`}"),
+    "the active-Space card must exist"
+  );
+  assert.ok(
+    spacesSection.includes("{activeSpace.instructions}"),
+    "the card must render the Space's own instructions text"
+  );
+  assert.ok(
+    spacesSection.includes('"Edit instructions…"'),
+    "the card must offer editing the instructions it shows"
+  );
+  assert.ok(
+    spacesSection.includes("No shared instructions yet."),
+    "a Space without instructions must say so, not render a blank card"
+  );
+});
+
+test("A6 item 35 (c): the card never fakes a document list", () => {
+  const cardAt = spacesSection.indexOf("Active Space ${activeSpace.name}");
+  assert.ok(cardAt !== -1, "the active-Space card must exist");
+  const card = spacesSection.slice(cardAt, cardAt + 2500);
+  assert.ok(
+    card.includes("Documents for this Space live in Settings"),
+    "documents must be pointed at their real home (Settings), not invented here"
+  );
+  assert.ok(
+    !card.includes("spaceDocuments") && !card.includes("documents.map"),
+    "no document list may be rendered from data this component does not have"
+  );
+});
+
+test("A6 item 35 (a, root fix): the load-more fetch races a timeout so a hung page can never stick the flag", () => {
+  const handlerAt = chatLayout.indexOf("const handleLoadMoreConversations");
+  assert.ok(handlerAt !== -1, "the load-more handler must exist");
+  const handler = chatLayout.slice(handlerAt, handlerAt + 3000);
+  assert.ok(
+    handler.includes("Promise.race(["),
+    "the page fetch must race against a timeout"
+  );
+  assert.ok(
+    handler.includes("fetchConversationList(user.id, {"),
+    "the race must still fetch the next page"
+  );
+  assert.ok(
+    handler.includes("setTimeout(() => resolve(null), LOAD_MORE_TIMEOUT_MS)"),
+    "the timeout leg must resolve null, so the existing null-page path runs"
+  );
+  assert.ok(
+    chatLayout.includes("const LOAD_MORE_TIMEOUT_MS = 15_000;"),
+    "the timeout must be 15s, matching the sidebar's LOAD_MORE_STUCK_MS"
+  );
+  assert.ok(
+    handler.includes("setLoadingMoreConversations(false);"),
+    "the finally must still reset the flag on the timeout path"
+  );
+});
