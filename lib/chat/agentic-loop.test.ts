@@ -445,6 +445,10 @@ const MACHINES_Q =
   REASONING_EVAL_QUESTIONS.find((x) => x.id === "machines-widgets")!.prompt;
 const CATS_Q =
   REASONING_EVAL_QUESTIONS.find((x) => x.id === "cats-mice")!.prompt;
+const SHEEP_Q =
+  REASONING_EVAL_QUESTIONS.find((x) => x.id === "sheep-all-but-12")!.prompt;
+const DECIMAL_BAT_BALL_Q =
+  "A bat and a ball cost $1.10 together. The bat costs $1.00 more than the ball. How much does the ball cost?";
 
 test("buildDeterministicTrapStep: months program counts from the table, condition from the question", () => {
   const step = buildDeterministicTrapStep(MONTHS_Q);
@@ -470,7 +474,7 @@ test("buildDeterministicTrapStep: months program counts from the table, conditio
   assert.match(exact28?.program ?? "", /d == 28/);
 });
 
-test("buildDeterministicTrapStep: siblings, bat-ball, rate get programs; reading traps get null", () => {
+test("buildDeterministicTrapStep: siblings, bat-ball, rate, all-but get programs; other reading traps get null", () => {
   const siblings = buildDeterministicTrapStep(DAUGHTERS_Q);
   assert.notEqual(siblings, null);
   assert.equal(siblings?.shape, "siblings");
@@ -501,6 +505,21 @@ test("buildDeterministicTrapStep: siblings, bat-ball, rate get programs; reading
   const cats = buildDeterministicTrapStep(CATS_Q);
   assert.notEqual(cats, null);
   assert.match(cats?.program ?? "", /100 \* 3 \* 3/);
+
+  // All-but is a reading trap with a deterministic answer: the number
+  // after "all but" is what remains.
+  const sheep = buildDeterministicTrapStep(SHEEP_Q);
+  assert.notEqual(sheep, null);
+  assert.equal(sheep?.shape, "all-but");
+  assert.match(sheep?.program ?? "", /remain = 12/);
+  assert.match(sheep?.program ?? "", /print\(remain\)/);
+
+  // Decimal bat-ball computes in whole cents: the program prints 5
+  // (cents), and the composer formats it back to $0.05.
+  const decimalBatBall = buildDeterministicTrapStep(DECIMAL_BAT_BALL_Q);
+  assert.notEqual(decimalBatBall, null);
+  assert.equal(decimalBatBall?.shape, "bat-ball");
+  assert.match(decimalBatBall?.program ?? "", /\(110 - 100\) \/\/ 2/);
 
   assert.equal(
     buildDeterministicTrapStep(
@@ -542,6 +561,9 @@ test("deterministic programs compute the right answers in Python", (t) => {
     [BOOK_PEN_Q, "5"],
     [MACHINES_Q, "5"],
     [CATS_Q, "3"],
+    // All-but prints the remainder; decimal bat-ball prints cents.
+    [SHEEP_Q, "12"],
+    [DECIMAL_BAT_BALL_Q, "5"],
   ];
   for (const [question, expected] of cases) {
     const step = buildDeterministicTrapStep(question);
@@ -647,6 +669,19 @@ test("composeDeterministicTrapAnswer: ends with the computed number, lists the c
   assert.notEqual(answer5b, null);
   assert.equal(extractFinalNumberText(answer5b!), "5");
   assert.match(answer5b!, /100 machines take 5 minutes to make 100 widgets/);
+
+  const sheep = buildDeterministicTrapStep(SHEEP_Q)!;
+  const answerSheep12 = composeDeterministicTrapAnswer(sheep, "12");
+  assert.notEqual(answerSheep12, null);
+  assert.equal(extractFinalNumberText(answerSheep12!), "12");
+  assert.match(answerSheep12!, /All but 12 means 12 remain/);
+
+  // Decimal bat-ball: the bound number is cents, the answer is dollars.
+  const decimalBatBall = buildDeterministicTrapStep(DECIMAL_BAT_BALL_Q)!;
+  const answer005 = composeDeterministicTrapAnswer(decimalBatBall, "5");
+  assert.notEqual(answer005, null);
+  assert.equal(extractFinalNumberText(answer005!), "0.05");
+  assert.match(answer005!, /The ball costs \$ 0\.05/);
 });
 
 test("composeDeterministicTrapAnswer: inconsistent numbers refuse to compose", () => {
@@ -656,4 +691,6 @@ test("composeDeterministicTrapAnswer: inconsistent numbers refuse to compose", (
   assert.equal(composeDeterministicTrapAnswer(months, "28"), null);
   const siblings = buildDeterministicTrapStep(DAUGHTERS_Q)!;
   assert.equal(composeDeterministicTrapAnswer(siblings, "5"), null);
+  const sheep = buildDeterministicTrapStep(SHEEP_Q)!;
+  assert.equal(composeDeterministicTrapAnswer(sheep, "11"), null);
 });
