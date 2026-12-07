@@ -83,6 +83,18 @@ export async function POST(req: Request) {
     return jsonError("Server configuration error", 500);
   }
 
+  // Quota meter: count this ATTEMPT, before generation starts — the
+  // A-P2-4 semantic for all six metered routes. A failed call still
+  // burned provider quota, so counting only finished builds hid
+  // real usage from the meter (and would under-count the day caps
+  // are enforced against, G-01). Best-effort flush — see the image
+  // route.
+  recordUsage(
+    "build",
+    callerIdentity(await resolveRateLimitKey(req, "build"))
+  );
+  flushUsageInBackground(req);
+
   try {
     console.info("[ANVIX BUILD] Starting generation", {
       models: GENERATION_MODELS.join(", "),
@@ -147,15 +159,6 @@ export async function POST(req: Request) {
       autoFixApplied: autoFix.applied,
       autoFixRemaining: autoFix.remainingIssues.length,
     });
-
-    // Quota meter: count this finished build. The chat and agent
-    // routes already record; build never did, so App builds could
-    // never move above 0. Best-effort flush — see the image route.
-    recordUsage(
-      "build",
-      callerIdentity(await resolveRateLimitKey(req, "build"))
-    );
-    flushUsageInBackground(req);
 
     return NextResponse.json({
       success: true,
