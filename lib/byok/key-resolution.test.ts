@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { encryptApiKey } from "./crypto.ts";
 import {
   fetchStoredByokKey,
+  getStoredKeyStatus,
   isValidGeminiKeyFormat,
   resolveApiKeySource,
   resolveCallerApiKey,
@@ -122,6 +123,26 @@ test("resolveApiKeySource falls back to shared when not asked, absent, or undecr
     resolveApiKeySource({ ...base, useOwnKey: true, secret: null }).source,
     "shared"
   );
+});
+
+test("getStoredKeyStatus: ok / undecryptable / absent / unknown (A-P2-12)", () => {
+  // A stored key that decrypts under this deploy's secret.
+  assert.equal(getStoredKeyStatus(ENCRYPTED_OWN, SECRET), "ok");
+  // Same blob, rotated secret: the key is there but unusable — the
+  // case Settings used to show as a healthy stored key.
+  assert.equal(
+    getStoredKeyStatus(ENCRYPTED_OWN, "a-different-secret-0123456789"),
+    "undecryptable"
+  );
+  // Tampered blob: undecryptable, never an error.
+  const tampered = `${ENCRYPTED_OWN.slice(0, -4)}AAAA`;
+  assert.equal(getStoredKeyStatus(tampered, SECRET), "undecryptable");
+  // No stored key row.
+  assert.equal(getStoredKeyStatus(null, SECRET), "absent");
+  // A stored key but no usable secret on this deploy: decryptability
+  // cannot be tested, so it is unknown, not undecryptable.
+  assert.equal(getStoredKeyStatus(ENCRYPTED_OWN, null), "unknown");
+  assert.equal(getStoredKeyStatus(ENCRYPTED_OWN, ""), "unknown");
 });
 
 test("resolveApiKeySource reports none when neither key exists", () => {
