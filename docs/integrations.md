@@ -64,9 +64,12 @@ The agent loop can ask a remote MCP server what tools it offers.
   connects directly to the Live API with `@google/genai` v3
   (`live.connect`, v1alpha). The app's real `GEMINI_API_KEY` never
   reaches the browser.
-- Models: `gemini-3.8-live` first, `gemini-3.1-flash-live-preview` as
-  the fallback (the client mints a second token and retries once). The
-  token is locked to the requested model, audio-only, single use.
+- Models: `gemini-3.8-live` first, `gemini-4-live` as the fallback
+  (the client mints a second token and retries once). The token is
+  locked to the requested model, audio-only, single use. The
+  fallback moved in F7 (`lib/live/live-models.ts`:
+  `LIVE_MODEL_FALLBACK`); the primary stays `gemini-3.8-live`
+  until the R-05 move decision.
 - Session cap: **15 minutes** (Google's audio-session limit). A visible
   timer counts down and the session stops itself at zero.
 - **Verification status: NOT verified end-to-end.** No live Gemini call
