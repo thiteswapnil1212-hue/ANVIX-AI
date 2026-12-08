@@ -18,17 +18,30 @@ import type { Space } from "@/lib/chat/spaces-api";
  * Delete (two-tap confirm; chats survive, ungrouped). "+ New space"
  * opens an inline form (name + optional instructions).
  *
- * A6 item 35 (c): the ACTIVE Space also gets a card under the rows
- * showing its shared instructions (from the `spaces` prop — the
- * Space model carries `instructions`, so no new plumbing was
- * needed) with an edit affordance. Its documents are NOT shown
- * here: no document list reaches this component's props, and GET
- * /api/rag/documents takes no space filter — the card points at
- * Settings → "Chat with your documents" instead of faking a list.
+ * I-24 (closes A6 item 35 (c)): the ACTIVE Space's card also
+ * lists its documents, from the `spaceDocuments` prop fed by
+ * ChatLayout (one list load per sign-in, client-side filtered —
+ * GET /api/rag/documents takes no space filter). Uploads and
+ * deletes still live in Settings → "Chat with your documents";
+ * the card only lists, never fakes: an empty list renders the
+ * empty state, and a document still ingesting shows its status
+ * instead of looking ready.
  *
  * State (spaces, active filter) lives in ChatLayout; this component
  * only owns its form/menu state.
  */
+
+/**
+ * I-24: one document in the active Space's list — the fields the
+ * card renders. `spaceId` is the filter key ChatLayout used, not
+ * rendered here.
+ */
+export interface SpaceDocument {
+  id: string;
+  title: string;
+  status: string;
+  spaceId: string | null;
+}
 
 interface SpacesSectionProps {
   spaces: Space[];
@@ -36,6 +49,8 @@ interface SpacesSectionProps {
   activeConversationId: string | null;
   /** Space the open conversation belongs to (null = none). */
   activeConversationSpaceId: string | null;
+  /** I-24: the active Space's documents, fed by ChatLayout. */
+  spaceDocuments?: SpaceDocument[];
   onSelectSpace: (id: string | null) => void;
   onCreateSpace: (input: { name: string; instructions?: string }) => Promise<void>;
   onRenameSpace: (id: string, name: string) => Promise<void>;
@@ -59,6 +74,7 @@ export default function SpacesSection({
   onDeleteSpace,
   onMoveCurrentChat,
   onRemoveCurrentChat,
+  spaceDocuments = [],
 }: SpacesSectionProps) {
   const [formOpen, setFormOpen] = useState(false);
   const [newName, setNewName] = useState("");
@@ -368,10 +384,41 @@ export default function SpacesSection({
               Show all chats
             </button>
           </div>
-          <p className="text-[10px] leading-4 text-zinc-600">
-            Documents for this Space live in Settings → Chat with your
-            documents.
-          </p>
+          <div className="pt-0.5">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-500">
+              Documents
+            </p>
+            {spaceDocuments.length > 0 ? (
+              <ul className="mt-1 space-y-1">
+                {spaceDocuments.map((doc) => (
+                  <li
+                    key={doc.id}
+                    className="flex items-center gap-2 text-[11px] leading-4 text-zinc-400"
+                  >
+                    <span
+                      className="min-w-0 flex-1 truncate"
+                      title={doc.title}
+                    >
+                      {doc.title}
+                    </span>
+                    {doc.status !== "ready" && (
+                      <span className="shrink-0 text-zinc-500">
+                        {doc.status}
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-1 text-[11px] leading-4 text-zinc-500">
+                No documents in this Space yet.
+              </p>
+            )}
+            <p className="mt-1.5 text-[10px] leading-4 text-zinc-600">
+              Add or remove documents in Settings → Chat with your
+              documents.
+            </p>
+          </div>
         </div>
       )}
 
