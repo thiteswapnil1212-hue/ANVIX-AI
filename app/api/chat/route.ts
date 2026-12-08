@@ -1735,8 +1735,11 @@ export async function POST(request: Request) {
         // own parsed condition, and the route binds the final
         // answer to its printed number); fall back to the
         // model-written forced step when the shape is not covered
-        // (reading traps — buildDeterministicTrapStep returns null
-        // — and the loop then plans as before).
+        // (the remaining reading traps — Moses, rooster, survivors,
+        // apples-take — buildDeterministicTrapStep returns null
+        // for those, and the loop then plans as before. "All-but"
+        // is the exception: it IS covered, so an all-but question
+        // takes the deterministic step above.)
         const deterministicStep = buildDeterministicTrapStep(prompt);
         if (deterministicStep !== null) {
           pendingTrapLoopSteps = [deterministicStep.step];
