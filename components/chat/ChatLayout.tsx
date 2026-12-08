@@ -87,6 +87,7 @@ import {
 } from "@/lib/chat/chat-export";
 
 import ChatSidebar from "./ChatSidebar";
+import type { SpaceDocument } from "./SpacesSection";
 import SectionsMenu from "./SectionsMenu";
 import ChatExportButton from "./ChatExportButton";
 import MessageList from "./MessageList";
@@ -403,6 +404,23 @@ export default function ChatLayout() {
     SpaceMembership[]
   >([]);
   const [activeSpaceId, setActiveSpaceId] = useState<string | null>(null);
+
+  // I-24: the user's RAG documents, loaded once per sign-in
+  // alongside Spaces (max 10 documents/user, so one list call
+  // covers every Space). The active Space's slice is a client-side
+  // filter — GET /api/rag/documents takes no spaceId, and the list
+  // is small enough that a per-Space fetch would buy nothing.
+  // Uploads happen in Settings, so a document added after sign-in
+  // appears on the next sign-in.
+  const [ragDocuments, setRagDocuments] = useState<SpaceDocument[]>([]);
+
+  const activeSpaceDocuments = useMemo(
+    () =>
+      activeSpaceId
+        ? ragDocuments.filter((doc) => doc.spaceId === activeSpaceId)
+        : [],
+    [ragDocuments, activeSpaceId]
+  );
 
   // A new chat joins its Space only after its row exists in the
   // cloud (the link route checks the conversations row). Cloud sync
@@ -896,6 +914,32 @@ export default function ChatLayout() {
         }
       } catch {
         // Non-fatal: Spaces stay hidden until the next sign-in.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [user]);
+
+  // I-24: RAG documents load, once per sign-in, alongside the
+  // Spaces load above. Same non-fatal shape: a failure leaves the
+  // sidebar card's empty state, never a banner.
+  useEffect(() => {
+    if (!user) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const headers = await getAuthHeaders();
+        const response = await fetch("/api/rag/documents", { headers });
+        const data = (await response.json()) as {
+          documents?: SpaceDocument[];
+          error?: string;
+        };
+        if (!cancelled && response.ok) {
+          setRagDocuments(data.documents ?? []);
+        }
+      } catch {
+        // Non-fatal: the sidebar card shows its empty state.
       }
     })();
     return () => {
@@ -3616,6 +3660,7 @@ export default function ChatLayout() {
               onSetTags={handleSetTags}
               spaces={spaces}
               activeSpaceId={activeSpaceId}
+              spaceDocuments={activeSpaceDocuments}
               spaceFilteredThreadIds={spaceFilteredThreadIds}
               onSelectSpace={setActiveSpaceId}
               onCreateSpace={handleCreateSpace}
@@ -3770,6 +3815,7 @@ export default function ChatLayout() {
               onSetTags={handleSetTags}
               spaces={spaces}
               activeSpaceId={activeSpaceId}
+              spaceDocuments={activeSpaceDocuments}
               spaceFilteredThreadIds={spaceFilteredThreadIds}
               onSelectSpace={setActiveSpaceId}
               onCreateSpace={handleCreateSpace}
