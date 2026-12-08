@@ -28,7 +28,7 @@ import {
 import FolderChips from "./FolderChips";
 import SidebarFooter from "./SidebarFooter";
 import SidebarSearch from "./SidebarSearch";
-import SpacesSection from "./SpacesSection";
+import SpacesSection, { type SpaceDocument } from "./SpacesSection";
 import PersonalisePanel from "../personalisation/PersonalisePanel";
 import ThreadRow, { type SidebarThread } from "./ThreadRow";
 import type { Space } from "@/lib/chat/spaces-api";
@@ -105,6 +105,13 @@ interface ChatSidebarProps {
   onRemoveCurrentChatFromSpace?: (spaceId: string) => Promise<void>;
   /** Space the open conversation belongs to (null = none). */
   activeConversationSpaceId?: string | null;
+  /**
+   * I-24: the active Space's documents, fed by ChatLayout (one
+   * list load per sign-in, client-side filtered). Empty while no
+   * Space is active or the Space has no documents — the card
+   * shows its empty state, never a faked list.
+   */
+  spaceDocuments?: SpaceDocument[];
   userName?: string;
   plan?: string;
   syncLabel?: string;
@@ -192,6 +199,7 @@ function ChatSidebar({
   onMoveCurrentChatToSpace = async () => {},
   onRemoveCurrentChatFromSpace = async () => {},
   activeConversationSpaceId = null,
+  spaceDocuments = [],
   userName = "Your account",
   plan = "Free plan",
   syncLabel,
@@ -729,6 +737,7 @@ function ChatSidebar({
               activeSpaceId={activeSpaceId}
               activeConversationId={activeThread || null}
               activeConversationSpaceId={activeConversationSpaceId}
+              spaceDocuments={spaceDocuments}
               onSelectSpace={onSelectSpace}
               onCreateSpace={onCreateSpace}
               onRenameSpace={onRenameSpace}
