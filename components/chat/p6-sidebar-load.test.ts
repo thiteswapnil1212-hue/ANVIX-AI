@@ -98,9 +98,12 @@ test("P6 sidebar: imported guests merge in afterwards without switching threads"
 //       chat. The open chat must always survive the filter.
 //   (c) a Space's instructions ARE reachable (spaces[].instructions)
 //       but were only visible behind the ⋯ → Instructions… editor;
-//       its documents are NOT reachable from the sidebar's props
+//       its documents were NOT reachable from the sidebar's props
 //       (GET /api/rag/documents takes no space filter), so the card
-//       points at Settings instead of faking a list.
+//       pointed at Settings instead of faking a list. I-24 closes
+//       this: ChatLayout loads the documents once per sign-in and
+//       feeds the active Space's slice as spaceDocuments — the card
+//       lists them, with the Settings pointer kept for add/remove.
 //
 // No jsdom in this suite, so — like the P6 tests above — these pin
 // the mechanism in source; the live check verifies the behaviour
@@ -216,17 +219,52 @@ test("A6 item 35 (c): the active Space card shows its instructions, with an edit
   );
 });
 
-test("A6 item 35 (c): the card never fakes a document list", () => {
+test("I-24: the active Space card lists its documents, fed by ChatLayout", () => {
   const cardAt = spacesSection.indexOf("Active Space ${activeSpace.name}");
   assert.ok(cardAt !== -1, "the active-Space card must exist");
-  const card = spacesSection.slice(cardAt, cardAt + 2500);
+  const card = spacesSection.slice(cardAt, cardAt + 4000);
+  // The list itself: titles rendered from the prop, with a status
+  // label while a document is still ingesting.
   assert.ok(
-    card.includes("Documents for this Space live in Settings"),
-    "documents must be pointed at their real home (Settings), not invented here"
+    card.includes("spaceDocuments.map((doc) => ("),
+    "the card must render the spaceDocuments list"
   );
   assert.ok(
-    !card.includes("spaceDocuments") && !card.includes("documents.map"),
-    "no document list may be rendered from data this component does not have"
+    card.includes("{doc.title}"),
+    "each listed document must show its title"
+  );
+  assert.ok(
+    card.includes('doc.status !== "ready"'),
+    "a document still ingesting must show its status, not look ready"
+  );
+  // Empty, honestly: no documents → the empty state, never a
+  // faked list; add/remove still points at Settings.
+  assert.ok(
+    card.includes("No documents in this Space yet."),
+    "an empty Space must say so"
+  );
+  assert.ok(
+    card.includes("Add or remove documents in Settings"),
+    "add/remove must still point at Settings, where uploads live"
+  );
+  // The feed: ChatLayout loads the list once per sign-in and
+  // passes the active Space's slice to both sidebars; ChatSidebar
+  // forwards it to this section.
+  assert.ok(
+    chatLayout.includes('fetch("/api/rag/documents"'),
+    "ChatLayout must load the documents list"
+  );
+  assert.ok(
+    chatLayout.includes("spaceDocuments={activeSpaceDocuments}"),
+    "ChatLayout must pass the active Space's documents to the sidebar"
+  );
+  assert.ok(
+    chatSidebar.includes("spaceDocuments={spaceDocuments}"),
+    "ChatSidebar must forward spaceDocuments to SpacesSection"
+  );
+  assert.ok(
+    spacesSection.includes("spaceDocuments?: SpaceDocument[];"),
+    "SpacesSection must take the documents as a prop, not fetch them"
   );
 });
 
