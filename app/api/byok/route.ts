@@ -71,6 +71,15 @@ function isMissingTableError(error: unknown): boolean {
 }
 
 export async function GET(request: Request) {
+  // F6 residual: only POST was limited, so this cheap status read
+  // could be hammered forever. 30/min matches GET /api/usage —
+  // far above legit use (Settings reads it once per load) — and
+  // runs before auth, like POST's limiter, so unauthenticated
+  // hammering is absorbed by the IP bucket, not the DB read.
+  // /api/user-keys re-exports this GET, so it is covered too.
+  const limited = await enforceRateLimit(request, "byok-status", 30, 60_000);
+  if (limited) return limited;
+
   const userId = await requireUserId(request);
   if (!userId) {
     return jsonError("Sign in to manage your API key.", 401);
