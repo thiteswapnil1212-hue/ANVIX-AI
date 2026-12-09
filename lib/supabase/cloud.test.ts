@@ -880,7 +880,11 @@ test("P0: a failed id listing keeps the new messages and never deletes", async (
   );
 });
 
-test("P0: an empty message list still clears the conversation", async () => {
+test("Branch A: an empty message list WITHOUT clearMessages never deletes (reverses the old P0 pin)", async () => {
+  // The old pin ("an empty message list still clears the conversation")
+  // is exactly the bug: a failed fetch arrived here as [] and wiped
+  // the conversation. An unmarked empty batch is "not loaded", not
+  // "deleted" — it must be a no-op.
   const fake = createFakeDb([
     storedMessage("a", "user", "old a"),
     storedMessage("b", "assistant", "old b"),
@@ -891,9 +895,85 @@ test("P0: an empty message list still clears the conversation", async () => {
     fake.client
   );
 
+  assert.equal(
+    result,
+    true,
+    "an unmarked empty batch is a no-op, not a failure"
+  );
+  assert.deepEqual(
+    [...fake.store.keys()].sort(),
+    ["a", "b"],
+    "no rows may be deleted without an explicit clear"
+  );
+  assert.deepEqual(
+    fake.calls,
+    [],
+    "no query may run for an unmarked empty batch"
+  );
+});
+
+test("Branch A: an empty message list WITH clearMessages deletes all rows (the intended clear)", async () => {
+  const fake = createFakeDb([
+    storedMessage("a", "user", "old a"),
+    storedMessage("b", "assistant", "old b"),
+  ]);
+  const result = await replaceMessages(
+    "user-1",
+    makeConversation([]),
+    fake.client,
+    { clearMessages: true }
+  );
+
   assert.equal(result, true);
   assert.equal(fake.store.size, 0, "the intended clear removes all rows");
   assert.deepEqual(fake.calls, ["delete"]);
+});
+
+test("Branch A: a partial batch (messagesLoaded false) upserts but never stale-deletes", async () => {
+  // The D1 mechanism: a send appended to messages that were never
+  // loaded produced a 2-message batch; the stale delete then removed
+  // the real rows. A partial batch must land its rows and leave the
+  // unseen ones alone — the next flush after a successful load
+  // reconciles them.
+  const fake = createFakeDb([
+    storedMessage("a", "user", "old a"),
+    storedMessage("b", "assistant", "old b"),
+  ]);
+  const result = await replaceMessages(
+    "user-1",
+    makeConversation([{ id: "c", role: "user", content: "new c" }]),
+    fake.client,
+    { messagesLoaded: false }
+  );
+
+  assert.equal(result, true);
+  assert.deepEqual(
+    [...fake.store.keys()].sort(),
+    ["a", "b", "c"],
+    "the unseen rows must survive a partial batch"
+  );
+  assert.deepEqual(
+    fake.calls,
+    ["upsert"],
+    "no select/delete may run on a partial batch"
+  );
+});
+
+test("Branch A: a complete batch (messagesLoaded true) still stale-deletes", async () => {
+  const fake = createFakeDb([
+    storedMessage("a", "user", "old a"),
+    storedMessage("b", "assistant", "old b"),
+  ]);
+  const result = await replaceMessages(
+    "user-1",
+    makeConversation([{ id: "b", role: "assistant", content: "new b" }]),
+    fake.client,
+    { messagesLoaded: true }
+  );
+
+  assert.equal(result, true);
+  assert.deepEqual([...fake.store.keys()].sort(), ["b"]);
+  assert.deepEqual(fake.calls, ["upsert", "select", "delete"]);
 });
 
 test("P0: a legacy-only landing still removes stale rows but reports failure (Q2)", async () => {
@@ -1043,11 +1123,28 @@ test("A2 item 30: metadata-only keepalive upserts the row and touches no message
   assert.ok(calls[0].url.includes("/rest/v1/conversations"));
 });
 
-test("A2 item 30: an empty message list clears the conversation over keepalive", async () => {
+test("Branch A: an unmarked empty message list never clears over keepalive (reverses the old pin)", async () => {
   const calls: KeepaliveCall[] = [];
   const conv = makeConversation([]);
   const result = await sendConversationKeepalive("user-1", conv, [], {
     ...KEEPALIVE_OPTS,
+    fetchImpl: stubKeepaliveFetch(calls),
+  });
+
+  assert.equal(result, true);
+  assert.deepEqual(
+    calls.map((call) => call.method),
+    ["POST"],
+    "row upsert only — no clear without the explicit flag"
+  );
+});
+
+test("Branch A: an empty message list WITH clearMessages clears over keepalive", async () => {
+  const calls: KeepaliveCall[] = [];
+  const conv = makeConversation([]);
+  const result = await sendConversationKeepalive("user-1", conv, [], {
+    ...KEEPALIVE_OPTS,
+    clearMessages: true,
     fetchImpl: stubKeepaliveFetch(calls),
   });
 
@@ -1060,6 +1157,26 @@ test("A2 item 30: an empty message list clears the conversation over keepalive",
   assert.ok(
     !calls[1].url.includes("not.in"),
     "the clear must delete every message row, not a not.in subset"
+  );
+});
+
+test("Branch A: a partial batch over keepalive upserts but skips the stale delete", async () => {
+  const calls: KeepaliveCall[] = [];
+  const conv = makeConversation([
+    { id: "a", role: "user", content: "hi" },
+    { id: "b", role: "assistant", content: "hello" },
+  ]);
+  const result = await sendConversationKeepalive("user-1", conv, conv.messages, {
+    ...KEEPALIVE_OPTS,
+    messagesLoaded: false,
+    fetchImpl: stubKeepaliveFetch(calls),
+  });
+
+  assert.equal(result, true);
+  assert.deepEqual(
+    calls.map((call) => call.method),
+    ["POST", "POST"],
+    "row upsert, message upsert — no stale delete on a partial batch"
   );
 });
 
