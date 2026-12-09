@@ -645,6 +645,27 @@ export default function ChatLayout() {
   // Cloud sync bookkeeping: which conversation snapshots are already in
   // Supabase, and which ids existed there (so deletions propagate).
   const cloudReadyRef = useRef(false);
+  // Branch A: loaded-ness guards for the sync (2026-12-09). The sync
+  // cannot tell "not loaded yet" from "the user deleted everything"
+  // from the lists alone, so the two are tracked separately:
+  // - loadedUserIdRef: the user id whose list was last loaded. A
+  //   load-effect re-run for the SAME user (hourly token refresh
+  //   delivers a new user object) must not wipe the in-memory
+  //   list/messages; a different user still gets the full
+  //   A1-item-46 reset.
+  // - loadedMessageIdsRef: the conversation ids whose message set
+  //   is COMPLETE (fetched, or built locally from an empty start).
+  //   The flush only stale-deletes / clears for ids in this set;
+  //   anything else syncs meta-only or upsert-only.
+  const loadedUserIdRef = useRef<string | null>(null);
+  const loadedMessageIdsRef = useRef(new Set<string>());
+  // Branch A item 5: one delayed retry flush after a failed flush
+  // (~10 s), so a failure heals without waiting for the next state
+  // change — the D1 chip flush failed with no further change for
+  // 50 s and nothing ever retried it.
+  const cloudSyncRetryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
+    null
+  );
   const syncedSnapshotsRef = useRef(new Map<string, string>());
   const knownCloudIdsRef = useRef(new Set<string>());
   const conversationListRef = useRef<ChatMeta[]>([]);
@@ -713,9 +734,14 @@ export default function ChatLayout() {
 
       const fetched = await fetchConversationMessages(user.id, id);
       if (fetched === null) {
-        setMessagesById((prev) => ({ ...prev, [id]: [] }));
+        // Branch A: a failed fetch leaves the entry UNLOADED — never
+        // write [] here. [] means "loaded and empty" and the next
+        // flush would treat it as an intended clear and delete the
+        // cloud rows. The conversation syncs meta-only until a load
+        // succeeds.
         return;
       }
+      loadedMessageIdsRef.current.add(id);
       setMessagesById((prev) => ({ ...prev, [id]: fetched }));
       earlierAvailableRef.current.set(id, fetched.length === 100);
       setHasEarlierMessages(fetched.length === 100);
@@ -753,6 +779,12 @@ export default function ChatLayout() {
   useEffect(() => {
     if (!user) {
       cloudReadyRef.current = false;
+      loadedUserIdRef.current = null;
+      loadedMessageIdsRef.current = new Set();
+      if (cloudSyncRetryTimerRef.current) {
+        clearTimeout(cloudSyncRetryTimerRef.current);
+        cloudSyncRetryTimerRef.current = null;
+      }
       // Stack fix-up: reset in a microtask, not the effect body —
       // react-hooks/set-state-in-effect forbids synchronous setState
       // here; the other setStates in this effect live in the async
@@ -780,20 +812,36 @@ export default function ChatLayout() {
     const userId = user.id;
 
     void (async () => {
-      // A1 item 46: a direct account switch (A → B without passing
-      // through !user) must not leave A's messages counted toward
-      // B's inference gate — drop the previous user's list +
-      // messages before loading the new user's. (This effect only
-      // re-runs on [user] change — toCloudConversation is stable —
-      // so this is not a per-render wipe.)
-      setConversationList([]);
-      setMessagesById({});
-      setActiveConversationId(null);
-      // A2 item 31: same as the sign-out branch above — the
-      // chip-only metas and the widening guard belong to the
-      // previous user, never the next one.
-      setChipTopicMetas([]);
-      topicsWindowWidenedRef.current = false;
+      // Branch A item 1: the flush is gated on cloudReady — take it
+      // down FIRST, before the reset below, or the debounced flush
+      // (900 ms) can fire on the intermediate empty list and delete
+      // every known cloud conversation. It goes back up only after
+      // the list load succeeds, below.
+      cloudReadyRef.current = false;
+      // Branch A item 4: a re-run for the SAME user (hourly token
+      // refresh delivers a new user object) must not wipe the
+      // in-memory list/messages — an unflushed change in that window
+      // would be lost. Only a different user gets the full reset
+      // (A1 item 46: the previous user's data must never leak into
+      // the next user's session, including the inference-gate count).
+      const sameUser = loadedUserIdRef.current === userId;
+      if (!sameUser) {
+        // A1 item 46: a direct account switch (A → B without passing
+        // through !user) must not leave A's messages counted toward
+        // B's inference gate — drop the previous user's list +
+        // messages before loading the new user's. (This effect only
+        // re-runs on [user] change — toCloudConversation is stable —
+        // so this is not a per-render wipe.)
+        setConversationList([]);
+        setMessagesById({});
+        setActiveConversationId(null);
+        loadedMessageIdsRef.current = new Set();
+        // A2 item 31: same as the sign-out branch above — the
+        // chip-only metas and the widening guard belong to the
+        // previous user, never the next one.
+        setChipTopicMetas([]);
+        topicsWindowWidenedRef.current = false;
+      }
       let list: Awaited<ReturnType<typeof fetchConversationList>> = null;
       for (let attempt = 0; attempt < 3 && !list; attempt++) {
         if (attempt > 0) {
@@ -818,36 +866,116 @@ export default function ChatLayout() {
       // Render the cloud list now — the guest import below must
       // not block the sidebar.
       const cloudList = sortConversations(list);
-      setConversationList(cloudList);
+      // Branch A item 4: preserve an unflushed local-only
+      // conversation across a same-user re-run — the cloud list
+      // alone would drop a chat created but not yet flushed. Only
+      // conversations whose serialized state differs from their
+      // snapshot are preserved (a synced conversation that vanished
+      // from the cloud list stays gone; a different user's reset
+      // above already emptied the list, so nothing is preserved
+      // across an account switch).
+      const preserved = conversationListRef.current.filter((meta) => {
+        if (cloudList.some((cloud) => cloud.id === meta.id)) return false;
+        const messages = messagesByIdRef.current[meta.id];
+        const serialized = JSON.stringify({
+          ...meta,
+          messages: messages ?? [],
+        });
+        return syncedSnapshotsRef.current.get(meta.id) !== serialized;
+      });
+      const mergedList = sortConversations([...cloudList, ...preserved]);
+      setConversationList(mergedList);
       setConversationsLoaded(true);
-      const activeId = cloudList[0]?.id ?? null;
+      // Branch A item 4: keep the open thread across a same-user
+      // re-run; fall back to the first conversation when the open
+      // one is gone from the merged list.
+      const activeId =
+        sameUser &&
+        activeConversationId !== null &&
+        mergedList.some((meta) => meta.id === activeConversationId)
+          ? activeConversationId
+          : (mergedList[0]?.id ?? null);
       setActiveConversationId(activeId);
       setHasMoreConversations(list.length === 20);
 
-      const messages =
-        activeId === null
-          ? []
-          : ((await fetchConversationMessages(userId, activeId)) ?? []);
+      // Branch A item 2: the active conversation's messages come
+      // from the in-memory set when already loaded (a re-run must
+      // not refetch over an unflushed change), and a failed fetch
+      // leaves the entry UNLOADED (undefined) instead of writing
+      // [] — [] means "loaded and empty" and the next flush would
+      // delete the cloud rows.
+      let activeMessages: ChatMessage[] | undefined;
+      let fetchedFresh = false;
+      if (activeId === null) {
+        activeMessages = [];
+      } else if (messagesByIdRef.current[activeId] !== undefined) {
+        activeMessages = messagesByIdRef.current[activeId];
+      } else {
+        const fetched = await fetchConversationMessages(userId, activeId);
+        if (cancelled) return;
+        fetchedFresh = true;
+        activeMessages = fetched ?? undefined;
+      }
       if (cancelled) return;
       if (activeId !== null) {
-        setMessagesById((prev) => ({ ...prev, [activeId]: messages }));
-        earlierAvailableRef.current.set(activeId, messages.length === 100);
-        setHasEarlierMessages(messages.length === 100);
+        if (activeMessages !== undefined) {
+          setMessagesById((prev) => ({
+            ...prev,
+            [activeId]: activeMessages,
+          }));
+          loadedMessageIdsRef.current.add(activeId);
+          earlierAvailableRef.current.set(
+            activeId,
+            activeMessages.length === 100
+          );
+          setHasEarlierMessages(activeMessages.length === 100);
+        }
+        // Failed fetch: no entry, no earlier flags — the
+        // conversation stays unloaded and syncs meta-only.
       } else {
         setHasEarlierMessages(false);
       }
-      syncedSnapshotsRef.current = new Map(
-        cloudList.map((meta) => [
-          meta.id,
-          JSON.stringify({
-            ...meta,
-            messages: meta.id === activeId ? messages : [],
-          }),
-        ])
-      );
+      // Branch A item 4: the snapshot is the CLOUD's view, not the
+      // current memory. A freshly fetched active conversation gets
+      // its fetched set; every other entry is kept as-is, so an
+      // unflushed change to an already-loaded conversation stays
+      // dirty and the flush still uploads it. A preserved
+      // local-only conversation keeps NO snapshot, so the flush
+      // uploads it. A cloud conversation with no snapshot yet gets
+      // the meta-only ([]) entry, as before.
+      const preservedIds = new Set(preserved.map((meta) => meta.id));
+      const nextSnapshots = new Map(syncedSnapshotsRef.current);
+      for (const meta of mergedList) {
+        if (preservedIds.has(meta.id)) {
+          nextSnapshots.delete(meta.id);
+          continue;
+        }
+        if (
+          meta.id === activeId &&
+          fetchedFresh &&
+          activeMessages !== undefined
+        ) {
+          nextSnapshots.set(
+            meta.id,
+            JSON.stringify({ ...meta, messages: activeMessages })
+          );
+        } else if (!nextSnapshots.has(meta.id)) {
+          nextSnapshots.set(
+            meta.id,
+            JSON.stringify({ ...meta, messages: [] })
+          );
+        }
+      }
+      for (const id of [...nextSnapshots.keys()]) {
+        if (!mergedList.some((meta) => meta.id === id)) {
+          nextSnapshots.delete(id);
+        }
+      }
+      syncedSnapshotsRef.current = nextSnapshots;
       knownCloudIdsRef.current = new Set(
         cloudList.map((meta) => meta.id)
       );
+      loadedUserIdRef.current = userId;
       cloudReadyRef.current = true;
 
       // Background guest import. Only import when the cloud fetch
@@ -897,6 +1025,10 @@ export default function ChatLayout() {
     return () => {
       cancelled = true;
     };
+    // Branch A: activeConversationId is read deliberately, not
+    // depended on — depending on it would re-run the whole load
+    // (list refetch + snapshot rebuild) on every thread switch.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user, toCloudConversation]);
 
   // Spaces load (Wave 2): once per sign-in, alongside the cloud
@@ -1114,6 +1246,12 @@ export default function ChatLayout() {
         for (const meta of list) {
           currentIds.add(meta.id);
           const messages = messagesByConversation[meta.id];
+          // Branch A: only a conversation in loadedMessageIdsRef
+          // holds a COMPLETE message set. Anything else syncs
+          // meta-only (undefined) or upsert-only (partial batch) —
+          // the stale delete and the clear run only for a loaded
+          // set, so an unloaded conversation can never be wiped.
+          const messagesLoaded = loadedMessageIdsRef.current.has(meta.id);
           const full: ChatConversation = {
             ...meta,
             messages: messages ?? [],
@@ -1124,7 +1262,11 @@ export default function ChatLayout() {
             // (messages not loaded yet) sync just the row.
             const syncNormal = () =>
               messages !== undefined
-                ? syncConversation(userId, toCloudConversation(full))
+                ? syncConversation(userId, toCloudConversation(full), {
+                    messagesLoaded,
+                    clearMessages:
+                      messages.length === 0 && messagesLoaded,
+                  })
                 : syncConversationMeta(userId, meta);
             // A2 item 30: keepalive first on a tab-close flush.
             // A success marks the snapshot and skips the normal
@@ -1139,7 +1281,14 @@ export default function ChatLayout() {
                 meta,
                 messages !== undefined
                   ? toCloudConversation(full).messages
-                  : undefined
+                  : undefined,
+                {
+                  messagesLoaded,
+                  clearMessages:
+                    messages !== undefined &&
+                    messages.length === 0 &&
+                    messagesLoaded,
+                }
               );
               if (!ok) ok = await syncNormal();
             } else {
@@ -1213,6 +1362,28 @@ export default function ChatLayout() {
 
         if (!flushFailed) {
           setSyncFailed(false);
+          // A flush landed, so no retry is pending.
+          if (cloudSyncRetryTimerRef.current) {
+            clearTimeout(cloudSyncRetryTimerRef.current);
+            cloudSyncRetryTimerRef.current = null;
+          }
+        } else {
+          // Branch A item 5: a failed flush heals only when the
+          // next state change re-arms the debounced flush — the D1
+          // chip flush failed with no further change for 50 s and
+          // nothing ever retried it. Arm one delayed retry (~10 s);
+          // it re-arms itself on another failure, and the debounced
+          // effect clears it when a real change lands first.
+          if (cloudSyncRetryTimerRef.current === null) {
+            cloudSyncRetryTimerRef.current = setTimeout(() => {
+              cloudSyncRetryTimerRef.current = null;
+              if (!cloudReadyRef.current) return;
+              void flushCloudSync(
+                conversationListRef.current,
+                messagesByIdRef.current
+              );
+            }, 10_000);
+          }
         }
       } finally {
         // Only clear "Syncing…" when no newer flush is scheduled:
@@ -1238,6 +1409,12 @@ export default function ChatLayout() {
     if (cloudSyncTimerRef.current) {
       clearTimeout(cloudSyncTimerRef.current);
     }
+    // Branch A item 5: a real change re-arms the normal 900 ms
+    // flush — a pending delayed retry is redundant now.
+    if (cloudSyncRetryTimerRef.current) {
+      clearTimeout(cloudSyncRetryTimerRef.current);
+      cloudSyncRetryTimerRef.current = null;
+    }
 
     const snapshotList = conversationList;
     const snapshotMessages = messagesById;
@@ -1261,6 +1438,12 @@ export default function ChatLayout() {
       if (cloudSyncTimerRef.current) {
         clearTimeout(cloudSyncTimerRef.current);
         cloudSyncTimerRef.current = null;
+      }
+      // Branch A item 5: the tab-close flush runs now — a pending
+      // delayed retry is redundant.
+      if (cloudSyncRetryTimerRef.current) {
+        clearTimeout(cloudSyncRetryTimerRef.current);
+        cloudSyncRetryTimerRef.current = null;
       }
       if (!cloudReadyRef.current) return;
       // A2 item 30: keepalive first — the supabase-js calls inside
@@ -2602,6 +2785,10 @@ export default function ChatLayout() {
         ...prev,
         [newId]: [],
       }));
+      // Branch A: a locally-created conversation holds a complete
+      // message set by construction (it starts empty here and the
+      // send below appends to it).
+      loadedMessageIdsRef.current.add(newId);
 
       setActiveConversationId(workingConversationId);
       // A fresh conversation replaces the previous one: its artifact
@@ -2671,6 +2858,15 @@ export default function ChatLayout() {
     // conversation's last-used, so an edit/regenerate resend has
     // something to fall back to when the turn's own entry is gone.
     lastSendOptionsRef.current.set(targetConversationId, options);
+
+    // Branch A: never append to a message set that was never loaded
+    // — the append would build a short batch and the flush's stale
+    // delete would remove the real rows (the D1 photosynthesis
+    // case). Load first; if the load still fails, the flush's
+    // messagesLoaded guard keeps the unseen rows safe.
+    if (messagesByIdRef.current[targetConversationId] === undefined) {
+      await ensureMessagesLoaded(targetConversationId);
+    }
 
     const userMessage: Message = {
       id: crypto.randomUUID(),
@@ -3126,6 +3322,7 @@ export default function ChatLayout() {
   }, [
     activeConversationId,
     activeSpaceId,
+    ensureMessagesLoaded,
     handleStartResearch,
     maybeExtractMemories,
     recordMessageTopics,
@@ -3370,9 +3567,14 @@ export default function ChatLayout() {
   // to the same array so ref and state agree.
   const truncateMessages = useCallback(
     (conversationId: string, keepCount: number) => {
-      const kept = (
-        messagesByIdRef.current[conversationId] ?? []
-      ).slice(0, keepCount);
+      // Branch A: never truncate what was never loaded — slicing
+      // an unloaded (undefined) list would stamp [] and the next
+      // flush would read it as "loaded and empty".
+      if (messagesByIdRef.current[conversationId] === undefined) return;
+      const kept = messagesByIdRef.current[conversationId].slice(
+        0,
+        keepCount
+      );
       messagesByIdRef.current = {
         ...messagesByIdRef.current,
         [conversationId]: kept,
