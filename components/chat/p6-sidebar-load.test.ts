@@ -31,8 +31,17 @@ function loadEffectBody(source: string): string {
 
 test("P6 sidebar: the cloud list renders before the guest import loop", () => {
   const body = loadEffectBody(chatLayout);
-  const setList = body.indexOf("setConversationList(cloudList)");
-  assert.ok(setList !== -1, "the effect must set the cloud list");
+  // Branch A: the rendered list is the cloud list merged with
+  // preserved unflushed local-only conversations — the merge must
+  // still happen before the import loop, and cloudReady with it.
+  const setList = body.indexOf("setConversationList(mergedList)");
+  assert.ok(setList !== -1, "the effect must set the merged list");
+  assert.ok(
+    body.includes(
+      "const mergedList = sortConversations([...cloudList, ...preserved]);"
+    ),
+    "the merged list must be the cloud list plus preserved local-only chats"
+  );
   const importLoop = body.indexOf("for (const conversation of missing)");
   assert.ok(importLoop !== -1, "the guest import loop must exist");
   assert.ok(
