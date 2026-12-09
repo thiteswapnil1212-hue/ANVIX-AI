@@ -385,13 +385,15 @@ export default function ChatLayout() {
     null
   );
 
-  // Follow-up chips (Wave 2): suggestions per assistant message
-  // id. Transient session-only state — never written into the
-  // message, never synced to the cloud (same rule as Wave 1
-  // variants). A reload drops them, by design.
-  const [followUpsByMessage, setFollowUpsByMessage] = useState<
-    Record<string, { items: string[]; loading: boolean }>
-  >({});
+  // Follow-up chips (Wave 2, persisted in I3): suggestions live ON
+  // the assistant message object (`message.followUps`, migration
+  // 0036) — writing them there is what marks the conversation
+  // dirty, so the debounced flush persists them with the next sync.
+  // Only the in-flight spinner stays session-only by design: a
+  // reload re-creates this map empty, so it can never show a stuck
+  // spinner, while stored chips render immediately from the row.
+  const [followUpsLoadingByMessage, setFollowUpsLoadingByMessage] =
+    useState<Record<string, boolean>>({});
   // In-flight request guard: the "Suggest" button unmounts once
   // requested, but a double-tap could still fire twice.
   const followUpsRequestingRef = useRef(new Set<string>());
@@ -3158,9 +3160,9 @@ export default function ChatLayout() {
         return;
       }
       followUpsRequestingRef.current.add(assistantMessageId);
-      setFollowUpsByMessage((prev) => ({
+      setFollowUpsLoadingByMessage((prev) => ({
         ...prev,
-        [assistantMessageId]: { items: [], loading: true },
+        [assistantMessageId]: true,
       }));
       try {
         const headers = await getAuthHeaders();
@@ -3179,16 +3181,36 @@ export default function ChatLayout() {
           response.ok && Array.isArray(data.followUps)
             ? data.followUps
             : [];
-        setFollowUpsByMessage((prev) => ({
+        if (items.length === 0) {
+          // Empty result (model returned nothing, or the call
+          // failed): persist NOTHING. `followUps` stays undefined
+          // so the button stays and the user can retry later —
+          // storing `[]` would bake in "never ask again for this
+          // answer". This also fixes the old in-session wart where
+          // the button disappeared after an empty result.
+          return;
+        }
+        // I3: write the chips ONTO the message object in
+        // messagesById. This is the write that matters — the
+        // snapshot changes, the debounced flush fires, and the
+        // existing syncConversation → replaceMessages path carries
+        // `follow_ups` with zero new sync code. (Storing them in a
+        // side map would never mark the conversation dirty and the
+        // flush would never fire.)
+        setMessagesById((prev) => ({
           ...prev,
-          [assistantMessageId]: { items, loading: false },
-        }));
-      } catch {
-        setFollowUpsByMessage((prev) => ({
-          ...prev,
-          [assistantMessageId]: { items: [], loading: false },
+          [activeConversationId]: (prev[activeConversationId] ?? []).map(
+            (message) =>
+              message.id === assistantMessageId
+                ? { ...message, followUps: items }
+                : message
+          ),
         }));
       } finally {
+        setFollowUpsLoadingByMessage((prev) => ({
+          ...prev,
+          [assistantMessageId]: false,
+        }));
         followUpsRequestingRef.current.delete(assistantMessageId);
       }
     },
@@ -4375,7 +4397,7 @@ export default function ChatLayout() {
                   onLoadEarlierMessages={handleLoadEarlierMessages}
                   findOpen={findOpen}
                   onFindOpenChange={setFindOpen}
-                  followUpsByMessage={followUpsByMessage}
+                  followUpsLoadingByMessage={followUpsLoadingByMessage}
                   onRequestFollowUps={handleRequestFollowUps}
                   onFollowUp={handleFollowUp}
                   onSaveTemplateMessage={handleSaveTemplateMessage}
