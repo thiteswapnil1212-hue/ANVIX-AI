@@ -3,24 +3,21 @@
 import { Sparkles } from "lucide-react";
 
 /**
- * Follow-up suggestion chips (Wave 2).
+ * Follow-up suggestion chips (Wave 2, persisted in I3).
  *
  * On-demand only: nothing is fetched until the user taps
  * "Suggest follow-ups". While loading, three pulsing placeholder
- * chips; on an empty result the button quietly disappears (no
- * error toast for a nice-to-have); on success, three chips — a tap
- * sends that prompt through the normal send path. Renders under
- * the LAST assistant message only.
+ * chips; on success, three chips — a tap sends that prompt through
+ * the normal send path. Renders under the LAST assistant message
+ * only.
  *
- * Session-only: the suggestions live in ChatLayout state and are
- * never saved or synced, so a reload drops them. The UI says so
- * under the button and under the chips (audit A5 item 28).
+ * Persisted: the suggestions live on the message object
+ * (`message.followUps`, migration 0036) and survive reload — the
+ * old session-only copy ("Suggestions are for this session only…")
+ * was removed in I3 because it is no longer true. An empty model
+ * result is never stored, so the button stays for a retry; the
+ * `[]` branch below is defensive only (ChatLayout never passes it).
  */
-
-// Visible wherever the chips (or their button) show, so the user
-// knows a reload drops them.
-const SESSION_ONLY_COPY =
-  "Suggestions are for this session only — they don't carry over after a reload.";
 
 interface FollowUpChipsProps {
   /** null = not requested yet; [] = requested, nothing came back. */
@@ -56,58 +53,48 @@ export default function FollowUpChips({
 
   if (followUps !== null) {
     // Requested: chips, or nothing at all when the model returned
-    // nothing usable. The button does not come back — re-tapping
-    // would spend another Gemini call for the same answer.
+    // nothing usable. Defensive only — ChatLayout never stores an
+    // empty result, so this branch is normally unreachable.
     if (followUps.length === 0) return null;
     return (
-      <>
-        <div className="mt-3 flex flex-wrap gap-2">
-          {followUps.map((followUp) => (
-            <button
-              key={followUp}
-              type="button"
-              onClick={() => onFollowUp(followUp)}
-              className="
-                inline-flex min-h-8 items-center rounded-full
-                border border-[#D4AF37]/25 bg-[#D4AF37]/[0.06]
-                px-3 py-1.5 text-left text-[13px] text-[#E9C96B]
-                transition-colors hover:border-[#D4AF37]/50
-                hover:bg-[#D4AF37]/[0.12]
-                focus-visible:outline-none focus-visible:ring-2
-                focus-visible:ring-[#D4AF37]/60
-              "
-            >
-              {followUp}
-            </button>
-          ))}
-        </div>
-        <p className="mt-2 text-[11px] leading-4 text-zinc-600">
-          {SESSION_ONLY_COPY}
-        </p>
-      </>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {followUps.map((followUp) => (
+          <button
+            key={followUp}
+            type="button"
+            onClick={() => onFollowUp(followUp)}
+            className="
+              inline-flex min-h-8 items-center rounded-full
+              border border-[#D4AF37]/25 bg-[#D4AF37]/[0.06]
+              px-3 py-1.5 text-left text-[13px] text-[#E9C96B]
+              transition-colors hover:border-[#D4AF37]/50
+              hover:bg-[#D4AF37]/[0.12]
+              focus-visible:outline-none focus-visible:ring-2
+              focus-visible:ring-[#D4AF37]/60
+            "
+          >
+            {followUp}
+          </button>
+        ))}
+      </div>
     );
   }
 
   return (
-    <>
-      <button
-        type="button"
-        onClick={onRequest}
-        className="
-          mt-3 inline-flex min-h-8 items-center gap-1.5
-          rounded-full border border-white/[0.08] bg-white/[0.03]
-          px-3 py-1.5 text-[13px] text-zinc-400
-          transition-colors hover:border-[#D4AF37]/30 hover:text-zinc-200
-          focus-visible:outline-none focus-visible:ring-2
-          focus-visible:ring-[#D4AF37]/60
-        "
-      >
-        <Sparkles className="h-3.5 w-3.5 text-[#D4AF37]/80" aria-hidden="true" />
-        Suggest follow-ups
-      </button>
-      <p className="mt-2 text-[11px] leading-4 text-zinc-600">
-        {SESSION_ONLY_COPY}
-      </p>
-    </>
+    <button
+      type="button"
+      onClick={onRequest}
+      className="
+        mt-3 inline-flex min-h-8 items-center gap-1.5
+        rounded-full border border-white/[0.08] bg-white/[0.03]
+        px-3 py-1.5 text-[13px] text-zinc-400
+        transition-colors hover:border-[#D4AF37]/30 hover:text-zinc-200
+        focus-visible:outline-none focus-visible:ring-2
+        focus-visible:ring-[#D4AF37]/60
+      "
+    >
+      <Sparkles className="h-3.5 w-3.5 text-[#D4AF37]/80" aria-hidden="true" />
+      Suggest follow-ups
+    </button>
   );
 }
