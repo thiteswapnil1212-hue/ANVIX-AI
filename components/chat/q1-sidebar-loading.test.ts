@@ -81,7 +81,9 @@ test("Q1-2: ChatLayout owns a conversationsLoaded state", () => {
 });
 
 test("Q1-2: the flag flips true on the first list resolve and on exhausted retries", () => {
-  const setList = chatLayout.indexOf("setConversationList(cloudList);");
+  // Branch A: the resolved list is the merged list (cloud list plus
+  // preserved unflushed local-only conversations).
+  const setList = chatLayout.indexOf("setConversationList(mergedList);");
   assert.ok(setList !== -1, "the cloud list must be set on resolve");
   const afterSetList = chatLayout.slice(setList, setList + 200);
   assert.ok(
