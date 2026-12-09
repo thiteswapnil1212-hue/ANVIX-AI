@@ -2,30 +2,44 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-// Audit A5 item 28: the follow-up chips are session-only (ChatLayout
-// state, never saved or synced) but the UI never said so. The copy
-// must show under both the "Suggest follow-ups" button and the chips
-// themselves. No jsdom in this suite, so — like the other source-pin
-// tests — these pin the copy in source; the live check verifies it
-// renders (request follow-ups, read the caption under the chips).
+// I3: the follow-up chips persist on the message object now
+// (migration 0036), so the A5 item-28 session-only copy is false
+// and must be gone — no render site may tell the user a reload
+// drops the suggestions. The old test pinned the copy's presence;
+// this pins its absence. No jsdom in this suite, so — like the
+// other source-pin tests — these pin the copy in source; the live
+// check verifies it renders (request follow-ups, reload, chips
+// still there, no session-only caption).
 const chips = readFileSync(
   new URL("./FollowUpChips.tsx", import.meta.url),
   "utf8"
 );
 
-test("A5 item 28: the session-only copy exists and shows in both states", () => {
+test("I3: the session-only copy is gone from FollowUpChips", () => {
   assert.ok(
-    chips.includes(
+    !chips.includes(
       "Suggestions are for this session only — they don't carry over after a reload."
     ),
-    "the component must carry the session-only copy"
+    "the session-only copy must not appear anywhere in the component"
   );
-  // Rendered in both visible branches: under the chips and under the
-  // request button (loading skeletons show neither).
-  const uses = chips.split("{SESSION_ONLY_COPY}").length - 1;
-  assert.equal(
-    uses,
-    2,
-    "the copy must render under the chips and under the button"
+  assert.ok(
+    !chips.includes("SESSION_ONLY_COPY"),
+    "the SESSION_ONLY_COPY constant must be removed, not just unrendered"
+  );
+});
+
+test("I3: FollowUpChips still documents persistence, not session-only", () => {
+  assert.ok(
+    chips.includes("Persisted"),
+    "the header comment must say the chips persist"
+  );
+  assert.ok(
+    chips.includes("followUps"),
+    "the component must still take the followUps prop"
+  );
+  // The button text itself is unchanged.
+  assert.ok(
+    chips.includes("Suggest follow-ups"),
+    "the request button must still read 'Suggest follow-ups'"
   );
 });
