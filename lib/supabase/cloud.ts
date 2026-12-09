@@ -179,9 +179,11 @@ export async function fetchConversationList(
 // createdAt of the oldest loaded message) to page older messages.
 // Selects the migration-0002 columns (thinking, sources, attachments,
 // mode) and the migration-0019 columns (compare_prompt,
-// generated_image) and retries without them on an older schema.
+// generated_image) and the migration-0020 column (pinned) and the
+// migration-0036 column (follow_ups), and retries without them on an
+// older schema.
 const MESSAGE_COLUMNS =
-  "id, conversation_id, role, content, thinking, sources, attachments, mode, compare_prompt, generated_image, pinned, created_at";
+  "id, conversation_id, role, content, thinking, sources, attachments, mode, compare_prompt, generated_image, pinned, follow_ups, created_at";
 const MESSAGE_COLUMNS_LEGACY =
   "id, conversation_id, role, content, created_at";
 
@@ -411,13 +413,13 @@ export async function replaceMessages(
   }
 
   // Insert with the migration-0002 + migration-0019 + migration-0020
-  // columns; on an older schema retry with the legacy shape so the
-  // sync still lands. The legacy literal lists ONLY the six base
-  // columns — it must never gain compare_prompt / generated_image /
-  // pinned (or the 0002 columns): on a deployment whose live apply
-  // has not run yet, the first insert fails with PGRST204 and this
-  // retry is what keeps chat syncing instead of failing the whole
-  // write.
+  // + migration-0036 columns; on an older schema retry with the
+  // legacy shape so the sync still lands. The legacy literal lists
+  // ONLY the six base columns — it must never gain compare_prompt /
+  // generated_image / pinned / follow_ups (or the 0002 columns): on
+  // a deployment whose live apply has not run yet, the first insert
+  // fails with PGRST204 and this retry is what keeps chat syncing
+  // instead of failing the whole write.
   const insertFull = () =>
     db.from("messages").upsert(
       conversation.messages.map((message) =>
@@ -435,9 +437,10 @@ export async function replaceMessages(
     // insert once after a short delay before falling back to the
     // legacy six columns: the old immediate fallback turned a
     // transient cache lag into permanent column loss (the legacy row
-    // carries no compare_prompt / generated_image / pinned, and the
-    // next reload stripped the in-memory message too — Q0 §2: the
-    // stored row had pinned=true but compare_prompt NULL).
+    // carries no compare_prompt / generated_image / pinned /
+    // follow_ups, and the next reload stripped the in-memory
+    // message too — Q0 §2: the stored row had pinned=true but
+    // compare_prompt NULL).
     await new Promise((resolve) =>
       setTimeout(resolve, MESSAGE_FULL_INSERT_RETRY_DELAY_MS)
     );
