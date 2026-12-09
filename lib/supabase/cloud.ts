@@ -371,6 +371,25 @@ export async function upsertConversation(
   return true;
 }
 
+/**
+ * Options for replaceMessages (Branch A, 2026-12-09): the sync
+ * cannot tell "not loaded yet" from "the user deleted everything"
+ * from the batch alone, so the caller must say what it knows.
+ *
+ * - `clearMessages`: the empty batch IS an intended clear (the
+ *   caller holds a loaded, deliberately-emptied list). Without it
+ *   an empty batch is a no-op — it must never delete cloud rows.
+ * - `messagesLoaded`: the batch is the conversation's COMPLETE
+ *   message set (fetched, or built locally from an empty start).
+ *   When false the upsert still lands but the stale delete is
+ *   skipped — rows the caller never saw must survive. Defaults
+ *   to true: the historic callers pass complete sets.
+ */
+export interface ReplaceMessagesOptions {
+  clearMessages?: boolean;
+  messagesLoaded?: boolean;
+}
+
 export async function replaceMessages(
   userId: string,
   conversation: CloudConversation,
@@ -380,7 +399,8 @@ export async function replaceMessages(
   // `./cloud-mapping.ts`) is what lets node --test import this module
   // at all — the old extensionless / `@/` imports cannot resolve
   // outside the Next.js bundler.
-  db: SupabaseClient | null = supabase
+  db: SupabaseClient | null = supabase,
+  options: ReplaceMessagesOptions = {}
 ): Promise<boolean> {
   if (!db) return false;
 
@@ -398,6 +418,14 @@ export async function replaceMessages(
   let legacyOnly = false;
 
   if (conversation.messages.length === 0) {
+    if (!options.clearMessages) {
+      // Branch A: an empty batch without an explicit clear is
+      // "not loaded", not "deleted" — a failed fetch used to
+      // arrive here as [] and wipe the conversation. No-op: the
+      // rows stay, and the next flush after a successful load
+      // reconciles them.
+      return true;
+    }
     // Intended clear: nothing to insert, so deleting is the whole sync.
     const { error: deleteError } = await db
       .from("messages")
@@ -504,6 +532,14 @@ export async function replaceMessages(
   // The insert landed (full or legacy) — only now remove the rows the
   // new set no longer contains. This runs ONLY after a successful
   // insert, so a failed insert can never empty the conversation.
+  // Branch A: only when the caller holds the COMPLETE set. A partial
+  // batch (a send appended to messages that were never loaded) must
+  // upsert its rows and leave the unseen ones alone — the next flush
+  // after a successful load reconciles them.
+  if (options.messagesLoaded === false) {
+    return !legacyOnly;
+  }
+
   const { data: existingRows, error: selectError } = await db
     .from("messages")
     .select("id")
@@ -563,6 +599,17 @@ export interface ConversationKeepaliveOptions {
   accessToken?: string;
   /** Injectable fetch (tests pin the call path with a stub). */
   fetchImpl?: typeof fetch;
+  /**
+   * Branch A: the empty-messages case is an intended clear ONLY
+   * when the caller says so (same rule as replaceMessages).
+   */
+  clearMessages?: boolean;
+  /**
+   * Branch A: the batch is the conversation's complete message
+   * set. When false the message upsert lands but the stale
+   * `not.in` delete is skipped, so unseen rows survive.
+   */
+  messagesLoaded?: boolean;
 }
 
 /**
@@ -578,8 +625,9 @@ export interface ConversationKeepaliveOptions {
  *
  * `messages` mirrors flushCloudSync's branching: undefined means
  * metadata-only (row only, messages untouched); an empty array is
- * an intended clear (every message row for the conversation is
- * deleted). No legacy-column retry here — a failure returns false
+ * an intended clear ONLY when `options.clearMessages` is set — an
+ * unmarked empty array leaves the message rows alone (Branch A).
+ * No legacy-column retry here — a failure returns false
  * and the normal flush (which has the retry) heals it on the next
  * pass. Returns false when anything is missing (no env, no
  * token), when a body would exceed the keepalive limit, or when
@@ -649,6 +697,12 @@ export async function sendConversationKeepalive(
     if (messages === undefined) return true;
 
     if (messages.length === 0) {
+      if (!options.clearMessages) {
+        // Branch A: unmarked empty batch — the row above is
+        // upserted, but no message delete runs. The normal flush
+        // reconciles once the messages are loaded.
+        return true;
+      }
       // Intended clear: delete every message row for the
       // conversation, like the empty case in replaceMessages.
       const clearResponse = await doFetch(
@@ -679,6 +733,10 @@ export async function sendConversationKeepalive(
     // set no longer contains without a list round-trip — but the
     // filter rides in the URL, so a list too long for a URL
     // returns false and the normal flush heals it instead.
+    // Branch A: skip it when the caller does not hold the
+    // complete set — unseen rows must survive a partial batch.
+    if (options.messagesLoaded === false) return true;
+
     const newIds = messages.map((message) => message.id).join(",");
     const deleteUrl =
       `${base}/rest/v1/messages?conversation_id=eq.${encodeURIComponent(conversation.id)}` +
@@ -726,11 +784,12 @@ export async function probeMessageColumns(): Promise<boolean> {
 
 export async function syncConversation(
   userId: string,
-  conversation: CloudConversation
+  conversation: CloudConversation,
+  options: ReplaceMessagesOptions = {}
 ): Promise<boolean> {
   const upserted = await upsertConversation(userId, conversation);
   if (!upserted) return false;
-  return replaceMessages(userId, conversation);
+  return replaceMessages(userId, conversation, undefined, options);
 }
 
 /**
