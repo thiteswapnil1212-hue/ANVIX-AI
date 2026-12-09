@@ -66,6 +66,9 @@ interface Message {
   activeVariantIndex?: number;
   /** Pinned/bookmarked by the user (Wave 1 feature 3). */
   pinned?: boolean;
+  /** Follow-up suggestion chips for this answer (migration 0036;
+   *  I3; persisted — absent = not requested yet). Assistant only. */
+  followUps?: string[];
 }
 
 interface MessageListProps {
@@ -104,11 +107,13 @@ interface MessageListProps {
   findOpen?: boolean;
   onFindOpenChange?: (open: boolean) => void;
   /**
-   * Follow-up chips (Wave 2): suggestions per assistant message id
-   * (transient, session-only — never synced). Rendered under the
-   * LAST assistant message only.
+   * Follow-up chips (Wave 2, persisted in I3): in-flight loading
+   * flags per assistant message id (session-only — a reload
+   * re-creates them empty, so no stuck spinner). The chips
+   * themselves are read from `message.followUps`, not from a map.
+   * Rendered under the LAST assistant message only.
    */
-  followUpsByMessage?: Record<string, { items: string[]; loading: boolean }>;
+  followUpsLoadingByMessage?: Record<string, boolean>;
   /** Request suggestions for one assistant message (on-demand). */
   onRequestFollowUps?: (messageId: string) => void;
   /** Send a suggested follow-up through the normal send path. */
@@ -300,7 +305,7 @@ export default function MessageList({
   onLoadEarlierMessages,
   findOpen = false,
   onFindOpenChange,
-  followUpsByMessage,
+  followUpsLoadingByMessage,
   onRequestFollowUps,
   onFollowUp,
   onSaveTemplateMessage,
@@ -1516,12 +1521,12 @@ export default function MessageList({
                         }
                         followUps={
                           virtualItem.index === lastAssistantIndex
-                            ? (followUpsByMessage?.[message.id]?.items ?? null)
+                            ? (message.followUps ?? null)
                             : undefined
                         }
                         followUpsLoading={
                           virtualItem.index === lastAssistantIndex
-                            ? (followUpsByMessage?.[message.id]?.loading ??
+                            ? (followUpsLoadingByMessage?.[message.id] ??
                               false)
                             : false
                         }
