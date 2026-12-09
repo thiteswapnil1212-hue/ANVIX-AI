@@ -68,6 +68,19 @@ export interface ChatMessage {
    *  Declared here (before the feature-3 mapping lands) because the
    *  chat export format (§2) already marks pinned messages. */
   pinned?: boolean;
+  /** Follow-up suggestion chips for this answer (migration 0036;
+   *  I3; persisted by the cloud sync — `messages.follow_ups`).
+   *  Assistant only. Absent = not requested yet (the "Suggest
+   *  follow-ups" button shows); non-empty = the stored chips.
+   *  Contrast with `variants`, which is session-only and never
+   *  persisted: chips live ON the message object so the debounced
+   *  sync flush sees the change and writes the row, and a reload
+   *  hydrates them from the cloud. An empty model result is never
+   *  stored — `followUps` stays undefined so the button stays for
+   *  a retry. Regenerated answers get a new message id with no
+   *  chips (chips describe the old answer's text, unlike `pinned`,
+   *  which the regenerate path carries over). */
+  followUps?: string[];
 }
 
 export interface ChatMeta {
