@@ -280,8 +280,8 @@ test("P4 (0019): replaceMessages legacy retry strips the new fields on a missing
     "the retry must trigger on missing-column errors"
   );
   assert.ok(
-    cloud.includes("mode, compare_prompt, generated_image, pinned, created_at"),
-    "the full select must include the 0019 + 0020 columns"
+    cloud.includes("mode, compare_prompt, generated_image, pinned, follow_ups, created_at"),
+    "the full select must include the 0019 + 0020 + 0036 columns"
   );
   // The legacy retry literal: six base columns, no 0019 (and no 0002)
   // columns — scoped to the retry's insert call. (Scoped to end at
@@ -345,8 +345,10 @@ test("Wave 1 (0020): pinned is omitted from the insert row when undefined", () =
 test("Wave 1 (0020): full select gains pinned; legacy retry never sends it", () => {
   const cloud = readFileSync(new URL("./cloud.ts", import.meta.url), "utf8");
   assert.ok(
-    cloud.includes("mode, compare_prompt, generated_image, pinned, created_at"),
-    "the full select must include the 0020 column"
+    cloud.includes(
+      "mode, compare_prompt, generated_image, pinned, follow_ups, created_at"
+    ),
+    "the full select must include the 0020 and 0036 columns"
   );
   const start = cloud.indexOf("export async function replaceMessages");
   const body = cloud.slice(start, cloud.indexOf("export async function", start + 1));
@@ -361,5 +363,114 @@ test("Wave 1 (0020): full select gains pinned; legacy retry never sends it", () 
     retry.includes("pinned"),
     false,
     "legacy retry must not send pinned"
+  );
+});
+
+test("I3 (0036): toMessageInsertRow/mapMessageRow round-trip followUps", () => {
+  const chips = ["What should I try next?", "Tell me more about this"];
+  const row = toMessageInsertRow(
+    {
+      id: "m1",
+      role: "assistant",
+      content: "Here is the answer.",
+      createdAt: "2026-12-09T00:00:00Z",
+      followUps: chips,
+    },
+    "c1",
+    "u1"
+  );
+  assert.deepEqual(row.follow_ups, chips);
+
+  assert.deepEqual(mapMessageRow({ ...BASE_ROW, follow_ups: chips }).followUps, chips);
+});
+
+test("I3 (0036): followUps is omitted from the insert row when undefined — a re-sync must not wipe stored chips", () => {
+  const row = toMessageInsertRow(
+    {
+      id: "m1",
+      role: "assistant",
+      content: "Here is the answer.",
+      createdAt: "2026-12-09T00:00:00Z",
+    },
+    "c1",
+    "u1"
+  );
+  assert.equal("follow_ups" in row, false);
+  // A pre-migration row (no column) reads as "not requested yet".
+  assert.equal("followUps" in mapMessageRow({ ...BASE_ROW }), false);
+});
+
+test("I3 (0036): followUps read is validated — max 3 x 3-80 chars, trimmed; garbage or [] reads as absent", () => {
+  const long = "x".repeat(81);
+  assert.deepEqual(
+    mapMessageRow({
+      ...BASE_ROW,
+      follow_ups: ["  What next?  ", 42, "no", long, "Second chip?", "Third chip?", "Fourth chip?"],
+    }).followUps,
+    ["What next?", "Second chip?", "Third chip?"]
+  );
+  // Nothing valid left, or an empty stored array, means "not
+  // requested" — the button stays, never garbage chips.
+  assert.equal("followUps" in mapMessageRow({ ...BASE_ROW, follow_ups: [] }), false);
+  assert.equal(
+    "followUps" in mapMessageRow({ ...BASE_ROW, follow_ups: [42, "no", long] }),
+    false
+  );
+  assert.equal(
+    "followUps" in mapMessageRow({ ...BASE_ROW, follow_ups: "not an array" }),
+    false
+  );
+});
+
+test("I3 (0036): an empty followUps array is never written — an empty model result leaves the button for retry", () => {
+  const row = toMessageInsertRow(
+    {
+      id: "m1",
+      role: "assistant",
+      content: "Here is the answer.",
+      createdAt: "2026-12-09T00:00:00Z",
+      followUps: [],
+    },
+    "c1",
+    "u1"
+  );
+  assert.equal("follow_ups" in row, false);
+});
+
+test("I3 (0036): a regenerated answer (new id, no followUps) carries no stored chips", () => {
+  // Regenerate truncates the old answer away and the fresh answer
+  // gets a new message id; chips describe the OLD answer's text,
+  // so — unlike pinned — they must not be carried over. At the
+  // mapper level: a message object without followUps writes no
+  // follow_ups key, and the stale-delete in replaceMessages drops
+  // the old row (with its chips) from the cloud.
+  const row = toMessageInsertRow(
+    {
+      id: "m2-new",
+      role: "assistant",
+      content: "Here is the regenerated answer.",
+      createdAt: "2026-12-09T00:01:00Z",
+    },
+    "c1",
+    "u1"
+  );
+  assert.equal("follow_ups" in row, false);
+});
+
+test("I3 (0036): full select gains follow_ups; legacy retry never sends it", () => {
+  const cloud = readFileSync(new URL("./cloud.ts", import.meta.url), "utf8");
+  assert.ok(
+    cloud.includes("pinned, follow_ups, created_at"),
+    "the full select must include the 0036 column"
+  );
+  const start = cloud.indexOf("export async function replaceMessages");
+  const body = cloud.slice(start, cloud.indexOf("export async function", start + 1));
+  const retryAt = body.indexOf("legacyError");
+  assert.ok(retryAt !== -1, "the legacy retry must exist");
+  const retry = body.slice(retryAt, body.indexOf("if (legacyError)"));
+  assert.equal(
+    retry.includes("follow_ups"),
+    false,
+    "legacy retry must not send follow_ups"
   );
 });
