@@ -13,7 +13,8 @@
  * 0019; pinned from migration 0020. Rows written before a migration
  * (or read from a deployment whose SQL was never applied) come back
  * without the new columns — every mapper treats them as absent
- * instead of throwing.
+ * instead of throwing. Follow-up chips (`follow_ups`, migration
+ * 0036) follow the same rule.
  */
 
 export interface CloudMessageSource {
@@ -59,6 +60,14 @@ export interface CloudMessage {
   /** Pinned/bookmarked by the user (migration 0020). Absent on rows
    *  written before the live apply — unpinned. */
   pinned?: boolean;
+  /** Follow-up suggestion chips for this answer (assistant only;
+   *  migration 0036; I3). Persisted by the cloud sync — absent
+   *  means "not requested yet", so the "Suggest follow-ups" button
+   *  shows. An empty result from the model is never stored (the
+   *  button stays for a retry), so a stored array is never empty.
+   *  Contrast with `variants` on ChatMessage, which is session-only
+   *  and has no column. */
+  followUps?: string[];
 }
 
 export interface CloudProfile {
@@ -115,6 +124,7 @@ export interface MessageRow {
   compare_prompt?: string | null;
   generated_image?: unknown;
   pinned?: boolean | null;
+  follow_ups?: unknown;
 }
 
 /** A `profiles` row as PostgREST returns it. */
@@ -252,6 +262,35 @@ export function asPersonalisationCounts(
   };
 }
 
+/** Follow-up chips (migration 0036, I3): the same limits
+ *  `parseFollowUps` enforces on the model's reply — at most 3
+ *  strings of 3–80 chars, trimmed. Anything else reads as absent:
+ *  a non-array, an empty array (`[]` is the column default and
+ *  means "not requested yet"), or a list with nothing valid left
+ *  after cleaning all map to `undefined`, so a hand-edited or
+ *  legacy row never renders garbage chips and the button stays. */
+export const MAX_CLOUD_MESSAGE_FOLLOW_UPS = 3;
+export const MIN_CLOUD_MESSAGE_FOLLOW_UP_LENGTH = 3;
+export const MAX_CLOUD_MESSAGE_FOLLOW_UP_LENGTH = 80;
+
+export function asFollowUps(value: unknown): string[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const out: string[] = [];
+  for (const entry of value) {
+    if (typeof entry !== "string") continue;
+    const trimmed = entry.trim();
+    if (
+      trimmed.length < MIN_CLOUD_MESSAGE_FOLLOW_UP_LENGTH ||
+      trimmed.length > MAX_CLOUD_MESSAGE_FOLLOW_UP_LENGTH
+    ) {
+      continue;
+    }
+    out.push(trimmed);
+    if (out.length >= MAX_CLOUD_MESSAGE_FOLLOW_UPS) break;
+  }
+  return out.length > 0 ? out : undefined;
+}
+
 /** Map one `messages` row to the app's `CloudMessage` shape. */
 export function mapMessageRow(row: MessageRow): CloudMessage {
   const message: CloudMessage = {
@@ -278,6 +317,8 @@ export function mapMessageRow(row: MessageRow): CloudMessage {
   const generatedImage = asGeneratedImage(row.generated_image);
   if (generatedImage) message.generatedImage = generatedImage;
   if (row.pinned === true) message.pinned = true;
+  const followUps = asFollowUps(row.follow_ups);
+  if (followUps !== undefined) message.followUps = followUps;
   return message;
 }
 
@@ -355,6 +396,19 @@ export function toMessageInsertRow(
         : image;
   }
   if (message.pinned !== undefined) row.pinned = message.pinned;
+  // Follow-ups (migration 0036, I3): omit when undefined — exactly
+  // like the folder/tags/forked_from known-only columns — so a
+  // device that loaded the message before the chips existed cannot
+  // wipe stored chips by re-syncing it. Omit an empty array too:
+  // `[]` is never written (an empty model result leaves followUps
+  // undefined so the button stays for a retry), so a stored row is
+  // never `[]` on purpose and there is no "clear the chips" write.
+  if (message.followUps !== undefined && message.followUps.length > 0) {
+    row.follow_ups = message.followUps.slice(
+      0,
+      MAX_CLOUD_MESSAGE_FOLLOW_UPS
+    );
+  }
   return row;
 }
 
