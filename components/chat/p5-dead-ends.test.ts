@@ -84,8 +84,11 @@ test("P5 #6: delete is a two-tap inline confirm, not an instant delete", () => {
 
 // #6 — cloud delete retry + visible failure (ChatLayout sync effect)
 test("P5 #6: a failed cloud delete keeps the id and shows an error", () => {
+  // Reliability (2026-12-10): the flush delete loop soft-deletes
+  // now (migration 0037) — the retry/outcome contract is unchanged,
+  // only the callee changed.
   assert.ok(
-    chatLayout.includes("const deleted = await deleteCloudConversation("),
+    chatLayout.includes("const deleted = await softDeleteCloudConversation("),
     "the sync effect must read the delete outcome"
   );
   assert.ok(
