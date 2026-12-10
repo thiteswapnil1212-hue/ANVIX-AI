@@ -27,8 +27,14 @@ function loadEffectBody(source: string): string {
     "// On sign-in: load the conversation LIST first"
   );
   assert.ok(start !== -1, "the sign-in load effect must exist");
-  const end = source.indexOf("}, [user]);", start);
-  assert.ok(end !== -1, "the load effect must end with deps [user]");
+  const end = source.indexOf(
+    "}, [user, toCloudConversation, listLoadRetryTick]);",
+    start
+  );
+  assert.ok(
+    end !== -1,
+    "the load effect must end with deps [user, toCloudConversation, listLoadRetryTick]"
+  );
   return source.slice(start, end);
 }
 
@@ -179,5 +185,219 @@ test("Branch A: handleSend loads before appending to an unloaded conversation", 
   assert.ok(
     depsAt !== -1,
     "handleSend must depend on ensureMessagesLoaded"
+  );
+});
+
+// ------------------------------------------------------------------
+// Reliability (2026-12-10) — the brief's Task 3: TOKEN_REFRESHED
+// must not reset conversations, reload must preserve old messages +
+// chips, and the flush must be skipped while the load is incomplete.
+// Source pins, like the Branch A tests above; the live check (D4:
+// reload, then immediately send into the existing chat — the old
+// messages must survive) remains the real proof.
+// ------------------------------------------------------------------
+
+const cloud = readFileSync(
+  new URL("../../lib/supabase/cloud.ts", import.meta.url),
+  "utf8"
+);
+
+test("Reliability A1: flushCloudSync itself refuses to run before the initial load succeeds", () => {
+  const start = chatLayout.indexOf("const flushCloudSync = useCallback(");
+  assert.ok(start !== -1, "flushCloudSync must exist");
+  const body = chatLayout.slice(start, start + 1500);
+  const gateAt = body.indexOf("if (!cloudReadyRef.current) return;");
+  assert.ok(gateAt !== -1, "the flush must gate on cloudReady at its top");
+  const userAt = body.indexOf("const userId = user.id;");
+  assert.ok(userAt !== -1, "the flush must read the user id");
+  assert.ok(
+    gateAt < userAt,
+    "the gate must run before any sync work, so a future caller cannot flush an empty list into the delete loop"
+  );
+});
+
+test("Reliability A2: the debounced timer re-checks cloudReady at fire time", () => {
+  const start = chatLayout.indexOf("// Debounced cloud sync:");
+  assert.ok(start !== -1, "the debounced sync effect must exist");
+  const body = chatLayout.slice(start, start + 2500);
+  const timerAt = body.indexOf("cloudSyncTimerRef.current = setTimeout(() => {");
+  assert.ok(timerAt !== -1, "the debounced timer must exist");
+  const callback = body.slice(timerAt, timerAt + 800);
+  assert.ok(
+    callback.includes("if (!cloudReadyRef.current) return;"),
+    "the timer callback must re-check cloudReady at fire time, not just at arm time"
+  );
+  assert.ok(
+    callback.indexOf("if (!cloudReadyRef.current) return;") <
+      callback.indexOf("void flushCloudSync("),
+    "the re-check must run before the flush fires"
+  );
+});
+
+test("Reliability (a): a TOKEN_REFRESHED re-run never resets the list to []", () => {
+  const body = loadEffectBody(chatLayout);
+  // Inside the signed-in async IIFE, the list/messages reset must
+  // live ONLY behind the same-user gate — a token refresh delivers
+  // a new user object for the SAME user, and wiping the list there
+  // is exactly the D1 vanishing mechanism. (The sign-out branch
+  // above the IIFE also resets, correctly — the previous user's
+  // data must never leak into the next session.)
+  const iifeAt = body.indexOf(
+    "void (async () => {",
+    body.indexOf("let cancelled = false;")
+  );
+  assert.ok(iifeAt !== -1, "the signed-in load must run in an async IIFE");
+  const signedIn = body.slice(iifeAt);
+  const resetGateAt = signedIn.indexOf("if (!sameUser) {");
+  assert.ok(resetGateAt !== -1, "the same-user reset gate must exist");
+  const listResets = [...signedIn.matchAll(/setConversationList\(\[\]\);/g)];
+  assert.equal(
+    listResets.length,
+    1,
+    "the signed-in load must reset the list exactly once"
+  );
+  assert.ok(
+    listResets[0].index > resetGateAt,
+    "the list reset must sit inside the !sameUser branch, never on a same-user re-run"
+  );
+  const messagesResets = [...signedIn.matchAll(/setMessagesById\(\{\}\);/g)];
+  assert.equal(
+    messagesResets.length,
+    1,
+    "the signed-in load must reset messages exactly once"
+  );
+  assert.ok(
+    messagesResets[0].index > resetGateAt,
+    "the messages reset must sit inside the !sameUser branch too"
+  );
+  assert.ok(
+    body.includes("const sameUser = loadedUserIdRef.current === userId;"),
+    "the re-run must distinguish the same user from an account switch"
+  );
+});
+
+test("Reliability B1: a full 100-message page is not a complete set", () => {
+  // ensureMessagesLoaded: only a short page marks the id loaded.
+  const ensureAt = chatLayout.indexOf("const ensureMessagesLoaded");
+  assert.ok(ensureAt !== -1, "ensureMessagesLoaded must exist");
+  const ensureBody = chatLayout.slice(ensureAt, ensureAt + 2000);
+  const shortPageAt = ensureBody.indexOf("if (fetched.length < 100) {");
+  assert.ok(
+    shortPageAt !== -1,
+    "a full page must not mark the conversation loaded"
+  );
+  assert.ok(
+    ensureBody.indexOf("loadedMessageIdsRef.current.add(id);") > shortPageAt,
+    "the loaded mark must sit inside the short-page branch"
+  );
+  // Load effect: same rule for the active conversation's first page.
+  const body = loadEffectBody(chatLayout);
+  assert.ok(
+    body.includes("if (activeMessages.length < 100) {"),
+    "the load effect must not mark a full first page loaded either"
+  );
+  // Load-earlier: a short/empty page completes the set.
+  const earlierAt = chatLayout.indexOf("const handleLoadEarlierMessages");
+  assert.ok(earlierAt !== -1, "handleLoadEarlierMessages must exist");
+  const earlierBody = chatLayout.slice(earlierAt, earlierAt + 2500);
+  assert.ok(
+    earlierBody.includes("if (page.length < 100) {"),
+    "a short earlier page must complete the set"
+  );
+});
+
+test("Reliability C1: a failed list load shows Sync failed and retries", () => {
+  const body = loadEffectBody(chatLayout);
+  assert.ok(
+    body.includes("setListLoadFailed(true);"),
+    "a failed list load must raise the persistent failure flag"
+  );
+  assert.ok(
+    body.includes("Couldn't load your chats from the cloud — retrying…"),
+    "a failed list load must show the retrying message"
+  );
+  assert.ok(
+    body.includes("setListLoadRetryTick((tick) => tick + 1);"),
+    "a failed list load must arm a retry"
+  );
+  assert.ok(
+    body.includes("}, 10_000);"),
+    "the list-load retry must fire after ~10 s"
+  );
+  // The footer must stay on "Sync failed" while the flag is up —
+  // the banner auto-dismisses after 10 s, so the footer cannot
+  // derive from the banner text alone.
+  assert.ok(
+    chatLayout.includes("syncError || syncFailed || listLoadFailed"),
+    "the footer must include the load-failure flag"
+  );
+  // And a successful load clears it.
+  assert.ok(
+    body.includes("setListLoadFailed(false);"),
+    "a successful list load must clear the failure flag"
+  );
+});
+
+test("Reliability (b): reload preserves messages + chips — the flush verifies follow_ups before marking synced", () => {
+  const start = chatLayout.indexOf("const flushCloudSync = useCallback(");
+  assert.ok(start !== -1, "flushCloudSync must exist");
+  const body = chatLayout.slice(start, start + 9000);
+  const verifyAt = body.indexOf("await verifyFollowUpsPersisted(");
+  assert.ok(
+    verifyAt !== -1,
+    "the flush must verify follow_ups after a successful sync"
+  );
+  const snapshotAt = body.indexOf(
+    "syncedSnapshotsRef.current.set(meta.id, serialized);"
+  );
+  assert.ok(snapshotAt !== -1, "the snapshot mark must exist");
+  assert.ok(
+    verifyAt < snapshotAt,
+    "the verify must run BEFORE the snapshot is marked synced, or a missing chip would be baked in"
+  );
+  assert.ok(
+    body.includes("if (!chipsOk) {"),
+    "a failed verify must not mark the conversation synced"
+  );
+  // The verify itself: read back, retry once, log the outcome.
+  const helperAt = chatLayout.indexOf("const verifyFollowUpsPersisted");
+  assert.ok(helperAt !== -1, "verifyFollowUpsPersisted must exist");
+  const helper = chatLayout.slice(helperAt, helperAt + 5000);
+  assert.ok(
+    helper.includes("await fetchConversationMessages("),
+    "the verify must read the conversation back from the cloud"
+  );
+  assert.ok(
+    helper.includes("await syncConversation("),
+    "a failed verify must retry the sync once"
+  );
+  assert.ok(
+    helper.includes("[ANVIX SYNC] follow-ups verified"),
+    "the save path must log the verify outcome (message id, chips count, save result)"
+  );
+  assert.ok(
+    helper.includes("[ANVIX SYNC] follow-ups still missing after retry"),
+    "a failed verify must log the failure"
+  );
+  // The column must be in the sync's select, or the read-back could
+  // never see the chips.
+  assert.ok(
+    cloud.includes("follow_ups"),
+    "MESSAGE_COLUMNS must include follow_ups"
+  );
+});
+
+test("Reliability (c): the flush is skipped when the load has not succeeded", () => {
+  // A1 gate (top of flushCloudSync) + A2 fire-time re-check +
+  // pagehide flush gate: three independent places, all must hold.
+  const flushAt = chatLayout.indexOf("const flushCloudSync = useCallback(");
+  const flushBody = chatLayout.slice(flushAt, flushAt + 1500);
+  assert.ok(
+    flushBody.includes("if (!cloudReadyRef.current) return;"),
+    "flushCloudSync must refuse to run while the load is incomplete"
+  );
+  assert.ok(
+    chatLayout.includes("if (!cloudReadyRef.current) return;\n      // A2 item 30:"),
+    "the pagehide/visibility flush must also gate on cloudReady"
   );
 });
