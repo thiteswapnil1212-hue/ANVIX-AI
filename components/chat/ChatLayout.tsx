@@ -30,11 +30,11 @@ import { useAuth } from "@/components/auth/AuthProvider";
 import { getAuthHeaders } from "@/lib/api/auth-headers";
 import { shouldUseOwnKey } from "@/lib/byok/client";
 import {
-  deleteCloudConversation,
   fetchConversationList,
   fetchConversationMessages,
   fetchProfile,
   sendConversationKeepalive,
+  softDeleteCloudConversation,
   syncConversation,
   syncConversationMeta,
   updateProfilePersonalisation,
@@ -349,6 +349,17 @@ export default function ChatLayout() {
   // "Synced" while the change is still unsynced. This flag persists
   // until a flush fully succeeds, so the footer stays honest.
   const [syncFailed, setSyncFailed] = useState(false);
+  // Reliability (2026-12-10) — C1: the LIST load can fail too, and
+  // a failed load must not read as "Synced" with an empty sidebar.
+  // `listLoadFailed` persists until the next successful list load
+  // (the banner's syncError auto-clears after 10 s, so the footer
+  // cannot derive from it alone — same reason as syncFailed above).
+  const [listLoadFailed, setListLoadFailed] = useState(false);
+  // Reliability (2026-12-10) — C1: retry tick for the list load.
+  // The load effect's deps are [user] only, so a failed load never
+  // retried until sign-out/in or the hourly token refresh. Bumping
+  // this re-runs the effect.
+  const [listLoadRetryTick, setListLoadRetryTick] = useState(0);
   // P1-20: true from the moment a change lands until its flush
   // completes — the footer shows "Syncing…" in that window, never
   // "Synced" for unflushed state.
@@ -628,7 +639,7 @@ export default function ChatLayout() {
     ? "Checking your account…"
     : !user
       ? "Saved on this device"
-      : syncError || syncFailed
+      : syncError || syncFailed || listLoadFailed
         ? "Sync failed"
         : syncPending
           ? "Syncing…"
@@ -636,7 +647,7 @@ export default function ChatLayout() {
   const footerSyncTone: "ok" | "warn" | "idle" =
     authLoading || !user
       ? "idle"
-      : syncError || syncFailed
+      : syncError || syncFailed || listLoadFailed
         ? "warn"
         : syncPending
           ? "idle"
@@ -664,6 +675,12 @@ export default function ChatLayout() {
   // change — the D1 chip flush failed with no further change for
   // 50 s and nothing ever retried it.
   const cloudSyncRetryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
+    null
+  );
+  // Reliability (2026-12-10) — C1: the list-load retry timer. A
+  // failed list load arms one ~10 s retry (bumping listLoadRetryTick);
+  // it is cleared on the next successful load and on sign-out.
+  const listLoadRetryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
     null
   );
   const syncedSnapshotsRef = useRef(new Map<string, string>());
@@ -741,7 +758,14 @@ export default function ChatLayout() {
         // succeeds.
         return;
       }
-      loadedMessageIdsRef.current.add(id);
+      // Reliability (2026-12-10) — B1: a full 100-message page is
+      // NOT a complete set. Mark the id loaded only on a short page;
+      // older pages load on demand, and the flush must not
+      // stale-delete rows it never saw. `handleLoadEarlierMessages`
+      // marks the id complete when a short/empty page arrives.
+      if (fetched.length < 100) {
+        loadedMessageIdsRef.current.add(id);
+      }
       setMessagesById((prev) => ({ ...prev, [id]: fetched }));
       earlierAvailableRef.current.set(id, fetched.length === 100);
       setHasEarlierMessages(fetched.length === 100);
@@ -784,6 +808,12 @@ export default function ChatLayout() {
       if (cloudSyncRetryTimerRef.current) {
         clearTimeout(cloudSyncRetryTimerRef.current);
         cloudSyncRetryTimerRef.current = null;
+      }
+      // Reliability (2026-12-10) — C1: a pending list-load retry
+      // belongs to the signed-out user; drop it with the rest.
+      if (listLoadRetryTimerRef.current) {
+        clearTimeout(listLoadRetryTimerRef.current);
+        listLoadRetryTimerRef.current = null;
       }
       // Stack fix-up: reset in a microtask, not the effect body —
       // react-hooks/set-state-in-effect forbids synchronous setState
@@ -860,7 +890,31 @@ export default function ChatLayout() {
       // covers.
       if (!list) {
         setConversationsLoaded(true);
+        // Reliability (2026-12-10) — C1: a failed list load must
+        // not read as "Synced" with zero chats. Show the failure
+        // (banner + footer via listLoadFailed, which survives the
+        // banner's 10 s auto-dismiss) and retry in ~10 s — the
+        // local data is kept (same-user re-runs skip the reset
+        // above) and the cloud is never overwritten, because
+        // cloudReady stays false and no flush can run.
+        setSyncError(
+          "Couldn't load your chats from the cloud — retrying…"
+        );
+        setListLoadFailed(true);
+        if (listLoadRetryTimerRef.current === null) {
+          listLoadRetryTimerRef.current = setTimeout(() => {
+            listLoadRetryTimerRef.current = null;
+            setListLoadRetryTick((tick) => tick + 1);
+          }, 10_000);
+        }
         return;
+      }
+      // Reliability (2026-12-10) — C1: the load succeeded — clear
+      // the failure flag and any pending retry.
+      setListLoadFailed(false);
+      if (listLoadRetryTimerRef.current) {
+        clearTimeout(listLoadRetryTimerRef.current);
+        listLoadRetryTimerRef.current = null;
       }
 
       // Render the cloud list now — the guest import below must
@@ -923,7 +977,13 @@ export default function ChatLayout() {
             ...prev,
             [activeId]: activeMessages,
           }));
-          loadedMessageIdsRef.current.add(activeId);
+          // Reliability (2026-12-10) — B1: same rule as
+          // ensureMessagesLoaded — a full 100-message first page
+          // is not a complete set, so the id stays unmarked and
+          // the flush stays upsert-only until the older pages load.
+          if (activeMessages.length < 100) {
+            loadedMessageIdsRef.current.add(activeId);
+          }
           earlierAvailableRef.current.set(
             activeId,
             activeMessages.length === 100
@@ -987,9 +1047,13 @@ export default function ChatLayout() {
       if (missing.length === 0) return;
       let importedOk = true;
       for (const conversation of missing) {
+        // Reliability (2026-12-10) — B2: the fail-closed default
+        // treats an omitted flag as "not loaded". Guest imports are
+        // complete local copies, so pass the complete set explicitly.
         const ok = await syncConversation(
           userId,
-          toCloudConversation(conversation)
+          toCloudConversation(conversation),
+          { messagesLoaded: true }
         );
         if (!ok) importedOk = false;
       }
@@ -1024,12 +1088,22 @@ export default function ChatLayout() {
 
     return () => {
       cancelled = true;
+      // Reliability (2026-12-10) — C1: a pending list-load retry
+      // must not fire after the effect re-runs (the new run loads
+      // the list itself) or after unmount.
+      if (listLoadRetryTimerRef.current) {
+        clearTimeout(listLoadRetryTimerRef.current);
+        listLoadRetryTimerRef.current = null;
+      }
     };
     // Branch A: activeConversationId is read deliberately, not
     // depended on — depending on it would re-run the whole load
     // (list refetch + snapshot rebuild) on every thread switch.
+    // Reliability (2026-12-10): listLoadRetryTick IS depended on —
+    // it is the only way a failed list load retries without a
+    // sign-out/in or token refresh.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user, toCloudConversation]);
+  }, [user, toCloudConversation, listLoadRetryTick]);
 
   // Spaces load (Wave 2): once per sign-in, alongside the cloud
   // list. A failure is non-fatal — the sidebar simply shows no
@@ -1213,6 +1287,107 @@ export default function ChatLayout() {
     };
   }, [user]);
 
+  // Reliability (2026-12-10) — Task 2: verify-after-write for
+  // follow_ups. I3 stores chips on the message object and the flush
+  // carries them, but two live re-tests showed the chips missing
+  // after reload with follow_ups = [] in the DB and no error the
+  // user could see. After a conversation whose messages carry chips
+  // syncs successfully, read the conversation back and check the
+  // chips actually landed; if any are missing, retry the sync once
+  // and log the outcome (message id, chips count, save result).
+  // A failed READ is not a failed write — the write reported
+  // success, so an unreadable read returns true instead of
+  // blocking the sync. A confirmed-missing chip returns false, so
+  // the caller leaves the snapshot unmarked and the delayed retry
+  // re-fires the flush. This verifies the save; it does NOT diagnose
+  // why a live write would drop the column (D2 capture still owed).
+  const verifyFollowUpsPersisted = useCallback(
+    async (
+      userId: string,
+      conversation: ChatConversation
+    ): Promise<boolean> => {
+      const chipped = conversation.messages.filter(
+        (message) => message.followUps && message.followUps.length > 0
+      );
+      if (chipped.length === 0) return true;
+
+      const check = async (): Promise<{
+        ok: boolean;
+        missing: string[];
+      }> => {
+        const stored = await fetchConversationMessages(
+          userId,
+          conversation.id
+        );
+        if (stored === null) {
+          // Read failed — the write reported success, so do not
+          // fail the sync on an unreadable read.
+          return { ok: true, missing: [] };
+        }
+        const missing = chipped
+          .filter((message) => {
+            const row = stored.find((item) => item.id === message.id);
+            return !row?.followUps || row.followUps.length === 0;
+          })
+          .map((message) => message.id);
+        return { ok: missing.length === 0, missing };
+      };
+
+      const first = await check();
+      if (first.ok) {
+        for (const message of chipped) {
+          console.info("[ANVIX SYNC] follow-ups verified", {
+            conversationId: conversation.id,
+            messageId: message.id,
+            chips: message.followUps?.length ?? 0,
+            saveResult: "synced",
+          });
+        }
+        return true;
+      }
+
+      console.warn("[ANVIX SYNC] follow-ups missing after save, retrying once", {
+        conversationId: conversation.id,
+        messageIds: first.missing,
+        chips: chipped.length,
+        saveResult: "synced-but-unverified",
+      });
+      const retried = await syncConversation(
+        userId,
+        toCloudConversation(conversation)
+      );
+      if (!retried) {
+        console.error("[ANVIX SYNC] follow-ups retry sync failed", {
+          conversationId: conversation.id,
+          messageIds: first.missing,
+          chips: chipped.length,
+          saveResult: "retry-sync-failed",
+        });
+        return false;
+      }
+      const second = await check();
+      if (second.ok) {
+        for (const message of chipped) {
+          console.info("[ANVIX SYNC] follow-ups verified after retry", {
+            conversationId: conversation.id,
+            messageId: message.id,
+            chips: message.followUps?.length ?? 0,
+            saveResult: "synced-after-retry",
+          });
+        }
+        return true;
+      }
+      console.error("[ANVIX SYNC] follow-ups still missing after retry", {
+        conversationId: conversation.id,
+        messageIds: second.missing,
+        chips: chipped.length,
+        saveResult: "synced-but-chips-missing",
+      });
+      return false;
+    },
+    [toCloudConversation]
+  );
+
   // Cloud sync flush (P1-20): upsert changed conversations, delete
   // removed ones. One function for both callers — the debounced
   // timer below, and the pagehide/visibility flush — so a tab
@@ -1235,6 +1410,12 @@ export default function ChatLayout() {
       options?: { keepalive?: boolean }
     ) => {
       if (!user) return;
+      // Reliability (2026-12-10) — A1: the flush itself must refuse
+      // to run before the initial cloud load succeeds. Every caller
+      // checks cloudReady today, but a check at the top is what
+      // stops a future caller from flushing an empty list into the
+      // delete loop below.
+      if (!cloudReadyRef.current) return;
       const userId = user.id;
       try {
         const currentIds = new Set<string>();
@@ -1295,6 +1476,23 @@ export default function ChatLayout() {
               ok = await syncNormal();
             }
             if (ok) {
+              // Reliability (2026-12-10) — Task 2: the write landed,
+              // but the chips may not have. Verify them before the
+              // snapshot is marked synced; a failed verify leaves
+              // the conversation dirty so the delayed retry re-fires
+              // the flush instead of the loss being baked in.
+              const chipsOk = await verifyFollowUpsPersisted(
+                userId,
+                full
+              );
+              if (!chipsOk) {
+                flushFailed = true;
+                setSyncFailed(true);
+                setSyncError(
+                  "Couldn't sync your chats to the cloud — retrying…"
+                );
+                continue;
+              }
               syncedSnapshotsRef.current.set(meta.id, serialized);
               knownCloudIdsRef.current.add(meta.id);
 
@@ -1343,7 +1541,10 @@ export default function ChatLayout() {
             // P5 #6: only forget the id when the cloud delete
             // actually landed — on failure it stays known, so the
             // next sync retries, and the user sees the failure.
-            const deleted = await deleteCloudConversation(
+            // Reliability (2026-12-10): the delete is a SOFT delete
+            // (migration 0037) — the row is marked deleted_at and
+            // its messages survive for restore / the 30-day purge.
+            const deleted = await softDeleteCloudConversation(
               userId,
               knownId
             );
@@ -1394,7 +1595,7 @@ export default function ChatLayout() {
         }
       }
     },
-    [user, toCloudConversation]
+    [user, toCloudConversation, verifyFollowUpsPersisted]
   );
 
   // Debounced cloud sync: the flush runs ~900 ms after the last
@@ -1422,6 +1623,14 @@ export default function ChatLayout() {
     setSyncPending(true);
     cloudSyncTimerRef.current = setTimeout(() => {
       cloudSyncTimerRef.current = null;
+      // Reliability (2026-12-10) — A2: re-check at FIRE time, not
+      // just at arm time. A timer armed while cloudReady was true
+      // survives a load-effect re-run that drops the flag; firing
+      // it with the pre-reset snapshot would re-upsert data for a
+      // user whose list is mid-reload. The retry timer and the
+      // pagehide flush already re-check; the debounced timer was
+      // the odd one out.
+      if (!cloudReadyRef.current) return;
       void flushCloudSync(snapshotList, snapshotMessages);
     }, 900);
   }, [conversationList, messagesById, user, flushCloudSync]);
@@ -2086,6 +2295,9 @@ export default function ChatLayout() {
       if (!page || page.length === 0) {
         earlierAvailableRef.current.set(id, false);
         setHasEarlierMessages(false);
+        // Reliability (2026-12-10) — B1: no older page exists, so
+        // the set is now complete — the flush may stale-delete.
+        loadedMessageIdsRef.current.add(id);
         return;
       }
       const existingIds = new Set(current.map((message) => message.id));
@@ -2096,6 +2308,11 @@ export default function ChatLayout() {
       }));
       earlierAvailableRef.current.set(id, page.length === 100);
       setHasEarlierMessages(page.length === 100);
+      // Reliability (2026-12-10) — B1: a short page means no older
+      // messages remain — the set is complete now.
+      if (page.length < 100) {
+        loadedMessageIdsRef.current.add(id);
+      }
     } finally {
       setLoadingEarlierMessages(false);
     }
