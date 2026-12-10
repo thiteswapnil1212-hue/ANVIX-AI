@@ -76,6 +76,8 @@ interface ConversationRow {
   tags?: string[];
   forked_from?: string | null;
   forked_at_message_id?: string | null;
+  /** Soft-delete marker (migration 0037). Null/undefined = live. */
+  deleted_at?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -141,12 +143,15 @@ export async function fetchConversationList(
 
   // Selects the migration-0012 columns (folder, tags) and the
   // migration-0019 columns (forked_from, forked_at_message_id) and
-  // retries without them on an older schema — the same legacy retry
-  // as fetchConversationMessages, so sign-in still lists chats
-  // instead of failing the whole load when the deployment predates
-  // those columns.
+  // the migration-0037 column (deleted_at), and retries without them
+  // on an older schema — the same legacy retry as
+  // fetchConversationMessages, so sign-in still lists chats instead
+  // of failing the whole load when the deployment predates those
+  // columns. Soft-deleted rows are dropped client-side below, so a
+  // missing deleted_at (pre-0037 live apply) simply means "nothing
+  // is soft-deleted yet".
   let { data, error } = await runQuery(
-    "id, title, preview, pinned, folder, tags, forked_from, forked_at_message_id, created_at, updated_at"
+    "id, title, preview, pinned, folder, tags, forked_from, forked_at_message_id, deleted_at, created_at, updated_at"
   );
 
   if (error && isMissingColumnError(error)) {
@@ -160,7 +165,13 @@ export async function fetchConversationList(
     return null;
   }
 
-  return (data as unknown as ConversationRow[]).map((row) => ({
+  // Reliability (2026-12-10) — soft delete (migration 0037): a row
+  // with deleted_at set is in the trash, not the sidebar. The list
+  // query never returns it, so a deleted chat cannot come back on
+  // the next sign-in.
+  return (data as unknown as ConversationRow[])
+    .filter((row) => !row.deleted_at)
+    .map((row) => ({
     id: row.id,
     title: row.title,
     preview: row.preview,
@@ -382,8 +393,10 @@ export async function upsertConversation(
  * - `messagesLoaded`: the batch is the conversation's COMPLETE
  *   message set (fetched, or built locally from an empty start).
  *   When false the upsert still lands but the stale delete is
- *   skipped — rows the caller never saw must survive. Defaults
- *   to true: the historic callers pass complete sets.
+ *   skipped — rows the caller never saw must survive. Defaults to
+ *   false (fail-closed, reliability 2026-12-10): an omitted flag
+ *   must never delete rows the caller never saw. Callers holding a
+ *   complete set pass `messagesLoaded: true` explicitly.
  */
 export interface ReplaceMessagesOptions {
   clearMessages?: boolean;
@@ -535,8 +548,9 @@ export async function replaceMessages(
   // Branch A: only when the caller holds the COMPLETE set. A partial
   // batch (a send appended to messages that were never loaded) must
   // upsert its rows and leave the unseen ones alone — the next flush
-  // after a successful load reconciles them.
-  if (options.messagesLoaded === false) {
+  // after a successful load reconciles them. Reliability (2026-12-10):
+  // fail-closed — an omitted flag is treated as "not loaded".
+  if (options.messagesLoaded !== true) {
     return !legacyOnly;
   }
 
@@ -608,6 +622,9 @@ export interface ConversationKeepaliveOptions {
    * Branch A: the batch is the conversation's complete message
    * set. When false the message upsert lands but the stale
    * `not.in` delete is skipped, so unseen rows survive.
+   * Reliability (2026-12-10): fail-closed — an omitted flag is
+   * treated as "not loaded". Callers holding a complete set pass
+   * `messagesLoaded: true` explicitly.
    */
   messagesLoaded?: boolean;
 }
@@ -735,7 +752,9 @@ export async function sendConversationKeepalive(
     // returns false and the normal flush heals it instead.
     // Branch A: skip it when the caller does not hold the
     // complete set — unseen rows must survive a partial batch.
-    if (options.messagesLoaded === false) return true;
+    // Reliability (2026-12-10): fail-closed — an omitted flag is
+    // treated as "not loaded".
+    if (options.messagesLoaded !== true) return true;
 
     const newIds = messages.map((message) => message.id).join(",");
     const deleteUrl =
@@ -796,15 +815,18 @@ export async function syncConversation(
  * P5 #6: delete with one retry, and report the outcome. The sync
  * effect keeps the id in knownCloudIdsRef on `false`, so a later
  * sync retries the delete instead of the row silently coming back.
+ * `db` is injectable so tests can pass a fake client; every live
+ * caller uses the default (the real Supabase client).
  */
 export async function deleteCloudConversation(
   userId: string,
-  conversationId: string
+  conversationId: string,
+  db: SupabaseClient | null = supabase
 ): Promise<boolean> {
-  if (!supabase) return false;
+  if (!db) return false;
 
   for (let attempt = 0; attempt < 2; attempt++) {
-    const { error } = await supabase
+    const { error } = await db
       .from("conversations")
       .delete()
       .eq("id", conversationId)
@@ -814,6 +836,57 @@ export async function deleteCloudConversation(
 
     if (attempt === 0) continue;
     console.warn("Unable to delete cloud conversation.", error);
+  }
+
+  return false;
+}
+
+/**
+ * Reliability (2026-12-10) — soft delete (migration 0037): a deleted
+ * conversation is MARKED (`deleted_at`), not removed. The row — and
+ * its messages, which stay in place because `messages` only cascades
+ * on a hard row delete — survives for restore, and the permanent
+ * purge (rows with `deleted_at` older than 30 days) is a separate
+ * scheduled step, not this call. `fetchConversationList` filters
+ * soft-deleted rows out, so a deleted chat never comes back on the
+ * next sign-in.
+ *
+ * Transitional: until migration 0037 is applied live the `deleted_at`
+ * column does not exist and the update fails with PGRST204. Fall
+ * back to the hard delete in that case, so a delete still lands
+ * instead of failing every sync — the behaviour is exactly today's
+ * until the migration lands, and soft from then on. `db` is
+ * injectable so tests can pass a fake client.
+ */
+export async function softDeleteCloudConversation(
+  userId: string,
+  conversationId: string,
+  db: SupabaseClient | null = supabase
+): Promise<boolean> {
+  if (!db) return false;
+
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const { error } = await db
+      .from("conversations")
+      .update({ deleted_at: new Date().toISOString() })
+      .eq("id", conversationId)
+      .eq("user_id", userId);
+
+    if (!error) return true;
+
+    if (isMissingColumnError(error)) {
+      // Migration 0037 not applied live yet — the column does not
+      // exist. Fall back to the hard delete so the delete still
+      // lands instead of failing every sync.
+      console.warn(
+        "Soft delete fell back to a hard delete: deleted_at is missing (migration 0037 not applied live yet).",
+        error
+      );
+      return deleteCloudConversation(userId, conversationId, db);
+    }
+
+    if (attempt === 0) continue;
+    console.warn("Unable to soft-delete cloud conversation.", error);
   }
 
   return false;
