@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import {
   replaceMessages,
   sendConversationKeepalive,
+  softDeleteCloudConversation,
   type CloudConversation,
 } from "./cloud.ts";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -48,9 +49,9 @@ test("P3: fetchConversationList selects folder and tags", () => {
   const body = functionBody(cloud, "fetchConversationList");
   assert.ok(
     body.includes(
-      `"id, title, preview, pinned, folder, tags, forked_from, forked_at_message_id, created_at, updated_at"`
+      `"id, title, preview, pinned, folder, tags, forked_from, forked_at_message_id, deleted_at, created_at, updated_at"`
     ),
-    "list select must include folder, tags (P4: plus fork provenance)"
+    "list select must include folder, tags (P4: plus fork provenance) and deleted_at (reliability 0037)"
   );
   assert.ok(
     body.includes("folder: row.folder,"),
@@ -84,7 +85,7 @@ test("P1-18: fetchConversationList retries without the new columns on a missing-
   // ordering untouched, null-on-error return kept.
   assert.ok(
     body.includes(
-      `"id, title, preview, pinned, folder, tags, forked_from, forked_at_message_id, created_at, updated_at"`
+      `"id, title, preview, pinned, folder, tags, forked_from, forked_at_message_id, deleted_at, created_at, updated_at"`
     ),
     "list must still select the new columns first"
   );
@@ -281,14 +282,17 @@ test("P5 #6: deleteCloudConversation returns a boolean and retries once", () => 
     "the failure must still be logged"
   );
   assert.ok(
-    body.includes("if (!supabase) return false;"),
-    "no client must read as a failed delete, not a silent void"
+    body.includes("if (!db) return false;"),
+    "no client must read as a failed delete, not a silent void (db is the injectable client, defaulting to supabase)"
   );
 });
 
 test("P5 #6: the sync effect retries a failed delete on the next sync", () => {
+  // Reliability (2026-12-10): the flush delete loop soft-deletes
+  // now (migration 0037) — the retry/outcome contract is unchanged,
+  // only the callee changed.
   assert.ok(
-    chatLayout.includes("const deleted = await deleteCloudConversation("),
+    chatLayout.includes("const deleted = await softDeleteCloudConversation("),
     "the sync effect must read the delete outcome"
   );
   assert.ok(
@@ -588,29 +592,38 @@ type FakeRow = Record<string, unknown>;
 interface FakeDbOptions {
   /** Errors returned by successive upsert calls (one shifted per call). */
   upsertErrors?: unknown[];
+  /** Errors returned by successive update calls (one shifted per call). */
+  updateErrors?: unknown[];
   failSelect?: boolean;
   failDelete?: boolean;
+  /** Seed rows for the fake `conversations` table (soft-delete tests). */
+  conversations?: FakeRow[];
 }
 
 interface FakeDbInternals {
   store: Map<string, FakeRow>;
+  convStore: Map<string, FakeRow>;
   calls: string[];
   upsertOptions: Array<Record<string, unknown> | undefined>;
   upsertErrors: unknown[];
+  updateErrors: unknown[];
   failSelect: boolean;
   failDelete: boolean;
 }
 
 class FakeQueryBuilder {
   private readonly db: FakeDbInternals;
-  private op: "select" | "upsert" | "delete" | null = null;
+  private readonly table: string;
+  private op: "select" | "upsert" | "update" | "delete" | null = null;
   private eqFilters: Array<{ column: string; value: unknown }> = [];
   private inFilter: { column: string; values: unknown[] } | null = null;
   private upsertRows: FakeRow[] = [];
+  private updateValues: FakeRow = {};
   private options: Record<string, unknown> | undefined;
 
-  constructor(db: FakeDbInternals) {
+  constructor(db: FakeDbInternals, table: string) {
     this.db = db;
+    this.table = table;
   }
 
   select(): this {
@@ -622,6 +635,12 @@ class FakeQueryBuilder {
     this.op = "upsert";
     this.upsertRows = rows;
     this.options = options;
+    return this;
+  }
+
+  update(values: FakeRow): this {
+    this.op = "update";
+    this.updateValues = values;
     return this;
   }
 
@@ -675,19 +694,38 @@ class FakeQueryBuilder {
       return { data: this.upsertRows, error: null };
     }
 
+    if (this.op === "update") {
+      this.db.calls.push("update");
+      const err = this.db.updateErrors.shift();
+      if (err !== undefined && err !== null) {
+        return { data: null, error: err };
+      }
+      const store =
+        this.table === "conversations" ? this.db.convStore : this.db.store;
+      for (const [id, row] of [...store.entries()]) {
+        const matchesEq = this.eqFilters.every(
+          (filter) => row[filter.column] === filter.value
+        );
+        if (matchesEq) store.set(id, { ...row, ...this.updateValues });
+      }
+      return { data: [], error: null };
+    }
+
     if (this.op === "delete") {
       this.db.calls.push("delete");
       if (this.db.failDelete) {
         return { data: null, error: { message: "delete boom" } };
       }
-      for (const [id, row] of [...this.db.store.entries()]) {
+      const store =
+        this.table === "conversations" ? this.db.convStore : this.db.store;
+      for (const [id, row] of [...store.entries()]) {
         const matchesEq = this.eqFilters.every(
           (filter) => row[filter.column] === filter.value
         );
         const matchesIn =
           this.inFilter === null ||
           this.inFilter.values.includes(row[this.inFilter.column]);
-        if (matchesEq && matchesIn) this.db.store.delete(id);
+        if (matchesEq && matchesIn) store.delete(id);
       }
       return { data: [], error: null };
     }
@@ -699,26 +737,35 @@ class FakeQueryBuilder {
 function createFakeDb(seed: FakeRow[], options: FakeDbOptions = {}): {
   client: SupabaseClient;
   store: Map<string, FakeRow>;
+  convStore: Map<string, FakeRow>;
   calls: string[];
   upsertOptions: Array<Record<string, unknown> | undefined>;
 } {
   const internals: FakeDbInternals = {
     store: new Map(seed.map((row) => [String(row.id), { ...row }])),
+    convStore: new Map(
+      (options.conversations ?? []).map((row) => [String(row.id), { ...row }])
+    ),
     calls: [],
     upsertOptions: [],
     upsertErrors: [...(options.upsertErrors ?? [])],
+    updateErrors: [...(options.updateErrors ?? [])],
     failSelect: options.failSelect ?? false,
     failDelete: options.failDelete ?? false,
   };
   const client = {
     from(table: string): FakeQueryBuilder {
-      assert.equal(table, "messages");
-      return new FakeQueryBuilder(internals);
+      assert.ok(
+        table === "messages" || table === "conversations",
+        `fake supports messages/conversations, got ${table}`
+      );
+      return new FakeQueryBuilder(internals, table);
     },
   };
   return {
     client: client as unknown as SupabaseClient,
     store: internals.store,
+    convStore: internals.convStore,
     calls: internals.calls,
     upsertOptions: internals.upsertOptions,
   };
@@ -816,7 +863,10 @@ test("P0: a successful sync upserts first, then deletes only the stale rows", as
       { id: "b", role: "assistant", content: "new b" },
       { id: "d", role: "user", content: "new d" },
     ]),
-    fake.client
+    fake.client,
+    // Reliability (2026-12-10) — B2: the default is fail-closed now;
+    // this complete batch says so explicitly.
+    { messagesLoaded: true }
   );
 
   assert.equal(result, true);
@@ -845,7 +895,10 @@ test("P0: a failed stale-delete keeps the new messages and reports failure", asy
   const result = await replaceMessages(
     "user-1",
     makeConversation([{ id: "b", role: "user", content: "new b" }]),
-    fake.client
+    fake.client,
+    // Reliability (2026-12-10) — B2: the default is fail-closed now;
+    // this complete batch says so explicitly.
+    { messagesLoaded: true }
   );
 
   assert.equal(result, false, "the incomplete sync must report failure");
@@ -864,7 +917,10 @@ test("P0: a failed id listing keeps the new messages and never deletes", async (
   const result = await replaceMessages(
     "user-1",
     makeConversation([{ id: "b", role: "user", content: "new b" }]),
-    fake.client
+    fake.client,
+    // Reliability (2026-12-10) — B2: the default is fail-closed now;
+    // this complete batch says so explicitly.
+    { messagesLoaded: true }
   );
 
   assert.equal(result, false);
@@ -999,7 +1055,10 @@ test("P0: a legacy-only landing still removes stale rows but reports failure (Q2
         comparePrompt: "compare me",
       },
     ]),
-    fake.client
+    fake.client,
+    // Reliability (2026-12-10) — B2: the default is fail-closed now;
+    // this complete batch says so explicitly.
+    { messagesLoaded: true }
   );
 
   assert.equal(
@@ -1069,6 +1128,9 @@ test("A2 item 30: keepalive flush upserts the row, then the messages, then delet
   ]);
   const result = await sendConversationKeepalive("user-1", conv, conv.messages, {
     ...KEEPALIVE_OPTS,
+    // Reliability (2026-12-10) — B2: the default is fail-closed now;
+    // this complete batch says so explicitly.
+    messagesLoaded: true,
     fetchImpl: stubKeepaliveFetch(calls),
   });
 
@@ -1238,4 +1300,157 @@ test("A2 item 30: keepalive returns false with no Supabase config", async () => 
     false
   );
   assert.equal(calls.length, 0, "no fetch without config");
+});
+
+// ------------------------------------------------------------------
+// Reliability (2026-12-10): fail-closed messagesLoaded default (B2)
+// and soft delete (migration 0037).
+// ------------------------------------------------------------------
+
+function storedConversation(id: string): FakeRow {
+  return {
+    id,
+    user_id: "user-1",
+    title: "Test chat",
+    preview: "",
+    pinned: false,
+    created_at: "2026-12-05T00:00:00.000Z",
+    updated_at: "2026-12-05T00:00:00.000Z",
+  };
+}
+
+test("Reliability B2: an omitted messagesLoaded flag never stale-deletes", async () => {
+  // The old default was true: any caller passing a partial batch
+  // without options silently got delete behaviour. The default is
+  // fail-closed now — the same batch must upsert and leave the
+  // unseen rows alone until a caller says the set is complete.
+  const fake = createFakeDb([
+    storedMessage("a", "user", "old a"),
+    storedMessage("b", "assistant", "old b"),
+    storedMessage("c", "user", "old c"),
+  ]);
+  const result = await replaceMessages(
+    "user-1",
+    makeConversation([
+      { id: "b", role: "assistant", content: "new b" },
+      { id: "d", role: "user", content: "new d" },
+    ]),
+    fake.client
+  );
+
+  assert.equal(result, true);
+  assert.deepEqual(
+    fake.calls,
+    ["upsert"],
+    "no select, no delete — the caller never said the set was complete"
+  );
+  assert.deepEqual(
+    [...fake.store.keys()].sort(),
+    ["a", "b", "c", "d"],
+    "the unseen rows survive an options-less sync"
+  );
+});
+
+test("Reliability B2: keepalive with an omitted messagesLoaded flag skips the stale delete", async () => {
+  const calls: KeepaliveCall[] = [];
+  const conv = makeConversation([
+    { id: "a", role: "user", content: "hi" },
+    { id: "b", role: "assistant", content: "hello" },
+  ]);
+  const result = await sendConversationKeepalive("user-1", conv, conv.messages, {
+    ...KEEPALIVE_OPTS,
+    fetchImpl: stubKeepaliveFetch(calls),
+  });
+
+  assert.equal(result, true);
+  assert.deepEqual(
+    calls.map((call) => call.method),
+    ["POST", "POST"],
+    "row upsert, message upsert — no stale delete without an explicit complete flag"
+  );
+});
+
+test("Reliability (soft delete): deleting marks deleted_at and keeps the row", async () => {
+  const fake = createFakeDb([], {
+    conversations: [storedConversation("conv-1")],
+  });
+  const result = await softDeleteCloudConversation(
+    "user-1",
+    "conv-1",
+    fake.client
+  );
+
+  assert.equal(result, true);
+  assert.equal(
+    fake.convStore.has("conv-1"),
+    true,
+    "the row must survive a soft delete — that is the point"
+  );
+  assert.equal(
+    typeof fake.convStore.get("conv-1")?.deleted_at,
+    "string",
+    "deleted_at must be stamped"
+  );
+  assert.deepEqual(
+    fake.calls,
+    ["update"],
+    "a soft delete is one update, never a hard delete"
+  );
+});
+
+test("Reliability (soft delete): a missing deleted_at column falls back to the hard delete", async () => {
+  // Transitional: until migration 0037 is applied live, the update
+  // fails with PGRST204. The delete must still land (today's
+  // behaviour) instead of failing every sync.
+  const fake = createFakeDb([], {
+    conversations: [storedConversation("conv-1")],
+    updateErrors: [
+      { code: "PGRST204", message: "Could not find the column" },
+    ],
+  });
+  const result = await softDeleteCloudConversation(
+    "user-1",
+    "conv-1",
+    fake.client
+  );
+
+  assert.equal(result, true);
+  assert.equal(
+    fake.convStore.has("conv-1"),
+    false,
+    "the fallback hard delete must remove the row"
+  );
+  assert.deepEqual(fake.calls, ["update", "delete"]);
+});
+
+test("Reliability (soft delete): a transient update error retries once", async () => {
+  const fake = createFakeDb([], {
+    conversations: [storedConversation("conv-1")],
+    updateErrors: [{ message: "boom" }, null],
+  });
+  const result = await softDeleteCloudConversation(
+    "user-1",
+    "conv-1",
+    fake.client
+  );
+
+  assert.equal(result, true);
+  assert.equal(
+    typeof fake.convStore.get("conv-1")?.deleted_at,
+    "string",
+    "the retry must land the stamp"
+  );
+  assert.deepEqual(fake.calls, ["update", "update"]);
+});
+
+test("Reliability (soft delete): fetchConversationList drops soft-deleted rows", () => {
+  const body = functionBody(cloud, "fetchConversationList");
+  assert.ok(
+    body.includes("deleted_at, created_at, updated_at"),
+    "the list select must include deleted_at (migration 0037)"
+  );
+  assert.ok(
+    body.includes(".filter((row) => !row.deleted_at)"),
+    "soft-deleted rows must never reach the sidebar"
+  );
 });
