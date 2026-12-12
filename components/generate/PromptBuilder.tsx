@@ -5,6 +5,7 @@ import {
   Keyboard,
   Sparkles,
 } from "lucide-react";
+import { Button } from "@/components/ui/button";
 
 interface PromptBuilderProps {
   value: string;
@@ -291,37 +292,11 @@ export default function PromptBuilder({
             </p>
           </div>
 
-          <button
+          <Button size="icon"
             type="button"
             onClick={onGenerate}
             disabled={!canGenerate}
-            className="
-              group
-              inline-flex
-              w-full
-              shrink-0
-              items-center
-              justify-center
-              gap-2
-              rounded-xl
-              bg-gold
-              px-5
-              py-3
-              text-sm
-              font-semibold
-              text-black
-              shadow-lg
-              shadow-gold/10
-              transition-all
-              duration-200
-              hover:bg-gold-hover
-              hover:shadow-[0_10px_30px_rgba(212,175,55,0.16)]
-              active:scale-[0.98]
-              disabled:cursor-not-allowed
-              disabled:opacity-35
-              disabled:shadow-none
-              sm:w-auto
-            "
+            className="w-full shrink-0 sm:w-auto"
           >
             {isSubmitting ? (
               <>
@@ -356,13 +331,13 @@ export default function PromptBuilder({
                     w-4
                     transition-transform
                     duration-200
-                    group-hover:translate-x-0.5
+                    group-hover/button:translate-x-0.5
                   "
                   aria-hidden="true"
                 />
               </>
             )}
-          </button>
+          </Button>
         </div>
       </div>
     </section>
