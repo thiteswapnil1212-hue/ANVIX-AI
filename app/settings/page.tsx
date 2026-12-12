@@ -402,21 +402,21 @@ function SettingsPageContent() {
     >
       <div className="mx-auto w-full max-w-6xl space-y-8 pb-10">
         {/* HERO */}
-        <section className="relative isolate overflow-hidden rounded-3xl border border-white/[0.08] bg-[#111113]">
+        <section className="relative isolate overflow-hidden rounded-3xl border border-white/[0.08] bg-surface">
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute -right-24 -top-28 -z-10 h-72 w-72 rounded-full bg-[#D4AF37]/[0.08] blur-[100px]"
+            className="pointer-events-none absolute -right-24 -top-28 -z-10 h-72 w-72 rounded-full bg-gold/[0.08] blur-[100px]"
           />
 
           <div className="relative p-5 sm:p-8 lg:p-9">
             <div className="flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
               <div>
                 <div className="mb-4 flex items-center gap-3">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#D4AF37]/20 bg-[#D4AF37]/[0.07]">
-                    <SlidersHorizontal className="h-4 w-4 text-[#D4AF37]" />
+                  <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-gold/20 bg-gold/[0.07]">
+                    <SlidersHorizontal className="h-4 w-4 text-gold" />
                   </div>
 
-                  <span className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#D4AF37]">
+                  <span className="text-[10px] font-semibold uppercase tracking-[0.2em] text-gold">
                     ANVIX / Control center
                   </span>
                 </div>
@@ -432,7 +432,7 @@ function SettingsPageContent() {
               </div>
 
               <div className="flex w-fit items-center gap-2 rounded-full border border-white/[0.08] bg-white/[0.03] px-3 py-2">
-                <span className="h-1.5 w-1.5 rounded-full bg-[#D4AF37]" />
+                <span className="h-1.5 w-1.5 rounded-full bg-gold" />
                 <span className="text-xs text-zinc-400">
                   Workspace preferences
                 </span>
@@ -444,7 +444,7 @@ function SettingsPageContent() {
         {/* SETTINGS CATEGORIES */}
         <section>
           <div className="mb-5">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#D4AF37]">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-gold">
               Configuration
             </p>
 
@@ -452,7 +452,7 @@ function SettingsPageContent() {
               Workspace settings
             </h2>
 
-            <p className="mt-1 text-sm text-zinc-500">
+            <p className="mt-1 text-sm text-zinc-400">
               Explore the settings available for your workspace.
             </p>
           </div>
@@ -504,20 +504,20 @@ function SettingsPageContent() {
                   }}
                   className="
                     group flex w-full items-start gap-4 rounded-2xl
-                    border border-white/[0.07] bg-[#111113] p-4
+                    border border-white/[0.07] bg-surface p-4
                     text-left transition-all duration-200
-                    hover:border-[#D4AF37]/20 hover:bg-[#141416]
+                    hover:border-gold/20 hover:bg-surface-2
                     focus-visible:outline-none focus-visible:ring-2
-                    focus-visible:ring-[#D4AF37]/50
+                    focus-visible:ring-gold/50
                     disabled:cursor-default disabled:opacity-75
                     sm:p-5
                   "
                 >
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#D4AF37]/15 bg-[#D4AF37]/[0.06] transition-colors group-hover:bg-[#D4AF37]/[0.1]">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-gold/15 bg-gold/[0.06] transition-colors group-hover:bg-gold/[0.1]">
                     {section.title === "Google Calendar" ? (
                       <GoogleCalendarMark className="h-5 w-5" />
                     ) : (
-                      <Icon className="h-4 w-4 text-[#D4AF37]" />
+                      <Icon className="h-4 w-4 text-gold" />
                     )}
                   </div>
 
@@ -528,15 +528,15 @@ function SettingsPageContent() {
                       </h3>
 
                       {available ? (
-                        <ChevronRight className="h-4 w-4 shrink-0 text-zinc-600 transition-transform group-hover:translate-x-0.5 group-hover:text-zinc-300" />
+                        <ChevronRight className="h-4 w-4 shrink-0 text-zinc-400 transition-transform group-hover:translate-x-0.5 group-hover:text-zinc-300" />
                       ) : (
-                        <span className="shrink-0 rounded-full border border-white/[0.07] px-2 py-1 text-[9px] text-zinc-600">
+                        <span className="shrink-0 rounded-full border border-white/[0.07] px-2 py-1 text-[9px] text-zinc-400">
                           Coming soon
                         </span>
                       )}
                     </div>
 
-                    <p className="mt-1.5 text-xs leading-5 text-zinc-500">
+                    <p className="mt-1.5 text-xs leading-5 text-zinc-400">
                       {section.description}
                     </p>
                   </div>
@@ -549,7 +549,7 @@ function SettingsPageContent() {
         {/* ACCOUNT */}
         <section id="account-settings" className="mb-10 scroll-mt-24">
           <div className="mb-5">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#D4AF37]">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-gold">
               Profile
             </p>
 
@@ -558,7 +558,7 @@ function SettingsPageContent() {
             </h2>
           </div>
 
-          <div className="rounded-2xl border border-white/[0.07] bg-[#111113] p-5">
+          <div className="rounded-2xl border border-white/[0.07] bg-surface p-5">
             {loading ? (
               <p className="text-sm leading-6 text-zinc-400">
                 Checking your account…
@@ -578,14 +578,14 @@ function SettingsPageContent() {
                   />
                   <div className="min-w-0 flex-1 space-y-4">
                 <div>
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-zinc-500">
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-zinc-400">
                     Email
                   </p>
                   <p className="mt-1 text-sm text-zinc-200">{user?.email}</p>
                 </div>
 
                 <div>
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-zinc-500">
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-zinc-400">
                     Sign-in method
                   </p>
                   <p className="mt-1 text-sm text-zinc-200">
@@ -595,7 +595,7 @@ function SettingsPageContent() {
 
                 {storedProfile?.createdAt && (
                   <div>
-                    <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-zinc-500">
+                    <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-zinc-400">
                       Member since
                     </p>
                     <p className="mt-1 text-sm text-zinc-200">
@@ -609,7 +609,7 @@ function SettingsPageContent() {
                 <div>
                   <label
                     htmlFor="display-name"
-                    className="text-[10px] font-semibold uppercase tracking-[0.18em] text-zinc-500"
+                    className="text-[10px] font-semibold uppercase tracking-[0.18em] text-zinc-400"
                   >
                     Display name
                   </label>
@@ -620,13 +620,13 @@ function SettingsPageContent() {
                       value={displayName}
                       onChange={(event) => setDisplayName(event.target.value)}
                       placeholder="Your name"
-                      className="h-10 min-w-56 flex-1 rounded-lg border border-white/[0.08] bg-[#0D0D0D] px-3 text-sm text-zinc-100 outline-none transition placeholder:text-zinc-600 focus:border-[#D4AF37]/40"
+                      className="h-10 min-w-56 flex-1 rounded-lg border border-white/[0.08] bg-chat-canvas px-3 text-sm text-zinc-100 outline-none transition placeholder:text-zinc-400 focus:border-gold/40"
                     />
 
                     <button
                       type="button"
                       onClick={() => void saveProfile()}
-                      className="inline-flex h-10 items-center rounded-lg bg-[#D4AF37] px-4 text-xs font-semibold text-black transition hover:bg-[#E2C259]"
+                      className="inline-flex h-10 items-center rounded-lg bg-gold px-4 text-xs font-semibold text-black transition hover:bg-gold-hover"
                     >
                       Save profile
                     </button>
@@ -641,7 +641,7 @@ function SettingsPageContent() {
                   </div>
 
                   {profileStatus && (
-                    <p className="mt-2 text-xs text-zinc-500">{profileStatus}</p>
+                    <p className="mt-2 text-xs text-zinc-400">{profileStatus}</p>
                   )}
                 </div>
               </div>
@@ -660,7 +660,7 @@ function SettingsPageContent() {
         {/* USAGE TODAY */}
         <section id="usage-settings" className="scroll-mt-24">
           <div className="mb-5">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#D4AF37]">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-gold">
               Usage
             </p>
 
@@ -668,7 +668,7 @@ function SettingsPageContent() {
               Today&apos;s usage
             </h2>
 
-            <p className="mt-1 text-sm text-zinc-500">
+            <p className="mt-1 text-sm text-zinc-400">
               Your usage today, against the shared daily guide. The guide
               is not a hard limit — sending still works past it; requests
               are limited to 30 per minute.
@@ -678,7 +678,7 @@ function SettingsPageContent() {
             </p>
           </div>
 
-          <div className="rounded-2xl border border-white/[0.07] bg-[#111113] p-5">
+          <div className="rounded-2xl border border-white/[0.07] bg-surface p-5">
             {!usageLoaded ? (
               <p className="text-sm leading-6 text-zinc-400">
                 Loading your usage…
@@ -696,7 +696,7 @@ function SettingsPageContent() {
                       <span className="text-xs font-medium text-zinc-200">
                         {scopeLabels[meter.scope] ?? meter.scope}
                       </span>
-                      <span className="text-xs text-zinc-500">
+                      <span className="text-xs text-zinc-400">
                         {meter.used} of {meter.limit} (daily guide)
                         {meter.overLimit ? " — past the guide" : ""}
                       </span>
@@ -710,13 +710,13 @@ function SettingsPageContent() {
                       aria-label={`${scopeLabels[meter.scope] ?? meter.scope} usage today`}
                     >
                       <div
-                        className="h-full rounded-full bg-[#D4AF37] transition-all"
+                        className="h-full rounded-full bg-gold transition-all"
                         style={{ width: `${meter.percentUsed}%` }}
                       />
                     </div>
                   </div>
                 ))}
-                <p className="text-[11px] leading-5 text-zinc-600">
+                <p className="text-[11px] leading-5 text-zinc-400">
                   Counts from today&apos;s hourly totals (UTC day). The
                   daily numbers are a guide, not a hard cap — requests are
                   limited to 30 per minute.
@@ -729,7 +729,7 @@ function SettingsPageContent() {
         {/* YOUR API KEY (BYOK) */}
         <section id="byok-settings" className="scroll-mt-24">
           <div className="mb-5">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#D4AF37]">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-gold">
               API Keys
             </p>
 
@@ -737,7 +737,7 @@ function SettingsPageContent() {
               Your own Gemini key
             </h2>
 
-            <p className="mt-1 text-sm text-zinc-500">
+            <p className="mt-1 text-sm text-zinc-400">
               Optional. Get a free key from{" "}
               <span className="inline-flex items-center gap-1 align-middle">
                 <GoogleMark className="h-3.5 w-3.5" />
@@ -749,7 +749,7 @@ function SettingsPageContent() {
             </p>
           </div>
 
-          <div className="rounded-2xl border border-white/[0.07] bg-[#111113] p-5">
+          <div className="rounded-2xl border border-white/[0.07] bg-surface p-5">
             {loading ? (
               <p className="text-sm leading-6 text-zinc-400">
                 Checking your account…
@@ -792,7 +792,7 @@ function SettingsPageContent() {
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <p className="text-sm leading-6 text-zinc-300">
                       Key saved{" "}
-                      <span className="text-zinc-500">
+                      <span className="text-zinc-400">
                         (…{byokStatus.keyLast4})
                       </span>
                       {byokStatus.verifiedAt
@@ -821,7 +821,7 @@ function SettingsPageContent() {
                 <div>
                   <label
                     htmlFor="byok-key"
-                    className="text-[10px] font-semibold uppercase tracking-[0.18em] text-zinc-500"
+                    className="text-[10px] font-semibold uppercase tracking-[0.18em] text-zinc-400"
                   >
                     {byokStatus?.hasKey
                       ? "Replace key (paste a new one to rotate)"
@@ -835,13 +835,13 @@ function SettingsPageContent() {
                       value={byokKeyInput}
                       onChange={(event) => setByokKeyInput(event.target.value)}
                       placeholder="AIza…"
-                      className="h-10 min-w-56 flex-1 rounded-lg border border-white/[0.08] bg-[#0D0D0D] px-3 text-sm text-zinc-100 outline-none transition placeholder:text-zinc-600 focus:border-[#D4AF37]/40"
+                      className="h-10 min-w-56 flex-1 rounded-lg border border-white/[0.08] bg-chat-canvas px-3 text-sm text-zinc-100 outline-none transition placeholder:text-zinc-400 focus:border-gold/40"
                     />
                     <button
                       type="button"
                       disabled={byokSaving}
                       onClick={() => void handleSaveKey()}
-                      className="inline-flex h-10 items-center rounded-lg bg-[#D4AF37] px-4 text-xs font-semibold text-black transition hover:bg-[#E2C259] disabled:opacity-50"
+                      className="inline-flex h-10 items-center rounded-lg bg-gold px-4 text-xs font-semibold text-black transition hover:bg-gold-hover disabled:opacity-50"
                     >
                       {byokSaving ? "Verifying…" : "Save & verify"}
                     </button>
@@ -856,11 +856,11 @@ function SettingsPageContent() {
                       onChange={(event) =>
                         handleToggleUseOwnKey(event.target.checked)
                       }
-                      className="mt-0.5 h-4 w-4 shrink-0 accent-[#D4AF37]"
+                      className="mt-0.5 h-4 w-4 shrink-0 accent-gold"
                     />
                     <span>
                       Use my key for chats and agent edits
-                      <span className="block text-xs text-zinc-500">
+                      <span className="block text-xs text-zinc-400">
                         Off means the shared key, even with a key saved.
                       </span>
                     </span>
@@ -868,7 +868,7 @@ function SettingsPageContent() {
                 )}
 
                 {byokMessage && (
-                  <p className="text-xs leading-5 text-zinc-500">{byokMessage}</p>
+                  <p className="text-xs leading-5 text-zinc-400">{byokMessage}</p>
                 )}
               </div>
             )}
@@ -878,7 +878,7 @@ function SettingsPageContent() {
         {/* PUBLIC API KEYS */}
         <section id="public-api-settings" className="scroll-mt-24">
           <div className="mb-5">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#D4AF37]">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-gold">
               Public API
             </p>
 
@@ -886,7 +886,7 @@ function SettingsPageContent() {
               Public API keys
             </h2>
 
-            <p className="mt-1 text-sm text-zinc-500">
+            <p className="mt-1 text-sm text-zinc-400">
               Keys for calling ANVIX from your own code (
               <code className="text-zinc-300">/api/v1/chat</code>). Each key
               is limited to 30 requests per minute and 100 per day on the
@@ -894,7 +894,7 @@ function SettingsPageContent() {
             </p>
           </div>
 
-          <div className="rounded-2xl border border-white/[0.07] bg-[#111113] p-5">
+          <div className="rounded-2xl border border-white/[0.07] bg-surface p-5">
             <ApiKeysPanel />
           </div>
         </section>
@@ -902,7 +902,7 @@ function SettingsPageContent() {
         {/* PAST DEEP RESEARCH RUNS */}
         <section id="research-settings" className="scroll-mt-24">
           <div className="mb-5">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#D4AF37]">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-gold">
               Deep research
             </p>
 
@@ -910,13 +910,13 @@ function SettingsPageContent() {
               Past research runs
             </h2>
 
-            <p className="mt-1 text-sm text-zinc-500">
+            <p className="mt-1 text-sm text-zinc-400">
               Your recent deep research runs, newest first. Open one to
               read its finished report again.
             </p>
           </div>
 
-          <div className="rounded-2xl border border-white/[0.07] bg-[#111113] p-5">
+          <div className="rounded-2xl border border-white/[0.07] bg-surface p-5">
             <PastResearchRuns />
           </div>
         </section>
@@ -924,7 +924,7 @@ function SettingsPageContent() {
         {/* SCHEDULED TASKS (Wave 2) */}
         <section id="scheduled-tasks" className="scroll-mt-24">
           <div className="mb-5">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#D4AF37]">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-gold">
               Scheduled tasks
             </p>
 
@@ -932,14 +932,14 @@ function SettingsPageContent() {
               Run prompts on a schedule
             </h2>
 
-            <p className="mt-1 text-sm text-zinc-500">
+            <p className="mt-1 text-sm text-zinc-400">
               A prompt that runs itself — daily, weekly, or hourly — and
               delivers the answer as a chat, on Telegram, or as a push
               notification. Max 3 active tasks.
             </p>
           </div>
 
-          <div className="rounded-2xl border border-white/[0.07] bg-[#111113] p-5">
+          <div className="rounded-2xl border border-white/[0.07] bg-surface p-5">
             <ScheduledTasksSection />
           </div>
         </section>
@@ -947,7 +947,7 @@ function SettingsPageContent() {
         {/* DOCUMENTS FOR CHAT / RAG (Wave 2) */}
         <section id="rag-documents" className="scroll-mt-24">
           <div className="mb-5">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#D4AF37]">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-gold">
               Your documents
             </p>
 
@@ -955,13 +955,13 @@ function SettingsPageContent() {
               Chat with your documents
             </h2>
 
-            <p className="mt-1 text-sm text-zinc-500">
+            <p className="mt-1 text-sm text-zinc-400">
               Upload .txt or .md files and ANVIX answers from them. Max 10
               documents, 1 MB each.
             </p>
           </div>
 
-          <div className="rounded-2xl border border-white/[0.07] bg-[#111113] p-5">
+          <div className="rounded-2xl border border-white/[0.07] bg-surface p-5">
             <RagDocumentsSection />
           </div>
         </section>
@@ -969,7 +969,7 @@ function SettingsPageContent() {
         {/* CUSTOM INSTRUCTIONS (v1 base layer) */}
         <section id="custom-instructions" className="mb-10 scroll-mt-24">
           <div className="mb-5">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#D4AF37]">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-gold">
               Personalization
             </p>
 
@@ -977,14 +977,17 @@ function SettingsPageContent() {
               Custom instructions
             </h2>
 
-            <p className="mt-1 text-sm text-zinc-500">
+            <p className="mt-1 text-sm text-zinc-400">
               Applied to every chat, underneath any assistant you pick.
               Keep it short — these words are sent with every message.
             </p>
           </div>
 
-          <div className="rounded-2xl border border-white/[0.07] bg-[#111113] p-5">
+          <div className="rounded-2xl border border-white/[0.07] bg-surface p-5">
             <div className="space-y-3">
+              <label htmlFor="custom-instructions-input" className="sr-only">
+                Custom instructions
+              </label>
               <textarea
                 id="custom-instructions-input"
                 value={customInstructions}
@@ -995,25 +998,25 @@ function SettingsPageContent() {
                 rows={4}
                 maxLength={4000}
                 disabled={customInstructionsLoading}
-                className="w-full rounded-lg border border-white/[0.08] bg-[#0D0D0D] px-3 py-2 text-sm leading-6 text-zinc-100 outline-none placeholder:text-zinc-600 focus:border-[#D4AF37]/40 disabled:opacity-60"
+                className="w-full rounded-lg border border-white/[0.08] bg-chat-canvas px-3 py-2 text-sm leading-6 text-zinc-100 outline-none placeholder:text-zinc-400 focus:border-gold/40 disabled:opacity-60"
               />
               <div className="flex flex-wrap items-center gap-3">
                 <button
                   type="button"
                   onClick={() => void saveCustomInstructionsForm()}
                   disabled={customInstructionsLoading}
-                  className="inline-flex h-10 items-center rounded-lg bg-[#D4AF37] px-4 text-xs font-semibold text-black transition hover:bg-[#E2C259] disabled:opacity-50"
+                  className="inline-flex h-10 items-center rounded-lg bg-gold px-4 text-xs font-semibold text-black transition hover:bg-gold-hover disabled:opacity-50"
                 >
                   Save instructions
                 </button>
-                <span className="text-[11px] text-zinc-600">
+                <span className="text-[11px] text-zinc-400">
                   {customInstructionsLoading
                     ? "Loading your instructions…"
                     : `${customInstructions.length}/4000 characters`}
                 </span>
               </div>
               {customStatus && (
-                <p className="text-xs text-zinc-500">{customStatus}</p>
+                <p className="text-xs text-zinc-400">{customStatus}</p>
               )}
             </div>
           </div>
@@ -1022,7 +1025,7 @@ function SettingsPageContent() {
         {/* MEMORY v2 */}
         <section id="memory-settings" className="mb-10 scroll-mt-24">
           <div className="mb-5">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#D4AF37]">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-gold">
               Memory
             </p>
 
@@ -1030,15 +1033,15 @@ function SettingsPageContent() {
               What ANVIX remembers about you
             </h2>
 
-            <p className="mt-1 text-sm text-zinc-500">
+            <p className="mt-1 text-sm text-zinc-400">
               After every few turns, ANVIX quietly notes durable facts
               from your chats — preferences, goals, projects — and uses
               the relevant ones in later chats.
             </p>
           </div>
 
-          <div className="rounded-2xl border border-white/[0.07] bg-[#111113] p-5">
-            <p className="text-xs leading-5 text-zinc-500">
+          <div className="rounded-2xl border border-white/[0.07] bg-surface p-5">
+            <p className="text-xs leading-5 text-zinc-400">
               Memories are stored per user, only you can see them, and
               every one can be edited or deleted here. Deleting is
               permanent. Facts are only ever extracted from your own
@@ -1070,19 +1073,26 @@ function SettingsPageContent() {
                     className="rounded-lg border border-white/[0.06] bg-black/20 px-3 py-2.5"
                   >
                     {editingMemoryId === memory.id ? (
-                      <div className="flex flex-wrap gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <label
+                          htmlFor="memory-edit-input"
+                          className="text-xs text-zinc-400"
+                        >
+                          Edit memory
+                        </label>
                         <input
+                          id="memory-edit-input"
                           value={editingMemoryText}
                           onChange={(event) =>
                             setEditingMemoryText(event.target.value)
                           }
                           maxLength={280}
-                          className="h-9 min-w-56 flex-1 rounded-lg border border-white/[0.08] bg-[#0D0D0D] px-3 text-sm text-zinc-100 outline-none focus:border-[#D4AF37]/40"
+                          className="h-9 min-w-56 flex-1 rounded-lg border border-white/[0.08] bg-chat-canvas px-3 text-sm text-zinc-100 outline-none focus:border-gold/40"
                         />
                         <button
                           type="button"
                           onClick={() => void saveMemoryEdit(memory.id)}
-                          className="inline-flex h-9 items-center rounded-lg bg-[#D4AF37] px-3.5 text-xs font-semibold text-black transition hover:bg-[#E2C259]"
+                          className="inline-flex h-9 items-center rounded-lg bg-gold px-3.5 text-xs font-semibold text-black transition hover:bg-gold-hover"
                         >
                           Save
                         </button>
@@ -1100,7 +1110,7 @@ function SettingsPageContent() {
                           <p className="text-sm leading-6 text-zinc-200">
                             {memory.fact}
                           </p>
-                          <p className="mt-0.5 text-[11px] text-zinc-600">
+                          <p className="mt-0.5 text-[11px] text-zinc-400">
                             Saved{" "}
                             {new Date(memory.createdAt).toLocaleDateString()}
                           </p>
@@ -1131,7 +1141,7 @@ function SettingsPageContent() {
               </ul>
             )}
             {memoriesStatus && (
-              <p className="mt-3 text-xs text-zinc-500">{memoriesStatus}</p>
+              <p className="mt-3 text-xs text-zinc-400">{memoriesStatus}</p>
             )}
           </div>
         </section>
@@ -1139,7 +1149,7 @@ function SettingsPageContent() {
         {/* NOTIFICATIONS + INSTALL */}
         <section>
           <div className="mb-5">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#D4AF37]">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-gold">
               Notifications
             </p>
 
@@ -1147,17 +1157,17 @@ function SettingsPageContent() {
               Stay in the loop
             </h2>
 
-            <p className="mt-1 text-sm text-zinc-500">
+            <p className="mt-1 text-sm text-zinc-400">
               Install ANVIX on this device and choose how it reaches you.
             </p>
           </div>
 
           <div className="grid gap-3">
-            <div className="rounded-2xl border border-white/[0.07] bg-[#111113] p-5 sm:p-6">
+            <div className="rounded-2xl border border-white/[0.07] bg-surface p-5 sm:p-6">
               <h3 className="text-sm font-semibold text-white">
                 Install ANVIX
               </h3>
-              <p className="mt-1 text-xs leading-5 text-zinc-500">
+              <p className="mt-1 text-xs leading-5 text-zinc-400">
                 Add ANVIX to your home screen for full-screen, app-like use.
               </p>
               <div className="mt-4">
@@ -1179,18 +1189,18 @@ function SettingsPageContent() {
         </section>
 
         {/* KEYBOARD SHORTCUTS */}
-        <section className="rounded-2xl border border-white/[0.07] bg-[#111113] p-5 sm:p-6">
+        <section className="rounded-2xl border border-white/[0.07] bg-surface p-5 sm:p-6">
           <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
             <div className="flex items-start gap-3">
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/[0.08] bg-black/20">
-                <Keyboard className="h-4 w-4 text-[#D4AF37]" />
+                <Keyboard className="h-4 w-4 text-gold" />
               </div>
 
               <div>
                 <h3 className="text-sm font-semibold text-white">
                   Keyboard shortcuts
                 </h3>
-                <p className="mt-1 text-xs text-zinc-500">
+                <p className="mt-1 text-xs text-zinc-400">
                   Handy shortcuts for your workflow.
                 </p>
               </div>
@@ -1202,7 +1212,7 @@ function SettingsPageContent() {
                   key={shortcut.label}
                   className="flex items-center justify-between gap-3 rounded-lg border border-white/[0.06] bg-black/20 px-3 py-2"
                 >
-                  <span className="text-[11px] text-zinc-500">
+                  <span className="text-[11px] text-zinc-400">
                     {shortcut.label}
                   </span>
 
