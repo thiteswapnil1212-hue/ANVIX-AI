@@ -164,6 +164,7 @@ import {
   isResearchTerminal,
   type ResearchRun,
 } from "@/lib/research";
+import { Button } from "@/components/ui/button";
 
 type Message = ChatMessage;
 
@@ -4016,33 +4017,15 @@ export default function ChatLayout() {
   // black, PanelLeftOpen icon: a panel with an arrow pointing into
   // it — an explicit arrow, not a second hamburger.
   const openSidebarButton = (
-    <button
+    <Button variant="ghost" size="icon-lg"
       type="button"
       onClick={handleOpenSidebar}
-      className="
-        flex
-        h-11
-        w-11
-        items-center
-        justify-center
-        rounded-xl
-        border
-        border-gold/40
-        bg-gold/10
-        text-gold-hover
-        transition
-        hover:border-gold/60
-        hover:bg-gold/20
-        hover:text-gold-hover
-        focus-visible:outline-none
-        focus-visible:ring-2
-        focus-visible:ring-gold/60
-      "
+      className="border-gold/40 bg-gold/10 text-gold-hover hover:border-gold/60 hover:bg-gold/20 hover:text-gold-hover"
       aria-label="Open sidebar"
       title="Open sidebar"
     >
       <PanelLeftOpen className="h-5 w-5" aria-hidden="true" />
-    </button>
+    </Button>
   );
 
   return (
@@ -4200,26 +4183,14 @@ export default function ChatLayout() {
                       header, this is the only visible header. */}
                   <SectionsMenu />
 
-                  <button
+                  <Button variant="outline" size="icon"
                     type="button"
                     onClick={() => setSidebarOpen(false)}
-                    className="
-                    flex
-                    h-9
-                    w-9
-                    items-center
-                    justify-center
-                    rounded-lg
-                    border
-                    border-zinc-700
-                    text-zinc-400
-                    transition
-                    hover:text-white
-                  "
+                   
                     aria-label="Close sidebar"
                   >
                     <X className="h-4 w-4" />
-                  </button>
+                  </Button>
                 </div>
               </div>
 
@@ -4362,28 +4333,14 @@ export default function ChatLayout() {
                     sidebar" — this hamburger opens the mobile
                     drawer only (the arrow also expands the
                     desktop collapsed rail). */}
-                <button
+                <Button variant="ghost" size="icon-lg"
                   type="button"
                   onClick={() => setSidebarOpen(true)}
-                  className="
-                  flex
-                  h-10
-                  w-10
-                  items-center
-                  justify-center
-                  rounded-xl
-                  border
-                  border-white/[0.12]
-                  bg-transparent
-                  text-zinc-400
-                  transition
-                  hover:border-white/[0.2]
-                  hover:text-white
-                "
+                  className="border-white/[0.12] bg-transparent text-zinc-400 hover:border-white/[0.2] hover:text-white"
                   aria-label="Open menu"
                 >
                   <Menu className="h-5 w-5" />
-                </button>
+                </Button>
               </div>
             </header>
 
@@ -4641,31 +4598,19 @@ export default function ChatLayout() {
                             key={template.id}
                             className="group relative inline-flex"
                           >
-                            <button
+                            <Button variant="secondary" size="sm"
                               type="button"
                               onClick={() =>
                                 handleUseTemplate(template.id)
                               }
-                              className="
-                              inline-flex items-center gap-1.5
-                              rounded-full border border-white/10
-                              bg-white/[0.04] px-3.5 py-2
-                              text-xs font-medium text-zinc-300
-                              transition-colors
-                              hover:border-gold/40
-                              hover:bg-gold/[0.08]
-                              hover:text-gold-hover
-                              focus-visible:outline-none
-                              focus-visible:ring-2
-                              focus-visible:ring-gold/60
-                            "
+                              className="rounded-full"
                             >
                               <Icon
                                 className="h-3.5 w-3.5 text-gold/80"
                                 aria-hidden="true"
                               />
                               {template.title}
-                            </button>
+                            </Button>
                             <button
                               type="button"
                               onClick={() =>
@@ -4717,31 +4662,19 @@ export default function ChatLayout() {
                               key={chip.id}
                               className="group relative inline-flex"
                             >
-                              <button
+                              <Button variant="secondary" size="sm"
                                 type="button"
                                 onClick={() =>
                                   handleUseDynamicChip(chip)
                                 }
-                                className="
-                              inline-flex items-center gap-1.5
-                              rounded-full border border-white/10
-                              bg-white/[0.04] px-3.5 py-2
-                              text-xs font-medium text-zinc-300
-                              transition-colors
-                              hover:border-gold/40
-                              hover:bg-gold/[0.08]
-                              hover:text-gold-hover
-                              focus-visible:outline-none
-                              focus-visible:ring-2
-                              focus-visible:ring-gold/60
-                            "
+                                className="rounded-full"
                               >
                                 <History
                                   className="h-3.5 w-3.5 text-gold/80"
                                   aria-hidden="true"
                                 />
                                 {chip.label}
-                              </button>
+                              </Button>
                               <button
                                 type="button"
                                 onClick={() =>
@@ -4854,18 +4787,14 @@ export default function ChatLayout() {
                     <p className="text-[11px] leading-5 text-red-300">
                       {syncError}
                     </p>
-                    <button
+                    <Button variant="ghost" size="xs"
                       type="button"
                       onClick={() => setSyncError(null)}
                       aria-label="Dismiss sync error"
-                      className="
-                        shrink-0 rounded-lg px-2 py-1
-                        text-[11px] font-medium text-red-300
-                        transition hover:bg-red-500/15
-                      "
+                      className="shrink-0 text-[11px] text-red-300 hover:bg-red-500/15"
                     >
                       Dismiss
-                    </button>
+                    </Button>
                   </div>
                 )}
 
@@ -4881,18 +4810,14 @@ export default function ChatLayout() {
                     <p className="text-[11px] leading-5 text-gold-hover">
                       {templateNotice}
                     </p>
-                    <button
+                    <Button variant="ghost" size="xs"
                       type="button"
                       onClick={() => setTemplateNotice(null)}
                       aria-label="Dismiss template notice"
-                      className="
-                        shrink-0 rounded-lg px-2 py-1
-                        text-[11px] font-medium text-gold-hover
-                        transition hover:bg-gold/15
-                      "
+                      className="shrink-0 text-[11px] text-gold-hover hover:bg-gold/15"
                     >
                       Dismiss
-                    </button>
+                    </Button>
                   </div>
                 )}
 
