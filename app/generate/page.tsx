@@ -466,8 +466,8 @@ function GeneratePageContent() {
                   overflow-hidden
                   rounded-2xl
                   border
-                  border-[#D4AF37]/15
-                  bg-[#0D0D0F]
+                  border-gold/15
+                  bg-chat-canvas
                 "
               >
                 <GenerateProgress
@@ -485,7 +485,7 @@ function GeneratePageContent() {
                         {streamedFiles.map((path) => (
                           <li
                             key={path}
-                            className="truncate font-mono text-[11px] text-zinc-500"
+                            className="truncate font-mono text-[11px] text-zinc-400"
                           >
                             {path}
                           </li>
@@ -494,7 +494,7 @@ function GeneratePageContent() {
                     )}
 
                     {streamAutoFix && (
-                      <p className="mt-3 text-xs text-[#d4b35e]">
+                      <p className="mt-3 text-xs text-gold">
                         {streamAutoFix}
                       </p>
                     )}
@@ -574,12 +574,12 @@ function GeneratePageContent() {
 
             {!isSubmitting && !errorMessage && (
               <div className="flex justify-center">
-                <p className="text-[11px] text-zinc-600">
-                  <span className="text-zinc-500">
+                <p className="text-[11px] text-zinc-400">
+                  <span className="text-zinc-400">
                     Ctrl
                   </span>
                   {" + "}
-                  <span className="text-zinc-500">
+                  <span className="text-zinc-400">
                     Enter
                   </span>
                   {" to generate"}
