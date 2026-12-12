@@ -338,7 +338,7 @@ export default function CodePreview({
   }, [filePath]);
 
   const buttonClass =
-    "inline-flex h-7 items-center justify-center gap-1.5 rounded-md px-2 text-[10px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF37]/60 disabled:cursor-not-allowed disabled:opacity-35 motion-reduce:transition-none";
+    "inline-flex h-7 items-center justify-center gap-1.5 rounded-md px-2 text-[10px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60 disabled:cursor-not-allowed disabled:opacity-35 motion-reduce:transition-none";
 
   return (
     <div
@@ -348,7 +348,7 @@ export default function CodePreview({
         h-full
         min-h-0
         flex-col
-        bg-[#0A0A0C]
+        bg-chat-canvas
         ${
           isFullscreen
             ? "h-screen w-screen"
@@ -367,7 +367,7 @@ export default function CodePreview({
           gap-2
           border-b
           border-zinc-800/70
-          bg-[#0D0D0F]
+          bg-chat-canvas
           px-3
         "
       >
@@ -399,18 +399,18 @@ export default function CodePreview({
                 w-1.5
                 shrink-0
                 rounded-full
-                bg-[#D4AF37]
+                bg-gold
               "
               title="Unsaved changes"
               aria-label="Unsaved changes"
             />
           ) : file ? (
-            <span className="hidden text-[9px] text-zinc-600 sm:inline">
+            <span className="hidden text-[9px] text-zinc-400 sm:inline">
               Saved
             </span>
           ) : null}
 
-          <span className="hidden text-[9px] text-zinc-600 md:inline">
+          <span className="hidden text-[9px] text-zinc-400 md:inline">
             {language}
           </span>
         </div>
@@ -421,7 +421,7 @@ export default function CodePreview({
               type="button"
               onClick={handleSave}
               disabled={!file || !canEdit}
-              className={`${buttonClass} bg-[#D4AF37]/10 font-medium text-[#D4AF37] hover:bg-[#D4AF37]/20`}
+              className={`${buttonClass} bg-gold/10 font-medium text-gold hover:bg-gold/20`}
               title="Save changes (Ctrl/Cmd + S)"
             >
               <CheckCircle2
@@ -446,7 +446,7 @@ export default function CodePreview({
                 ? "Clipboard access failed"
                 : "Copy code"
             }
-            className={`${buttonClass} text-zinc-500 hover:bg-zinc-800/60 hover:text-zinc-200`}
+            className={`${buttonClass} text-zinc-400 hover:bg-zinc-800/60 hover:text-zinc-200`}
           >
             {copied ? (
               <Check
@@ -471,7 +471,7 @@ export default function CodePreview({
             disabled={!file || !onReset}
             aria-label="Reset file"
             title="Reset file"
-            className={`${buttonClass} w-7 px-0 text-zinc-500 hover:bg-zinc-800/60 hover:text-zinc-200`}
+            className={`${buttonClass} w-7 px-0 text-zinc-400 hover:bg-zinc-800/60 hover:text-zinc-200`}
           >
             <RefreshCw
               className="h-3 w-3"
@@ -492,7 +492,7 @@ export default function CodePreview({
                 ? "Exit fullscreen"
                 : "Fullscreen"
             }
-            className={`${buttonClass} w-7 px-0 text-zinc-500 hover:bg-zinc-800/60 hover:text-zinc-200`}
+            className={`${buttonClass} w-7 px-0 text-zinc-400 hover:bg-zinc-800/60 hover:text-zinc-200`}
           >
             {isFullscreen ? (
               <Minimize2
@@ -519,7 +519,7 @@ export default function CodePreview({
           justify-between
           border-b
           border-zinc-800/60
-          bg-[#0B0B0D]
+          bg-chat-canvas
           px-3
         "
       >
@@ -531,7 +531,7 @@ export default function CodePreview({
             rounded-lg
             border
             border-zinc-800
-            bg-[#09090B]
+            bg-background
             p-0.5
           "
           aria-label="Current view"
@@ -548,8 +548,8 @@ export default function CodePreview({
               font-medium
               ${
                 view === "code"
-                  ? "bg-[#D4AF37]/10 text-[#D4AF37]"
-                  : "text-zinc-600"
+                  ? "bg-gold/10 text-gold"
+                  : "text-zinc-400"
               }
             `}
             aria-current={
@@ -575,8 +575,8 @@ export default function CodePreview({
               font-medium
               ${
                 view === "preview"
-                  ? "bg-[#D4AF37]/10 text-[#D4AF37]"
-                  : "text-zinc-600"
+                  ? "bg-gold/10 text-gold"
+                  : "text-zinc-400"
               }
             `}
             aria-current={
@@ -602,7 +602,7 @@ export default function CodePreview({
               rounded-lg
               border
               border-zinc-800
-              bg-[#09090B]
+              bg-background
               p-0.5
             "
             aria-label="Preview device size"
@@ -642,12 +642,12 @@ export default function CodePreview({
                   transition-colors
                   focus-visible:outline-none
                   focus-visible:ring-2
-                  focus-visible:ring-[#D4AF37]/60
+                  focus-visible:ring-gold/60
                   motion-reduce:transition-none
                   ${
                     device === value
                       ? "bg-zinc-800 text-zinc-100"
-                      : "text-zinc-600 hover:text-zinc-300"
+                      : "text-zinc-400 hover:text-zinc-300"
                   }
                 `}
               >
@@ -669,7 +669,7 @@ export default function CodePreview({
             min-h-0
             flex-1
             overflow-auto
-            bg-[#09090B]
+            bg-background
           "
         >
           {!file ? (
@@ -712,7 +712,7 @@ export default function CodePreview({
                       h-6
                       pr-4
                       text-right
-                      text-zinc-700
+                      text-zinc-400
                     "
                     style={{
                       minWidth: `${lineNumberWidth}ch`,
@@ -747,13 +747,13 @@ export default function CodePreview({
                   text-[11px]
                   leading-6
                   text-zinc-300
-                  caret-[#D4AF37]
+                  caret-gold
                   outline-none
-                  selection:bg-[#D4AF37]/20
+                  selection:bg-gold/20
                   selection:text-white
                   focus-visible:ring-1
                   focus-visible:ring-inset
-                  focus-visible:ring-[#D4AF37]/30
+                  focus-visible:ring-gold/30
                 "
               />
             </div>
@@ -769,7 +769,7 @@ export default function CodePreview({
             min-h-0
             flex-1
             overflow-auto
-            bg-[#161618]
+            bg-surface-2
             p-3
             sm:p-5
           "
@@ -784,7 +784,7 @@ export default function CodePreview({
               rounded-xl
               border
               border-zinc-800
-              bg-[#0B0B0D]
+              bg-chat-canvas
               shadow-2xl
               transition-[width]
               duration-300
@@ -802,7 +802,7 @@ export default function CodePreview({
                 gap-2
                 border-b
                 border-zinc-800
-                bg-[#111113]
+                bg-surface
                 px-3
               "
             >
@@ -826,24 +826,24 @@ export default function CodePreview({
                   rounded-md
                   border
                   border-zinc-800
-                  bg-[#0B0B0D]
+                  bg-chat-canvas
                   px-3
                   py-1
                 "
               >
-                <span className="truncate text-[8px] text-zinc-500">
+                <span className="truncate text-[8px] text-zinc-400">
                   preview.anvix.ai
                 </span>
               </div>
 
               <ExternalLink
-                className="h-3 w-3 text-zinc-600"
+                className="h-3 w-3 text-zinc-400"
                 aria-hidden="true"
               />
             </div>
 
             {/* Preview placeholder */}
-            <div className="min-h-[520px] flex-1 overflow-auto bg-[#0B0B0D]">
+            <div className="min-h-[520px] flex-1 overflow-auto bg-chat-canvas">
               <nav
                 className="
                   flex
@@ -865,7 +865,7 @@ export default function CodePreview({
                       items-center
                       justify-center
                       rounded-lg
-                      bg-[#D4AF37]
+                      bg-gold
                     "
                   >
                     <Sparkles
@@ -880,13 +880,13 @@ export default function CodePreview({
                   </span>
                 </div>
 
-                <div className="hidden items-center gap-5 text-[9px] text-zinc-500 sm:flex">
+                <div className="hidden items-center gap-5 text-[9px] text-zinc-400 sm:flex">
                   <span>Features</span>
                   <span>Pricing</span>
                   <span>About</span>
                 </div>
 
-                <span className="rounded-lg bg-[#D4AF37] px-3 py-1.5 text-[9px] font-semibold text-black">
+                <span className="rounded-lg bg-gold px-3 py-1.5 text-[9px] font-semibold text-black">
                   Get started
                 </span>
               </nav>
@@ -902,30 +902,30 @@ export default function CodePreview({
                       gap-2
                       rounded-full
                       border
-                      border-[#D4AF37]/15
-                      bg-[#D4AF37]/5
+                      border-gold/15
+                      bg-gold/5
                       px-3
                       py-1.5
                     "
                   >
                     <Sparkles
-                      className="h-3 w-3 text-[#D4AF37]"
+                      className="h-3 w-3 text-gold"
                       aria-hidden="true"
                     />
 
-                    <span className="text-[8px] text-[#D4AF37]">
+                    <span className="text-[8px] text-gold">
                       Built with ANVIX AI
                     </span>
                   </div>
 
                   <h2 className="mt-6 text-3xl font-semibold tracking-tight text-white sm:text-5xl">
                     Build something{" "}
-                    <span className="text-[#D4AF37]">
+                    <span className="text-gold">
                       remarkable.
                     </span>
                   </h2>
 
-                  <p className="mx-auto mt-5 max-w-lg text-xs leading-6 text-zinc-500 sm:text-sm">
+                  <p className="mx-auto mt-5 max-w-lg text-xs leading-6 text-zinc-400 sm:text-sm">
                     Your generated project will appear here
                     once ANVIX connects to a running preview
                     sandbox.
@@ -940,7 +940,7 @@ export default function CodePreview({
                       rounded-xl
                       border
                       border-zinc-800
-                      bg-[#111113]
+                      bg-surface
                       px-5
                       py-3
                       text-[10px]
@@ -949,7 +949,7 @@ export default function CodePreview({
                     "
                   >
                     <Play
-                      className="h-3 w-3 text-[#D4AF37]"
+                      className="h-3 w-3 text-gold"
                       aria-hidden="true"
                     />
                     Preview environment pending
@@ -957,7 +957,7 @@ export default function CodePreview({
                 </div>
               </section>
 
-              <div className="mx-6 mb-8 rounded-xl border border-zinc-800 bg-[#111113] p-4">
+              <div className="mx-6 mb-8 rounded-xl border border-zinc-800 bg-surface p-4">
                 <div className="flex items-center gap-2">
                   <CheckCircle2
                     className="h-4 w-4 text-emerald-400"
@@ -969,7 +969,7 @@ export default function CodePreview({
                       Preview placeholder
                     </p>
 
-                    <p className="mt-0.5 text-[8px] text-zinc-600">
+                    <p className="mt-0.5 text-[8px] text-zinc-400">
                       The generated project is not running yet.
                     </p>
                   </div>
@@ -1018,11 +1018,11 @@ function EmptyState({
             rounded-xl
             border
             border-zinc-800
-            bg-[#0D0D0F]
+            bg-chat-canvas
           "
         >
           <FileCode2
-            className="h-5 w-5 text-zinc-600"
+            className="h-5 w-5 text-zinc-400"
             aria-hidden="true"
           />
         </div>
@@ -1031,7 +1031,7 @@ function EmptyState({
           {title}
         </h3>
 
-        <p className="mt-2 text-xs leading-5 text-zinc-600">
+        <p className="mt-2 text-xs leading-5 text-zinc-400">
           {description}
         </p>
       </div>
