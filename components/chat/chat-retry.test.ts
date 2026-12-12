@@ -165,8 +165,8 @@ test("chat retry: bubble renders Retry only for failed assistant messages", () =
     "the Retry button must be labelled for assistive tech"
   );
   assert.ok(
-    bubble.includes("min-h-11"),
-    "the Retry button must keep the 44px hit area"
+    bubble.includes("min-h-11") || bubble.includes('size="lg"'),
+    "the Retry button must keep the 44px hit area (min-h-11, or Button size=\"lg\" which is h-11)"
   );
   assert.ok(
     bubble.includes("isAssistant && status"),
