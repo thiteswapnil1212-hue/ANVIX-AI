@@ -70,13 +70,13 @@ export default function Footer() {
         </section>
       )}
 
-      <footer className="border-t border-white/[0.07] bg-[#09090B]">
+      <footer className="border-t border-white/[0.07] bg-background">
         <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-10 sm:px-6 md:flex-row md:items-center md:justify-between">
           {/* Brand — same wordmark as the Navbar */}
           <Link
             href="/"
             aria-label="ANVIX AI home"
-            className="flex shrink-0 items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF37]/70"
+            className="flex shrink-0 items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/70"
           >
             <Image
               src="/logo.png"
@@ -86,7 +86,7 @@ export default function Footer() {
               className="h-8 w-8 object-contain"
             />
             <span className="text-[15px] font-semibold tracking-tight text-white">
-              ANVIX <span className="text-[#D4AF37]">AI</span>
+              ANVIX <span className="text-gold">AI</span>
             </span>
           </Link>
 
@@ -97,13 +97,13 @@ export default function Footer() {
           >
             <Link
               href="/terms"
-              className="text-sm text-zinc-400 transition hover:text-[#D4AF37]"
+              className="text-sm text-zinc-400 transition hover:text-gold"
             >
               Terms of Service
             </Link>
             <Link
               href="/privacy"
-              className="text-sm text-zinc-400 transition hover:text-[#D4AF37]"
+              className="text-sm text-zinc-400 transition hover:text-gold"
             >
               Privacy Policy
             </Link>
@@ -111,13 +111,13 @@ export default function Footer() {
               href="https://github.com/thiteswapnil1212-hue/ANVIX-AI"
               target="_blank"
               rel="noreferrer"
-              className="text-sm text-zinc-400 transition hover:text-[#D4AF37]"
+              className="text-sm text-zinc-400 transition hover:text-gold"
             >
               GitHub
             </a>
           </nav>
 
-          <p className="text-xs text-zinc-500">
+          <p className="text-xs text-zinc-400">
             © {new Date().getFullYear()} ANVIX AI
           </p>
         </div>
