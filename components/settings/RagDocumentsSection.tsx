@@ -196,7 +196,7 @@ export default function RagDocumentsSection() {
           value={uploadSpaceId}
           disabled={busy}
           onChange={(event) => setUploadSpaceId(event.target.value)}
-          className="h-10 rounded-lg border border-white/[0.1] bg-[#0D0D0D] px-3 text-xs font-medium text-zinc-200 outline-none transition hover:border-[#D4AF37]/40 focus:border-[#D4AF37]/40 disabled:opacity-50"
+          className="h-10 rounded-lg border border-white/[0.1] bg-chat-canvas px-3 text-xs font-medium text-zinc-200 outline-none transition hover:border-gold/40 focus:border-gold/40 disabled:opacity-50"
         >
           <option value="">My documents</option>
           {spaces.map((space) => (
@@ -209,7 +209,7 @@ export default function RagDocumentsSection() {
           type="button"
           disabled={busy}
           onClick={() => fileInputRef.current?.click()}
-          className="inline-flex h-10 items-center gap-2 rounded-lg border border-white/[0.1] px-4 text-xs font-medium text-zinc-200 transition hover:border-[#D4AF37]/40 hover:text-white disabled:opacity-50"
+          className="inline-flex h-10 items-center gap-2 rounded-lg border border-white/[0.1] px-4 text-xs font-medium text-zinc-200 transition hover:border-gold/40 hover:text-white disabled:opacity-50"
         >
           <Upload className="h-4 w-4" />
           Upload a document
@@ -219,21 +219,21 @@ export default function RagDocumentsSection() {
       {documents.length === 0 ? (
         <>
           <EmptyStateArt kind="documents" />
-          <p className="text-sm text-zinc-500">No documents yet.</p>
+          <p className="text-sm text-zinc-400">No documents yet.</p>
         </>
       ) : (
         <ul className="space-y-3">
           {documents.map((document) => (
             <li
               key={document.id}
-              className="flex items-start justify-between gap-3 rounded-xl border border-white/[0.07] bg-[#0D0D0D] p-4"
+              className="flex items-start justify-between gap-3 rounded-xl border border-white/[0.07] bg-chat-canvas p-4"
             >
               <div className="min-w-0">
                 <p className="flex items-center gap-2 text-sm font-medium text-zinc-100">
-                  <FileText className="h-4 w-4 shrink-0 text-zinc-500" />
+                  <FileText className="h-4 w-4 shrink-0 text-zinc-400" />
                   <span className="truncate">{document.title}</span>
                 </p>
-                <p className="mt-1 text-xs text-zinc-500">
+                <p className="mt-1 text-xs text-zinc-400">
                   {statusLabel(document.status)}
                   {document.spaceId &&
                     ` · ${
@@ -263,7 +263,7 @@ export default function RagDocumentsSection() {
         </ul>
       )}
 
-      {status && <p className="text-xs text-zinc-500">{status}</p>}
+      {status && <p className="text-xs text-zinc-400">{status}</p>}
     </div>
   );
 }
