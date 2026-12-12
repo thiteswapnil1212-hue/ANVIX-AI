@@ -25,6 +25,7 @@ import { useAuth } from "@/components/auth/AuthProvider";
 import AuthGate from "@/components/auth/AuthGate";
 import { getAuthHeaders } from "@/lib/api/auth-headers";
 import { insertProject } from "@/lib/supabase/cloud";
+import { Button } from "@/components/ui/button";
 
 const MAX_CHARS = 2200;
 
@@ -534,37 +535,25 @@ function GeneratePageContent() {
                     {errorMessage}
                   </p>
 
-                  <button
+                  <Button variant="ghost"
                     type="button"
                     onClick={() => void handleGenerate()}
                     disabled={!canGenerate}
-                    className="
-                      mt-3
-                      inline-flex
-                      items-center
-                      gap-1.5
-                      text-xs
-                      font-semibold
-                      text-red-200
-                      transition
-                      hover:text-white
-                      disabled:cursor-not-allowed
-                      disabled:opacity-40
-                    "
+                    className="mt-3 text-xs text-red-200 hover:text-white"
                   >
                     Try again
                     <ArrowRight className="h-3.5 w-3.5" />
-                  </button>
+                  </Button>
                   {showClassicBuildOption && (
-                    <button
+                    <Button variant="outline"
                       type="button"
                       onClick={() => void handleClassicBuild()}
                       disabled={!canGenerate}
-                      className="mt-2 inline-flex cursor-pointer items-center gap-2 rounded-full border border-white/10 px-4 py-2 text-sm font-medium text-white/70 transition hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:cursor-not-allowed disabled:opacity-50"
+                      className="mt-2 rounded-full"
                     >
                       Try the classic build instead
                       <ArrowRight className="h-3.5 w-3.5" />
-                    </button>
+                    </Button>
                   )}
                 </div>
               </div>
