@@ -20,6 +20,7 @@ import { useEffect, useState } from "react";
 import AuthGate from "@/components/auth/AuthGate";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { fetchProjects, type CloudProject } from "@/lib/supabase/cloud";
+import { Button } from "@/components/ui/button";
 
 const slugifyProjectName = (name: string) =>
   name
@@ -281,27 +282,27 @@ function DashboardPageContent() {
                   saved projects are still there — try loading them again.
                 </p>
 
-                <button
+                <Button variant="secondary" size="sm"
                   type="button"
                   onClick={retryCloudProjects}
-                  className="mt-5 inline-flex items-center gap-2 rounded-lg border border-zinc-800 bg-zinc-900 px-3.5 py-2 text-xs font-medium text-zinc-200 transition hover:border-zinc-700 hover:text-white"
+                  className="mt-5"
                 >
                   Try again
                   <ArrowRight className="h-3.5 w-3.5" />
-                </button>
+                </Button>
               </div>
             ) : project || visibleCloudProjects.length > 0 ? (
               <div className="grid gap-4">
                 {cloudProjectsFailed && (
                   <p className="rounded-xl border border-zinc-800 bg-chat-canvas px-4 py-3 text-xs leading-5 text-zinc-400">
                     {"Couldn't load your saved projects — showing the project saved in this browser. "}
-                    <button
+                    <Button variant="link"
                       type="button"
                       onClick={retryCloudProjects}
-                      className="font-medium text-gold underline underline-offset-2 hover:text-gold-hover"
+                      className="h-auto px-0"
                     >
                       Try again
-                    </button>
+                    </Button>
                   </p>
                 )}
                 {project && (
