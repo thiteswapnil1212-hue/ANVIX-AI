@@ -537,7 +537,7 @@ export default function VoiceChatButton({
             rounded-full transition-colors
             focus-visible:outline-none
             focus-visible:ring-2
-            focus-visible:ring-[#D4AF37]
+            focus-visible:ring-gold
             ${
               live
                 ? "bg-red-500/15 text-red-300 hover:bg-red-500/25"
@@ -561,7 +561,7 @@ export default function VoiceChatButton({
         {!live && status && (
           <span
             title={status}
-            className="max-w-[160px] truncate text-[11px] text-zinc-500"
+            className="max-w-[160px] truncate text-[11px] text-zinc-400"
           >
             {status}
           </span>
@@ -590,14 +590,14 @@ export default function VoiceChatButton({
         <button
           type="button"
           onClick={() => void startSession()}
-          className="inline-flex h-10 items-center gap-2 rounded-full border border-[#D4AF37]/30 bg-[#D4AF37]/10 px-4 text-xs font-semibold text-[#E2C259] transition hover:bg-[#D4AF37]/20"
+          className="inline-flex h-10 items-center gap-2 rounded-full border border-gold/30 bg-gold/10 px-4 text-xs font-semibold text-gold-hover transition hover:bg-gold/20"
         >
           <Mic className="h-4 w-4" />
           Voice chat (beta)
         </button>
       )}
 
-      <p className="max-w-md text-center text-[11px] leading-5 text-zinc-500">
+      <p className="max-w-md text-center text-[11px] leading-5 text-zinc-400">
         Beta: audio sessions end after 15 minutes
         {modelUsed ? ` · model: ${modelUsed}` : ""}. Your voice is sent
         to Google&apos;s Live API for this session only.
