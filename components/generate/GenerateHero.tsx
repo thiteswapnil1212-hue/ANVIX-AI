@@ -45,7 +45,7 @@ export default function GenerateHero({
         rounded-[28px]
         border
         border-zinc-800/80
-        bg-[#0F0F11]
+        bg-surface
         shadow-[0_20px_70px_rgba(0,0,0,0.24)]
       "
     >
@@ -60,7 +60,7 @@ export default function GenerateHero({
           h-80
           w-80
           rounded-full
-          bg-[#D4AF37]/[0.07]
+          bg-gold/[0.07]
           blur-[110px]
         "
       />
@@ -75,7 +75,7 @@ export default function GenerateHero({
           h-72
           w-72
           rounded-full
-          bg-[#D4AF37]/[0.035]
+          bg-gold/[0.035]
           blur-[100px]
         "
       />
@@ -90,7 +90,7 @@ export default function GenerateHero({
           h-px
           bg-gradient-to-r
           from-transparent
-          via-[#D4AF37]/30
+          via-gold/30
           to-transparent
         "
       />
@@ -126,14 +126,14 @@ export default function GenerateHero({
                 gap-2
                 rounded-full
                 border
-                border-[#D4AF37]/20
-                bg-[#D4AF37]/[0.055]
+                border-gold/20
+                bg-gold/[0.055]
                 px-3
                 py-1.5
               "
             >
               <Sparkles
-                className="h-3.5 w-3.5 text-[#D4AF37]"
+                className="h-3.5 w-3.5 text-gold"
                 strokeWidth={1.8}
                 aria-hidden="true"
               />
@@ -144,7 +144,7 @@ export default function GenerateHero({
                   font-semibold
                   uppercase
                   tracking-[0.18em]
-                  text-[#D4AF37]
+                  text-gold
                 "
               >
                 ANVIX AI Builder
@@ -168,7 +168,7 @@ export default function GenerateHero({
             >
               Turn your idea into
               <br className="hidden sm:block" />{" "}
-              <span className="text-[#D4AF37]">
+              <span className="text-gold">
                 a working app.
               </span>
             </h2>
@@ -199,7 +199,7 @@ export default function GenerateHero({
               rounded-2xl
               border
               border-zinc-800
-              bg-[#0B0B0D]/80
+              bg-chat-canvas/80
               px-4
               py-3
               sm:flex
@@ -235,7 +235,7 @@ export default function GenerateHero({
                 Builder ready
               </p>
 
-              <p className="mt-0.5 text-[10px] text-zinc-600">
+              <p className="mt-0.5 text-[10px] text-zinc-400">
                 {hasPrompt
                   ? "Prompt detected"
                   : "Waiting for your idea"}
@@ -256,7 +256,7 @@ export default function GenerateHero({
                 rounded-full
                 border
                 border-zinc-800/90
-                bg-[#0B0B0D]/70
+                bg-chat-canvas/70
                 px-3
                 py-1.5
               "
@@ -269,11 +269,11 @@ export default function GenerateHero({
                   items-center
                   justify-center
                   rounded-full
-                  bg-[#D4AF37]/10
+                  bg-gold/10
                 "
               >
                 <Check
-                  className="h-2.5 w-2.5 text-[#D4AF37]"
+                  className="h-2.5 w-2.5 text-gold"
                   strokeWidth={2.5}
                   aria-hidden="true"
                 />
@@ -313,12 +313,12 @@ export default function GenerateHero({
                 justify-center
                 rounded-xl
                 border
-                border-[#D4AF37]/15
-                bg-[#D4AF37]/[0.06]
+                border-gold/15
+                bg-gold/[0.06]
               "
             >
               <WandSparkles
-                className="h-4 w-4 text-[#D4AF37]"
+                className="h-4 w-4 text-gold"
                 strokeWidth={1.7}
                 aria-hidden="true"
               />
@@ -329,7 +329,7 @@ export default function GenerateHero({
                 Your prompt is the blueprint
               </p>
 
-              <p className="mt-0.5 max-w-md text-[10px] leading-5 text-zinc-600">
+              <p className="mt-0.5 max-w-md text-[10px] leading-5 text-zinc-400">
                 Mention your users, features, pages, workflows,
                 and preferred experience for a stronger first build.
               </p>
@@ -339,7 +339,7 @@ export default function GenerateHero({
           {/* Character capacity */}
           <div className="w-full sm:w-48">
             <div className="mb-1.5 flex items-center justify-between">
-              <span className="text-[10px] text-zinc-600">
+              <span className="text-[10px] text-zinc-400">
                 Prompt capacity
               </span>
 
@@ -348,8 +348,8 @@ export default function GenerateHero({
                   text-[10px]
                   ${
                     progress >= 90
-                      ? "text-[#D4AF37]"
-                      : "text-zinc-600"
+                      ? "text-gold"
+                      : "text-zinc-400"
                   }
                 `}
               >
@@ -375,7 +375,7 @@ export default function GenerateHero({
                 className="
                   h-full
                   rounded-full
-                  bg-[#D4AF37]
+                  bg-gold
                   transition-all
                   duration-300
                 "
@@ -395,7 +395,7 @@ export default function GenerateHero({
             items-center
             gap-2
             text-[10px]
-            text-zinc-700
+            text-zinc-400
             sm:hidden
           "
         >
