@@ -27,6 +27,7 @@ import FollowUpChips from "./FollowUpChips";
 import MessageActions from "./MessageActions";
 import SourcesRow from "./SourcesRow";
 import ThinkingBlock from "./ThinkingBlock";
+import { Button } from "@/components/ui/button";
 
 // Lazy (perf): the markdown renderer is loaded without ssr: false,
 // so the server still renders the content into the first HTML and
@@ -638,35 +639,21 @@ function ChatMessageBubble({
                   "
                 />
                 <div className="mt-2 flex gap-2">
-                  <button
+                  <Button size="lg"
                     type="button"
                     onClick={saveEditing}
                     disabled={!editDraft.trim()}
-                    className="
-                      inline-flex min-h-11 items-center rounded-lg
-                      bg-gold px-3 text-[13px] font-medium
-                      text-black transition-opacity
-                      hover:opacity-90 disabled:opacity-40
-                      focus-visible:outline-none focus-visible:ring-2
-                      focus-visible:ring-gold/60
-                    "
+                   
                   >
                     Save &amp; resend
-                  </button>
-                  <button
+                  </Button>
+                  <Button variant="secondary" size="lg"
                     type="button"
                     onClick={cancelEditing}
-                    className="
-                      inline-flex min-h-11 items-center rounded-lg
-                      border border-white/10 bg-white/[0.04] px-3
-                      text-[13px] font-medium text-zinc-300
-                      transition-colors hover:bg-white/[0.08]
-                      focus-visible:outline-none focus-visible:ring-2
-                      focus-visible:ring-gold/60
-                    "
+                   
                   >
                     Cancel
-                  </button>
+                  </Button>
                 </div>
               </div>
             ) : // In-chat find (Wave 2, P2-9): user text is plain,
@@ -692,32 +679,24 @@ function ChatMessageBubble({
               className="mt-3 flex items-center gap-1"
               title="Earlier answers are kept for this session only"
             >
-              <button
+              <Button variant="secondary" size="icon-lg"
                 type="button"
                 onClick={() =>
                   onSwitchVariant(Math.max(0, activeVariant - 1))
                 }
                 disabled={activeVariant <= 0}
                 aria-label="Show previous answer"
-                className="
-                  inline-flex min-h-11 min-w-11 items-center
-                  justify-center rounded-lg border border-white/10
-                  bg-white/[0.04] text-zinc-400 transition-colors
-                  hover:bg-white/[0.08] hover:text-zinc-200
-                  disabled:opacity-40
-                  focus-visible:outline-none focus-visible:ring-2
-                  focus-visible:ring-gold/60
-                "
+               
               >
                 <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-              </button>
+              </Button>
               <span
                 className="min-w-12 text-center text-xs font-medium text-zinc-400"
                 aria-live="polite"
               >
                 {activeVariant + 1} / {variantCount}
               </span>
-              <button
+              <Button variant="secondary" size="icon-lg"
                 type="button"
                 onClick={() =>
                   onSwitchVariant(
@@ -726,18 +705,10 @@ function ChatMessageBubble({
                 }
                 disabled={activeVariant >= variantCount - 1}
                 aria-label="Show next answer"
-                className="
-                  inline-flex min-h-11 min-w-11 items-center
-                  justify-center rounded-lg border border-white/10
-                  bg-white/[0.04] text-zinc-400 transition-colors
-                  hover:bg-white/[0.08] hover:text-zinc-200
-                  disabled:opacity-40
-                  focus-visible:outline-none focus-visible:ring-2
-                  focus-visible:ring-gold/60
-                "
+               
               >
                 <ChevronRight className="h-4 w-4" aria-hidden="true" />
-              </button>
+              </Button>
             </div>
           ) : null}
 
@@ -758,26 +729,18 @@ function ChatMessageBubble({
               prompt through the existing send path — no second one. */}
           {isAssistant && status === "error" && onRetry ? (
             <div className="mt-3">
-              <button
+              <Button variant="outline" size="lg"
                 type="button"
                 onClick={onRetry}
                 aria-label="Retry sending this prompt"
-                className="
-                  inline-flex min-h-11 items-center gap-2
-                  rounded-lg border border-gold/40
-                  bg-gold/10 px-3 py-2
-                  text-[13px] font-medium text-gold-hover
-                  transition-colors hover:bg-gold/20
-                  focus-visible:outline-none
-                  focus-visible:ring-2 focus-visible:ring-gold/60
-                "
+               
               >
                 <RotateCcw
                   className="h-4 w-4"
                   aria-hidden="true"
                 />
                 Retry
-              </button>
+              </Button>
             </div>
           ) : null}
 
