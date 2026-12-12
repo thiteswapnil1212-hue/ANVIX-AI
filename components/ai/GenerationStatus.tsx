@@ -16,8 +16,8 @@ interface GenerationStatusProps {
 
 const statusStyles = {
   loading: {
-    container: "border-zinc-800 bg-[#111111]",
-    icon: "text-[#D4AF37]",
+    container: "border-zinc-800 bg-surface",
+    icon: "text-gold",
     title: "text-zinc-100",
     detail: "text-zinc-400",
   },
