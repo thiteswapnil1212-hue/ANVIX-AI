@@ -68,16 +68,16 @@ export default function ComparePanel({ prompt }: { prompt: string }) {
   return (
     <div className="mt-3 rounded-xl border border-white/10 bg-white/[0.02] px-3 py-3">
       <p className="flex items-center gap-2 text-xs font-semibold text-zinc-300">
-        <Scale className="h-3.5 w-3.5 text-[#D4AF37]" aria-hidden="true" />
+        <Scale className="h-3.5 w-3.5 text-gold" aria-hidden="true" />
         Compare with a second model
-        <span className="rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[10px] font-medium text-zinc-500">
+        <span className="rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[10px] font-medium text-zinc-400">
           Demo lane · your key
         </span>
       </p>
 
       {result ? (
         <div className="mt-3">
-          <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-zinc-500">
+          <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-zinc-400">
             Second answer — {modelLabel}
           </p>
           <div className="mt-1.5 whitespace-pre-wrap break-words text-[13px] leading-6 text-zinc-300">
@@ -86,7 +86,7 @@ export default function ComparePanel({ prompt }: { prompt: string }) {
             </ReactMarkdown>
           </div>
           {result.note ? (
-            <p className="mt-2 text-[11px] leading-5 text-zinc-500">
+            <p className="mt-2 text-[11px] leading-5 text-zinc-400">
               {result.note}
             </p>
           ) : null}
@@ -96,7 +96,7 @@ export default function ComparePanel({ prompt }: { prompt: string }) {
               setResult(null);
               setError(null);
             }}
-            className="mt-2 text-xs font-medium text-zinc-400 underline underline-offset-4 transition-colors hover:text-[#E9C96B]"
+            className="mt-2 text-xs font-medium text-zinc-400 underline underline-offset-4 transition-colors hover:text-gold-hover"
           >
             Compare again with another model
           </button>
@@ -104,7 +104,7 @@ export default function ComparePanel({ prompt }: { prompt: string }) {
       ) : (
         <div className="mt-3 space-y-2">
           <label className="block">
-            <span className="mb-1 block text-[11px] font-medium text-zinc-500">
+            <span className="mb-1 block text-[11px] font-medium text-zinc-400">
               Your OpenRouter key
               {needsKey ? " — required" : ""}
             </span>
@@ -121,22 +121,22 @@ export default function ComparePanel({ prompt }: { prompt: string }) {
                 w-full rounded-lg border border-white/10 bg-white/[0.04]
                 px-2.5 py-2 text-[13px] text-zinc-100 outline-none
                 placeholder:text-zinc-500
-                focus-visible:ring-2 focus-visible:ring-[#D4AF37]/60
+                focus-visible:ring-2 focus-visible:ring-gold/60
               "
             />
           </label>
 
           <label className="block">
-            <span className="mb-1 block text-[11px] font-medium text-zinc-500">
+            <span className="mb-1 block text-[11px] font-medium text-zinc-400">
               Second model (free only)
             </span>
             <select
               value={model}
               onChange={(event) => setModel(event.target.value)}
               className="
-                w-full rounded-lg border border-white/10 bg-[#18181B]
+                w-full rounded-lg border border-white/10 bg-surface-3
                 px-2.5 py-2 text-[13px] text-zinc-100 outline-none
-                focus-visible:ring-2 focus-visible:ring-[#D4AF37]/60
+                focus-visible:ring-2 focus-visible:ring-gold/60
               "
             >
               {OPENROUTER_FREE_MODELS.map((entry) => (
@@ -147,7 +147,7 @@ export default function ComparePanel({ prompt }: { prompt: string }) {
             </select>
           </label>
 
-          <p className="text-[11px] leading-5 text-zinc-500">
+          <p className="text-[11px] leading-5 text-zinc-400">
             Your key stays in this browser only (it moves to ANVIX&apos;s
             encrypted key store when BYOK lands). Free OpenRouter models:
             50 requests/day per key, the lineup rotates, and only about
@@ -167,12 +167,12 @@ export default function ComparePanel({ prompt }: { prompt: string }) {
               onClick={() => void handleCompare()}
               disabled={loading}
               className="
-                rounded-lg bg-[#D4AF37] px-3 py-2 text-xs
+                rounded-lg bg-gold px-3 py-2 text-xs
                 font-semibold text-black transition-colors
-                hover:bg-[#E0BB4C] disabled:cursor-not-allowed
+                hover:bg-gold-hover disabled:cursor-not-allowed
                 disabled:opacity-40
                 focus-visible:outline-none focus-visible:ring-2
-                focus-visible:ring-[#D4AF37]
+                focus-visible:ring-gold
               "
             >
               {loading ? "Asking second model…" : "Get second answer"}
