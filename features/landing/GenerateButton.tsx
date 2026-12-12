@@ -25,7 +25,7 @@ export default function GenerateButton({
   // button can never turn gold again.
   const interactiveClasses = isDisabled
     ? ""
-    : "hover:bg-[#E5C158] hover:shadow-[0_0_30px_rgba(212,175,55,0.28)] active:scale-[0.98]";
+    : "hover:bg-gold-hover hover:shadow-[0_0_30px_rgba(212,175,55,0.28)] active:scale-[0.98]";
 
   return (
     <button
@@ -37,8 +37,8 @@ export default function GenerateButton({
         group relative mt-6 flex min-h-14 w-full
         items-center justify-center gap-2.5
         overflow-hidden rounded-2xl
-        border border-[#F3D878]/40
-        bg-[#D4AF37] px-6 py-4
+        border border-gold-hover/40
+        bg-gold px-6 py-4
         font-semibold text-black
         shadow-[0_6px_24px_rgba(212,175,55,0.12)]
         transition-[transform,background-color,box-shadow]
@@ -46,13 +46,13 @@ export default function GenerateButton({
         ${interactiveClasses}
         focus-visible:outline-none
         focus-visible:ring-2
-        focus-visible:ring-[#F3D878]
+        focus-visible:ring-gold-hover
         focus-visible:ring-offset-2
-        focus-visible:ring-offset-[#09090B]
+        focus-visible:ring-offset-background
         disabled:cursor-not-allowed
         disabled:border-zinc-800
         disabled:bg-zinc-800
-        disabled:text-zinc-500
+        disabled:text-zinc-400
         disabled:shadow-none
         disabled:active:scale-100
         motion-reduce:transition-none
