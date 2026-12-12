@@ -52,7 +52,7 @@ export function AccountAvatar({
   return (
     <div
       aria-hidden="true"
-      className={`flex shrink-0 items-center justify-center rounded-full border border-[#D4AF37]/40 bg-gradient-to-br from-[#D4AF37]/25 to-[#D4AF37]/[0.06] font-semibold text-[#E9C96B] ${className}`}
+      className={`flex shrink-0 items-center justify-center rounded-full border border-gold/40 bg-gradient-to-br from-gold/25 to-gold/[0.06] font-semibold text-gold-hover ${className}`}
     >
       {letters}
     </div>
@@ -83,8 +83,8 @@ export function EmptyStateArt({
   const { icon: Icon } = EMPTY_ART[kind];
   return (
     <div aria-hidden="true" className="flex justify-center pb-1 pt-2">
-      <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-[#D4AF37]/20 bg-[#D4AF37]/[0.07]">
-        <Icon className="h-6 w-6 text-[#D4AF37]" />
+      <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-gold/20 bg-gold/[0.07]">
+        <Icon className="h-6 w-6 text-gold" />
       </div>
     </div>
   );
