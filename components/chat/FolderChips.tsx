@@ -28,7 +28,7 @@ function chipClass(active: boolean) {
     font-medium transition-colors
     ${
       active
-        ? "border-[#D4AF37]/50 bg-[#D4AF37]/10 text-[#E9C96B]"
+        ? "border-gold/50 bg-gold/10 text-gold-hover"
         : "border-zinc-700 text-zinc-400 hover:bg-zinc-800/70 hover:text-zinc-200"
     }
   `;
@@ -49,7 +49,7 @@ export default function FolderChips({
     if (threadCount === 0) return null;
 
     return (
-      <p className="mt-3 rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 py-2 text-[11px] leading-5 text-zinc-500">
+      <p className="mt-3 rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 py-2 text-[11px] leading-5 text-zinc-400">
         Folders &amp; tags unlock once you have{" "}
         {ORGANIZATION_MIN_CHATS}+ chats — you have {threadCount}.
       </p>
@@ -58,7 +58,7 @@ export default function FolderChips({
 
   return (
     <div className="mt-3">
-      <p className="px-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-500">
+      <p className="px-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-400">
         Folders
       </p>
       <div className="mt-1.5 flex flex-wrap gap-1">
@@ -93,7 +93,7 @@ export default function FolderChips({
 
       {allTags.length > 0 && (
         <>
-          <p className="mt-2.5 px-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-500">
+          <p className="mt-2.5 px-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-400">
             Tags
           </p>
           <div className="mt-1.5 flex flex-wrap gap-1">
