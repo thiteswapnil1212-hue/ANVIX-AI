@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { getAuthHeaders } from "@/lib/api/auth-headers";
 import { EmptyStateArt } from "@/components/settings/SettingsArt";
+import { Button } from "@/components/ui/button";
 
 /**
  * Public API keys (anvix_live_...) — list, create, revoke.
@@ -186,13 +187,13 @@ export default function ApiKeysPanel() {
             <code className="min-w-0 flex-1 break-all rounded-lg border border-white/[0.08] bg-chat-canvas px-3 py-2 text-xs text-zinc-100">
               {newKey}
             </code>
-            <button
+            <Button
               type="button"
               onClick={() => void handleCopyKey()}
-              className="inline-flex h-9 items-center rounded-lg bg-gold px-3 text-xs font-semibold text-black transition hover:bg-gold-hover"
+             
             >
               {copied ? "Copied" : "Copy key"}
-            </button>
+            </Button>
           </div>
         </div>
       )}
@@ -214,14 +215,14 @@ export default function ApiKeysPanel() {
             placeholder="Default key"
             className="h-10 min-w-56 flex-1 rounded-lg border border-white/[0.08] bg-chat-canvas px-3 text-sm text-zinc-100 outline-none transition placeholder:text-zinc-400 focus:border-gold/40"
           />
-          <button
+          <Button
             type="button"
             disabled={creating}
             onClick={() => void handleCreate()}
-            className="inline-flex h-10 items-center rounded-lg bg-gold px-4 text-xs font-semibold text-black transition hover:bg-gold-hover disabled:opacity-50"
+           
           >
             {creating ? "Creating…" : "Create key"}
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -269,14 +270,14 @@ export default function ApiKeysPanel() {
                   Revoked
                 </span>
               ) : (
-                <button
+                <Button variant="outline"
                   type="button"
                   disabled={revokingId === key.id}
                   onClick={() => void handleRevoke(key.id)}
-                  className="inline-flex h-9 items-center rounded-lg border border-white/[0.1] px-3 text-xs font-medium text-zinc-300 transition hover:border-white/[0.2] hover:text-white disabled:opacity-50"
+                 
                 >
                   {revokingId === key.id ? "Revoking…" : "Revoke"}
-                </button>
+                </Button>
               )}
             </li>
           ))}
