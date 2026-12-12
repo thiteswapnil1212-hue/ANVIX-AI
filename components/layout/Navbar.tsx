@@ -171,7 +171,7 @@ export default function Navbar() {
           href="/"
           onClick={closeMenu}
           aria-label="ANVIX AI home"
-          className="group flex shrink-0 items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF37]/70"
+          className="group flex shrink-0 items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/70"
         >
           <Image
             src="/logo.png"
@@ -183,7 +183,7 @@ export default function Navbar() {
           />
 
           <span className="text-[16px] font-semibold tracking-tight text-white sm:text-[17px]">
-            ANVIX <span className="text-[#D4AF37]">AI</span>
+            ANVIX <span className="text-gold">AI</span>
           </span>
         </Link>
 
@@ -201,7 +201,7 @@ export default function Navbar() {
                   key={link.href}
                   href={link.href}
                   aria-current={active ? "page" : undefined}
-                  className={`relative rounded-lg px-4 py-2 text-[13px] font-medium transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#D4AF37]/70 ${
+                  className={`relative rounded-lg px-4 py-2 text-[13px] font-medium transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gold/70 ${
                     active
                       ? "bg-white/[0.09] text-white"
                       : "text-zinc-400 hover:bg-white/[0.045] hover:text-white"
@@ -212,7 +212,7 @@ export default function Navbar() {
                   {active && (
                     <span
                       aria-hidden="true"
-                      className="absolute bottom-0 left-1/2 h-px w-5 -translate-x-1/2 bg-[#D4AF37]"
+                      className="absolute bottom-0 left-1/2 h-px w-5 -translate-x-1/2 bg-gold"
                     />
                   )}
                 </Link>
@@ -228,7 +228,7 @@ export default function Navbar() {
         {authLoading ? (
           <span
             aria-hidden="true"
-            className="hidden h-9 w-[118px] rounded-lg border border-[#D4AF37]/40 bg-[#D4AF37]/10 md:flex"
+            className="hidden h-9 w-[118px] rounded-lg border border-gold/40 bg-gold/10 md:flex"
           />
         ) : user ? (
           <div className="relative hidden md:block">
@@ -238,13 +238,13 @@ export default function Navbar() {
               aria-expanded={accountMenuOpen}
               aria-haspopup="menu"
               aria-label={`Account menu for ${user.email ?? "your account"}`}
-              className="flex items-center gap-2 rounded-lg border border-[#D4AF37]/40 bg-[#D4AF37]/10 px-4 py-2 text-[13px] font-semibold text-[#E2C259] transition-colors hover:bg-[#D4AF37]/20 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF37]/70 focus-visible:ring-offset-2 focus-visible:ring-offset-black"
+              className="flex items-center gap-2 rounded-lg border border-gold/40 bg-gold/10 px-4 py-2 text-[13px] font-semibold text-gold-hover transition-colors hover:bg-gold/20 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/70 focus-visible:ring-offset-2 focus-visible:ring-offset-black"
             >
               {/* P8 (pictorial): initials monogram in place of the
                   generic person glyph. */}
               <span
                 aria-hidden="true"
-                className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#D4AF37] text-[10px] font-bold text-black"
+                className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-gold text-[10px] font-bold text-black"
               >
                 {initials}
               </span>
@@ -268,7 +268,7 @@ export default function Navbar() {
                 <div
                   role="menu"
                   aria-label="Account menu"
-                  className="absolute right-0 top-full z-50 mt-2 w-64 rounded-xl border border-white/[0.09] bg-[#121214] p-2 shadow-[0_15px_40px_rgba(0,0,0,0.45)]"
+                  className="absolute right-0 top-full z-50 mt-2 w-64 rounded-xl border border-white/[0.09] bg-surface p-2 shadow-[0_15px_40px_rgba(0,0,0,0.45)]"
                 >
                   <p className="truncate px-3 pb-1 pt-2 text-[13px] text-zinc-400">
                     {user.email ?? "Signed in"}
@@ -277,7 +277,7 @@ export default function Navbar() {
                     href="/settings"
                     role="menuitem"
                     onClick={closeAccountMenu}
-                    className="flex min-h-10 items-center gap-2.5 rounded-lg px-3 text-sm font-medium text-zinc-200 transition-colors hover:bg-white/[0.06] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#D4AF37]/70"
+                    className="flex min-h-10 items-center gap-2.5 rounded-lg px-3 text-sm font-medium text-zinc-200 transition-colors hover:bg-white/[0.06] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gold/70"
                   >
                     <Settings className="h-4 w-4 text-zinc-400" aria-hidden="true" strokeWidth={1.8} />
                     Settings
@@ -287,7 +287,7 @@ export default function Navbar() {
                     role="menuitem"
                     onClick={handleSignOut}
                     disabled={signingOut}
-                    className="flex min-h-10 w-full items-center gap-2.5 rounded-lg px-3 text-sm font-medium text-zinc-200 transition-colors hover:bg-white/[0.06] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#D4AF37]/70 disabled:opacity-60"
+                    className="flex min-h-10 w-full items-center gap-2.5 rounded-lg px-3 text-sm font-medium text-zinc-200 transition-colors hover:bg-white/[0.06] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gold/70 disabled:opacity-60"
                   >
                     <LogOut className="h-4 w-4 text-zinc-400" aria-hidden="true" strokeWidth={1.8} />
                     {signingOut ? "Signing out…" : "Sign out"}
@@ -306,7 +306,7 @@ export default function Navbar() {
           <Link
             href="/auth"
             aria-current={isAuthPage ? "page" : undefined}
-            className="hidden items-center gap-2 rounded-lg border border-[#D4AF37]/40 bg-[#D4AF37] px-4 py-2 text-[13px] font-semibold text-black transition-colors hover:bg-[#E5C65C] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF37]/70 focus-visible:ring-offset-2 focus-visible:ring-offset-black md:flex"
+            className="hidden items-center gap-2 rounded-lg border border-gold/40 bg-gold px-4 py-2 text-[13px] font-semibold text-black transition-colors hover:bg-gold-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/70 focus-visible:ring-offset-2 focus-visible:ring-offset-black md:flex"
           >
             <LogIn className="h-4 w-4" aria-hidden="true" strokeWidth={1.8} />
             <span>Sign In</span>
@@ -317,7 +317,7 @@ export default function Navbar() {
         <button
           type="button"
           onClick={() => setMobileOpen((open) => !open)}
-          className="flex h-10 w-10 items-center justify-center rounded-lg border border-white/[0.10] bg-white/[0.035] text-zinc-300 transition-colors hover:border-white/[0.18] hover:bg-white/[0.07] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF37]/70 md:hidden"
+          className="flex h-10 w-10 items-center justify-center rounded-lg border border-white/[0.10] bg-white/[0.035] text-zinc-300 transition-colors hover:border-white/[0.18] hover:bg-white/[0.07] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/70 md:hidden"
           aria-label={mobileOpen ? "Close navigation" : "Open navigation"}
           aria-expanded={mobileOpen}
           aria-controls="mobile-navigation"
@@ -354,7 +354,7 @@ export default function Navbar() {
                       aria-current={active ? "page" : undefined}
                       tabIndex={mobileOpen ? 0 : -1}
                       onClick={closeMenu}
-                      className={`flex min-h-12 items-center justify-between rounded-xl px-4 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#D4AF37]/70 ${
+                      className={`flex min-h-12 items-center justify-between rounded-xl px-4 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gold/70 ${
                         active
                           ? "bg-white/[0.08] text-white"
                           : "text-zinc-400 hover:bg-white/[0.045] hover:text-white"
@@ -366,7 +366,7 @@ export default function Navbar() {
                         {active && (
                           <span
                             aria-hidden="true"
-                            className="h-1.5 w-1.5 rounded-full bg-[#D4AF37]"
+                            className="h-1.5 w-1.5 rounded-full bg-gold"
                           />
                         )}
 
@@ -374,8 +374,8 @@ export default function Navbar() {
                           aria-hidden="true"
                           className={`h-4 w-4 transition-transform ${
                             active
-                              ? "translate-x-0.5 text-[#D4AF37]"
-                              : "text-zinc-600"
+                              ? "translate-x-0.5 text-gold"
+                              : "text-zinc-400"
                           }`}
                           strokeWidth={1.8}
                         />
@@ -399,14 +399,14 @@ export default function Navbar() {
                       aria-label={`Account settings for ${user.email ?? "your account"}`}
                       tabIndex={mobileOpen ? 0 : -1}
                       onClick={closeMenu}
-                      className="flex min-h-12 items-center justify-between rounded-xl bg-[#D4AF37]/10 px-4 text-sm font-semibold text-[#D4AF37] transition-colors hover:bg-[#D4AF37]/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#D4AF37]/70"
+                      className="flex min-h-12 items-center justify-between rounded-xl bg-gold/10 px-4 text-sm font-semibold text-gold transition-colors hover:bg-gold/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gold/70"
                     >
                       <span className="flex items-center gap-2.5">
                         {/* P8 (pictorial): same initials monogram as the
                             desktop Account button. */}
                         <span
                           aria-hidden="true"
-                          className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#D4AF37] text-[10px] font-bold text-black"
+                          className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-gold text-[10px] font-bold text-black"
                         >
                           {initials}
                         </span>
@@ -415,7 +415,7 @@ export default function Navbar() {
 
                       <ChevronRight
                         aria-hidden="true"
-                        className="h-4 w-4 text-[#D4AF37]/70"
+                        className="h-4 w-4 text-gold/70"
                         strokeWidth={1.8}
                       />
                     </Link>
@@ -424,7 +424,7 @@ export default function Navbar() {
                       tabIndex={mobileOpen ? 0 : -1}
                       onClick={handleSignOut}
                       disabled={signingOut}
-                      className="mt-1 flex min-h-12 w-full items-center gap-2.5 rounded-xl px-4 text-sm font-medium text-zinc-300 transition-colors hover:bg-white/[0.05] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#D4AF37]/70 disabled:opacity-60"
+                      className="mt-1 flex min-h-12 w-full items-center gap-2.5 rounded-xl px-4 text-sm font-medium text-zinc-300 transition-colors hover:bg-white/[0.05] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gold/70 disabled:opacity-60"
                     >
                       <LogOut
                         aria-hidden="true"
@@ -446,7 +446,7 @@ export default function Navbar() {
                     aria-current={isAuthPage ? "page" : undefined}
                     tabIndex={mobileOpen ? 0 : -1}
                     onClick={closeMenu}
-                    className="flex min-h-12 items-center justify-between rounded-xl bg-[#D4AF37]/10 px-4 text-sm font-semibold text-[#D4AF37] transition-colors hover:bg-[#D4AF37]/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#D4AF37]/70"
+                    className="flex min-h-12 items-center justify-between rounded-xl bg-gold/10 px-4 text-sm font-semibold text-gold transition-colors hover:bg-gold/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gold/70"
                   >
                     <span className="flex items-center gap-2.5">
                       <LogIn
@@ -459,7 +459,7 @@ export default function Navbar() {
 
                     <ChevronRight
                       aria-hidden="true"
-                      className="h-4 w-4 text-[#D4AF37]/70"
+                      className="h-4 w-4 text-gold/70"
                       strokeWidth={1.8}
                     />
                   </Link>
