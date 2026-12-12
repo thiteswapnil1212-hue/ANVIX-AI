@@ -68,7 +68,7 @@ export default function TermsPage() {
   return (
     <AppShell>
       <div className="mx-auto w-full max-w-3xl px-5 py-14 sm:py-20">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#D4AF37]">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-gold">
           Legal
         </p>
         <h1 className="mt-3 text-3xl font-semibold tracking-tight text-white sm:text-4xl">
