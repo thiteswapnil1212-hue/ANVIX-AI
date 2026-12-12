@@ -5,6 +5,7 @@ import { useState } from "react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { getAuthHeaders } from "@/lib/api/auth-headers";
 import type { ShareCommentRecord } from "@/lib/share/share";
+import { Button } from "@/components/ui/button";
 
 interface ShareCommentsProps {
   token: string;
@@ -121,14 +122,14 @@ export default function ShareComments({
           {error && (
             <p className="mt-2 text-[11px] text-red-300">{error}</p>
           )}
-          <button
+          <Button size="sm"
             type="button"
             onClick={() => void handlePost()}
             disabled={!body.trim() || posting}
-            className="mt-3 rounded-lg bg-gold px-4 py-2 text-[11px] font-semibold text-black transition hover:bg-gold-hover disabled:opacity-50"
+            className="mt-3"
           >
             {posting ? "Posting…" : "Post comment"}
-          </button>
+          </Button>
         </div>
       ) : (
         <p className="mt-4 text-[11px] leading-5 text-zinc-400">
