@@ -64,6 +64,7 @@ import TemplatePicker, {
   type TemplateCategoryFilter,
 } from "./TemplatePicker";
 import ThinkingControl from "./ThinkingControl";
+import { Button } from "@/components/ui/button";
 
 export type ChatSendOptions = {
   mode: ChatModeId;
@@ -895,24 +896,15 @@ function ChatInput({
                 Research
               </button>
 
-              <button
+              <Button variant="secondary" size="icon-sm"
                 type="button"
                 onClick={handleOpenGuide}
                 title="Model guide — which model answers, and what is locked"
                 aria-label="Open model guide"
-                className="
-                  tap-target
-                  flex h-8 w-8 shrink-0 items-center justify-center
-                  rounded-full border border-white/[0.08] bg-white/[0.03]
-                  text-zinc-400 transition-colors
-                  hover:bg-white/[0.06] hover:text-zinc-200
-                  focus-visible:outline-none
-                  focus-visible:ring-2
-                  focus-visible:ring-gold/60
-                "
+                className="tap-target shrink-0 rounded-full"
               >
                 <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
-              </button>
+              </Button>
             </div>
 
             {/* P5 #9: today's research run is spent — visible before
@@ -936,7 +928,7 @@ function ChatInput({
                 tabIndex={-1}
                 onChange={handleFilesSelected}
               />
-              <button
+              <Button variant="ghost" size="icon-lg"
                 type="button"
                 disabled={
                   isSubmitting ||
@@ -946,18 +938,7 @@ function ChatInput({
                   attachments.length >= MAX_ATTACHMENTS
                 }
                 onClick={() => fileInputRef.current?.click()}
-                className="
-                  tap-target
-                  mb-0.5 flex h-11 w-11 shrink-0
-                  items-center justify-center rounded-xl
-                  text-zinc-400 transition-colors
-                  hover:bg-zinc-800/70 hover:text-zinc-200
-                  disabled:cursor-not-allowed
-                  disabled:opacity-40
-                  focus-visible:outline-none
-                  focus-visible:ring-2
-                  focus-visible:ring-gold/60
-                "
+                className="tap-target mb-0.5 shrink-0 text-zinc-400 hover:bg-zinc-800/70 hover:text-zinc-200"
                 aria-label="Attach image or PDF"
                 title="Attach image or PDF (max 3, images downscaled to 768px, PDFs up to 3 MB)"
               >
@@ -966,28 +947,17 @@ function ChatInput({
                   strokeWidth={1.8}
                   aria-hidden="true"
                 />
-              </button>
+              </Button>
 
               {/* Templates button */}
               <div ref={templateRef} className="relative mb-0.5 shrink-0">
-                <button
+                <Button variant="ghost" size="icon-lg"
                   type="button"
                   disabled={isSubmitting || isGenerating}
                   onClick={() =>
                     setTemplateOpen((open) => !open)
                   }
-                  className="
-                    tap-target
-                    mb-0.5 flex h-11 w-11 shrink-0
-                    items-center justify-center rounded-xl
-                    text-zinc-400 transition-colors
-                    hover:bg-zinc-800/70 hover:text-zinc-200
-                    disabled:cursor-not-allowed
-                    disabled:opacity-40
-                    focus-visible:outline-none
-                    focus-visible:ring-2
-                    focus-visible:ring-gold/60
-                  "
+                  className="tap-target mb-0.5 shrink-0 text-zinc-400 hover:bg-zinc-800/70 hover:text-zinc-200"
                   aria-label="Browse prompt templates"
                   aria-expanded={templateOpen}
                   title="Prompt templates — start from a ready prompt"
@@ -997,7 +967,7 @@ function ChatInput({
                     strokeWidth={1.8}
                     aria-hidden="true"
                   />
-                </button>
+                </Button>
 
                 {/* Template picker */}
                 {templateOpen && (
@@ -1023,24 +993,13 @@ function ChatInput({
 
               {/* Image generation button */}
               {onGenerateImage && (
-                <button
+                <Button variant="ghost" size="icon-lg"
                   type="button"
                   disabled={isSubmitting || isGenerating || isGeneratingImage}
                   onClick={() =>
                     setImagePromptOpen((open) => !open)
                   }
-                  className="
-                    tap-target
-                    mb-0.5 flex h-11 w-11 shrink-0
-                    items-center justify-center rounded-xl
-                    text-zinc-400 transition-colors
-                    hover:bg-zinc-800/70 hover:text-zinc-200
-                    disabled:cursor-not-allowed
-                    disabled:opacity-40
-                    focus-visible:outline-none
-                    focus-visible:ring-2
-                    focus-visible:ring-gold/60
-                  "
+                  className="tap-target mb-0.5 shrink-0 text-zinc-400 hover:bg-zinc-800/70 hover:text-zinc-200"
                   aria-label="Generate an image"
                   aria-expanded={imagePromptOpen}
                   title="Generate an image (free community model)"
@@ -1050,7 +1009,7 @@ function ChatInput({
                     strokeWidth={1.8}
                     aria-hidden="true"
                   />
-                </button>
+                </Button>
               )}
 
               {/* Message textarea */}
