@@ -36,6 +36,7 @@ import {
   prevMatchIndex,
   totalMatches,
 } from "@/lib/chat/find-in-chat";
+import { Button } from "@/components/ui/button";
 
 interface Message {
   id: string;
@@ -1373,32 +1374,32 @@ export default function MessageList({
                 : `${safeActiveFindIndex + 1} / ${findTotal}`
               : ""}
           </span>
-          <button
+          <Button variant="outline" size="icon"
             type="button"
             disabled={findTotal === 0}
             onClick={() => stepFind(-1)}
             aria-label="Previous match"
-            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/[0.08] text-zinc-400 transition hover:text-white disabled:opacity-40"
+            className="shrink-0"
           >
             <ChevronUp className="h-4 w-4" aria-hidden="true" />
-          </button>
-          <button
+          </Button>
+          <Button variant="outline" size="icon"
             type="button"
             disabled={findTotal === 0}
             onClick={() => stepFind(1)}
             aria-label="Next match"
-            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/[0.08] text-zinc-400 transition hover:text-white disabled:opacity-40"
+            className="shrink-0"
           >
             <ChevronDown className="h-4 w-4" aria-hidden="true" />
-          </button>
-          <button
+          </Button>
+          <Button variant="outline" size="icon"
             type="button"
             onClick={() => onFindOpenChange?.(false)}
             aria-label="Close find"
-            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/[0.08] text-zinc-400 transition hover:text-white"
+            className="shrink-0"
           >
             <X className="h-4 w-4" aria-hidden="true" />
-          </button>
+          </Button>
         </div>
       ) : null}
 
@@ -1421,28 +1422,17 @@ export default function MessageList({
             it must stay outside the virtualizer's measured area or
             scroll offsets drift by its height. */}
         {hasEarlierMessages && (
-          <button
+          <Button variant="outline" size="sm"
             type="button"
             onClick={handleLoadEarlier}
             disabled={loadingEarlierMessages}
-            className="
-              absolute left-1/2 top-3 z-30
-              md:top-14
-              inline-flex -translate-x-1/2 items-center gap-1.5
-              rounded-full border border-white/[0.12]
-              bg-surface-3/95 px-3.5 py-2
-              text-xs font-medium text-zinc-300
-              shadow-[0_8px_30px_rgba(0,0,0,0.45)]
-              transition hover:border-gold/40
-              hover:text-gold
-              disabled:opacity-50
-            "
+            className="absolute left-1/2 top-3 z-30 md:top-14 -translate-x-1/2 rounded-full"
           >
             <ChevronUp className="h-3.5 w-3.5" strokeWidth={2} />
             {loadingEarlierMessages
               ? "Loading earlier messages…"
               : "Load earlier messages"}
-          </button>
+          </Button>
         )}
 
         {/* Scroll container. scroll-pt keeps the first row clear of the
@@ -1569,26 +1559,12 @@ export default function MessageList({
 
       {/* Jump to latest */}
       {showScrollButton && messages.length > 0 && (
-        <button
+        <Button variant="ghost" size="icon-lg"
           type="button"
           onClick={() => scrollToBottom("smooth")}
           aria-label={newMessagesLabel(unreadCount)}
           title="Jump to latest"
-          className="
-            absolute bottom-5 left-1/2 z-30
-            flex h-11 min-w-11 -translate-x-1/2
-            items-center justify-center gap-2
-            rounded-full border border-white/[0.12]
-            bg-surface-3/95 px-3 text-zinc-300
-            shadow-[0_8px_30px_rgba(0,0,0,0.45)]
-            transition-all duration-200
-            hover:-translate-x-1/2 hover:-translate-y-0.5
-            hover:border-gold/40
-            hover:bg-[#222225] hover:text-gold
-            active:scale-95
-            focus-visible:outline-none
-            focus-visible:ring-2 focus-visible:ring-gold
-          "
+          className="absolute bottom-5 left-1/2 z-30 -translate-x-1/2 rounded-full border-white/[0.12] bg-surface-3/95 text-zinc-300 hover:border-gold/40 hover:bg-[#222225] hover:text-gold"
         >
           <ArrowDown className="h-4 w-4" strokeWidth={2} />
 
@@ -1597,7 +1573,7 @@ export default function MessageList({
               {unreadCount > 99 ? "99+" : unreadCount}
             </span>
           )}
-        </button>
+        </Button>
       )}
     </div>
   );
