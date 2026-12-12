@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { FolderKanban, MoreHorizontal, Plus } from "lucide-react";
 import type { Space } from "@/lib/chat/spaces-api";
+import { Button } from "@/components/ui/button";
 
 /**
  * Spaces section for the chat sidebar (Wave 2).
@@ -133,15 +134,15 @@ export default function SpacesSection({
           <FolderKanban className="h-3 w-3 text-gold/70" />
           Spaces
         </p>
-        <button
+        <Button variant="ghost" size="icon-xs"
           type="button"
           disabled={busy}
           onClick={() => setFormOpen((open) => !open)}
           aria-label="New space"
-          className="inline-flex h-6 w-6 items-center justify-center rounded-md text-zinc-400 transition hover:bg-white/[0.06] hover:text-white disabled:opacity-50"
+          className="text-zinc-400 hover:bg-white/[0.06] hover:text-white"
         >
           <Plus className="h-3.5 w-3.5" />
-        </button>
+        </Button>
       </div>
 
       <p className="mb-2 truncate px-2 text-[11px] leading-4 text-zinc-400">
@@ -185,17 +186,17 @@ export default function SpacesSection({
                   {space.conversationCount}
                 </span>
               </button>
-              <button
+              <Button variant="ghost" size="icon-xs"
                 type="button"
                 disabled={busy}
                 onClick={() =>
                   setMenuOpenId(menuOpenId === space.id ? null : space.id)
                 }
                 aria-label={`Space options for ${space.name}`}
-                className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-zinc-400 transition hover:bg-white/[0.06] hover:text-white disabled:opacity-50"
+                className="shrink-0 text-zinc-400 hover:bg-white/[0.06] hover:text-white"
               >
                 <MoreHorizontal className="h-4 w-4" />
-              </button>
+              </Button>
             </div>
 
             {menuOpenId === space.id && !isEditing && (
@@ -316,25 +317,25 @@ export default function SpacesSection({
                   />
                 )}
                 <div className="flex gap-2">
-                  <button
+                  <Button size="sm"
                     type="button"
                     disabled={busy || !editValue.trim()}
                     onClick={() => void saveEdit(space)}
-                    className="inline-flex h-8 items-center rounded-lg bg-gold px-3 text-xs font-semibold text-black transition hover:bg-gold-hover disabled:opacity-50"
+                   
                   >
                     Save
-                  </button>
-                  <button
+                  </Button>
+                  <Button variant="outline" size="sm"
                     type="button"
                     disabled={busy}
                     onClick={() => {
                       setEditingId(null);
                       setEditingMode(null);
                     }}
-                    className="inline-flex h-8 items-center rounded-lg border border-white/[0.1] px-3 text-xs font-medium text-zinc-300 transition hover:text-white disabled:opacity-50"
+                   
                   >
                     Cancel
-                  </button>
+                  </Button>
                 </div>
               </div>
             )}
@@ -367,7 +368,7 @@ export default function SpacesSection({
             </p>
           )}
           <div className="flex flex-wrap gap-2 pt-0.5">
-            <button
+            <Button variant="link"
               type="button"
               disabled={busy}
               onClick={() => {
@@ -377,19 +378,19 @@ export default function SpacesSection({
                 setMenuOpenId(null);
                 setConfirmingDeleteId(null);
               }}
-              className="text-[11px] font-medium text-gold hover:text-yellow-300 disabled:opacity-50"
+              className="h-auto px-0"
             >
               {activeSpace.instructions
                 ? "Edit instructions…"
                 : "Add instructions…"}
-            </button>
-            <button
+            </Button>
+            <Button variant="ghost"
               type="button"
               onClick={() => onSelectSpace(null)}
-              className="text-[11px] font-medium text-zinc-400 hover:text-zinc-200"
+              className="text-[11px] text-zinc-400 hover:text-zinc-200"
             >
               Show all chats
-            </button>
+            </Button>
           </div>
           <div className="pt-0.5">
             <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-400">
@@ -462,22 +463,22 @@ export default function SpacesSection({
             className="w-full resize-y rounded-lg border border-white/[0.08] bg-chat-canvas px-2.5 py-2 text-sm text-zinc-100 outline-none placeholder:text-zinc-400 focus:border-gold/40"
           />
           <div className="flex gap-2">
-            <button
+            <Button size="sm"
               type="button"
               disabled={busy || !newName.trim()}
               onClick={() => void saveNew()}
-              className="inline-flex h-8 items-center rounded-lg bg-gold px-3 text-xs font-semibold text-black transition hover:bg-gold-hover disabled:opacity-50"
+             
             >
               Create Space
-            </button>
-            <button
+            </Button>
+            <Button variant="outline" size="sm"
               type="button"
               disabled={busy}
               onClick={() => setFormOpen(false)}
-              className="inline-flex h-8 items-center rounded-lg border border-white/[0.1] px-3 text-xs font-medium text-zinc-300 transition hover:text-white disabled:opacity-50"
+             
             >
               Cancel
-            </button>
+            </Button>
           </div>
         </div>
       )}
