@@ -32,7 +32,7 @@ const capabilities = [
 
 export default function Home() {
   return (
-    <main className="relative isolate min-h-screen overflow-x-clip bg-[#09090B] text-white selection:bg-[#D4AF37]/25 selection:text-white">
+    <main className="relative isolate min-h-screen overflow-x-clip bg-background text-white selection:bg-gold/25 selection:text-white">
       {/* Background */}
       <BackgroundGlow />
 
@@ -51,13 +51,13 @@ export default function Home() {
         >
           {/* Section introduction */}
           <div className="mx-auto mb-8 max-w-2xl text-center sm:mb-10">
-            <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-[#D4AF37]/20 bg-[#D4AF37]/[0.06] px-3.5 py-1.5">
+            <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-gold/20 bg-gold/[0.06] px-3.5 py-1.5">
               <span
                 aria-hidden="true"
-                className="h-1.5 w-1.5 rounded-full bg-[#D4AF37]"
+                className="h-1.5 w-1.5 rounded-full bg-gold"
               />
 
-              <span className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#D4AF37] sm:text-[11px]">
+              <span className="text-[10px] font-semibold uppercase tracking-[0.2em] text-gold sm:text-[11px]">
                 Your creative workspace
               </span>
             </div>
@@ -79,14 +79,14 @@ export default function Home() {
           <div className="relative mx-auto max-w-5xl">
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute -inset-3 -z-10 rounded-[2rem] bg-[#D4AF37]/[0.035] blur-2xl sm:-inset-5 sm:blur-3xl"
+              className="pointer-events-none absolute -inset-3 -z-10 rounded-[2rem] bg-gold/[0.035] blur-2xl sm:-inset-5 sm:blur-3xl"
             />
 
-            <div className="relative overflow-hidden rounded-2xl border border-white/[0.09] bg-[#0E0E10]/95 shadow-[0_24px_80px_-32px_rgba(0,0,0,0.85)] sm:rounded-3xl">
+            <div className="relative overflow-hidden rounded-2xl border border-white/[0.09] bg-surface/95 shadow-[0_24px_80px_-32px_rgba(0,0,0,0.85)] sm:rounded-3xl">
               {/* Top highlight */}
               <div
                 aria-hidden="true"
-                className="h-px bg-gradient-to-r from-transparent via-[#D4AF37]/50 to-transparent"
+                className="h-px bg-gradient-to-r from-transparent via-gold/50 to-transparent"
               />
 
               <div className="p-3 sm:p-5">
@@ -102,7 +102,7 @@ export default function Home() {
           className="mx-auto max-w-6xl px-4 pb-24 sm:px-6 lg:pb-32"
         >
           <div className="mb-8 max-w-xl sm:mb-10">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#D4AF37]">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-gold">
               The workflow
             </p>
 
@@ -113,7 +113,7 @@ export default function Home() {
               From idea to execution.
             </h2>
 
-            <p className="mt-3 text-sm leading-6 text-zinc-500 sm:text-base">
+            <p className="mt-3 text-sm leading-6 text-zinc-400 sm:text-base">
               A simple way to start exploring, thinking, and building
               with AI.
             </p>
@@ -126,11 +126,11 @@ export default function Home() {
                 className="
                   group relative overflow-hidden rounded-2xl
                   border border-white/[0.07]
-                  bg-[#0E0E10]/75 p-5 sm:p-6
+                  bg-surface/75 p-5 sm:p-6
                   transition-all duration-300
                   hover:-translate-y-1
-                  hover:border-[#D4AF37]/20
-                  hover:bg-[#111113]
+                  hover:border-gold/20
+                  hover:bg-surface
                   motion-reduce:transform-none
                   motion-reduce:transition-none
                 "
@@ -138,17 +138,17 @@ export default function Home() {
                 {/* Hover glow */}
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none absolute -right-12 -top-12 h-32 w-32 rounded-full bg-[#D4AF37]/[0.06] opacity-0 blur-3xl transition-opacity duration-300 group-hover:opacity-100"
+                  className="pointer-events-none absolute -right-12 -top-12 h-32 w-32 rounded-full bg-gold/[0.06] opacity-0 blur-3xl transition-opacity duration-300 group-hover:opacity-100"
                 />
 
                 <div className="relative flex items-center justify-between">
-                  <span className="font-mono text-xs tracking-wider text-[#D4AF37]/80">
+                  <span className="font-mono text-xs tracking-wider text-gold/80">
                     {item.number}
                   </span>
 
                   <span
                     aria-hidden="true"
-                    className="h-px w-8 bg-zinc-700 transition-all duration-300 group-hover:w-12 group-hover:bg-[#D4AF37]/50"
+                    className="h-px w-8 bg-zinc-700 transition-all duration-300 group-hover:w-12 group-hover:bg-gold/50"
                   />
                 </div>
 
@@ -165,13 +165,13 @@ export default function Home() {
                     justify-center
                     rounded-xl
                     border
-                    border-[#D4AF37]/20
-                    bg-[#D4AF37]/[0.08]
-                    text-[#D4AF37]
+                    border-gold/20
+                    bg-gold/[0.08]
+                    text-gold
                     transition-all
                     duration-300
-                    group-hover:border-[#D4AF37]/40
-                    group-hover:bg-[#D4AF37]/[0.12]
+                    group-hover:border-gold/40
+                    group-hover:bg-gold/[0.12]
                   "
                 >
                   <item.icon className="h-5 w-5" />
@@ -181,7 +181,7 @@ export default function Home() {
                   {item.title}
                 </h3>
 
-                <p className="relative mt-2 text-sm leading-6 text-zinc-500 transition-colors duration-300 group-hover:text-zinc-400">
+                <p className="relative mt-2 text-sm leading-6 text-zinc-400 transition-colors duration-300 group-hover:text-zinc-400">
                   {item.description}
                 </p>
               </article>
