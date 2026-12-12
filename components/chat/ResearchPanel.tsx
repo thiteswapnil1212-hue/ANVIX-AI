@@ -47,7 +47,7 @@ function StatusPill({ run }: { run: ResearchRun }) {
       ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-300"
       : run.status === "failed"
         ? "border-red-400/30 bg-red-400/10 text-red-300"
-        : "border-[#D4AF37]/30 bg-[#D4AF37]/10 text-[#E9C96B]";
+        : "border-gold/30 bg-gold/10 text-gold-hover";
   return (
     <span
       className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium ${tone}`}
@@ -135,12 +135,12 @@ export default function ResearchPanel({
   ];
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-[#0B0B0C]">
+    <div className="flex h-full min-h-0 flex-col bg-chat-canvas">
       <header className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-white/[0.08] px-3">
         <div className="flex min-w-0 items-center gap-2">
-          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[#D4AF37]/25 bg-[#D4AF37]/10">
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-gold/25 bg-gold/10">
             <FileSearch
-              className="h-3.5 w-3.5 text-[#D4AF37]"
+              className="h-3.5 w-3.5 text-gold"
               aria-hidden="true"
             />
           </span>
@@ -158,7 +158,7 @@ export default function ResearchPanel({
               ? "Close and cancel this run"
               : "Close research panel"
           }
-          className="tap-target flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-zinc-400 transition-colors hover:bg-white/10 hover:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF37]/60"
+          className="tap-target flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-zinc-400 transition-colors hover:bg-white/10 hover:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
         >
           <X className="h-4 w-4" aria-hidden="true" />
         </button>
@@ -179,7 +179,7 @@ export default function ResearchPanel({
             aria-label={progress.label}
           >
             <div
-              className="h-full rounded-full bg-[#D4AF37] transition-all duration-500"
+              className="h-full rounded-full bg-gold transition-all duration-500"
               style={{
                 width: `${Math.round(
                   (progress.done / Math.max(1, progress.total)) * 100
@@ -187,7 +187,7 @@ export default function ResearchPanel({
               }}
             />
           </div>
-          <p className="mt-1.5 text-[11px] text-zinc-500">
+          <p className="mt-1.5 text-[11px] text-zinc-400">
             {progress.label} · {progress.done} of {progress.total} steps
             · {run.sources.length} source{run.sources.length === 1 ? "" : "s"} (max 15)
           </p>
@@ -207,7 +207,7 @@ export default function ResearchPanel({
                     step.done
                       ? "bg-emerald-400"
                       : step.active
-                        ? "animate-pulse bg-[#D4AF37]"
+                        ? "animate-pulse bg-gold"
                         : "bg-zinc-700"
                   }`}
                 />
@@ -217,7 +217,7 @@ export default function ResearchPanel({
                       ? "text-zinc-400"
                       : step.active
                         ? "font-medium text-zinc-100"
-                        : "text-zinc-500"
+                        : "text-zinc-400"
                   }
                 >
                   {step.label}
@@ -246,7 +246,7 @@ export default function ResearchPanel({
         {/* Sources */}
         {run.sources.length > 0 && (
           <div className="mt-5">
-            <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.17em] text-zinc-500">
+            <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.17em] text-zinc-400">
               Sources
             </p>
             <ol className="space-y-1.5">
@@ -256,16 +256,16 @@ export default function ResearchPanel({
                     href={source.uri}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="group flex items-start gap-1.5 text-[13px] leading-5 text-zinc-400 transition-colors hover:text-[#E9C96B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF37]/60"
+                    className="group flex items-start gap-1.5 text-[13px] leading-5 text-zinc-400 transition-colors hover:text-gold-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
                   >
-                    <span className="shrink-0 font-medium tabular-nums text-zinc-500">
+                    <span className="shrink-0 font-medium tabular-nums text-zinc-400">
                       {index + 1}.
                     </span>
                     <span className="min-w-0 truncate underline underline-offset-4">
                       {source.title}
                     </span>
                     <ExternalLink
-                      className="mt-0.5 h-3 w-3 shrink-0 text-zinc-500 group-hover:text-[#D4AF37]"
+                      className="mt-0.5 h-3 w-3 shrink-0 text-zinc-400 group-hover:text-gold"
                       aria-hidden="true"
                     />
                   </a>
@@ -279,14 +279,14 @@ export default function ResearchPanel({
         {run.status === "done" && report && (
           <div className="mt-5 border-t border-white/[0.06] pt-4">
             <div className="mb-3 flex items-center justify-between gap-2">
-              <p className="text-[10px] font-bold uppercase tracking-[0.17em] text-zinc-500">
+              <p className="text-[10px] font-bold uppercase tracking-[0.17em] text-zinc-400">
                 Report
               </p>
               <div className="flex gap-1">
                 <button
                   type="button"
                   onClick={handleCopyReport}
-                  className="tap-target inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.04] px-2 text-[11px] font-medium text-zinc-400 transition-colors hover:border-[#D4AF37]/30 hover:text-[#E9C96B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF37]/60"
+                  className="tap-target inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.04] px-2 text-[11px] font-medium text-zinc-400 transition-colors hover:border-gold/30 hover:text-gold-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
                 >
                   {copied ? (
                     <Check
@@ -301,7 +301,7 @@ export default function ResearchPanel({
                 <button
                   type="button"
                   onClick={handleExport}
-                  className="tap-target inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.04] px-2 text-[11px] font-medium text-zinc-400 transition-colors hover:border-[#D4AF37]/30 hover:text-[#E9C96B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF37]/60"
+                  className="tap-target inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.04] px-2 text-[11px] font-medium text-zinc-400 transition-colors hover:border-gold/30 hover:text-gold-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
                 >
                   <Download className="h-3 w-3" aria-hidden="true" />
                   Export .md
@@ -317,7 +317,7 @@ export default function ResearchPanel({
                 [&_p]:my-3 [&_strong]:font-semibold [&_strong]:text-white
                 [&_ul]:my-3 [&_ul]:list-disc [&_ul]:pl-6
                 [&_ol]:my-3 [&_ol]:list-decimal [&_ol]:pl-6
-                [&_li]:my-1 [&_li::marker]:text-[#D4AF37]
+                [&_li]:my-1 [&_li::marker]:text-gold
               "
             >
               <ReactMarkdown remarkPlugins={[remarkGfm]} skipHtml>
@@ -333,7 +333,7 @@ export default function ResearchPanel({
             type="button"
             onClick={onAdvance}
             disabled={busy}
-            className="tap-target mt-4 inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#D4AF37] px-3.5 text-[13px] font-semibold text-black transition-colors hover:bg-[#E0BB4C] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF37]"
+            className="tap-target mt-4 inline-flex min-h-11 items-center gap-2 rounded-xl bg-gold px-3.5 text-[13px] font-semibold text-black transition-colors hover:bg-gold-hover disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
           >
             <Search className="h-4 w-4" aria-hidden="true" />
             Retry this step
@@ -358,7 +358,7 @@ export default function ResearchPanel({
               maxLength={500}
               placeholder="Steer the research… (e.g. focus on costs)"
               aria-label="Steer the research"
-              className="min-w-0 flex-1 rounded-xl border border-zinc-800 bg-[#151518] px-3 py-2 text-[13px] text-zinc-100 outline-none placeholder:text-zinc-500 focus:border-[#D4AF37]/50"
+              className="min-w-0 flex-1 rounded-xl border border-zinc-800 bg-surface-2 px-3 py-2 text-[13px] text-zinc-100 outline-none placeholder:text-zinc-500 focus:border-gold/50"
             />
             <button
               type="button"
@@ -367,7 +367,7 @@ export default function ResearchPanel({
                 onSteer(direction.trim());
                 setDirection("");
               }}
-              className="tap-target shrink-0 rounded-xl border border-[#D4AF37]/40 bg-[#D4AF37]/10 px-3 text-[12px] font-medium text-[#E9C96B] transition-colors hover:bg-[#D4AF37]/20 disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF37]/60"
+              className="tap-target shrink-0 rounded-xl border border-gold/40 bg-gold/10 px-3 text-[12px] font-medium text-gold-hover transition-colors hover:bg-gold/20 disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
             >
               Steer
             </button>
@@ -377,12 +377,12 @@ export default function ResearchPanel({
               disabled={busy}
               aria-label="Cancel research run"
               title="Cancel research run"
-              className="tap-target flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-zinc-400 transition-colors hover:bg-red-400/10 hover:text-red-300 disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF37]/60"
+              className="tap-target flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-zinc-400 transition-colors hover:bg-red-400/10 hover:text-red-300 disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
             >
               <Square className="h-3.5 w-3.5" fill="currentColor" aria-hidden="true" />
             </button>
           </div>
-          <p className="mt-2 text-[11px] leading-5 text-zinc-500">
+          <p className="mt-2 text-[11px] leading-5 text-zinc-400">
             Scoped research: sequential grounded searches on Flash-Lite,
             1 run/day, max 15 sources. Not an autonomous agent — no
             replanning or tool use. Closing the panel cancels the run.
