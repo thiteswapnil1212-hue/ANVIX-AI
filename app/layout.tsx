@@ -105,7 +105,7 @@ export default function RootLayout({
           content="LcyAJt9BmZijUliyiotG_GuaVDetCm_KdFAMkJ9P2hA"
         />
       </head>
-      <body className="min-h-screen bg-[#090909] font-sans text-white antialiased">
+      <body className="min-h-screen bg-background font-sans text-white antialiased">
         <PwaRegister />
         <AuthProvider>{children}</AuthProvider>
       </body>
