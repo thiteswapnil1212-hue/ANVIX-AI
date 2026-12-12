@@ -440,7 +440,7 @@ export default function ThreadRow({
                 min-w-0 flex-1 rounded-lg border
                 border-zinc-700 bg-surface-2
                 px-2.5 py-1.5 text-xs text-zinc-200
-                outline-none placeholder:text-zinc-500
+                outline-none placeholder:text-zinc-400
                 focus:border-gold/40
               "
             />
@@ -477,7 +477,7 @@ export default function ThreadRow({
                 min-w-0 flex-1 rounded-lg border
                 border-zinc-700 bg-surface-2
                 px-2.5 py-1.5 text-xs text-zinc-200
-                outline-none placeholder:text-zinc-500
+                outline-none placeholder:text-zinc-400
                 focus:border-gold/40
               "
             />
