@@ -22,6 +22,7 @@ import {
   topTopicLabels,
 } from "@/lib/personalisation-signals";
 import { updateProfilePersonalisation } from "@/lib/supabase/cloud";
+import { Button } from "@/components/ui/button";
 
 /**
  * Personalise panel (P2 + P3) — TRANSPARENCY ONLY.
@@ -210,21 +211,15 @@ export default function PersonalisePanel({
               Why am I seeing this?
             </h2>
           </div>
-          <button
+          <Button variant="ghost" size="icon-sm"
             type="button"
             onClick={handleClose}
             aria-label="Close"
             title="Close"
-            className="
-              inline-flex h-7 w-7 shrink-0 items-center justify-center
-              rounded-md text-zinc-400 transition
-              hover:bg-white/[0.06] hover:text-zinc-200
-              focus-visible:outline-none focus-visible:ring-2
-              focus-visible:ring-gold/60
-            "
+            className="shrink-0 text-zinc-400 hover:bg-white/[0.06] hover:text-zinc-200"
           >
             <X className="h-4 w-4" aria-hidden="true" />
-          </button>
+          </Button>
         </div>
 
         <p className="mt-2 text-xs leading-5 text-zinc-400">
@@ -294,22 +289,14 @@ export default function PersonalisePanel({
         </p>
 
         <div className="mt-4 flex items-center gap-2">
-          <button
+          <Button variant="outline" size="sm"
             type="button"
             onClick={handleClear}
             disabled={!hasSignals}
-            className="
-              rounded-lg border border-gold/30
-              bg-gold/[0.08] px-3 py-2
-              text-xs font-medium text-gold-hover transition
-              hover:bg-gold/[0.15]
-              disabled:cursor-not-allowed disabled:opacity-40
-              focus-visible:outline-none focus-visible:ring-2
-              focus-visible:ring-gold/60
-            "
+           
           >
             Clear suggestions data
-          </button>
+          </Button>
           {cleared ? (
             <p className="text-[11px] text-zinc-400">
               Cleared — suggestions start fresh.
