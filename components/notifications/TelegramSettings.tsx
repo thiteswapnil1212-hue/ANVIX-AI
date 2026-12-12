@@ -142,14 +142,14 @@ export default function TelegramSettings() {
   };
 
   return (
-    <div className="rounded-2xl border border-white/[0.07] bg-[#111113] p-5 sm:p-6">
+    <div className="rounded-2xl border border-white/[0.07] bg-surface p-5 sm:p-6">
       <div className="flex items-start gap-3">
         <TelegramMark className="h-10 w-10 shrink-0" />
         <div>
           <h3 className="text-sm font-semibold text-white">
             Telegram notifications
           </h3>
-          <p className="mt-1 text-xs leading-5 text-zinc-500">
+          <p className="mt-1 text-xs leading-5 text-zinc-400">
             Task results and the daily question delivered to Telegram — free,
             no phone number needed. WhatsApp is not offered: its business
             API is paid per message.
@@ -159,15 +159,15 @@ export default function TelegramSettings() {
 
       <div className="mt-4">
         {authLoading ? (
-          <p className="text-xs text-zinc-500">Checking your account…</p>
+          <p className="text-xs text-zinc-400">Checking your account…</p>
         ) : !user ? (
-          <p className="text-xs leading-5 text-zinc-500">
+          <p className="text-xs leading-5 text-zinc-400">
             Sign in to manage Telegram notifications.
           </p>
         ) : loading ? (
-          <p className="text-xs text-zinc-500">Checking Telegram status…</p>
+          <p className="text-xs text-zinc-400">Checking Telegram status…</p>
         ) : !configured ? (
-          <p className="text-xs leading-5 text-zinc-500">
+          <p className="text-xs leading-5 text-zinc-400">
             Telegram notifications are not configured on this deployment yet
             — the server needs a bot token (see docs/notifications.md).
             Nothing to link until then.
@@ -183,7 +183,7 @@ export default function TelegramSettings() {
                 type="button"
                 onClick={() => void sendTest()}
                 disabled={busy}
-                className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#D4AF37] px-4 text-xs font-semibold text-black transition hover:bg-[#E2C259] disabled:opacity-60"
+                className="inline-flex h-10 items-center gap-2 rounded-lg bg-gold px-4 text-xs font-semibold text-black transition hover:bg-gold-hover disabled:opacity-60"
               >
                 <Send className="h-4 w-4" />
                 Send test message
@@ -198,7 +198,7 @@ export default function TelegramSettings() {
                 Unlink Telegram
               </button>
             </div>
-            <p className="text-xs text-zinc-600">
+            <p className="text-xs text-zinc-400">
               You can also send /unlink to the bot in Telegram.
             </p>
           </div>
@@ -208,25 +208,25 @@ export default function TelegramSettings() {
               type="button"
               onClick={() => void getCode()}
               disabled={busy}
-              className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#D4AF37] px-4 text-xs font-semibold text-black transition hover:bg-[#E2C259] disabled:opacity-60"
+              className="inline-flex h-10 items-center gap-2 rounded-lg bg-gold px-4 text-xs font-semibold text-black transition hover:bg-gold-hover disabled:opacity-60"
             >
               <Send className="h-4 w-4" />
               Get link code
             </button>
             {code && (
               <div className="rounded-lg border border-white/[0.06] bg-black/20 p-3">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-zinc-500">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-zinc-400">
                   Your link code
                 </p>
                 <p className="mt-1 font-mono text-2xl font-semibold tracking-[0.2em] text-white">
                   {code}
                 </p>
-                <p className="mt-2 text-xs leading-5 text-zinc-500">
+                <p className="mt-2 text-xs leading-5 text-zinc-400">
                   {botUsername ? (
                     <>
                       Open{" "}
                       <a
-                        className="text-[#D4AF37] underline"
+                        className="text-gold underline"
                         href={`https://t.me/${botUsername}?start=${code}`}
                         target="_blank"
                         rel="noreferrer"
@@ -250,7 +250,7 @@ export default function TelegramSettings() {
           </div>
         )}
 
-        {status && <p className="mt-3 text-xs text-zinc-500">{status}</p>}
+        {status && <p className="mt-3 text-xs text-zinc-400">{status}</p>}
       </div>
     </div>
   );
