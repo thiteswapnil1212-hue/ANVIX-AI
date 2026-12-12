@@ -187,7 +187,7 @@ export default function SharedPage() {
 
   if (!payload && !loadError) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#0B0B0D] px-6 text-zinc-400">
+      <div className="flex min-h-screen items-center justify-center bg-chat-canvas px-6 text-zinc-400">
         <p className="text-sm">Loading shared item…</p>
       </div>
     );
@@ -222,17 +222,17 @@ export default function SharedPage() {
           }
         : copy[loadError as Exclude<LoadError, "failed">];
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#0B0B0D] px-6">
-        <div className="max-w-md rounded-2xl border border-zinc-800 bg-[#0D0D0F] p-8 text-center">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl border border-[#D4AF37]/15 bg-[#D4AF37]/[0.06]">
-            <Share2 className="h-5 w-5 text-[#D4AF37]" strokeWidth={1.8} />
+      <div className="flex min-h-screen items-center justify-center bg-chat-canvas px-6">
+        <div className="max-w-md rounded-2xl border border-zinc-800 bg-chat-canvas p-8 text-center">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl border border-gold/15 bg-gold/[0.06]">
+            <Share2 className="h-5 w-5 text-gold" strokeWidth={1.8} />
           </div>
           <h1 className="mt-5 text-lg font-semibold text-zinc-100">{shown.title}</h1>
-          <p className="mt-3 text-sm leading-6 text-zinc-500">{shown.body}</p>
+          <p className="mt-3 text-sm leading-6 text-zinc-400">{shown.body}</p>
           <button
             type="button"
             onClick={() => router.push("/")}
-            className="mt-6 inline-flex items-center justify-center rounded-lg bg-[#D4AF37] px-4 py-2 text-xs font-semibold text-black transition hover:bg-[#E2C259]"
+            className="mt-6 inline-flex items-center justify-center rounded-lg bg-gold px-4 py-2 text-xs font-semibold text-black transition hover:bg-gold-hover"
           >
             Go to ANVIX
           </button>
@@ -247,16 +247,16 @@ export default function SharedPage() {
       : null;
 
   return (
-    <div className="min-h-screen bg-[#0B0B0D] text-white">
-      <header className="flex h-14 items-center justify-between border-b border-zinc-800/80 bg-[#0F0F11] px-4">
+    <div className="min-h-screen bg-chat-canvas text-white">
+      <header className="flex h-14 items-center justify-between border-b border-zinc-800/80 bg-surface px-4">
         <button
           type="button"
           onClick={() => router.push("/")}
           className="text-sm font-semibold tracking-tight text-zinc-100"
         >
-          ANVIX <span className="text-[#D4AF37]">AI</span>
+          ANVIX <span className="text-gold">AI</span>
         </button>
-        <span className="rounded-full border border-zinc-800 bg-[#0B0B0D] px-2.5 py-1 text-[9px] font-medium text-zinc-500">
+        <span className="rounded-full border border-zinc-800 bg-chat-canvas px-2.5 py-1 text-[9px] font-medium text-zinc-400">
           Shared {payload.resource_type === "chat" ? "chat" : "app"} · read-only
         </span>
       </header>
@@ -267,7 +267,7 @@ export default function SharedPage() {
             <h1 className="text-xl font-semibold tracking-tight text-zinc-100">
               {payload.resource.title}
             </h1>
-            <p className="mt-1 text-xs text-zinc-500">
+            <p className="mt-1 text-xs text-zinc-400">
               Shared {new Date(payload.share.created_at).toLocaleDateString()}
               {payload.share.expires_at
                 ? ` · expires ${new Date(payload.share.expires_at).toLocaleDateString()}`
@@ -276,18 +276,18 @@ export default function SharedPage() {
 
             <div className="mt-6 space-y-4">
               {payload.resource.messages.length === 0 && (
-                <p className="text-sm text-zinc-500">This chat has no messages.</p>
+                <p className="text-sm text-zinc-400">This chat has no messages.</p>
               )}
               {payload.resource.messages.map((message) => (
                 <div
                   key={message.id}
                   className={`rounded-2xl border px-4 py-3 ${
                     message.role === "user"
-                      ? "border-zinc-800 bg-[#0D0D0F]"
-                      : "border-[#D4AF37]/15 bg-[#D4AF37]/[0.04]"
+                      ? "border-zinc-800 bg-chat-canvas"
+                      : "border-gold/15 bg-gold/[0.04]"
                   }`}
                 >
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-500">
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-400">
                     {message.role === "user" ? "You" : "ANVIX"}
                   </p>
                   <p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-zinc-200">
@@ -304,7 +304,7 @@ export default function SharedPage() {
                 <h1 className="text-xl font-semibold tracking-tight text-zinc-100">
                   {payload.resource.name}
                 </h1>
-                <p className="mt-1 text-xs text-zinc-500">
+                <p className="mt-1 text-xs text-zinc-400">
                   {payload.resource.framework} · {payload.resource.files.length} files
                   {payload.share.expires_at
                     ? ` · link expires ${new Date(payload.share.expires_at).toLocaleDateString()}`
@@ -315,14 +315,14 @@ export default function SharedPage() {
                 <button
                   type="button"
                   onClick={handleOpenInWorkspace}
-                  className="rounded-lg bg-[#D4AF37] px-3 py-2 text-[11px] font-semibold text-black transition hover:bg-[#E2C259]"
+                  className="rounded-lg bg-gold px-3 py-2 text-[11px] font-semibold text-black transition hover:bg-gold-hover"
                 >
                   Open in workspace
                 </button>
                 <button
                   type="button"
                   onClick={handleDownloadZip}
-                  className="flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-[#0B0B0D] px-3 py-2 text-[11px] font-medium text-zinc-300 transition hover:border-zinc-700"
+                  className="flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-chat-canvas px-3 py-2 text-[11px] font-medium text-zinc-300 transition hover:border-zinc-700"
                 >
                   <Download className="h-3 w-3" />
                   ZIP
@@ -331,13 +331,13 @@ export default function SharedPage() {
             </div>
 
             <div className="mt-6 overflow-hidden rounded-2xl border border-zinc-800">
-              <div className="border-b border-zinc-800 bg-[#0D0D0F] px-4 py-2">
-                <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-500">
+              <div className="border-b border-zinc-800 bg-chat-canvas px-4 py-2">
+                <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-400">
                   <FileCode2 className="h-3 w-3" />
                   Files
                 </p>
               </div>
-              <ul className="max-h-64 overflow-y-auto bg-[#0B0B0D]">
+              <ul className="max-h-64 overflow-y-auto bg-chat-canvas">
                 {payload.resource.files.map((file) => (
                   <li key={file.path}>
                     <button
@@ -345,7 +345,7 @@ export default function SharedPage() {
                       onClick={() => setSelectedFile(file.path)}
                       className={`w-full px-4 py-2 text-left font-mono text-xs transition ${
                         file.path === selectedFile
-                          ? "bg-[#D4AF37]/[0.08] text-[#D4AF37]"
+                          ? "bg-gold/[0.08] text-gold"
                           : "text-zinc-400 hover:bg-zinc-900 hover:text-zinc-200"
                       }`}
                     >
@@ -364,7 +364,7 @@ export default function SharedPage() {
         )}
 
         {payload.comments_unavailable ? (
-          <p className="mt-8 text-[11px] text-zinc-600">
+          <p className="mt-8 text-[11px] text-zinc-400">
             Comments are unavailable on this deployment.
           </p>
         ) : (
@@ -375,9 +375,9 @@ export default function SharedPage() {
           />
         )}
 
-        <section className="mt-8 rounded-2xl border border-zinc-800 bg-[#0D0D0F] p-4">
+        <section className="mt-8 rounded-2xl border border-zinc-800 bg-chat-canvas p-4">
           <h2 className="flex items-center gap-1.5 text-xs font-semibold text-zinc-200">
-            <Flag className="h-3 w-3 text-zinc-500" />
+            <Flag className="h-3 w-3 text-zinc-400" />
             Report this link
           </h2>
           {reportState === "sent" ? (
@@ -386,18 +386,22 @@ export default function SharedPage() {
             </p>
           ) : (
             <>
-              <p className="mt-1 text-[11px] leading-5 text-zinc-500">
+              <p className="mt-1 text-[11px] leading-5 text-zinc-400">
                 If this shared item is spam, abusive or private content posted without
                 permission, tell the owner.
               </p>
               <div className="mt-3 flex gap-2">
+                <label htmlFor="share-report-reason" className="sr-only">
+                  Reason for reporting this link
+                </label>
                 <input
+                  id="share-report-reason"
                   type="text"
                   value={reportReason}
                   onChange={(event) => setReportReason(event.target.value)}
                   maxLength={500}
                   placeholder="Briefly, what is wrong with this link?"
-                  className="min-w-0 flex-1 rounded-lg border border-zinc-800 bg-[#0B0B0D] px-3 py-2 text-xs text-zinc-200 outline-none placeholder:text-zinc-700"
+                  className="min-w-0 flex-1 rounded-lg border border-zinc-800 bg-chat-canvas px-3 py-2 text-xs text-zinc-200 outline-none placeholder:text-zinc-400"
                 />
                 <button
                   type="button"
@@ -415,7 +419,7 @@ export default function SharedPage() {
           )}
         </section>
 
-        <p className="mt-8 flex items-center justify-center gap-1.5 text-center text-[11px] text-zinc-600">
+        <p className="mt-8 flex items-center justify-center gap-1.5 text-center text-[11px] text-zinc-400">
           <MessageSquare className="h-3 w-3" />
           Shared with ANVIX AI — build your own at anvix.
         </p>
