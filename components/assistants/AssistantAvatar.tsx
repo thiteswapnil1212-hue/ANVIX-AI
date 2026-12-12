@@ -91,7 +91,7 @@ export default function AssistantAvatar({
       className={
         name === null
           ? "flex shrink-0 items-center justify-center rounded-lg border border-white/[0.08] bg-white/[0.04] text-zinc-400"
-          : "flex shrink-0 items-center justify-center rounded-lg border border-[#D4AF37]/25 bg-[#D4AF37]/[0.12] text-[#D4AF37]"
+          : "flex shrink-0 items-center justify-center rounded-lg border border-gold/25 bg-gold/[0.12] text-gold"
       }
     >
       <AssistantIcon icon={icon} size={iconSize} />
