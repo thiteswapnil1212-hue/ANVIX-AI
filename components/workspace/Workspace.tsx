@@ -46,6 +46,7 @@ import {
 } from "@/lib/project/project-schema";
 
 import FileExplorer from "./FileExplorer";
+import { Button } from "@/components/ui/button";
 
 // CodePreview (1,039 lines, lucide + React only) is split out of the
 // workspace initial chunk. ssr stays ON: this component renders the
@@ -628,13 +629,13 @@ export default function Workspace({
             Projects are stored in this browser. Generate a project in this browser, or open one from a tab where you created it.
           </p>
 
-          <button
+          <Button size="sm"
             type="button"
             onClick={() => router.push("/generate")}
-            className="mt-6 inline-flex items-center justify-center rounded-lg bg-gold px-4 py-2 text-xs font-semibold text-black transition hover:bg-gold-hover"
+            className="mt-6"
           >
             Go to Generate
-          </button>
+          </Button>
         </div>
       </div>
     );
@@ -696,10 +697,10 @@ export default function Workspace({
             main
           </span>
 
-          <button
+          <Button size="sm"
             type="button"
             onClick={handleSave}
-            className="flex items-center gap-1.5 rounded-lg bg-gold px-3 py-2 text-[10px] font-semibold text-black transition hover:bg-gold-hover disabled:cursor-not-allowed disabled:opacity-50"
+           
             disabled={!isDirty}
           >
             <CheckCircle2 className="h-3 w-3" />
@@ -707,11 +708,11 @@ export default function Workspace({
             <span className="hidden sm:inline">
               Save
             </span>
-          </button>
+          </Button>
 
-          <button
+          <Button variant="secondary" size="sm"
             type="button"
-            className="flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-chat-canvas px-3 py-2 text-[10px] font-medium text-zinc-400 transition hover:border-zinc-700 hover:text-zinc-200 disabled:cursor-not-allowed disabled:opacity-50"
+           
             onClick={handleReset}
             disabled={!isDirty || !selectedFilePath}
             title="Discard unsaved edits to this file"
@@ -719,31 +720,31 @@ export default function Workspace({
             <RotateCcw className="h-3 w-3" />
 
             <span className="hidden sm:inline">Reset</span>
-          </button>
+          </Button>
 
-          <button
+          <Button variant="secondary" size="sm"
             type="button"
             onClick={handleUndo}
             disabled={!canUndo(history) || isAgentStreaming}
             title="Undo the last agent edit"
-            className="flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-chat-canvas px-3 py-2 text-[10px] font-medium text-zinc-400 transition hover:border-zinc-700 hover:text-zinc-200 disabled:cursor-not-allowed disabled:opacity-50"
+           
           >
             <Undo2 className="h-3 w-3" />
 
             <span className="hidden sm:inline">Undo</span>
-          </button>
+          </Button>
 
-          <button
+          <Button variant="secondary" size="sm"
             type="button"
             onClick={handleRedo}
             disabled={!canRedo(history) || isAgentStreaming}
             title="Redo the undone agent edit"
-            className="flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-chat-canvas px-3 py-2 text-[10px] font-medium text-zinc-400 transition hover:border-zinc-700 hover:text-zinc-200 disabled:cursor-not-allowed disabled:opacity-50"
+           
           >
             <Redo2 className="h-3 w-3" />
 
             <span className="hidden sm:inline">Redo</span>
-          </button>
+          </Button>
 
           <ShareButton
             resourceType="project"
@@ -754,32 +755,32 @@ export default function Workspace({
 
           <GitHubPushButton project={project} />
 
-          <button
+          <Button variant="secondary" size="sm"
             type="button"
             onClick={handleExportZip}
             disabled={!project}
             title="Download the project as a ZIP file"
-            className="flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-chat-canvas px-3 py-2 text-[10px] font-medium text-zinc-400 transition hover:border-zinc-700 hover:text-zinc-200 disabled:cursor-not-allowed disabled:opacity-50"
+           
           >
             <Download className="h-3 w-3" />
 
             <span className="hidden sm:inline">Export</span>
-          </button>
+          </Button>
 
           {/* Deploy does not exist yet — disabled and labelled, not a
               gold button that silently does nothing. */}
-          <button
+          <Button size="sm"
             type="button"
             disabled
             title="Deployments coming soon"
-            className="flex cursor-not-allowed items-center gap-1.5 rounded-lg bg-gold px-3 py-2 text-[10px] font-semibold text-black opacity-50"
+           
           >
             <Rocket className="h-3 w-3" />
 
             <span className="hidden sm:inline">
               Deploy
             </span>
-          </button>
+          </Button>
         </div>
       </header>
 
@@ -959,15 +960,15 @@ export default function Workspace({
                   className="max-h-28 min-h-7 flex-1 resize-none bg-transparent py-1 text-[11px] leading-5 text-zinc-200 outline-none placeholder:text-zinc-400"
                 />
 
-                <button
+                <Button size="icon-sm"
                   type="button"
                   onClick={handleAiSubmit}
                   disabled={!aiPrompt.trim() || isAgentStreaming}
                   aria-label="Send AI request"
-                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-gold text-black transition hover:bg-gold-hover disabled:cursor-not-allowed disabled:opacity-30"
+                  className="shrink-0"
                 >
                   <Sparkles className="h-3.5 w-3.5" />
-                </button>
+                </Button>
               </div>
 
               <div className="flex items-center justify-between border-t border-zinc-800/60 px-3 py-1.5">
