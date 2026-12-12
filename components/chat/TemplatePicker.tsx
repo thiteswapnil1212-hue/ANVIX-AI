@@ -249,7 +249,7 @@ export default function TemplatePicker({
             mt-2 w-full rounded-lg border
             border-zinc-800 bg-surface-2
             px-2.5 py-2 text-xs text-zinc-200
-            outline-none placeholder:text-zinc-500
+            outline-none placeholder:text-zinc-400
             focus:border-gold/40
           "
         />
