@@ -77,8 +77,8 @@ export default function GenerateProgress({
         overflow-hidden
         rounded-3xl
         border
-        border-[#D4AF37]/15
-        bg-[#111113]/95
+        border-gold/15
+        bg-surface/95
         shadow-[0_24px_80px_-40px_rgba(0,0,0,0.8)]
       "
     >
@@ -94,7 +94,7 @@ export default function GenerateProgress({
           h-64
           w-64
           rounded-full
-          bg-[#D4AF37]/[0.06]
+          bg-gold/[0.06]
           blur-[90px]
         "
       />
@@ -110,7 +110,7 @@ export default function GenerateProgress({
           h-px
           bg-gradient-to-r
           from-transparent
-          via-[#D4AF37]/35
+          via-gold/35
           to-transparent
         "
       />
@@ -134,7 +134,7 @@ export default function GenerateProgress({
                 ${
                   completed
                     ? "border-emerald-500/20 bg-emerald-500/[0.07]"
-                    : "border-[#D4AF37]/20 bg-[#D4AF37]/[0.08]"
+                    : "border-gold/20 bg-gold/[0.08]"
                 }
               `}
             >
@@ -145,7 +145,7 @@ export default function GenerateProgress({
                 />
               ) : (
                 <Sparkles
-                  className="h-5 w-5 text-[#D4AF37]"
+                  className="h-5 w-5 text-gold"
                   strokeWidth={1.8}
                 />
               )}
@@ -161,7 +161,7 @@ export default function GenerateProgress({
                   : "ANVIX is building your workspace"}
               </h2>
 
-              <p className="mt-1 text-xs leading-5 text-zinc-500">
+              <p className="mt-1 text-xs leading-5 text-zinc-400">
                 {completed
                   ? "Your workspace is ready for you to review."
                   : "Your idea is being turned into a structured workspace."}
@@ -185,7 +185,7 @@ export default function GenerateProgress({
               ${
                 completed
                   ? "border-emerald-500/20 bg-emerald-500/[0.06]"
-                  : "border-[#D4AF37]/20 bg-[#D4AF37]/[0.04]"
+                  : "border-gold/20 bg-gold/[0.04]"
               }
             `}
           >
@@ -201,7 +201,7 @@ export default function GenerateProgress({
                   h-1.5
                   w-1.5
                   rounded-full
-                  bg-[#D4AF37]
+                  bg-gold
                   motion-safe:animate-pulse
                 "
               />
@@ -215,7 +215,7 @@ export default function GenerateProgress({
                 ${
                   completed
                     ? "text-emerald-400"
-                    : "text-[#D4AF37]"
+                    : "text-gold"
                 }
               `}
             >
@@ -245,9 +245,9 @@ export default function GenerateProgress({
                 h-full
                 rounded-full
                 bg-gradient-to-r
-                from-[#B89425]
-                via-[#D4AF37]
-                to-[#F0D675]
+                from-gold
+                via-gold
+                to-gold-hover
                 transition-[width]
                 duration-500
                 ease-out
@@ -260,11 +260,11 @@ export default function GenerateProgress({
           </div>
 
           <div className="mt-2 flex items-center justify-between gap-3">
-            <span className="min-w-0 truncate text-[10px] text-zinc-600">
+            <span className="min-w-0 truncate text-[10px] text-zinc-400">
               {activeStep}
             </span>
 
-            <span className="shrink-0 text-[10px] tabular-nums text-zinc-600">
+            <span className="shrink-0 text-[10px] tabular-nums text-zinc-400">
               {statusLabel}
             </span>
           </div>
@@ -309,8 +309,8 @@ export default function GenerateProgress({
                     isComplete
                       ? "border-emerald-500/15 bg-emerald-500/[0.035]"
                       : isCurrent
-                        ? "border-[#D4AF37]/25 bg-[#D4AF37]/[0.055]"
-                        : "border-white/[0.05] bg-[#0D0D0F]/70"
+                        ? "border-gold/25 bg-gold/[0.055]"
+                        : "border-white/[0.05] bg-chat-canvas/70"
                   }
                 `}
               >
@@ -330,7 +330,7 @@ export default function GenerateProgress({
                       isComplete
                         ? "border-emerald-500/20 bg-emerald-500/[0.08]"
                         : isCurrent
-                          ? "border-[#D4AF37]/25 bg-[#D4AF37]/[0.08]"
+                          ? "border-gold/25 bg-gold/[0.08]"
                           : "border-zinc-800 bg-zinc-900/70"
                     }
                   `}
@@ -345,13 +345,13 @@ export default function GenerateProgress({
                       className="
                         h-4
                         w-4
-                        text-[#D4AF37]
+                        text-gold
                         motion-safe:animate-spin
                       "
                       strokeWidth={2}
                     />
                   ) : (
-                    <span className="text-[10px] font-semibold tabular-nums text-zinc-700">
+                    <span className="text-[10px] font-semibold tabular-nums text-zinc-400">
                       {stepNumber}
                     </span>
                   )}
@@ -370,7 +370,7 @@ export default function GenerateProgress({
                             ? "text-zinc-300"
                             : isCurrent
                               ? "text-white"
-                              : "text-zinc-500"
+                              : "text-zinc-400"
                         }
                       `}
                     >
@@ -386,8 +386,8 @@ export default function GenerateProgress({
                           isComplete
                             ? "text-emerald-400/80"
                             : isCurrent
-                              ? "text-[#D4AF37]"
-                              : "text-zinc-700"
+                              ? "text-gold"
+                              : "text-zinc-400"
                         }
                       `}
                     >
@@ -406,8 +406,8 @@ export default function GenerateProgress({
                       text-[10px]
                       ${
                         isCurrent
-                          ? "text-zinc-500"
-                          : "text-zinc-600"
+                          ? "text-zinc-400"
+                          : "text-zinc-400"
                       }
                     `}
                   >
@@ -443,11 +443,11 @@ export default function GenerateProgress({
           ) : (
             <Sparkles
               aria-hidden="true"
-              className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#D4AF37]/70"
+              className="mt-0.5 h-3.5 w-3.5 shrink-0 text-gold/70"
             />
           )}
 
-          <p className="text-[10px] leading-5 text-zinc-500">
+          <p className="text-[10px] leading-5 text-zinc-400">
             {completed
               ? "Generation is complete. You can now review and refine your workspace."
               : safeStep === 0
