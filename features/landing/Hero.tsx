@@ -240,7 +240,7 @@ export default function Hero() {
               transition-all
               duration-200
               hover:scale-[1.02]
-              hover:bg-[#E5C158]
+              hover:bg-gold-hover
               hover:shadow-[0_12px_40px_rgba(212,175,55,0.18)]
               focus:outline-none
               focus:ring-2
