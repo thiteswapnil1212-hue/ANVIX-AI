@@ -20,6 +20,7 @@ import {
   researchReportExport,
   type ResearchRun,
 } from "@/lib/research";
+import { Button } from "@/components/ui/button";
 
 interface ResearchPanelProps {
   run: ResearchRun;
@@ -149,7 +150,7 @@ export default function ResearchPanel({
           </span>
           <StatusPill run={run} />
         </div>
-        <button
+        <Button variant="ghost" size="icon-lg"
           type="button"
           onClick={onClose}
           aria-label="Close research panel"
@@ -158,10 +159,10 @@ export default function ResearchPanel({
               ? "Close and cancel this run"
               : "Close research panel"
           }
-          className="tap-target flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-zinc-400 transition-colors hover:bg-white/10 hover:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
+          className="tap-target shrink-0 text-zinc-400 hover:bg-white/10 hover:text-zinc-100"
         >
           <X className="h-4 w-4" aria-hidden="true" />
-        </button>
+        </Button>
       </header>
 
       <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
@@ -283,10 +284,10 @@ export default function ResearchPanel({
                 Report
               </p>
               <div className="flex gap-1">
-                <button
+                <Button variant="secondary" size="lg"
                   type="button"
                   onClick={handleCopyReport}
-                  className="tap-target inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.04] px-2 text-[11px] font-medium text-zinc-400 transition-colors hover:border-gold/30 hover:text-gold-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
+                  className="tap-target"
                 >
                   {copied ? (
                     <Check
@@ -297,15 +298,15 @@ export default function ResearchPanel({
                     <Copy className="h-3 w-3" aria-hidden="true" />
                   )}
                   {copied ? "Copied" : "Copy"}
-                </button>
-                <button
+                </Button>
+                <Button variant="secondary" size="lg"
                   type="button"
                   onClick={handleExport}
-                  className="tap-target inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.04] px-2 text-[11px] font-medium text-zinc-400 transition-colors hover:border-gold/30 hover:text-gold-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
+                  className="tap-target"
                 >
                   <Download className="h-3 w-3" aria-hidden="true" />
                   Export .md
-                </button>
+                </Button>
               </div>
             </div>
             <div
@@ -329,15 +330,15 @@ export default function ResearchPanel({
 
         {/* Failed: retry */}
         {run.status === "failed" && (
-          <button
+          <Button size="lg"
             type="button"
             onClick={onAdvance}
             disabled={busy}
-            className="tap-target mt-4 inline-flex min-h-11 items-center gap-2 rounded-xl bg-gold px-3.5 text-[13px] font-semibold text-black transition-colors hover:bg-gold-hover disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
+            className="tap-target mt-4"
           >
             <Search className="h-4 w-4" aria-hidden="true" />
             Retry this step
-          </button>
+          </Button>
         )}
       </div>
 
@@ -360,27 +361,27 @@ export default function ResearchPanel({
               aria-label="Steer the research"
               className="min-w-0 flex-1 rounded-xl border border-zinc-800 bg-surface-2 px-3 py-2 text-[13px] text-zinc-100 outline-none placeholder:text-zinc-400 focus:border-gold/50"
             />
-            <button
+            <Button variant="outline"
               type="button"
               disabled={!direction.trim() || busy}
               onClick={() => {
                 onSteer(direction.trim());
                 setDirection("");
               }}
-              className="tap-target shrink-0 rounded-xl border border-gold/40 bg-gold/10 px-3 text-[12px] font-medium text-gold-hover transition-colors hover:bg-gold/20 disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
+              className="tap-target shrink-0"
             >
               Steer
-            </button>
-            <button
+            </Button>
+            <Button variant="secondary" size="icon-lg"
               type="button"
               onClick={onCancel}
               disabled={busy}
               aria-label="Cancel research run"
               title="Cancel research run"
-              className="tap-target flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-zinc-400 transition-colors hover:bg-red-400/10 hover:text-red-300 disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
+              className="tap-target shrink-0"
             >
               <Square className="h-3.5 w-3.5" fill="currentColor" aria-hidden="true" />
-            </button>
+            </Button>
           </div>
           <p className="mt-2 text-[11px] leading-5 text-zinc-400">
             Scoped research: sequential grounded searches on Flash-Lite,
