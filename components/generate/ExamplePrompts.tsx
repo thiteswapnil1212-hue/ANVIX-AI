@@ -9,6 +9,7 @@ import {
   Sparkles,
   WandSparkles,
   } from "lucide-react";
+import { Button } from "@/components/ui/button";
 
 interface ExamplePrompt {
   id: string;
@@ -124,34 +125,13 @@ function ExamplePrompts({
           const Icon = example.icon;
 
           return (
-            <button
+            <Button variant="outline"
               key={example.id}
               type="button"
               disabled={disabled}
               onClick={() => handleSelect(example.prompt)}
               aria-label={`Use ${example.title} prompt`}
-              className="
-                group/card relative flex min-w-0 flex-col
-                overflow-hidden rounded-2xl border
-                border-white/[0.08] bg-surface
-                p-4 text-left
-                transition-all duration-200
-                hover:-translate-y-0.5
-                hover:border-gold/30
-                hover:bg-surface-2
-                hover:shadow-[0_16px_40px_rgba(0,0,0,0.25)]
-                focus-visible:outline-none
-                focus-visible:ring-2
-                focus-visible:ring-gold/60
-                focus-visible:ring-offset-2
-                focus-visible:ring-offset-chat-canvas
-                active:translate-y-0
-                disabled:pointer-events-none
-                disabled:opacity-50
-                motion-reduce:transform-none
-                motion-reduce:transition-none
-                sm:p-5
-              "
+              className="relative min-w-0 sm:p-5"
             >
               {/* Gold glow */}
               <div
@@ -237,7 +217,7 @@ function ExamplePrompts({
                   Prompt {index + 1}
                 </span>
               </div>
-            </button>
+            </Button>
           );
         })}
       </div>
