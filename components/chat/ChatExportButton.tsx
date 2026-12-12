@@ -85,7 +85,7 @@ export default function ChatExportButton({
           transition-colors hover:bg-white/[0.06] hover:text-zinc-100
           disabled:opacity-40
           focus-visible:outline-none focus-visible:ring-2
-          focus-visible:ring-[#D4AF37]/60
+          focus-visible:ring-gold/60
         "
       >
         <Download className="h-4 w-4" aria-hidden="true" />
@@ -98,7 +98,7 @@ export default function ChatExportButton({
           aria-label="Export format"
           className="
             absolute right-0 top-12 z-30 w-64 rounded-xl border
-            border-white/10 bg-[#18181B] p-1.5 shadow-2xl
+            border-white/10 bg-surface-3 p-1.5 shadow-2xl
           "
         >
           <button
@@ -110,13 +110,13 @@ export default function ChatExportButton({
               px-3 text-left text-[13px] text-zinc-200
               transition-colors hover:bg-white/[0.06]
               focus-visible:outline-none focus-visible:ring-2
-              focus-visible:ring-[#D4AF37]/60
+              focus-visible:ring-gold/60
             "
           >
             <FileText className="h-4 w-4 shrink-0 text-zinc-400" aria-hidden="true" />
             <span>
               Markdown (.md)
-              <span className="block text-[11px] text-zinc-500">
+              <span className="block text-[11px] text-zinc-400">
                 Headings, timestamps, pinned marks
               </span>
             </span>
@@ -130,13 +130,13 @@ export default function ChatExportButton({
               px-3 text-left text-[13px] text-zinc-200
               transition-colors hover:bg-white/[0.06]
               focus-visible:outline-none focus-visible:ring-2
-              focus-visible:ring-[#D4AF37]/60
+              focus-visible:ring-gold/60
             "
           >
             <FileText className="h-4 w-4 shrink-0 text-zinc-400" aria-hidden="true" />
             <span>
               Plain text (.txt)
-              <span className="block text-[11px] text-zinc-500">
+              <span className="block text-[11px] text-zinc-400">
                 Simple lines, no formatting
               </span>
             </span>
