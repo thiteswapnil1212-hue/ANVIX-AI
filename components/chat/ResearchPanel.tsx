@@ -358,7 +358,7 @@ export default function ResearchPanel({
               maxLength={500}
               placeholder="Steer the research… (e.g. focus on costs)"
               aria-label="Steer the research"
-              className="min-w-0 flex-1 rounded-xl border border-zinc-800 bg-surface-2 px-3 py-2 text-[13px] text-zinc-100 outline-none placeholder:text-zinc-500 focus:border-gold/50"
+              className="min-w-0 flex-1 rounded-xl border border-zinc-800 bg-surface-2 px-3 py-2 text-[13px] text-zinc-100 outline-none placeholder:text-zinc-400 focus:border-gold/50"
             />
             <button
               type="button"
