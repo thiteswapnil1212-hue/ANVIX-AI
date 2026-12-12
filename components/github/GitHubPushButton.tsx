@@ -6,6 +6,7 @@ import { Check, GitBranch, X } from "lucide-react";
 import { slugifyRepoName } from "@/lib/github/github";
 import type { GeneratedProject } from "@/lib/project/project-schema";
 import { getAuthHeaders } from "@/lib/api/auth-headers";
+import { Button } from "@/components/ui/button";
 
 interface GitHubPushButtonProps {
   project: GeneratedProject;
@@ -100,15 +101,15 @@ export default function GitHubPushButton({ project }: GitHubPushButtonProps) {
 
   return (
     <div ref={panelRef} className="relative">
-      <button
+      <Button variant="secondary" size="sm"
         type="button"
         onClick={() => setOpen((current) => !current)}
         title="Push this project to GitHub"
-        className="flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-chat-canvas px-3 py-2 text-[10px] font-medium text-zinc-400 transition hover:border-zinc-700 hover:text-zinc-200"
+       
       >
         <GitBranch className="h-3 w-3" />
         <span className="hidden sm:inline">GitHub</span>
-      </button>
+      </Button>
 
       {open && (
         <div className="absolute right-0 z-50 mt-2 w-80 rounded-xl border border-zinc-800 bg-chat-canvas p-4 text-left shadow-2xl">
@@ -122,14 +123,14 @@ export default function GitHubPushButton({ project }: GitHubPushButtonProps) {
                 {project.files.length} files.
               </p>
             </div>
-            <button
+            <Button variant="ghost" size="icon"
               type="button"
               onClick={() => setOpen(false)}
               aria-label="Close GitHub panel"
-              className="rounded p-1 text-zinc-400 transition hover:text-zinc-300"
+              className="text-zinc-400 hover:text-zinc-300"
             >
               <X className="h-3.5 w-3.5" />
-            </button>
+            </Button>
           </div>
 
           <label className="mt-4 block">
@@ -155,15 +156,15 @@ export default function GitHubPushButton({ project }: GitHubPushButtonProps) {
             Private repo
           </label>
 
-          <button
+          <Button size="sm"
             type="button"
             onClick={() => void handlePush()}
             disabled={pushing || !repoName.trim()}
-            className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-lg bg-gold px-3 py-2 text-[11px] font-semibold text-black transition hover:bg-gold-hover disabled:opacity-50"
+            className="mt-3 w-full"
           >
             <GitBranch className="h-3 w-3" />
             {pushing ? "Pushing files…" : "Push to GitHub"}
-          </button>
+          </Button>
 
           {error && (
             <p className="mt-3 text-[11px] leading-4 text-red-300">
