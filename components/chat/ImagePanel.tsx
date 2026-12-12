@@ -1,6 +1,7 @@
 "use client";
 
 import { X } from "lucide-react";
+import { Button } from "@/components/ui/button";
 
 /**
  * Image generation row (P2 split) — Pollinations free community
@@ -53,36 +54,22 @@ export default function ImagePanel({
             disabled:opacity-60
           "
         />
-        <button
+        <Button size="sm"
           type="button"
           onClick={onGenerate}
           disabled={!prompt.trim() || isGenerating || disabled}
-          className="
-            shrink-0 rounded-lg bg-gold px-3 py-2
-            text-xs font-semibold text-black
-            transition-colors hover:bg-gold-hover
-            disabled:cursor-not-allowed disabled:opacity-40
-            focus-visible:outline-none
-            focus-visible:ring-2 focus-visible:ring-gold
-          "
+          className="shrink-0"
         >
           {isGenerating ? "Making…" : "Generate"}
-        </button>
-        <button
+        </Button>
+        <Button variant="ghost" size="icon-sm"
           type="button"
           onClick={onClose}
           aria-label="Close image generation"
-          className="
-            tap-target
-            flex h-8 w-8 shrink-0 items-center justify-center
-            rounded-lg text-zinc-400 transition-colors
-            hover:bg-white/10 hover:text-zinc-200
-            focus-visible:outline-none
-            focus-visible:ring-2 focus-visible:ring-gold/60
-          "
+          className="tap-target shrink-0 text-zinc-400 hover:bg-white/10 hover:text-zinc-200"
         >
           <X className="h-3.5 w-3.5" aria-hidden="true" />
-        </button>
+        </Button>
       </div>
       {error ? (
         <p role="alert" className="mt-1.5 text-[11px] text-red-400">
