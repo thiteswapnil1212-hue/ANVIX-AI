@@ -48,11 +48,11 @@ export default function ModeControl({
               text-xs font-medium transition-colors
               focus-visible:outline-none
               focus-visible:ring-2
-              focus-visible:ring-[#D4AF37]/60
+              focus-visible:ring-gold/60
               disabled:cursor-not-allowed disabled:opacity-50
               ${
                 selected
-                  ? "bg-[#D4AF37] text-black"
+                  ? "bg-gold text-black"
                   : "text-zinc-400 hover:bg-white/[0.06] hover:text-zinc-200"
               }
             `}
