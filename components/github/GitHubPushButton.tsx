@@ -104,20 +104,20 @@ export default function GitHubPushButton({ project }: GitHubPushButtonProps) {
         type="button"
         onClick={() => setOpen((current) => !current)}
         title="Push this project to GitHub"
-        className="flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-[#0B0B0D] px-3 py-2 text-[10px] font-medium text-zinc-400 transition hover:border-zinc-700 hover:text-zinc-200"
+        className="flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-chat-canvas px-3 py-2 text-[10px] font-medium text-zinc-400 transition hover:border-zinc-700 hover:text-zinc-200"
       >
         <GitBranch className="h-3 w-3" />
         <span className="hidden sm:inline">GitHub</span>
       </button>
 
       {open && (
-        <div className="absolute right-0 z-50 mt-2 w-80 rounded-xl border border-zinc-800 bg-[#0D0D0F] p-4 text-left shadow-2xl">
+        <div className="absolute right-0 z-50 mt-2 w-80 rounded-xl border border-zinc-800 bg-chat-canvas p-4 text-left shadow-2xl">
           <div className="flex items-start justify-between gap-2">
             <div>
               <p className="text-xs font-semibold text-zinc-100">
                 Push to GitHub
               </p>
-              <p className="mt-1 text-[10px] leading-4 text-zinc-500">
+              <p className="mt-1 text-[10px] leading-4 text-zinc-400">
                 Creates a repo under your GitHub account with these{" "}
                 {project.files.length} files.
               </p>
@@ -126,14 +126,14 @@ export default function GitHubPushButton({ project }: GitHubPushButtonProps) {
               type="button"
               onClick={() => setOpen(false)}
               aria-label="Close GitHub panel"
-              className="rounded p-1 text-zinc-600 transition hover:text-zinc-300"
+              className="rounded p-1 text-zinc-400 transition hover:text-zinc-300"
             >
               <X className="h-3.5 w-3.5" />
             </button>
           </div>
 
           <label className="mt-4 block">
-            <span className="text-[9px] uppercase tracking-[0.14em] text-zinc-600">
+            <span className="text-[9px] uppercase tracking-[0.14em] text-zinc-400">
               Repo name
             </span>
             <input
@@ -141,7 +141,7 @@ export default function GitHubPushButton({ project }: GitHubPushButtonProps) {
               value={repoName}
               onChange={(event) => setRepoName(event.target.value)}
               maxLength={100}
-              className="mt-1 w-full rounded-lg border border-zinc-800 bg-[#0B0B0D] px-2 py-1.5 font-mono text-[11px] text-zinc-200 outline-none"
+              className="mt-1 w-full rounded-lg border border-zinc-800 bg-chat-canvas px-2 py-1.5 font-mono text-[11px] text-zinc-200 outline-none"
             />
           </label>
 
@@ -150,7 +150,7 @@ export default function GitHubPushButton({ project }: GitHubPushButtonProps) {
               type="checkbox"
               checked={isPrivate}
               onChange={(event) => setIsPrivate(event.target.checked)}
-              className="accent-[#D4AF37]"
+              className="accent-gold"
             />
             Private repo
           </label>
@@ -159,7 +159,7 @@ export default function GitHubPushButton({ project }: GitHubPushButtonProps) {
             type="button"
             onClick={() => void handlePush()}
             disabled={pushing || !repoName.trim()}
-            className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-lg bg-[#D4AF37] px-3 py-2 text-[11px] font-semibold text-black transition hover:bg-[#E2C259] disabled:opacity-50"
+            className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-lg bg-gold px-3 py-2 text-[11px] font-semibold text-black transition hover:bg-gold-hover disabled:opacity-50"
           >
             <GitBranch className="h-3 w-3" />
             {pushing ? "Pushing files…" : "Push to GitHub"}
@@ -169,7 +169,7 @@ export default function GitHubPushButton({ project }: GitHubPushButtonProps) {
             <p className="mt-3 text-[11px] leading-4 text-red-300">
               {error}{" "}
               {error.includes("Connect your GitHub") && (
-                <a href="/settings" className="text-[#D4AF37] underline">
+                <a href="/settings" className="text-gold underline">
                   Open Settings
                 </a>
               )}
