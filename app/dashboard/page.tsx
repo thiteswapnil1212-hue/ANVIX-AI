@@ -154,7 +154,7 @@ function DashboardPageContent() {
         <div className="mb-8 flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-zinc-800 bg-zinc-900/70 px-3 py-1.5 text-xs font-medium text-zinc-400">
-              <Sparkles className="h-3.5 w-3.5 text-[#D4AF37]" />
+              <Sparkles className="h-3.5 w-3.5 text-gold" />
               AI Software Engineering Workspace
             </div>
 
@@ -169,7 +169,7 @@ function DashboardPageContent() {
 
           <Link
             href="/generate"
-            className="inline-flex w-fit items-center gap-2 rounded-xl bg-[#D4AF37] px-4 py-2.5 text-sm font-semibold text-black transition hover:bg-[#E2C259]"
+            className="inline-flex w-fit items-center gap-2 rounded-xl bg-gold px-4 py-2.5 text-sm font-semibold text-black transition hover:bg-gold-hover"
           >
             <Plus className="h-4 w-4" />
             New project
@@ -178,14 +178,14 @@ function DashboardPageContent() {
         </div>
 
         {/* Start Building */}
-        <section className="relative mb-6 overflow-hidden rounded-3xl border border-zinc-800/80 bg-[#111111] p-6 sm:p-8">
-          <div className="pointer-events-none absolute -right-24 -top-24 h-64 w-64 rounded-full bg-[#D4AF37]/5 blur-3xl" />
+        <section className="relative mb-6 overflow-hidden rounded-3xl border border-zinc-800/80 bg-surface p-6 sm:p-8">
+          <div className="pointer-events-none absolute -right-24 -top-24 h-64 w-64 rounded-full bg-gold/5 blur-3xl" />
 
           <div className="relative">
             <div className="mb-6 flex items-start justify-between gap-4">
               <div>
-                <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl border border-zinc-800 bg-[#0D0D0D]">
-                  <Bot className="h-5 w-5 text-[#D4AF37]" />
+                <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl border border-zinc-800 bg-chat-canvas">
+                  <Bot className="h-5 w-5 text-gold" />
                 </div>
 
                 <h2 className="text-xl font-semibold text-white">
@@ -201,24 +201,24 @@ function DashboardPageContent() {
 
             <Link
               href="/generate"
-              className="group flex min-h-[88px] w-full items-center justify-between rounded-2xl border border-zinc-800 bg-[#0D0D0D] px-5 py-4 transition hover:border-zinc-700 hover:bg-[#101010]"
+              className="group flex min-h-[88px] w-full items-center justify-between rounded-2xl border border-zinc-800 bg-chat-canvas px-5 py-4 transition hover:border-zinc-700 hover:bg-surface"
             >
               <div className="flex items-center gap-4">
                 <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-zinc-800 bg-zinc-900">
-                  <Sparkles className="h-4 w-4 text-[#D4AF37]" />
+                  <Sparkles className="h-4 w-4 text-gold" />
                 </div>
 
                 <div>
                   <p className="text-sm font-medium text-white">
                     What do you want to build?
                   </p>
-                  <p className="mt-1 text-xs text-zinc-500">
+                  <p className="mt-1 text-xs text-zinc-400">
                     Start with a natural-language idea
                   </p>
                 </div>
               </div>
 
-              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#D4AF37] text-black transition group-hover:translate-x-0.5">
+              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-gold text-black transition group-hover:translate-x-0.5">
                 <ArrowRight className="h-4 w-4" />
               </div>
             </Link>
@@ -228,7 +228,7 @@ function DashboardPageContent() {
         {/* Main Grid */}
         <div className="grid gap-6 lg:grid-cols-[1.55fr_0.85fr]">
           {/* Recent Projects */}
-          <section className="rounded-3xl border border-zinc-800/80 bg-[#111111]/80 p-6 backdrop-blur-xl">
+          <section className="rounded-3xl border border-zinc-800/80 bg-surface/80 p-6 backdrop-blur-xl">
             <div className="mb-6 flex items-center justify-between gap-4">
               <div>
                 <div className="flex items-center gap-2">
@@ -238,13 +238,13 @@ function DashboardPageContent() {
                   </h2>
                 </div>
 
-                <p className="mt-2 text-sm text-zinc-500">
+                <p className="mt-2 text-sm text-zinc-400">
                   Continue where you left off.
                 </p>
               </div>
 
               {(project || visibleCloudProjects.length > 0) && (
-                <span className="hidden rounded-full border border-zinc-800 bg-zinc-900 px-3 py-1 text-xs text-zinc-500 sm:inline-flex">
+                <span className="hidden rounded-full border border-zinc-800 bg-zinc-900 px-3 py-1 text-xs text-zinc-400 sm:inline-flex">
                   {visibleCloudProjects.length > 0
                     ? `${visibleCloudProjects.length} saved project${visibleCloudProjects.length === 1 ? "" : "s"}`
                     : `${projectFileCount} files`}
@@ -258,7 +258,7 @@ function DashboardPageContent() {
               <div
                 role="status"
                 aria-label="Loading your projects"
-                className="flex min-h-[250px] flex-col justify-center gap-4 rounded-2xl border border-zinc-800 bg-[#0D0D0D] px-6 py-6"
+                className="flex min-h-[250px] flex-col justify-center gap-4 rounded-2xl border border-zinc-800 bg-chat-canvas px-6 py-6"
               >
                 <div className="h-4 w-40 animate-pulse rounded bg-zinc-800" />
                 <div className="h-12 animate-pulse rounded-xl bg-zinc-800/70" />
@@ -267,16 +267,16 @@ function DashboardPageContent() {
             ) : cloudProjectsFailed && !project ? (
               // F-P1-2: the fetch failed — say so honestly instead of
               // presenting the failure as an empty account.
-              <div className="flex min-h-[250px] flex-col items-center justify-center rounded-2xl border border-dashed border-zinc-800 bg-[#0D0D0D] px-6 text-center">
+              <div className="flex min-h-[250px] flex-col items-center justify-center rounded-2xl border border-dashed border-zinc-800 bg-chat-canvas px-6 text-center">
                 <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl border border-zinc-800 bg-zinc-900">
-                  <FolderGit2 className="h-5 w-5 text-zinc-500" />
+                  <FolderGit2 className="h-5 w-5 text-zinc-400" />
                 </div>
 
                 <h3 className="text-sm font-medium text-white">
                   {"Couldn't load your saved projects"}
                 </h3>
 
-                <p className="mt-2 max-w-sm text-xs leading-5 text-zinc-500">
+                <p className="mt-2 max-w-sm text-xs leading-5 text-zinc-400">
                   Something went wrong while loading your projects. Your
                   saved projects are still there — try loading them again.
                 </p>
@@ -293,12 +293,12 @@ function DashboardPageContent() {
             ) : project || visibleCloudProjects.length > 0 ? (
               <div className="grid gap-4">
                 {cloudProjectsFailed && (
-                  <p className="rounded-xl border border-zinc-800 bg-[#0D0D0D] px-4 py-3 text-xs leading-5 text-zinc-400">
+                  <p className="rounded-xl border border-zinc-800 bg-chat-canvas px-4 py-3 text-xs leading-5 text-zinc-400">
                     {"Couldn't load your saved projects — showing the project saved in this browser. "}
                     <button
                       type="button"
                       onClick={retryCloudProjects}
-                      className="font-medium text-[#D4AF37] underline underline-offset-2 hover:text-[#E2C259]"
+                      className="font-medium text-gold underline underline-offset-2 hover:text-gold-hover"
                     >
                       Try again
                     </button>
@@ -319,36 +319,36 @@ function DashboardPageContent() {
                     key={cloudProject.id}
                     type="button"
                     onClick={() => openCloudProject(cloudProject)}
-                    className="group flex items-center justify-between rounded-2xl border border-zinc-800/70 bg-[#0D0D0D] px-4 py-3 text-left transition hover:border-zinc-700"
+                    className="group flex items-center justify-between rounded-2xl border border-zinc-800/70 bg-chat-canvas px-4 py-3 text-left transition hover:border-zinc-700"
                   >
                     <div className="flex items-center gap-3">
-                      <Code2 className="h-4 w-4 text-zinc-500" />
+                      <Code2 className="h-4 w-4 text-zinc-400" />
                       <div>
                         <p className="text-sm font-medium text-zinc-200">
                           {cloudProject.name}
                         </p>
-                        <p className="mt-0.5 text-xs text-zinc-600">
+                        <p className="mt-0.5 text-xs text-zinc-400">
                           {cloudProject.framework} · {cloudProject.files.length}{" "}
                           files · Saved to your account
                         </p>
                       </div>
                     </div>
 
-                    <ArrowRight className="h-4 w-4 text-zinc-600 transition group-hover:translate-x-1 group-hover:text-[#D4AF37]" />
+                    <ArrowRight className="h-4 w-4 text-zinc-400 transition group-hover:translate-x-1 group-hover:text-gold" />
                   </button>
                 ))}
               </div>
             ) : (
-              <div className="flex min-h-[250px] flex-col items-center justify-center rounded-2xl border border-dashed border-zinc-800 bg-[#0D0D0D] px-6 text-center">
+              <div className="flex min-h-[250px] flex-col items-center justify-center rounded-2xl border border-dashed border-zinc-800 bg-chat-canvas px-6 text-center">
                 <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl border border-zinc-800 bg-zinc-900">
-                  <FolderGit2 className="h-5 w-5 text-zinc-500" />
+                  <FolderGit2 className="h-5 w-5 text-zinc-400" />
                 </div>
 
                 <h3 className="text-sm font-medium text-white">
                   No projects yet
                 </h3>
 
-                <p className="mt-2 max-w-sm text-xs leading-5 text-zinc-500">
+                <p className="mt-2 max-w-sm text-xs leading-5 text-zinc-400">
                   Your generated projects will appear here once you start
                   building with ANVIX.
                 </p>
@@ -365,17 +365,17 @@ function DashboardPageContent() {
           </section>
 
           {/* ANVIX Agent */}
-          <aside className="rounded-3xl border border-zinc-800/80 bg-[#111111]/80 p-6 backdrop-blur-xl">
+          <aside className="rounded-3xl border border-zinc-800/80 bg-surface/80 p-6 backdrop-blur-xl">
             <div className="mb-6">
-              <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl border border-zinc-800 bg-[#0D0D0D]">
-                <Zap className="h-5 w-5 text-[#D4AF37]" />
+              <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl border border-zinc-800 bg-chat-canvas">
+                <Zap className="h-5 w-5 text-gold" />
               </div>
 
               <h2 className="text-lg font-semibold text-white">
                 ANVIX Agent
               </h2>
 
-              <p className="mt-2 text-sm leading-6 text-zinc-500">
+              <p className="mt-2 text-sm leading-6 text-zinc-400">
                 Your AI engineering agent for understanding and working across
                 your project.
               </p>
@@ -409,17 +409,17 @@ function DashboardPageContent() {
                 return (
                   <div
                     key={item.title}
-                    className="group flex gap-3 rounded-2xl border border-transparent p-3 transition hover:border-zinc-800 hover:bg-[#0D0D0D]"
+                    className="group flex gap-3 rounded-2xl border border-transparent p-3 transition hover:border-zinc-800 hover:bg-chat-canvas"
                   >
                     <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-zinc-800 bg-zinc-900">
-                      <Icon className="h-3.5 w-3.5 text-zinc-400 transition group-hover:text-[#D4AF37]" />
+                      <Icon className="h-3.5 w-3.5 text-zinc-400 transition group-hover:text-gold" />
                     </div>
 
                     <div>
                       <p className="text-sm font-medium text-zinc-200">
                         {item.title}
                       </p>
-                      <p className="mt-1 text-xs leading-5 text-zinc-600">
+                      <p className="mt-1 text-xs leading-5 text-zinc-400">
                         {item.description}
                       </p>
                     </div>
@@ -438,7 +438,7 @@ function DashboardPageContent() {
                   Start a new build
                 </span>
 
-                <ArrowRight className="h-3.5 w-3.5 text-[#D4AF37]" />
+                <ArrowRight className="h-3.5 w-3.5 text-gold" />
               </Link>
             </div>
           </aside>
