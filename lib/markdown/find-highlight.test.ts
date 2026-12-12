@@ -102,7 +102,7 @@ test("P2-9: a query with no match renders no marks", () => {
 
 test("P2-9: the mark keeps the gold treatment, not the browser default", () => {
   const html = renderMarkdown("A fox.", "fox");
-  assert.match(html, /<mark class="rounded bg-\[#D4AF37\]\/45 text-inherit">fox<\/mark>/);
+  assert.match(html, /<mark class="rounded bg-gold\/45 text-inherit">fox<\/mark>/);
 });
 
 test("P2-9: a query cannot inject markup", () => {
