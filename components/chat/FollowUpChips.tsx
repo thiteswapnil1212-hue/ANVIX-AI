@@ -1,6 +1,7 @@
 "use client";
 
 import { Sparkles } from "lucide-react";
+import { Button } from "@/components/ui/button";
 
 /**
  * Follow-up suggestion chips (Wave 2, persisted in I3).
@@ -59,42 +60,27 @@ export default function FollowUpChips({
     return (
       <div className="mt-3 flex flex-wrap gap-2">
         {followUps.map((followUp) => (
-          <button
+          <Button variant="outline" size="sm"
             key={followUp}
             type="button"
             onClick={() => onFollowUp(followUp)}
-            className="
-              inline-flex min-h-8 items-center rounded-full
-              border border-gold/25 bg-gold/[0.06]
-              px-3 py-1.5 text-left text-[13px] text-gold-hover
-              transition-colors hover:border-gold/50
-              hover:bg-gold/[0.12]
-              focus-visible:outline-none focus-visible:ring-2
-              focus-visible:ring-gold/60
-            "
+            className="rounded-full"
           >
             {followUp}
-          </button>
+          </Button>
         ))}
       </div>
     );
   }
 
   return (
-    <button
+    <Button variant="secondary" size="sm"
       type="button"
       onClick={onRequest}
-      className="
-        mt-3 inline-flex min-h-8 items-center gap-1.5
-        rounded-full border border-white/[0.08] bg-white/[0.03]
-        px-3 py-1.5 text-[13px] text-zinc-400
-        transition-colors hover:border-gold/30 hover:text-zinc-200
-        focus-visible:outline-none focus-visible:ring-2
-        focus-visible:ring-gold/60
-      "
+      className="mt-3 rounded-full"
     >
       <Sparkles className="h-3.5 w-3.5 text-gold/80" aria-hidden="true" />
       Suggest follow-ups
-    </button>
+    </Button>
   );
 }
