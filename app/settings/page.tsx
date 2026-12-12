@@ -53,6 +53,7 @@ import {
   Calendar,
   FileSearch,
 } from "lucide-react";
+import { Button } from "@/components/ui/button";
 
 const settingsSections = [
   {
@@ -623,21 +624,21 @@ function SettingsPageContent() {
                       className="h-10 min-w-56 flex-1 rounded-lg border border-white/[0.08] bg-chat-canvas px-3 text-sm text-zinc-100 outline-none transition placeholder:text-zinc-400 focus:border-gold/40"
                     />
 
-                    <button
+                    <Button
                       type="button"
                       onClick={() => void saveProfile()}
-                      className="inline-flex h-10 items-center rounded-lg bg-gold px-4 text-xs font-semibold text-black transition hover:bg-gold-hover"
+                     
                     >
                       Save profile
-                    </button>
+                    </Button>
 
-                    <button
+                    <Button variant="outline"
                       type="button"
                       onClick={() => void handleSignOut()}
-                      className="inline-flex h-10 items-center rounded-lg border border-white/[0.1] px-4 text-xs font-medium text-zinc-300 transition hover:border-white/[0.2] hover:text-white"
+                     
                     >
                       Sign out
-                    </button>
+                    </Button>
                   </div>
 
                   {profileStatus && (
@@ -801,14 +802,14 @@ function SettingsPageContent() {
                       . Only the last 4 characters are shown; the full key
                       is stored encrypted on the server and never leaves it.
                     </p>
-                    <button
+                    <Button variant="outline"
                       type="button"
                       disabled={byokSaving}
                       onClick={() => void handleRevokeKey()}
-                      className="inline-flex h-10 items-center rounded-lg border border-white/[0.1] px-4 text-xs font-medium text-zinc-300 transition hover:border-white/[0.2] hover:text-white disabled:opacity-50"
+                     
                     >
                       Remove key
-                    </button>
+                    </Button>
                   </div>
                 ) : (
                   <p className="text-sm leading-6 text-zinc-400">
@@ -837,14 +838,14 @@ function SettingsPageContent() {
                       placeholder="AIza…"
                       className="h-10 min-w-56 flex-1 rounded-lg border border-white/[0.08] bg-chat-canvas px-3 text-sm text-zinc-100 outline-none transition placeholder:text-zinc-400 focus:border-gold/40"
                     />
-                    <button
+                    <Button
                       type="button"
                       disabled={byokSaving}
                       onClick={() => void handleSaveKey()}
-                      className="inline-flex h-10 items-center rounded-lg bg-gold px-4 text-xs font-semibold text-black transition hover:bg-gold-hover disabled:opacity-50"
+                     
                     >
                       {byokSaving ? "Verifying…" : "Save & verify"}
-                    </button>
+                    </Button>
                   </div>
                 </div>
 
@@ -1001,14 +1002,14 @@ function SettingsPageContent() {
                 className="w-full rounded-lg border border-white/[0.08] bg-chat-canvas px-3 py-2 text-sm leading-6 text-zinc-100 outline-none placeholder:text-zinc-400 focus:border-gold/40 disabled:opacity-60"
               />
               <div className="flex flex-wrap items-center gap-3">
-                <button
+                <Button
                   type="button"
                   onClick={() => void saveCustomInstructionsForm()}
                   disabled={customInstructionsLoading}
-                  className="inline-flex h-10 items-center rounded-lg bg-gold px-4 text-xs font-semibold text-black transition hover:bg-gold-hover disabled:opacity-50"
+                 
                 >
                   Save instructions
-                </button>
+                </Button>
                 <span className="text-[11px] text-zinc-400">
                   {customInstructionsLoading
                     ? "Loading your instructions…"
@@ -1089,20 +1090,20 @@ function SettingsPageContent() {
                           maxLength={280}
                           className="h-9 min-w-56 flex-1 rounded-lg border border-white/[0.08] bg-chat-canvas px-3 text-sm text-zinc-100 outline-none focus:border-gold/40"
                         />
-                        <button
+                        <Button
                           type="button"
                           onClick={() => void saveMemoryEdit(memory.id)}
-                          className="inline-flex h-9 items-center rounded-lg bg-gold px-3.5 text-xs font-semibold text-black transition hover:bg-gold-hover"
+                         
                         >
                           Save
-                        </button>
-                        <button
+                        </Button>
+                        <Button variant="outline"
                           type="button"
                           onClick={() => setEditingMemoryId(null)}
-                          className="inline-flex h-9 items-center rounded-lg border border-white/[0.1] px-3.5 text-xs font-medium text-zinc-300 transition hover:border-white/[0.2] hover:text-white"
+                         
                         >
                           Cancel
-                        </button>
+                        </Button>
                       </div>
                     ) : (
                       <div className="flex items-start justify-between gap-3">
@@ -1116,23 +1117,23 @@ function SettingsPageContent() {
                           </p>
                         </div>
                         <div className="flex shrink-0 gap-2">
-                          <button
+                          <Button variant="outline" size="sm"
                             type="button"
                             onClick={() => {
                               setEditingMemoryId(memory.id);
                               setEditingMemoryText(memory.fact);
                             }}
-                            className="inline-flex h-8 items-center rounded-lg border border-white/[0.1] px-3 text-xs font-medium text-zinc-300 transition hover:border-white/[0.2] hover:text-white"
+                           
                           >
                             Edit
-                          </button>
-                          <button
+                          </Button>
+                          <Button variant="destructive" size="sm"
                             type="button"
                             onClick={() => void removeMemory(memory.id)}
-                            className="inline-flex h-8 items-center rounded-lg border border-red-500/20 px-3 text-xs font-medium text-red-400 transition hover:border-red-500/40"
+                           
                           >
                             Delete
-                          </button>
+                          </Button>
                         </div>
                       </div>
                     )}
