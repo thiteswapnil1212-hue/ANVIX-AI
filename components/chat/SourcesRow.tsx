@@ -32,7 +32,7 @@ export default function SourcesRow({
           <Globe className="h-3 w-3" aria-hidden="true" />
           {hasWebSource ? "Grounded" : "Your documents"}
         </span>
-        <p className="text-[10px] font-bold uppercase tracking-[0.17em] text-zinc-500">
+        <p className="text-[10px] font-bold uppercase tracking-[0.17em] text-zinc-400">
           Sources
         </p>
       </div>
@@ -40,7 +40,7 @@ export default function SourcesRow({
         {sources.map((source, index) => {
           const inner = (
             <>
-              <span className="shrink-0 font-medium tabular-nums text-zinc-500">
+              <span className="shrink-0 font-medium tabular-nums text-zinc-400">
                 {index + 1}.
               </span>
               <span className="max-w-[180px] truncate">
@@ -48,7 +48,7 @@ export default function SourcesRow({
               </span>
               {source.uri.startsWith("http") ? (
                 <ExternalLink
-                  className="h-3 w-3 shrink-0 text-zinc-500"
+                  className="h-3 w-3 shrink-0 text-zinc-400"
                   aria-hidden="true"
                 />
               ) : null}
@@ -61,7 +61,7 @@ export default function SourcesRow({
               target="_blank"
               rel="noopener noreferrer"
               title={source.title}
-              className={`${chipClass} transition-colors hover:border-[#D4AF37]/30 hover:bg-[#D4AF37]/[0.08] hover:text-[#E9C96B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF37]/60`}
+              className={`${chipClass} transition-colors hover:border-gold/30 hover:bg-gold/[0.08] hover:text-gold-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60`}
             >
               {inner}
             </a>
