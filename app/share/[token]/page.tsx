@@ -10,6 +10,7 @@ import type {
   ShareCommentRecord,
   SharePermission,
 } from "@/lib/share/share";
+import { Button } from "@/components/ui/button";
 
 type SharePayload =
   | {
@@ -229,13 +230,13 @@ export default function SharedPage() {
           </div>
           <h1 className="mt-5 text-lg font-semibold text-zinc-100">{shown.title}</h1>
           <p className="mt-3 text-sm leading-6 text-zinc-400">{shown.body}</p>
-          <button
+          <Button size="sm"
             type="button"
             onClick={() => router.push("/")}
-            className="mt-6 inline-flex items-center justify-center rounded-lg bg-gold px-4 py-2 text-xs font-semibold text-black transition hover:bg-gold-hover"
+            className="mt-6"
           >
             Go to ANVIX
-          </button>
+          </Button>
         </div>
       </div>
     );
@@ -312,21 +313,21 @@ export default function SharedPage() {
                 </p>
               </div>
               <div className="flex gap-2">
-                <button
+                <Button size="sm"
                   type="button"
                   onClick={handleOpenInWorkspace}
-                  className="rounded-lg bg-gold px-3 py-2 text-[11px] font-semibold text-black transition hover:bg-gold-hover"
+                 
                 >
                   Open in workspace
-                </button>
-                <button
+                </Button>
+                <Button variant="secondary" size="sm"
                   type="button"
                   onClick={handleDownloadZip}
-                  className="flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-chat-canvas px-3 py-2 text-[11px] font-medium text-zinc-300 transition hover:border-zinc-700"
+                 
                 >
                   <Download className="h-3 w-3" />
                   ZIP
-                </button>
+                </Button>
               </div>
             </div>
 
@@ -403,14 +404,14 @@ export default function SharedPage() {
                   placeholder="Briefly, what is wrong with this link?"
                   className="min-w-0 flex-1 rounded-lg border border-zinc-800 bg-chat-canvas px-3 py-2 text-xs text-zinc-200 outline-none placeholder:text-zinc-400"
                 />
-                <button
+                <Button variant="outline" size="sm"
                   type="button"
                   onClick={() => void handleReport()}
                   disabled={!reportReason.trim() || reportState === "sending"}
-                  className="shrink-0 rounded-lg border border-zinc-800 px-3 py-2 text-[11px] font-medium text-zinc-300 transition hover:border-zinc-700 disabled:opacity-50"
+                  className="shrink-0"
                 >
                   {reportState === "sending" ? "Sending…" : "Report"}
-                </button>
+                </Button>
               </div>
               {reportError && (
                 <p className="mt-2 text-[11px] text-red-300">{reportError}</p>
