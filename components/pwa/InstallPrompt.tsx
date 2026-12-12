@@ -54,7 +54,7 @@ export default function InstallPrompt({ quiet = false }: { quiet?: boolean }) {
   if (installed) {
     if (quiet) return null;
     return (
-      <p className="text-xs leading-5 text-zinc-500">
+      <p className="text-xs leading-5 text-zinc-400">
         ANVIX is installed on this device.
       </p>
     );
@@ -63,7 +63,7 @@ export default function InstallPrompt({ quiet = false }: { quiet?: boolean }) {
   if (!deferredPrompt) {
     if (quiet) return null;
     return (
-      <p className="text-xs leading-5 text-zinc-500">
+      <p className="text-xs leading-5 text-zinc-400">
         Your browser will offer installation when ANVIX is installable here.
         On iPhone/iPad, use Share → Add to Home Screen instead.
       </p>
@@ -87,12 +87,12 @@ export default function InstallPrompt({ quiet = false }: { quiet?: boolean }) {
         type="button"
         onClick={() => void install()}
         disabled={installing}
-        className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#D4AF37] px-4 text-xs font-semibold text-black transition hover:bg-[#E2C259] disabled:opacity-60"
+        className="inline-flex h-10 items-center gap-2 rounded-lg bg-gold px-4 text-xs font-semibold text-black transition hover:bg-gold-hover disabled:opacity-60"
       >
         <Download className="h-4 w-4" />
         {installing ? "Installing…" : "Install ANVIX"}
       </button>
-      <p className="text-xs leading-5 text-zinc-500">
+      <p className="text-xs leading-5 text-zinc-400">
         Adds ANVIX to your home screen for full-screen, app-like use.
       </p>
     </div>
