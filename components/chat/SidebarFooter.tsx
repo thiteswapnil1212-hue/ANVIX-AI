@@ -11,6 +11,7 @@ import {
 import { useAuth } from "@/components/auth/AuthProvider";
 import { fetchUsage, type UsageStatus } from "@/lib/byok/client";
 import { accountInitials } from "@/lib/account-initials";
+import { Button } from "@/components/ui/button";
 
 /**
  * Sidebar footer — extracted render-only from ChatSidebar (P1 split)
@@ -123,13 +124,13 @@ function UsageFailed({
       <p className="text-[11px] font-medium text-zinc-400">
         Usage unavailable
       </p>
-      <button
+      <Button variant="ghost"
         type="button"
         onClick={onRetry}
-        className="shrink-0 rounded-md px-1.5 py-0.5 text-[11px] font-medium text-gold transition hover:text-yellow-300 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-gold/60"
+        className="shrink-0 text-[11px] text-gold hover:text-yellow-300"
       >
         Retry
-      </button>
+      </Button>
     </div>
   );
 }
