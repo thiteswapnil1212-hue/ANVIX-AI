@@ -11,6 +11,7 @@ import {
   Tag,
   Trash2,
 } from "lucide-react";
+import { Button } from "@/components/ui/button";
 
 /**
  * One sidebar thread row — extracted render-only from ChatSidebar
@@ -326,31 +327,23 @@ export default function ThreadRow({
                   Delete this chat?
                 </p>
                 <div className="mt-2 flex gap-1.5">
-                  <button
+                  <Button variant="destructive" size="sm"
                     type="button"
                     onClick={() => {
                       onDelete(thread.id);
                       onCloseMenu();
                     }}
-                    className="
-                      flex-1 rounded-lg bg-red-500/90
-                      px-2.5 py-1.5 text-xs font-medium
-                      text-white transition hover:bg-red-500
-                    "
+                    className="flex-1 bg-red-500/90 text-xs text-white hover:bg-red-500"
                   >
                     Yes, delete
-                  </button>
-                  <button
+                  </Button>
+                  <Button variant="outline" size="sm"
                     type="button"
                     onClick={() => setConfirmingDelete(false)}
-                    className="
-                      flex-1 rounded-lg border border-zinc-700
-                      px-2.5 py-1.5 text-xs font-medium
-                      text-zinc-300 transition hover:bg-zinc-800/70
-                    "
+                    className="flex-1"
                   >
                     Cancel
-                  </button>
+                  </Button>
                 </div>
               </div>
             ) : (
@@ -444,18 +437,13 @@ export default function ThreadRow({
                 focus:border-gold/40
               "
             />
-            <button
+            <Button variant="outline" size="sm"
               type="button"
               onClick={() => onCommitFolder(thread, newFolderValue)}
-              className="
-                shrink-0 rounded-lg border border-gold/40
-                bg-gold/10 px-2.5 py-1.5
-                text-xs font-medium text-gold
-                transition hover:bg-gold/20
-              "
+              className="shrink-0"
             >
               Move
-            </button>
+            </Button>
           </div>
 
           <p className="mt-3 text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-400">
@@ -481,18 +469,13 @@ export default function ThreadRow({
                 focus:border-gold/40
               "
             />
-            <button
+            <Button variant="outline" size="sm"
               type="button"
               onClick={() => onCommitTags(thread)}
-              className="
-                shrink-0 rounded-lg border border-gold/40
-                bg-gold/10 px-2.5 py-1.5
-                text-xs font-medium text-gold
-                transition hover:bg-gold/20
-              "
+              className="shrink-0"
             >
               Save
-            </button>
+            </Button>
           </div>
           {thread.tags && thread.tags.length > 0 && (
             <p className="mt-2 flex flex-wrap items-center gap-1 text-[11px] text-zinc-400">
