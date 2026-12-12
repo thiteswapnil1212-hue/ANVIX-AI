@@ -48,7 +48,7 @@ export default function ImagePanel({
             min-w-0 flex-1 rounded-lg border border-white/10
             bg-white/[0.04] px-2.5 py-2
             text-[13px] text-zinc-100 outline-none
-            placeholder:text-zinc-500
+            placeholder:text-zinc-400
             focus-visible:ring-2 focus-visible:ring-gold/60
             disabled:opacity-60
           "
