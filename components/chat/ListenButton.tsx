@@ -88,10 +88,10 @@ export default function ListenButton({ text }: { text: string }) {
           inline-flex min-h-11 items-center justify-center gap-1.5
           rounded-lg border border-white/10 bg-white/[0.04]
           px-2.5 text-xs font-medium text-zinc-400
-          transition-colors hover:border-[#D4AF37]/30
-          hover:bg-[#D4AF37]/[0.08] hover:text-[#E9C96B]
+          transition-colors hover:border-gold/30
+          hover:bg-gold/[0.08] hover:text-gold-hover
           focus-visible:outline-none focus-visible:ring-2
-          focus-visible:ring-[#D4AF37]/60
+          focus-visible:ring-gold/60
           disabled:cursor-not-allowed disabled:opacity-50
         "
       >
@@ -107,7 +107,7 @@ export default function ListenButton({ text }: { text: string }) {
         <span>{label}</span>
       </button>
       {state === "playing" && source === "browser" ? (
-        <span className="text-[11px] text-zinc-500">
+        <span className="text-[11px] text-zinc-400">
           Browser voice — Gemini voice unavailable
         </span>
       ) : null}
