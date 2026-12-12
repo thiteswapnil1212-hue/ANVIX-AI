@@ -87,8 +87,8 @@ test("chat action row: buttons have a 44px hit area", () => {
     ["ListenButton", listenButton],
   ] as const) {
     assert.ok(
-      source.includes("min-h-11"),
-      `${name} buttons must be 44px tall (min-h-11)`
+      source.includes("min-h-11") || source.includes('size="lg"'),
+      `${name} buttons must be 44px tall (min-h-11, or Button size="lg" which is h-11)`
     );
   }
 });
