@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Download } from "lucide-react";
+import { Button } from "@/components/ui/button";
 
 /**
  * "Install ANVIX" button, shown only when the browser offers installation.
@@ -83,15 +84,15 @@ export default function InstallPrompt({ quiet = false }: { quiet?: boolean }) {
 
   return (
     <div className="flex flex-wrap items-center gap-3">
-      <button
+      <Button
         type="button"
         onClick={() => void install()}
         disabled={installing}
-        className="inline-flex h-10 items-center gap-2 rounded-lg bg-gold px-4 text-xs font-semibold text-black transition hover:bg-gold-hover disabled:opacity-60"
+       
       >
         <Download className="h-4 w-4" />
         {installing ? "Installing…" : "Install ANVIX"}
-      </button>
+      </Button>
       <p className="text-xs leading-5 text-zinc-400">
         Adds ANVIX to your home screen for full-screen, app-like use.
       </p>
