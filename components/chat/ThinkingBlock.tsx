@@ -38,19 +38,19 @@ export default function ThinkingBlock({ thinking }: { thinking: string }) {
           text-left text-xs font-medium text-zinc-400
           transition-colors hover:text-zinc-200
           focus-visible:outline-none
-          focus-visible:ring-2 focus-visible:ring-[#D4AF37]/60
+          focus-visible:ring-2 focus-visible:ring-gold/60
         "
       >
         <ChevronDown
           className={`
-            h-3.5 w-3.5 shrink-0 text-zinc-500
+            h-3.5 w-3.5 shrink-0 text-zinc-400
             transition-transform duration-150
             ${open ? "" : "-rotate-90"}
           `}
           aria-hidden="true"
         />
         <Sparkles
-          className="h-3.5 w-3.5 shrink-0 text-[#D4AF37]"
+          className="h-3.5 w-3.5 shrink-0 text-gold"
           aria-hidden="true"
         />
         Thinking
