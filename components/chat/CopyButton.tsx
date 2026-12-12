@@ -78,10 +78,10 @@ export default function CopyButton({
         inline-flex min-h-11 items-center justify-center gap-1.5
         rounded-lg border border-white/10 bg-white/[0.04]
         px-2.5 text-xs font-medium text-zinc-400
-        transition-colors hover:border-[#D4AF37]/30
-        hover:bg-[#D4AF37]/[0.08] hover:text-[#E9C96B]
+        transition-colors hover:border-gold/30
+        hover:bg-gold/[0.08] hover:text-gold-hover
         focus-visible:outline-none focus-visible:ring-2
-        focus-visible:ring-[#D4AF37]/60
+        focus-visible:ring-gold/60
         ${className}
       `}
     >
