@@ -260,14 +260,14 @@ export default function AssistantPicker({
           disabled:cursor-not-allowed disabled:opacity-50
           focus-visible:outline-none
           focus-visible:ring-2
-          focus-visible:ring-[#D4AF37]/60
+          focus-visible:ring-gold/60
         "
       >
         <AssistantIcon icon={CurrentIcon} size={14} />
         <span className="truncate">{currentName}</span>
         <ChevronDown
           className={`
-            h-3.5 w-3.5 shrink-0 text-zinc-500
+            h-3.5 w-3.5 shrink-0 text-zinc-400
             transition-transform duration-150
             ${open ? "rotate-180" : ""}
           `}
@@ -283,7 +283,7 @@ export default function AssistantPicker({
             w-[min(300px,calc(100vw-32px))]
             overflow-y-auto overflow-x-hidden
             rounded-xl border border-zinc-800
-            bg-[#18181B] p-1.5
+            bg-surface-3 p-1.5
             shadow-[0_16px_45px_rgba(0,0,0,0.55)]
           "
           role="listbox"
@@ -307,7 +307,7 @@ export default function AssistantPicker({
             </span>
             {value === "none" && (
               <Check
-                className="h-4 w-4 shrink-0 text-[#D4AF37]"
+                className="h-4 w-4 shrink-0 text-gold"
                 aria-hidden="true"
               />
             )}
@@ -315,7 +315,7 @@ export default function AssistantPicker({
 
           {signedIn && rankedGenerated.length > 0 && (
             <>
-              <p className="px-2.5 pb-1 pt-2 text-[10px] font-medium uppercase tracking-[0.1em] text-zinc-500">
+              <p className="px-2.5 pb-1 pt-2 text-[10px] font-medium uppercase tracking-[0.1em] text-zinc-400">
                 For you
               </p>
               {rankedGenerated.map((assistant) => {
@@ -339,13 +339,13 @@ export default function AssistantPicker({
                       <span className="truncate text-zinc-200">
                         {assistant.name}
                       </span>
-                      <span className="shrink-0 rounded-full border border-[#D4AF37]/40 px-1.5 py-0.5 text-[10px] font-medium text-[#D4AF37]">
+                      <span className="shrink-0 rounded-full border border-gold/40 px-1.5 py-0.5 text-[10px] font-medium text-gold">
                         Generated
                       </span>
                     </span>
                     {value === optionValue && (
                       <Check
-                        className="h-4 w-4 shrink-0 text-[#D4AF37]"
+                        className="h-4 w-4 shrink-0 text-gold"
                         aria-hidden="true"
                       />
                     )}
@@ -357,7 +357,7 @@ export default function AssistantPicker({
 
           {signedIn && userAssistants.length > 0 && (
             <>
-              <p className="px-2.5 pb-1 pt-2 text-[10px] font-medium uppercase tracking-[0.1em] text-zinc-500">
+              <p className="px-2.5 pb-1 pt-2 text-[10px] font-medium uppercase tracking-[0.1em] text-zinc-400">
                 Your assistants
               </p>
               {rankedSaved.map((assistant) => {
@@ -384,7 +384,7 @@ export default function AssistantPicker({
                     </span>
                     {value === optionValue && (
                       <Check
-                        className="h-4 w-4 shrink-0 text-[#D4AF37]"
+                        className="h-4 w-4 shrink-0 text-gold"
                         aria-hidden="true"
                       />
                     )}
@@ -394,7 +394,7 @@ export default function AssistantPicker({
             </>
           )}
 
-          <p className="px-2.5 pb-1 pt-2 text-[10px] font-medium uppercase tracking-[0.1em] text-zinc-500">
+          <p className="px-2.5 pb-1 pt-2 text-[10px] font-medium uppercase tracking-[0.1em] text-zinc-400">
             Starters
           </p>
           {visibleStarters.map((starter) => {
@@ -421,7 +421,7 @@ export default function AssistantPicker({
                 </span>
                 {value === optionValue && (
                   <Check
-                    className="h-4 w-4 shrink-0 text-[#D4AF37]"
+                    className="h-4 w-4 shrink-0 text-gold"
                     aria-hidden="true"
                   />
                 )}
@@ -453,7 +453,7 @@ export default function AssistantPicker({
               className="
                 flex w-full items-center gap-2
                 rounded-lg px-2.5 py-2 text-left
-                text-sm font-medium text-[#D4AF37]
+                text-sm font-medium text-gold
                 transition-colors hover:bg-zinc-800/70
               "
             >
