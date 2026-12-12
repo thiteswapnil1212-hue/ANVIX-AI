@@ -270,12 +270,12 @@ export default function AuthPage() {
   // set-a-new-password form on this page.
   if (!isRecovery && (authLoading || user)) {
     return (
-      <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#080808] text-white">
+      <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-background text-white">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 overflow-hidden"
         >
-          <div className="absolute -left-40 -top-40 h-[450px] w-[450px] rounded-full bg-[#c9a44c]/[0.08] blur-[130px]" />
+          <div className="absolute -left-40 -top-40 h-[450px] w-[450px] rounded-full bg-gold/[0.08] blur-[130px]" />
         </div>
         <p className="relative text-sm text-white/55" role="status">
           {authLoading
@@ -287,14 +287,14 @@ export default function AuthPage() {
   }
 
   return (
-    <main className="relative min-h-screen overflow-hidden bg-[#080808] text-white">
+    <main className="relative min-h-screen overflow-hidden bg-background text-white">
       {/* Background glow */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 overflow-hidden"
       >
-        <div className="absolute -left-40 -top-40 h-[450px] w-[450px] rounded-full bg-[#c9a44c]/[0.08] blur-[130px]" />
-        <div className="absolute -bottom-48 -right-40 h-[500px] w-[500px] rounded-full bg-[#c9a44c]/[0.06] blur-[140px]" />
+        <div className="absolute -left-40 -top-40 h-[450px] w-[450px] rounded-full bg-gold/[0.08] blur-[130px]" />
+        <div className="absolute -bottom-48 -right-40 h-[500px] w-[500px] rounded-full bg-gold/[0.06] blur-[140px]" />
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_0%,#080808_75%)]" />
       </div>
 
@@ -305,7 +305,7 @@ export default function AuthPage() {
           className="group inline-flex items-center gap-3"
           aria-label="ANVIX AI home"
         >
-          <span className="relative flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#c9a44c]/30 bg-[#c9a44c]/10">
+          <span className="relative flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-gold/30 bg-gold/10">
             <Image
               src="/logo.png"
               alt="ANVIX AI logo"
@@ -317,14 +317,14 @@ export default function AuthPage() {
           </span>
 
           <span className="text-lg font-semibold tracking-[0.16em]">
-            ANVIX<span className="text-[#d4b35e]"> AI</span>
+            ANVIX<span className="text-gold"> AI</span>
           </span>
         </Link>
 
         <div className="flex items-center gap-4 sm:gap-6">
           <Link
             href="/pricing"
-            className="text-sm font-medium text-[#d4b35e] transition hover:text-[#f0d98d]"
+            className="text-sm font-medium text-gold transition hover:text-gold-hover"
           >
             Pricing
           </Link>
@@ -342,25 +342,25 @@ export default function AuthPage() {
 
       {/* Main */}
       <section className="relative z-10 flex min-h-[calc(100vh-80px)] items-center justify-center px-4 pb-12 pt-4 sm:px-6">
-        <div className="grid w-full max-w-5xl overflow-hidden rounded-3xl border border-white/[0.09] bg-[#101010]/90 shadow-[0_25px_100px_rgba(0,0,0,0.45)] backdrop-blur-xl lg:grid-cols-[1fr_0.95fr]">
+        <div className="grid w-full max-w-5xl overflow-hidden rounded-3xl border border-white/[0.09] bg-surface/90 shadow-[0_25px_100px_rgba(0,0,0,0.45)] backdrop-blur-xl lg:grid-cols-[1fr_0.95fr]">
 
           {/* Left panel */}
-          <aside className="relative hidden flex-col justify-between overflow-hidden border-r border-white/[0.08] bg-[#0d0d0d] p-10 lg:flex xl:p-12">
+          <aside className="relative hidden flex-col justify-between overflow-hidden border-r border-white/[0.08] bg-chat-canvas p-10 lg:flex xl:p-12">
             <div
               aria-hidden="true"
-              className="absolute -right-24 top-20 h-72 w-72 rounded-full border border-[#d4b35e]/10"
+              className="absolute -right-24 top-20 h-72 w-72 rounded-full border border-gold/10"
             />
             <div
               aria-hidden="true"
-              className="absolute -right-12 top-32 h-48 w-48 rounded-full border border-[#d4b35e]/10"
+              className="absolute -right-12 top-32 h-48 w-48 rounded-full border border-gold/10"
             />
             <div
               aria-hidden="true"
-              className="absolute bottom-20 left-10 h-64 w-64 rounded-full bg-[#c9a44c]/[0.06] blur-[90px]"
+              className="absolute bottom-20 left-10 h-64 w-64 rounded-full bg-gold/[0.06] blur-[90px]"
             />
 
             <div className="relative">
-              <div className="mb-8 inline-flex items-center gap-2 rounded-full border border-[#d4b35e]/20 bg-[#d4b35e]/[0.07] px-3 py-1.5 text-xs text-[#dfc477]">
+              <div className="mb-8 inline-flex items-center gap-2 rounded-full border border-gold/20 bg-gold/[0.07] px-3 py-1.5 text-xs text-gold-hover">
                 <Sparkles size={14} />
                 Your AI workspace
               </div>
@@ -370,7 +370,7 @@ export default function AuthPage() {
                 <br />
                 Build with
                 <br />
-                <span className="text-[#d4b35e]">
+                <span className="text-gold">
                   intelligence.
                 </span>
               </h1>
@@ -382,15 +382,15 @@ export default function AuthPage() {
 
               {/* AI Models */}
               <div className="mt-8 space-y-3">
-                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-white/35">
+                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-zinc-400">
                   Explore our AI models
                 </p>
 
                 {/* Default model — available after sign-in */}
-                <div className="rounded-xl border border-[#d4b35e]/20 bg-[#d4b35e]/[0.06] p-4">
+                <div className="rounded-xl border border-gold/20 bg-gold/[0.06] p-4">
                   <div className="flex items-center justify-between gap-3">
                     <div className="flex items-center gap-2">
-                      <Zap size={16} className="text-[#dfc477]" />
+                      <Zap size={16} className="text-gold-hover" />
                       <span className="text-sm font-medium text-white">
                         Gemini 3.5 Flash-Lite
                       </span>
@@ -413,7 +413,7 @@ export default function AuthPage() {
                     <div className="flex items-center gap-2">
                       <BrainCircuit
                         size={16}
-                        className="text-[#d4b35e]"
+                        className="text-gold"
                       />
                       <span className="text-sm font-medium text-white">
                         More AI models
@@ -422,7 +422,7 @@ export default function AuthPage() {
 
                     <LockKeyhole
                       size={15}
-                      className="text-[#d4b35e]"
+                      className="text-gold"
                     />
                   </div>
 
@@ -435,7 +435,7 @@ export default function AuthPage() {
 
                 <Link
                   href="/pricing"
-                  className="group inline-flex items-center gap-2 pt-1 text-sm font-medium text-[#d4b35e] transition hover:text-[#f0d98d]"
+                  className="group inline-flex items-center gap-2 pt-1 text-sm font-medium text-gold transition hover:text-gold-hover"
                 >
                   Explore plans and pricing
                   <ArrowRight
@@ -449,7 +449,7 @@ export default function AuthPage() {
             {/* Workspace card */}
             <div className="relative mt-10 rounded-2xl border border-white/[0.08] bg-white/[0.025] p-5">
               <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#d4b35e]/10 text-[#dfc477]">
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gold/10 text-gold-hover">
                   <LockKeyhole size={19} />
                 </div>
 
@@ -464,7 +464,7 @@ export default function AuthPage() {
               </div>
             </div>
 
-            <p className="relative mt-8 text-xs text-white/25">
+            <p className="relative mt-8 text-xs text-zinc-400">
               © {new Date().getFullYear()} ANVIX AI
             </p>
           </aside>
@@ -492,7 +492,7 @@ export default function AuthPage() {
               </div>
 
               <div className="mb-8">
-                <p className="mb-3 text-xs font-medium uppercase tracking-[0.2em] text-[#d4b35e]">
+                <p className="mb-3 text-xs font-medium uppercase tracking-[0.2em] text-gold">
                   {isRecovery
                     ? "Reset password"
                     : isSignup
@@ -551,7 +551,7 @@ export default function AuthPage() {
                         onChange={(e) => setNewPassword(e.target.value)}
                         required
                         minLength={8}
-                        className="h-12 w-full rounded-xl border border-white/10 bg-white/[0.035] pl-11 pr-12 text-sm text-white outline-none transition placeholder:text-white/25 focus:border-[#d4b35e]/60 focus:bg-white/[0.05] focus:ring-2 focus:ring-[#d4b35e]/10"
+                        className="h-12 w-full rounded-xl border border-white/10 bg-white/[0.035] pl-11 pr-12 text-sm text-white outline-none transition placeholder:text-zinc-400 focus:border-gold/60 focus:bg-white/[0.05] focus:ring-2 focus:ring-gold/10"
                       />
 
                       <button
@@ -564,7 +564,7 @@ export default function AuthPage() {
                             ? "Hide password"
                             : "Show password"
                         }
-                        className="absolute right-3 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-white/35 transition hover:bg-white/5 hover:text-white"
+                        className="absolute right-3 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-zinc-400 transition hover:bg-white/5 hover:text-white"
                       >
                         {showNewPassword ? (
                           <EyeOff size={17} />
@@ -574,7 +574,7 @@ export default function AuthPage() {
                       </button>
                     </div>
 
-                    <p className="mt-2 text-xs text-white/35">
+                    <p className="mt-2 text-xs text-zinc-400">
                       Use at least 8 characters.
                     </p>
                   </div>
@@ -602,7 +602,7 @@ export default function AuthPage() {
                         onChange={(e) => setConfirmPassword(e.target.value)}
                         required
                         minLength={8}
-                        className="h-12 w-full rounded-xl border border-white/10 bg-white/[0.035] pl-11 pr-4 text-sm text-white outline-none transition placeholder:text-white/25 focus:border-[#d4b35e]/60 focus:bg-white/[0.05] focus:ring-2 focus:ring-[#d4b35e]/10"
+                        className="h-12 w-full rounded-xl border border-white/10 bg-white/[0.035] pl-11 pr-4 text-sm text-white outline-none transition placeholder:text-zinc-400 focus:border-gold/60 focus:bg-white/[0.05] focus:ring-2 focus:ring-gold/10"
                       />
                     </div>
                   </div>
@@ -619,7 +619,7 @@ export default function AuthPage() {
                   <button
                     type="submit"
                     disabled={recoverySubmitting}
-                    className="group flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#d4b35e] to-[#c6a34a] text-sm font-semibold text-black shadow-lg shadow-[#c9a44c]/10 transition hover:brightness-110 active:scale-[0.99] disabled:cursor-wait disabled:opacity-70"
+                    className="group flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-gold to-gold text-sm font-semibold text-black shadow-lg shadow-gold/10 transition hover:brightness-110 active:scale-[0.99] disabled:cursor-wait disabled:opacity-70"
                   >
                     {recoverySubmitting
                       ? "Please wait…"
@@ -641,7 +641,7 @@ export default function AuthPage() {
                   onClick={() => switchMode("signin")}
                   className={`rounded-lg py-2.5 text-sm font-medium transition ${
                     !isSignup
-                      ? "bg-[#d4b35e] text-black shadow-lg shadow-[#d4b35e]/10"
+                      ? "bg-gold text-black shadow-lg shadow-gold/10"
                       : "text-white/45 hover:text-white"
                   }`}
                 >
@@ -653,7 +653,7 @@ export default function AuthPage() {
                   onClick={() => switchMode("signup")}
                   className={`rounded-lg py-2.5 text-sm font-medium transition ${
                     isSignup
-                      ? "bg-[#d4b35e] text-black shadow-lg shadow-[#d4b35e]/10"
+                      ? "bg-gold text-black shadow-lg shadow-gold/10"
                       : "text-white/45 hover:text-white"
                   }`}
                 >
@@ -690,7 +690,7 @@ export default function AuthPage() {
                         onChange={(e) => setName(e.target.value)}
                         required
                         minLength={2}
-                        className="h-12 w-full rounded-xl border border-white/10 bg-white/[0.035] pl-11 pr-4 text-sm text-white outline-none transition placeholder:text-white/25 focus:border-[#d4b35e]/60 focus:bg-white/[0.05] focus:ring-2 focus:ring-[#d4b35e]/10"
+                        className="h-12 w-full rounded-xl border border-white/10 bg-white/[0.035] pl-11 pr-4 text-sm text-white outline-none transition placeholder:text-zinc-400 focus:border-gold/60 focus:bg-white/[0.05] focus:ring-2 focus:ring-gold/10"
                       />
                     </div>
                   </div>
@@ -718,7 +718,7 @@ export default function AuthPage() {
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       required
-                      className="h-12 w-full rounded-xl border border-white/10 bg-white/[0.035] pl-11 pr-4 text-sm text-white outline-none transition placeholder:text-white/25 focus:border-[#d4b35e]/60 focus:bg-white/[0.05] focus:ring-2 focus:ring-[#d4b35e]/10"
+                      className="h-12 w-full rounded-xl border border-white/10 bg-white/[0.035] pl-11 pr-4 text-sm text-white outline-none transition placeholder:text-zinc-400 focus:border-gold/60 focus:bg-white/[0.05] focus:ring-2 focus:ring-gold/10"
                     />
                   </div>
                 </div>
@@ -737,7 +737,7 @@ export default function AuthPage() {
                         type="button"
                         onClick={handleForgotPassword}
                         disabled={resetBusy}
-                        className="text-xs text-[#d4b35e] transition hover:text-[#f0d98d] disabled:cursor-not-allowed disabled:opacity-50"
+                        className="text-xs text-gold transition hover:text-gold-hover disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         {resetBusy ? "Sending…" : "Forgot password?"}
                       </button>
@@ -761,7 +761,7 @@ export default function AuthPage() {
                       onChange={(e) => setPassword(e.target.value)}
                       required
                       minLength={8}
-                      className="h-12 w-full rounded-xl border border-white/10 bg-white/[0.035] pl-11 pr-12 text-sm text-white outline-none transition placeholder:text-white/25 focus:border-[#d4b35e]/60 focus:bg-white/[0.05] focus:ring-2 focus:ring-[#d4b35e]/10"
+                      className="h-12 w-full rounded-xl border border-white/10 bg-white/[0.035] pl-11 pr-12 text-sm text-white outline-none transition placeholder:text-zinc-400 focus:border-gold/60 focus:bg-white/[0.05] focus:ring-2 focus:ring-gold/10"
                     />
 
                     <button
@@ -772,7 +772,7 @@ export default function AuthPage() {
                       aria-label={
                         showPassword ? "Hide password" : "Show password"
                       }
-                      className="absolute right-3 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-white/35 transition hover:bg-white/5 hover:text-white"
+                      className="absolute right-3 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-zinc-400 transition hover:bg-white/5 hover:text-white"
                     >
                       {showPassword ? (
                         <EyeOff size={17} />
@@ -783,7 +783,7 @@ export default function AuthPage() {
                   </div>
 
                   {isSignup && (
-                    <p className="mt-2 text-xs text-white/35">
+                    <p className="mt-2 text-xs text-zinc-400">
                       Use at least 8 characters.
                     </p>
                   )}
@@ -797,21 +797,21 @@ export default function AuthPage() {
                       onChange={(e) =>
                         setAcceptedTerms(e.target.checked)
                       }
-                      className="mt-1 h-4 w-4 shrink-0 accent-[#d4b35e]"
+                      className="mt-1 h-4 w-4 shrink-0 accent-gold"
                     />
 
                     <span>
                       I agree to the{" "}
                       <Link
                         href="/terms"
-                        className="text-[#d4b35e] hover:underline"
+                        className="text-gold hover:underline"
                       >
                         Terms of Service
                       </Link>{" "}
                       and{" "}
                       <Link
                         href="/privacy"
-                        className="text-[#d4b35e] hover:underline"
+                        className="text-gold hover:underline"
                       >
                         Privacy Policy
                       </Link>
@@ -832,7 +832,7 @@ export default function AuthPage() {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="group flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#d4b35e] to-[#c6a34a] text-sm font-semibold text-black shadow-lg shadow-[#c9a44c]/10 transition hover:brightness-110 active:scale-[0.99] disabled:cursor-wait disabled:opacity-70"
+                  className="group flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-gold to-gold text-sm font-semibold text-black shadow-lg shadow-gold/10 transition hover:brightness-110 active:scale-[0.99] disabled:cursor-wait disabled:opacity-70"
                 >
                   {submitting
                     ? "Please wait…"
@@ -854,7 +854,7 @@ export default function AuthPage() {
               {hasSocialSignIn && (
                 <div className="my-6 flex items-center gap-3">
                   <div className="h-px flex-1 bg-white/[0.08]" />
-                  <span className="text-xs text-white/25">OR</span>
+                  <span className="text-xs text-zinc-400">OR</span>
                   <div className="h-px flex-1 bg-white/[0.08]" />
                 </div>
               )}
@@ -869,7 +869,7 @@ export default function AuthPage() {
                   onClick={() =>
                     switchMode(isSignup ? "signin" : "signup")
                   }
-                  className="font-medium text-[#d4b35e] transition hover:text-[#f0d98d]"
+                  className="font-medium text-gold transition hover:text-gold-hover"
                 >
                   {isSignup ? "Sign in" : "Create an account"}
                 </button>
@@ -881,7 +881,7 @@ export default function AuthPage() {
               <div className="mt-5 text-center">
                 <Link
                   href="/pricing"
-                  className="inline-flex items-center gap-2 text-sm text-white/45 transition hover:text-[#d4b35e]"
+                  className="inline-flex items-center gap-2 text-sm text-white/45 transition hover:text-gold"
                 >
                   View ANVIX AI plans
                   <ArrowRight size={15} />
@@ -889,7 +889,7 @@ export default function AuthPage() {
               </div>
 
               {/* Secure access */}
-              <div className="mt-8 flex items-center justify-center gap-2 text-xs text-white/25">
+              <div className="mt-8 flex items-center justify-center gap-2 text-xs text-zinc-400">
                 <CheckCircle2 size={14} />
                 <span>Secure account access</span>
               </div>
