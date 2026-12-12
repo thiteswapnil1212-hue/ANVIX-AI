@@ -6,6 +6,7 @@ import {
   startReadAloud,
   type ReadAloudHandle,
 } from "@/lib/tts-client";
+import { Button } from "@/components/ui/button";
 
 /**
  * "Listen" on an assistant reply.
@@ -74,7 +75,7 @@ export default function ListenButton({ text }: { text: string }) {
 
   return (
     <span className="inline-flex items-center gap-1.5">
-      <button
+      <Button variant="secondary" size="lg"
         type="button"
         onClick={() => void handleClick()}
         aria-label={label}
@@ -83,17 +84,7 @@ export default function ListenButton({ text }: { text: string }) {
             ? "Stop reading aloud"
             : "Listen to this reply"
         }
-        className="
-          tap-target
-          inline-flex min-h-11 items-center justify-center gap-1.5
-          rounded-lg border border-white/10 bg-white/[0.04]
-          px-2.5 text-xs font-medium text-zinc-400
-          transition-colors hover:border-gold/30
-          hover:bg-gold/[0.08] hover:text-gold-hover
-          focus-visible:outline-none focus-visible:ring-2
-          focus-visible:ring-gold/60
-          disabled:cursor-not-allowed disabled:opacity-50
-        "
+        className="tap-target"
       >
         {state === "playing" ? (
           <Square
@@ -105,7 +96,7 @@ export default function ListenButton({ text }: { text: string }) {
           <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
         )}
         <span>{label}</span>
-      </button>
+      </Button>
       {state === "playing" && source === "browser" ? (
         <span className="text-[11px] text-zinc-400">
           Browser voice — Gemini voice unavailable
