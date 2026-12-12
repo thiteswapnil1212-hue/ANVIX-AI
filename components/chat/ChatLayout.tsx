@@ -197,7 +197,7 @@ function EmptyStateArt() {
         cy="100"
         r="96"
         fill="none"
-        stroke="#D4AF37"
+        className="stroke-gold"
         strokeOpacity="0.18"
         strokeDasharray="2 6"
       />
@@ -215,20 +215,20 @@ function EmptyStateArt() {
         rx="96"
         ry="38"
         fill="none"
-        stroke="#D4AF37"
+        className="stroke-gold"
         strokeOpacity="0.25"
         transform="rotate(-25 100 100)"
       />
       <path
         d="M100 22 L112 44 L88 44 Z"
         fill="none"
-        stroke="#D4AF37"
+        className="stroke-gold"
         strokeOpacity="0.5"
         strokeWidth="1.5"
         strokeLinejoin="round"
       />
-      <circle cx="172" cy="62" r="3" fill="#D4AF37" fillOpacity="0.6" />
-      <circle cx="28" cy="138" r="2" fill="#D4AF37" fillOpacity="0.4" />
+      <circle cx="172" cy="62" r="3" className="fill-gold" fillOpacity="0.6" />
+      <circle cx="28" cy="138" r="2" className="fill-gold" fillOpacity="0.4" />
       <circle cx="140" cy="170" r="2" fill="#FFFFFF" fillOpacity="0.3" />
     </svg>
   );
@@ -4027,16 +4027,16 @@ export default function ChatLayout() {
         justify-center
         rounded-xl
         border
-        border-[#D4AF37]/40
-        bg-[#D4AF37]/10
-        text-[#E9C96B]
+        border-gold/40
+        bg-gold/10
+        text-gold-hover
         transition
-        hover:border-[#D4AF37]/60
-        hover:bg-[#D4AF37]/20
-        hover:text-[#F2CA50]
+        hover:border-gold/60
+        hover:bg-gold/20
+        hover:text-gold-hover
         focus-visible:outline-none
         focus-visible:ring-2
-        focus-visible:ring-[#D4AF37]/60
+        focus-visible:ring-gold/60
       "
       aria-label="Open sidebar"
       title="Open sidebar"
@@ -4062,7 +4062,7 @@ export default function ChatLayout() {
             overflow-hidden
             border-r
             border-[#3F3F46]
-            bg-[#18181B]
+            bg-surface-3
             md:flex
             md:flex-col
             ${sidebarCollapsed ? "w-[68px]" : "w-64"}
@@ -4153,7 +4153,7 @@ export default function ChatLayout() {
                 overflow-hidden
                 border-r
                 border-[#3F3F46]
-                bg-[#18181B]
+                bg-surface-3
               "
             >
               <div
@@ -4173,7 +4173,7 @@ export default function ChatLayout() {
                 <Link
                   href="/"
                   aria-label="ANVIX AI home"
-                  className="flex items-center gap-3 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF37]/70"
+                  className="flex items-center gap-3 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/70"
                 >
                   <Image
                     src="/logo.png"
@@ -4188,7 +4188,7 @@ export default function ChatLayout() {
                       ANVIX AI
                     </p>
 
-                    <p className="text-xs text-zinc-500">
+                    <p className="text-xs text-zinc-400">
                       Expert Partner
                     </p>
                   </div>
@@ -4306,7 +4306,7 @@ export default function ChatLayout() {
               background glow. */}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-[#09090B]/70"
+            className="pointer-events-none absolute inset-0 bg-background/70"
           />
 
           <div className="relative z-10 flex min-h-0 flex-1 flex-col overflow-hidden">
@@ -4330,7 +4330,7 @@ export default function ChatLayout() {
               <Link
                 href="/"
                 aria-label="ANVIX AI home"
-                className="flex items-center gap-3 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF37]/70"
+                className="flex items-center gap-3 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/70"
               >
                 <Image
                   src="/logo.png"
@@ -4345,7 +4345,7 @@ export default function ChatLayout() {
                     ANVIX AI
                   </p>
 
-                  <p className="text-xs text-zinc-500">
+                  <p className="text-xs text-zinc-400">
                     Expert Partner
                   </p>
                 </div>
@@ -4449,7 +4449,7 @@ export default function ChatLayout() {
                 <Link
                   href="/"
                   aria-label="ANVIX AI home"
-                  className="flex items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF37]/70"
+                  className="flex items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/70"
                 >
                   <Image
                     src="/logo.png"
@@ -4459,7 +4459,7 @@ export default function ChatLayout() {
                     className="h-10 w-10 object-contain"
                   />
                   <span className="text-sm font-semibold text-white">
-                    ANVIX <span className="text-[#D4AF37]">AI</span>
+                    ANVIX <span className="text-gold">AI</span>
                   </span>
                 </Link>
 
@@ -4497,10 +4497,10 @@ export default function ChatLayout() {
                       inline-flex h-8 w-8 items-center justify-center
                       rounded-lg transition-colors
                       focus-visible:outline-none focus-visible:ring-2
-                      focus-visible:ring-[#D4AF37]/60
+                      focus-visible:ring-gold/60
                       ${
                         findOpen
-                          ? "bg-[#D4AF37]/15 text-[#E9C96B]"
+                          ? "bg-gold/15 text-gold-hover"
                           : "text-zinc-400 hover:bg-white/[0.06] hover:text-white"
                       }
                     `}
@@ -4588,7 +4588,7 @@ export default function ChatLayout() {
                         font-semibold
                         uppercase
                         tracking-[0.4em]
-                        text-[#D4AF37]
+                        text-gold
                       "
                     >
                       ANVIX AI
@@ -4652,16 +4652,16 @@ export default function ChatLayout() {
                               bg-white/[0.04] px-3.5 py-2
                               text-xs font-medium text-zinc-300
                               transition-colors
-                              hover:border-[#D4AF37]/40
-                              hover:bg-[#D4AF37]/[0.08]
-                              hover:text-[#E9C96B]
+                              hover:border-gold/40
+                              hover:bg-gold/[0.08]
+                              hover:text-gold-hover
                               focus-visible:outline-none
                               focus-visible:ring-2
-                              focus-visible:ring-[#D4AF37]/60
+                              focus-visible:ring-gold/60
                             "
                             >
                               <Icon
-                                className="h-3.5 w-3.5 text-[#D4AF37]/80"
+                                className="h-3.5 w-3.5 text-gold/80"
                                 aria-hidden="true"
                               />
                               {template.title}
@@ -4677,14 +4677,14 @@ export default function ChatLayout() {
                               absolute -right-1.5 -top-1.5
                               inline-flex h-5 w-5 items-center
                               justify-center rounded-full
-                              border border-white/10 bg-[#18181B]
-                              text-zinc-500 opacity-0 transition
-                              hover:border-[#D4AF37]/40
-                              hover:text-[#E9C96B]
+                              border border-white/10 bg-surface-3
+                              text-zinc-400 opacity-0 transition
+                              hover:border-gold/40
+                              hover:text-gold-hover
                               focus-visible:opacity-100
                               focus-visible:outline-none
                               focus-visible:ring-2
-                              focus-visible:ring-[#D4AF37]/60
+                              focus-visible:ring-gold/60
                               group-hover:opacity-100
                               group-focus-within:opacity-100
                               max-sm:opacity-100
@@ -4708,7 +4708,7 @@ export default function ChatLayout() {
                         not render at all — no filler chips. */}
                     {dynamicChips.length > 0 && (
                       <div className="mx-auto mt-4 max-w-2xl">
-                        <p className="text-[11px] tracking-wide text-zinc-500">
+                        <p className="text-[11px] tracking-wide text-zinc-400">
                           Based on your recent chats
                         </p>
                         <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
@@ -4728,16 +4728,16 @@ export default function ChatLayout() {
                               bg-white/[0.04] px-3.5 py-2
                               text-xs font-medium text-zinc-300
                               transition-colors
-                              hover:border-[#D4AF37]/40
-                              hover:bg-[#D4AF37]/[0.08]
-                              hover:text-[#E9C96B]
+                              hover:border-gold/40
+                              hover:bg-gold/[0.08]
+                              hover:text-gold-hover
                               focus-visible:outline-none
                               focus-visible:ring-2
-                              focus-visible:ring-[#D4AF37]/60
+                              focus-visible:ring-gold/60
                             "
                               >
                                 <History
-                                  className="h-3.5 w-3.5 text-[#D4AF37]/80"
+                                  className="h-3.5 w-3.5 text-gold/80"
                                   aria-hidden="true"
                                 />
                                 {chip.label}
@@ -4753,14 +4753,14 @@ export default function ChatLayout() {
                               absolute -right-1.5 -top-1.5
                               inline-flex h-5 w-5 items-center
                               justify-center rounded-full
-                              border border-white/10 bg-[#18181B]
-                              text-zinc-500 opacity-0 transition
-                              hover:border-[#D4AF37]/40
-                              hover:text-[#E9C96B]
+                              border border-white/10 bg-surface-3
+                              text-zinc-400 opacity-0 transition
+                              hover:border-gold/40
+                              hover:text-gold-hover
                               focus-visible:opacity-100
                               focus-visible:outline-none
                               focus-visible:ring-2
-                              focus-visible:ring-[#D4AF37]/60
+                              focus-visible:ring-gold/60
                               group-hover:opacity-100
                               group-focus-within:opacity-100
                               max-sm:opacity-100
@@ -4782,7 +4782,7 @@ export default function ChatLayout() {
                         the input cluster below), it now sits directly
                         above the composer instead of floating
                         mid-void. Copy unchanged. */}
-                    <p className="mt-3 text-[11px] text-zinc-500">
+                    <p className="mt-3 text-[11px] text-zinc-400">
                       Or tap the template icon in the composer to browse
                       all templates — fill in the{" "}
                       <span className="font-mono">{"{{…}}"}</span>{" "}
@@ -4874,11 +4874,11 @@ export default function ChatLayout() {
                     role="alert"
                     className="
                       mb-2 flex items-center justify-between gap-2
-                      rounded-xl border border-[#D4AF37]/30
-                      bg-[#D4AF37]/[0.07] px-3 py-2
+                      rounded-xl border border-gold/30
+                      bg-gold/[0.07] px-3 py-2
                     "
                   >
-                    <p className="text-[11px] leading-5 text-[#E9C96B]">
+                    <p className="text-[11px] leading-5 text-gold-hover">
                       {templateNotice}
                     </p>
                     <button
@@ -4887,8 +4887,8 @@ export default function ChatLayout() {
                       aria-label="Dismiss template notice"
                       className="
                         shrink-0 rounded-lg px-2 py-1
-                        text-[11px] font-medium text-[#E9C96B]
-                        transition hover:bg-[#D4AF37]/15
+                        text-[11px] font-medium text-gold-hover
+                        transition hover:bg-gold/15
                       "
                     >
                       Dismiss
@@ -4934,7 +4934,7 @@ export default function ChatLayout() {
                     overflow-hidden
                     border-l
                     border-white/[0.08]
-                    bg-[#0B0B0C]
+                    bg-chat-canvas
                     md:flex
                   "
                   aria-label={`Artifact: ${openArtifact.title}`}
@@ -4960,7 +4960,7 @@ export default function ChatLayout() {
                     overflow-hidden
                     border-l
                     border-white/[0.08]
-                    bg-[#0B0B0C]
+                    bg-chat-canvas
                     md:flex
                   "
                   aria-label="Deep research"
@@ -4997,7 +4997,7 @@ export default function ChatLayout() {
                   }}
                   className="absolute inset-0 bg-black/60"
                 />
-                <div className="absolute inset-x-0 bottom-0 flex h-[85dvh] flex-col overflow-hidden rounded-t-2xl border-t border-white/[0.08] bg-[#0B0B0C]">
+                <div className="absolute inset-x-0 bottom-0 flex h-[85dvh] flex-col overflow-hidden rounded-t-2xl border-t border-white/[0.08] bg-chat-canvas">
                   {/* P6 #11: the drag-handle pill is gone — it was
                       decorative (no swipe handler) and promised a
                       gesture that did nothing. The sheet closes via
@@ -5029,7 +5029,7 @@ export default function ChatLayout() {
                   onClick={() => void handleCloseResearchPanel()}
                   className="absolute inset-0 bg-black/60"
                 />
-                <div className="absolute inset-x-0 bottom-0 flex h-[85dvh] flex-col overflow-hidden rounded-t-2xl border-t border-white/[0.08] bg-[#0B0B0C]">
+                <div className="absolute inset-x-0 bottom-0 flex h-[85dvh] flex-col overflow-hidden rounded-t-2xl border-t border-white/[0.08] bg-chat-canvas">
                   {/* P6 #11: same fake drag handle as the artifact
                       sheet — removed; backdrop / X closes it. */}
                   <div className="min-h-0 flex-1">
