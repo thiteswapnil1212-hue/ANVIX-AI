@@ -528,16 +528,16 @@ function ChatSidebar({
         disabled={loadingMoreThreads}
         className="
           w-full rounded-xl border border-[#2A2A2E]
-          bg-[#151518] px-3 py-2.5 text-xs font-medium
+          bg-surface-2 px-3 py-2.5 text-xs font-medium
           text-zinc-400 transition
-          hover:border-[#D4AF37]/30 hover:text-zinc-200
+          hover:border-gold/30 hover:text-zinc-200
           disabled:opacity-50
         "
       >
         {loadingMoreThreads ? "Loading more chats…" : "Show more chats"}
       </button>
       {loadMoreStuck && (
-        <p className="mt-2 px-1 text-[11px] leading-4 text-zinc-500">
+        <p className="mt-2 px-1 text-[11px] leading-4 text-zinc-400">
           Still loading — this is taking longer than usual. Check your
           connection; the button enables again once the load finishes.
         </p>
@@ -590,8 +590,8 @@ function ChatSidebar({
       className={`
         relative flex h-full min-h-0 min-w-0
         shrink-0 flex-col overflow-hidden
-        border-r border-[#D4AF37]/15
-        bg-[#1D1D20] text-white
+        border-r border-gold/15
+        bg-surface-3 text-white
         transition-[width] duration-200 ease-in-out
         ${
           collapsed
@@ -608,8 +608,8 @@ function ChatSidebar({
                 relative flex h-9 w-9 shrink-0
                 items-center justify-center
                 overflow-hidden rounded-xl
-                border border-[#D4AF37]/20
-                bg-[#101011]
+                border border-gold/20
+                bg-surface
               "
             >
               <Image
@@ -624,12 +624,12 @@ function ChatSidebar({
 
             {!collapsed && (
               <div className="min-w-0">
-                <p className="truncate text-[14px] font-bold tracking-[0.04em] text-[#F2CA50]">
+                <p className="truncate text-[14px] font-bold tracking-[0.04em] text-gold-hover">
                   ANVIX AI
                 </p>
                 <div className="mt-0.5 flex items-center gap-1.5">
                   <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-                  <p className="text-[10px] text-zinc-500">
+                  <p className="text-[10px] text-zinc-400">
                     AI workspace
                   </p>
                 </div>
@@ -649,11 +649,11 @@ function ChatSidebar({
               flex h-11 w-11 shrink-0 items-center
               justify-center rounded-xl border border-white/[0.06]
               bg-white/[0.02] text-zinc-400
-              transition hover:border-[#D4AF37]/30
+              transition hover:border-gold/30
               hover:bg-[#27272A] hover:text-zinc-100
               focus-visible:outline-none
               focus-visible:ring-1
-              focus-visible:ring-[#D4AF37]/60
+              focus-visible:ring-gold/60
             "
             >
               <PanelLeft
@@ -675,17 +675,17 @@ function ChatSidebar({
             rounded-xl border border-[#3F3F46]
             bg-[#202023] px-3 py-2.5
             text-left transition-colors
-            hover:border-[#D4AF37]/35 hover:bg-[#27272A]
+            hover:border-gold/35 hover:bg-[#27272A]
             focus-visible:outline-none
             focus-visible:ring-1
-            focus-visible:ring-[#D4AF37]/60
+            focus-visible:ring-gold/60
             ${collapsed ? "justify-center px-0" : ""}
           `}
         >
           <span
             className="
               flex h-7 w-7 shrink-0 items-center
-              justify-center rounded-lg bg-[#D4AF37]
+              justify-center rounded-lg bg-gold
               text-black transition-transform
               group-hover/new:scale-105
             "
@@ -698,7 +698,7 @@ function ChatSidebar({
               <span className="flex-1 text-sm font-medium text-zinc-200">
                 New chat
               </span>
-              <kbd className="hidden rounded-md border border-zinc-700/80 bg-[#151518] px-1.5 py-0.5 text-[9px] text-zinc-500 sm:block">
+              <kbd className="hidden rounded-md border border-zinc-700/80 bg-surface-2 px-1.5 py-0.5 text-[9px] text-zinc-400 sm:block">
                 {isMac ? "⌘K" : "Ctrl K"}
               </kbd>
             </>
@@ -763,8 +763,8 @@ function ChatSidebar({
             <div className="space-y-5">
               {pinned.length > 0 && (
                 <section aria-label="Pinned conversations">
-                  <p className="mb-2 flex items-center gap-2 px-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-500">
-                    <Pin className="h-3 w-3 text-[#D4AF37]/70" />
+                  <p className="mb-2 flex items-center gap-2 px-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-400">
+                    <Pin className="h-3 w-3 text-gold/70" />
                     Pinned
                   </p>
                   <div className="space-y-1">
@@ -775,7 +775,7 @@ function ChatSidebar({
 
               {grouped.map(({ label, items }) => (
                 <section key={label} aria-label={label}>
-                  <p className="mb-2 px-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-500">
+                  <p className="mb-2 px-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-400">
                     {label}
                   </p>
                   <div className="space-y-1">
@@ -788,15 +788,15 @@ function ChatSidebar({
             </div>
           ) : hasThreads ? (
             <div className="px-2 py-12 text-center">
-              <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-xl border border-zinc-800 bg-[#151518]">
-                <Search className="h-4 w-4 text-zinc-500" />
+              <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-xl border border-zinc-800 bg-surface-2">
+                <Search className="h-4 w-4 text-zinc-400" />
               </div>
               <p className="mt-3 text-xs font-medium text-zinc-400">
                 {activeSpace
                   ? `No chats in “${activeSpace.name}” yet`
                   : "No matching chats"}
               </p>
-              <p className="mt-1 text-[10px] leading-4 text-zinc-500">
+              <p className="mt-1 text-[10px] leading-4 text-zinc-400">
                 {activeSpace
                   ? "This Space has no chats yet — open a chat and move it here, or clear the filter to see all chats."
                   : `Search covers titles and message text in loaded chats
@@ -814,7 +814,7 @@ function ChatSidebar({
                   // this branch except re-tapping the Space row.
                   onSelectSpace(null);
                 }}
-                className="mt-3 text-[11px] font-medium text-[#D4AF37] hover:text-yellow-300"
+                className="mt-3 text-[11px] font-medium text-gold hover:text-yellow-300"
               >
                 Clear search &amp; filters
               </button>
@@ -839,7 +839,7 @@ function ChatSidebar({
               ))}
             </div>
           ) : (
-            <div className="rounded-xl border border-white/[0.06] bg-[#151518] px-3 py-5 text-center">
+            <div className="rounded-xl border border-white/[0.06] bg-surface-2 px-3 py-5 text-center">
               <div className="relative mx-auto flex h-24 w-24 items-center justify-center">
                 <svg
                   viewBox="0 0 80 80"
@@ -851,7 +851,7 @@ function ChatSidebar({
                     cy="40"
                     r="38"
                     fill="none"
-                    stroke="#D4AF37"
+                    className="stroke-gold"
                     strokeOpacity="0.2"
                     strokeDasharray="2 5"
                   />
@@ -869,7 +869,7 @@ function ChatSidebar({
                     rx="38"
                     ry="15"
                     fill="none"
-                    stroke="#D4AF37"
+                    className="stroke-gold"
                     strokeOpacity="0.25"
                     transform="rotate(-25 40 40)"
                   />
@@ -877,7 +877,7 @@ function ChatSidebar({
                     cx="68"
                     cy="24"
                     r="2"
-                    fill="#D4AF37"
+                    className="fill-gold"
                     fillOpacity="0.6"
                   />
                   <circle
@@ -888,14 +888,14 @@ function ChatSidebar({
                     fillOpacity="0.3"
                   />
                 </svg>
-                <div className="relative z-10 flex h-12 w-12 items-center justify-center rounded-2xl border border-[#D4AF37]/15 bg-[#D4AF37]/[0.04]">
-                  <Sparkles className="h-6 w-6 text-[#D4AF37]/80" />
+                <div className="relative z-10 flex h-12 w-12 items-center justify-center rounded-2xl border border-gold/15 bg-gold/[0.04]">
+                  <Sparkles className="h-6 w-6 text-gold/80" />
                 </div>
               </div>
               <p className="mt-3 text-sm font-medium text-zinc-300">
                 No chats yet
               </p>
-              <p className="mx-auto mt-1 max-w-[190px] text-[11px] leading-4 text-zinc-500">
+              <p className="mx-auto mt-1 max-w-[190px] text-[11px] leading-4 text-zinc-400">
                 Start a new chat to see it here.
               </p>
               <button
@@ -903,10 +903,10 @@ function ChatSidebar({
                 onClick={onNewThread}
                 className="
                   mt-4 inline-flex items-center gap-1.5
-                  rounded-lg border border-[#D4AF37]/20
-                  bg-[#D4AF37]/[0.05] px-3 py-2
-                  text-[11px] font-medium text-[#D4AF37]
-                  transition hover:bg-[#D4AF37]/[0.10]
+                  rounded-lg border border-gold/20
+                  bg-gold/[0.05] px-3 py-2
+                  text-[11px] font-medium text-gold
+                  transition hover:bg-gold/[0.10]
                 "
               >
                 <Plus className="h-3.5 w-3.5" />
@@ -937,13 +937,13 @@ function ChatSidebar({
                     justify-center rounded-xl transition
                     ${
                       active
-                        ? "bg-[#292821] text-[#D4AF37]"
-                        : "text-zinc-500 hover:bg-[#27272A] hover:text-zinc-300"
+                        ? "bg-[#292821] text-gold"
+                        : "text-zinc-400 hover:bg-[#27272A] hover:text-zinc-300"
                     }
                   `}
                 >
                   {active && (
-                    <span className="absolute bottom-2 left-0 top-2 w-[2px] rounded-full bg-[#D4AF37]" />
+                    <span className="absolute bottom-2 left-0 top-2 w-[2px] rounded-full bg-gold" />
                   )}
                   <MessageSquare className="h-4 w-4" />
                 </button>
@@ -968,15 +968,15 @@ function ChatSidebar({
             rounded-xl border border-white/[0.06]
             bg-white/[0.02] px-3 py-2
             text-left transition-colors
-            hover:border-[#D4AF37]/30 hover:bg-[#27272A]
+            hover:border-gold/30 hover:bg-[#27272A]
             focus-visible:outline-none
             focus-visible:ring-1
-            focus-visible:ring-[#D4AF37]/60
+            focus-visible:ring-gold/60
             ${collapsed ? "justify-center px-0" : ""}
           `}
         >
           <Sparkles
-            className="h-4 w-4 shrink-0 text-[#D4AF37]/80"
+            className="h-4 w-4 shrink-0 text-gold/80"
             aria-hidden="true"
           />
           {!collapsed && (
@@ -984,7 +984,7 @@ function ChatSidebar({
               <span className="text-xs font-medium text-zinc-300">
                 Personalise
               </span>
-              <span className="truncate text-[10px] text-zinc-500">
+              <span className="truncate text-[10px] text-zinc-400">
                 Why am I seeing this?
               </span>
             </span>
