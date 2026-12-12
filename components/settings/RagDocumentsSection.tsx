@@ -6,6 +6,7 @@ import { useAuth } from "@/components/auth/AuthProvider";
 import { getAuthHeaders } from "@/lib/api/auth-headers";
 import { fetchSpaces, type Space } from "@/lib/chat/spaces-api";
 import { EmptyStateArt } from "@/components/settings/SettingsArt";
+import { Button } from "@/components/ui/button";
 
 interface RagDocument {
   id: string;
@@ -205,15 +206,15 @@ export default function RagDocumentsSection() {
             </option>
           ))}
         </select>
-        <button
+        <Button variant="outline"
           type="button"
           disabled={busy}
           onClick={() => fileInputRef.current?.click()}
-          className="inline-flex h-10 items-center gap-2 rounded-lg border border-white/[0.1] px-4 text-xs font-medium text-zinc-200 transition hover:border-gold/40 hover:text-white disabled:opacity-50"
+         
         >
           <Upload className="h-4 w-4" />
           Upload a document
-        </button>
+        </Button>
       </div>
 
       {documents.length === 0 ? (
@@ -249,15 +250,15 @@ export default function RagDocumentsSection() {
                   })}
                 </p>
               </div>
-              <button
+              <Button variant="destructive" size="icon"
                 type="button"
                 disabled={busy}
                 onClick={() => void deleteDocument(document)}
                 aria-label={`Delete ${document.title}`}
-                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-red-500/30 text-red-300 transition hover:border-red-500/50 hover:text-red-200 disabled:opacity-50"
+                className="shrink-0"
               >
                 <Trash2 className="h-4 w-4" />
-              </button>
+              </Button>
             </li>
           ))}
         </ul>
