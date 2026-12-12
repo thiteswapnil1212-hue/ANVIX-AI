@@ -56,7 +56,7 @@ test("P2-9: the streaming plain-text branch highlights too", () => {
 
 test("P2-9: the gold ring stays on the active match's message", () => {
   assert.ok(
-    bubble.includes('ring-2 ring-[#D4AF37]'),
+    bubble.includes('ring-2 ring-gold'),
     "the active-match gold ring must survive the <mark> change"
   );
 });
