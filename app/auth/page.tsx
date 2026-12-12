@@ -29,6 +29,7 @@ import {
   validateNewPassword,
 } from "@/lib/supabase/password-reset";
 import { useAuth } from "@/components/auth/AuthProvider";
+import { Button } from "@/components/ui/button";
 
 type AuthMode = "signin" | "signup";
 
@@ -554,7 +555,7 @@ export default function AuthPage() {
                         className="h-12 w-full rounded-xl border border-white/10 bg-white/[0.035] pl-11 pr-12 text-sm text-white outline-none transition placeholder:text-zinc-400 focus:border-gold/60 focus:bg-white/[0.05] focus:ring-2 focus:ring-gold/10"
                       />
 
-                      <button
+                      <Button variant="ghost" size="icon-sm"
                         type="button"
                         onClick={() =>
                           setShowNewPassword((current) => !current)
@@ -564,14 +565,14 @@ export default function AuthPage() {
                             ? "Hide password"
                             : "Show password"
                         }
-                        className="absolute right-3 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-zinc-400 transition hover:bg-white/5 hover:text-white"
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-400 hover:bg-white/5 hover:text-white"
                       >
                         {showNewPassword ? (
                           <EyeOff size={17} />
                         ) : (
                           <Eye size={17} />
                         )}
-                      </button>
+                      </Button>
                     </div>
 
                     <p className="mt-2 text-xs text-zinc-400">
@@ -616,10 +617,10 @@ export default function AuthPage() {
                     </div>
                   )}
 
-                  <button
+                  <Button size="lg"
                     type="submit"
                     disabled={recoverySubmitting}
-                    className="group flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-gold to-gold text-sm font-semibold text-black shadow-lg shadow-gold/10 transition hover:brightness-110 active:scale-[0.99] disabled:cursor-wait disabled:opacity-70"
+                    className="w-full"
                   >
                     {recoverySubmitting
                       ? "Please wait…"
@@ -627,9 +628,9 @@ export default function AuthPage() {
 
                     <ArrowRight
                       size={17}
-                      className="transition-transform group-hover:translate-x-1"
+                      className="transition-transform group-hover/button:translate-x-1"
                     />
-                  </button>
+                  </Button>
                 </form>
               ) : (
                 <>
@@ -733,14 +734,14 @@ export default function AuthPage() {
                     </label>
 
                     {!isSignup && (
-                      <button
+                      <Button variant="link"
                         type="button"
                         onClick={handleForgotPassword}
                         disabled={resetBusy}
-                        className="text-xs text-gold transition hover:text-gold-hover disabled:cursor-not-allowed disabled:opacity-50"
+                        className="h-auto px-0"
                       >
                         {resetBusy ? "Sending…" : "Forgot password?"}
-                      </button>
+                      </Button>
                     )}
                   </div>
 
@@ -764,7 +765,7 @@ export default function AuthPage() {
                       className="h-12 w-full rounded-xl border border-white/10 bg-white/[0.035] pl-11 pr-12 text-sm text-white outline-none transition placeholder:text-zinc-400 focus:border-gold/60 focus:bg-white/[0.05] focus:ring-2 focus:ring-gold/10"
                     />
 
-                    <button
+                    <Button variant="ghost" size="icon-sm"
                       type="button"
                       onClick={() =>
                         setShowPassword((current) => !current)
@@ -772,14 +773,14 @@ export default function AuthPage() {
                       aria-label={
                         showPassword ? "Hide password" : "Show password"
                       }
-                      className="absolute right-3 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-zinc-400 transition hover:bg-white/5 hover:text-white"
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-400 hover:bg-white/5 hover:text-white"
                     >
                       {showPassword ? (
                         <EyeOff size={17} />
                       ) : (
                         <Eye size={17} />
                       )}
-                    </button>
+                    </Button>
                   </div>
 
                   {isSignup && (
@@ -829,10 +830,10 @@ export default function AuthPage() {
                   </div>
                 )}
 
-                <button
+                <Button size="lg"
                   type="submit"
                   disabled={submitting}
-                  className="group flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-gold to-gold text-sm font-semibold text-black shadow-lg shadow-gold/10 transition hover:brightness-110 active:scale-[0.99] disabled:cursor-wait disabled:opacity-70"
+                  className="w-full"
                 >
                   {submitting
                     ? "Please wait…"
@@ -842,9 +843,9 @@ export default function AuthPage() {
 
                   <ArrowRight
                     size={17}
-                    className="transition-transform group-hover:translate-x-1"
+                    className="transition-transform group-hover/button:translate-x-1"
                   />
-                </button>
+                </Button>
               </form>
 
               {/* Account switch — the "OR" divider above it renders
@@ -864,15 +865,15 @@ export default function AuthPage() {
                   ? "Already have an account?"
                   : "New to ANVIX AI?"}{" "}
 
-                <button
+                <Button variant="link"
                   type="button"
                   onClick={() =>
                     switchMode(isSignup ? "signin" : "signup")
                   }
-                  className="font-medium text-gold transition hover:text-gold-hover"
+                  className="h-auto px-0"
                 >
                   {isSignup ? "Sign in" : "Create an account"}
-                </button>
+                </Button>
               </p>
                 </>
               )}
