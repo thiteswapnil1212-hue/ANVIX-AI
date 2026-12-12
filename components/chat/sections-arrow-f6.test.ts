@@ -71,7 +71,7 @@ test("F6: the menu lists all five sections plus Chat, with the real routes", () 
 test("F6: the arrow is a gold 44px diagonal arrow, labelled, distinct from F3's", () => {
   const button = section(
     sectionsMenu,
-    "<button",
+    "<Button",
     ">\n        <ArrowUpRight"
   );
   assert.ok(
@@ -87,8 +87,8 @@ test("F6: the arrow is a gold 44px diagonal arrow, labelled, distinct from F3's"
     "the sections arrow must declare it opens a menu"
   );
   assert.ok(
-    button.includes("h-11") && button.includes("w-11"),
-    "the sections arrow must be a 44px (h-11 w-11) tap target"
+    button.includes('size="icon-lg"'),
+    "the sections arrow must be a 44px (Button icon-lg = size-11) tap target"
   );
   assert.ok(
     button.includes("border-gold/40") &&
