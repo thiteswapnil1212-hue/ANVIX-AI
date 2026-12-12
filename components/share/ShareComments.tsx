@@ -72,7 +72,7 @@ export default function ShareComments({
       </h2>
 
       {comments.length === 0 ? (
-        <p className="mt-3 text-xs leading-5 text-zinc-500">
+        <p className="mt-3 text-xs leading-5 text-zinc-400">
           No comments yet.
         </p>
       ) : (
@@ -80,13 +80,13 @@ export default function ShareComments({
           {comments.map((comment) => (
             <li
               key={comment.id}
-              className="rounded-xl border border-zinc-800 bg-[#0D0D0F] px-4 py-3"
+              className="rounded-xl border border-zinc-800 bg-chat-canvas px-4 py-3"
             >
               <div className="flex items-baseline justify-between gap-2">
                 <span className="text-xs font-medium text-zinc-200">
                   {comment.author_name}
                 </span>
-                <span className="shrink-0 text-[10px] text-zinc-600">
+                <span className="shrink-0 text-[10px] text-zinc-400">
                   {new Date(comment.created_at).toLocaleString()}
                 </span>
               </div>
@@ -99,14 +99,14 @@ export default function ShareComments({
       )}
 
       {canComment ? (
-        <div className="mt-4 rounded-xl border border-zinc-800 bg-[#0D0D0F] p-4">
-          <p className="text-[11px] leading-5 text-zinc-500">
+        <div className="mt-4 rounded-xl border border-zinc-800 bg-chat-canvas p-4">
+          <p className="text-[11px] leading-5 text-zinc-400">
             {user
               ? "Signed in — your comment posts under your profile name."
               : "Posting as Anonymous."}
           </p>
           <label className="mt-3 block">
-            <span className="text-[10px] uppercase tracking-[0.14em] text-zinc-600">
+            <span className="text-[10px] uppercase tracking-[0.14em] text-zinc-400">
               Comment
             </span>
             <textarea
@@ -115,7 +115,7 @@ export default function ShareComments({
               maxLength={2000}
               rows={3}
               placeholder="Leave a comment on this shared item…"
-              className="mt-1 w-full resize-none rounded-lg border border-zinc-800 bg-[#0B0B0D] px-3 py-2 text-xs leading-5 text-zinc-200 outline-none placeholder:text-zinc-700"
+              className="mt-1 w-full resize-none rounded-lg border border-zinc-800 bg-chat-canvas px-3 py-2 text-xs leading-5 text-zinc-200 outline-none placeholder:text-zinc-400"
             />
           </label>
           {error && (
@@ -125,13 +125,13 @@ export default function ShareComments({
             type="button"
             onClick={() => void handlePost()}
             disabled={!body.trim() || posting}
-            className="mt-3 rounded-lg bg-[#D4AF37] px-4 py-2 text-[11px] font-semibold text-black transition hover:bg-[#E2C259] disabled:opacity-50"
+            className="mt-3 rounded-lg bg-gold px-4 py-2 text-[11px] font-semibold text-black transition hover:bg-gold-hover disabled:opacity-50"
           >
             {posting ? "Posting…" : "Post comment"}
           </button>
         </div>
       ) : (
-        <p className="mt-4 text-[11px] leading-5 text-zinc-500">
+        <p className="mt-4 text-[11px] leading-5 text-zinc-400">
           The owner shared this read-only — comments are off for this link.
         </p>
       )}
