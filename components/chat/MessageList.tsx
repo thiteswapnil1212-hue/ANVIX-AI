@@ -259,29 +259,29 @@ const MessageRow = memo(function MessageRow({
 function TypingIndicator() {
   return (
     <div className="flex items-start gap-3 sm:gap-3.5">
-      <div className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#D4AF37]/20 bg-[#D4AF37]/[0.07] shadow-[0_0_20px_rgba(212,175,55,0.04)]">
+      <div className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-gold/20 bg-gold/[0.07] shadow-[0_0_20px_rgba(212,175,55,0.04)]">
         <Sparkles
-          className="h-4 w-4 text-[#D4AF37]"
+          className="h-4 w-4 text-gold"
           strokeWidth={1.8}
           aria-hidden="true"
         />
 
-        <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full border-2 border-[#0B0B0C] bg-[#D4AF37]" />
+        <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full border-2 border-chat-canvas bg-gold" />
       </div>
 
       <div className="min-w-0">
-        <p className="mb-2 text-xs font-medium text-zinc-500">
+        <p className="mb-2 text-xs font-medium text-zinc-400">
           ANVIX AI
         </p>
 
         <div
-          className="inline-flex min-h-11 items-center gap-1.5 rounded-2xl rounded-tl-md border border-white/[0.07] bg-[#151518] px-4 py-3"
+          className="inline-flex min-h-11 items-center gap-1.5 rounded-2xl rounded-tl-md border border-white/[0.07] bg-surface-2 px-4 py-3"
           role="status"
           aria-label="ANVIX AI is thinking"
         >
           <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-zinc-500 [animation-delay:-0.3s]" />
           <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-zinc-500 [animation-delay:-0.15s]" />
-          <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-[#D4AF37]" />
+          <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-gold" />
         </div>
       </div>
     </div>
@@ -1250,7 +1250,7 @@ export default function MessageList({
           wrapper below this strip, never anchored to the outer
           column, so they cannot overlap it. */}
       {pinnedEntries.length > 0 ? (
-        <div className="z-20 shrink-0 border-b border-white/[0.06] bg-[#0B0B0C]">
+        <div className="z-20 shrink-0 border-b border-white/[0.06] bg-chat-canvas">
           <button
             type="button"
             onClick={() => setPinnedOpen((open) => !open)}
@@ -1260,25 +1260,25 @@ export default function MessageList({
               text-left text-xs font-medium text-zinc-300
               transition-colors hover:text-zinc-100
               focus-visible:outline-none focus-visible:ring-2
-              focus-visible:ring-inset focus-visible:ring-[#D4AF37]/60
+              focus-visible:ring-inset focus-visible:ring-gold/60
             "
           >
-            <Pin className="h-3.5 w-3.5 shrink-0 text-[#D4AF37]" aria-hidden="true" />
+            <Pin className="h-3.5 w-3.5 shrink-0 text-gold" aria-hidden="true" />
             <span>
               Pinned ({pinnedEntries.length})
             </span>
             {pinsSaving && (
               <span
                 role="status"
-                className="shrink-0 text-[11px] font-normal text-zinc-500"
+                className="shrink-0 text-[11px] font-normal text-zinc-400"
               >
                 Saving…
               </span>
             )}
             {pinnedOpen ? (
-              <ChevronUp className="ml-auto h-4 w-4 shrink-0 text-zinc-500" aria-hidden="true" />
+              <ChevronUp className="ml-auto h-4 w-4 shrink-0 text-zinc-400" aria-hidden="true" />
             ) : (
-              <ChevronDown className="ml-auto h-4 w-4 shrink-0 text-zinc-500" aria-hidden="true" />
+              <ChevronDown className="ml-auto h-4 w-4 shrink-0 text-zinc-400" aria-hidden="true" />
             )}
           </button>
           {pinnedOpen ? (
@@ -1311,17 +1311,17 @@ export default function MessageList({
                         rounded-lg px-2 py-2 text-left
                         transition-colors hover:bg-white/[0.06]
                         focus-visible:outline-none focus-visible:ring-2
-                        focus-visible:ring-[#D4AF37]/60
+                        focus-visible:ring-gold/60
                       "
                     >
-                      <span className="shrink-0 text-[11px] font-semibold text-[#D4AF37]">
+                      <span className="shrink-0 text-[11px] font-semibold text-gold">
                         {message.role === "user" ? "You" : "ANVIX AI"}
                       </span>
                       <span className="min-w-0 flex-1 truncate text-[13px] text-zinc-300">
                         {preview || "(empty message)"}
                       </span>
                       {when ? (
-                        <span className="shrink-0 text-[11px] text-zinc-500">
+                        <span className="shrink-0 text-[11px] text-zinc-400">
                           {when}
                         </span>
                       ) : null}
@@ -1341,12 +1341,12 @@ export default function MessageList({
           off. */}
       {findOpen ? (
         <div
-          className="z-20 flex shrink-0 items-center gap-1.5 border-b border-white/[0.06] bg-[#0B0B0C] px-3 py-2"
+          className="z-20 flex shrink-0 items-center gap-1.5 border-b border-white/[0.06] bg-chat-canvas px-3 py-2"
           role="search"
           aria-label="Find in chat"
         >
           <Search
-            className="h-4 w-4 shrink-0 text-zinc-500"
+            className="h-4 w-4 shrink-0 text-zinc-400"
             aria-hidden="true"
           />
           <input
@@ -1361,10 +1361,10 @@ export default function MessageList({
             }}
             placeholder="Find in this chat"
             aria-label="Find in this chat"
-            className="h-9 min-w-0 flex-1 rounded-lg border border-white/[0.08] bg-[#0D0D0D] px-2.5 text-sm text-zinc-100 outline-none placeholder:text-zinc-600 focus:border-[#D4AF37]/40"
+            className="h-9 min-w-0 flex-1 rounded-lg border border-white/[0.08] bg-chat-canvas px-2.5 text-sm text-zinc-100 outline-none placeholder:text-zinc-400 focus:border-gold/40"
           />
           <span
-            className="shrink-0 text-xs tabular-nums text-zinc-500"
+            className="shrink-0 text-xs tabular-nums text-zinc-400"
             aria-live="polite"
           >
             {findQuery.trim()
@@ -1414,7 +1414,7 @@ export default function MessageList({
         {/* Top edge fade */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-0 z-10 h-5 bg-gradient-to-b from-[#0B0B0C]/50 to-transparent"
+          className="pointer-events-none absolute inset-x-0 top-0 z-10 h-5 bg-gradient-to-b from-chat-canvas/50 to-transparent"
         />
 
         {/* Load earlier messages: a floating pill, not an inline row —
@@ -1430,11 +1430,11 @@ export default function MessageList({
               md:top-14
               inline-flex -translate-x-1/2 items-center gap-1.5
               rounded-full border border-white/[0.12]
-              bg-[#19191D]/95 px-3.5 py-2
+              bg-surface-3/95 px-3.5 py-2
               text-xs font-medium text-zinc-300
               shadow-[0_8px_30px_rgba(0,0,0,0.45)]
-              transition hover:border-[#D4AF37]/40
-              hover:text-[#D4AF37]
+              transition hover:border-gold/40
+              hover:text-gold
               disabled:opacity-50
             "
           >
@@ -1564,7 +1564,7 @@ export default function MessageList({
       {/* Bottom edge fade */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-8 bg-gradient-to-t from-[#0B0B0C]/30 to-transparent"
+        className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-8 bg-gradient-to-t from-chat-canvas/30 to-transparent"
       />
 
       {/* Jump to latest */}
@@ -1579,15 +1579,15 @@ export default function MessageList({
             flex h-11 min-w-11 -translate-x-1/2
             items-center justify-center gap-2
             rounded-full border border-white/[0.12]
-            bg-[#19191D]/95 px-3 text-zinc-300
+            bg-surface-3/95 px-3 text-zinc-300
             shadow-[0_8px_30px_rgba(0,0,0,0.45)]
             transition-all duration-200
             hover:-translate-x-1/2 hover:-translate-y-0.5
-            hover:border-[#D4AF37]/40
-            hover:bg-[#222225] hover:text-[#D4AF37]
+            hover:border-gold/40
+            hover:bg-[#222225] hover:text-gold
             active:scale-95
             focus-visible:outline-none
-            focus-visible:ring-2 focus-visible:ring-[#D4AF37]
+            focus-visible:ring-2 focus-visible:ring-gold
           "
         >
           <ArrowDown className="h-4 w-4" strokeWidth={2} />
