@@ -15,6 +15,7 @@ import {
   LIVE_TOKEN_TIMEOUT_MS,
   withTimeout,
 } from "@/lib/live/voice-timeout";
+import { Button } from "@/components/ui/button";
 
 /**
  * Voice chat (beta) — Gemini Live, experimental.
@@ -573,10 +574,10 @@ export default function VoiceChatButton({
   return (
     <div className="flex flex-col items-center gap-2">
       {state === "live" || state === "starting" ? (
-        <button
+        <Button variant="destructive"
           type="button"
           onClick={() => void stopSession()}
-          className="inline-flex h-10 items-center gap-2 rounded-full border border-red-400/30 bg-red-500/10 px-4 text-xs font-semibold text-red-200 transition hover:bg-red-500/20"
+          className="rounded-full bg-red-500/10 text-xs text-red-200 hover:bg-red-500/20"
         >
           <PhoneOff className="h-4 w-4" />
           {state === "starting" ? "Connecting…" : "End voice chat"}
@@ -585,16 +586,16 @@ export default function VoiceChatButton({
               {formatSeconds(secondsLeft)} left
             </span>
           )}
-        </button>
+        </Button>
       ) : (
-        <button
+        <Button variant="outline"
           type="button"
           onClick={() => void startSession()}
-          className="inline-flex h-10 items-center gap-2 rounded-full border border-gold/30 bg-gold/10 px-4 text-xs font-semibold text-gold-hover transition hover:bg-gold/20"
+          className="rounded-full"
         >
           <Mic className="h-4 w-4" />
           Voice chat (beta)
-        </button>
+        </Button>
       )}
 
       <p className="max-w-md text-center text-[11px] leading-5 text-zinc-400">
