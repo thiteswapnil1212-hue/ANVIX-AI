@@ -210,29 +210,29 @@ export default function ScheduledTasksSection() {
       {tasks.length === 0 ? (
         <>
           <EmptyStateArt kind="tasks" />
-          <p className="text-sm text-zinc-500">No scheduled tasks yet.</p>
+          <p className="text-sm text-zinc-400">No scheduled tasks yet.</p>
         </>
       ) : (
         <ul className="space-y-3">
           {tasks.map((task) => (
             <li
               key={task.id}
-              className="rounded-xl border border-white/[0.07] bg-[#0D0D0D] p-4"
+              className="rounded-xl border border-white/[0.07] bg-chat-canvas p-4"
             >
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="text-sm font-medium text-zinc-100">
                     {task.name}
                     {!task.isActive && (
-                      <span className="ml-2 text-xs text-zinc-500">
+                      <span className="ml-2 text-xs text-zinc-400">
                         (paused)
                       </span>
                     )}
                   </p>
-                  <p className="mt-1 truncate text-xs text-zinc-500">
+                  <p className="mt-1 truncate text-xs text-zinc-400">
                     {task.prompt}
                   </p>
-                  <p className="mt-1 text-xs text-zinc-500">
+                  <p className="mt-1 text-xs text-zinc-400">
                     {task.cron} · {task.timezone} ·{" "}
                     {task.channel === "in_app"
                       ? "in-app chat"
@@ -274,9 +274,9 @@ export default function ScheduledTasksSection() {
       )}
 
       {formOpen ? (
-        <div className="space-y-3 rounded-xl border border-white/[0.07] bg-[#0D0D0D] p-4">
+        <div className="space-y-3 rounded-xl border border-white/[0.07] bg-chat-canvas p-4">
           <label className="block">
-            <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-zinc-500">
+            <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-zinc-400">
               Name
             </span>
             <input
@@ -284,11 +284,11 @@ export default function ScheduledTasksSection() {
               onChange={(event) => setName(event.target.value)}
               placeholder="Morning digest"
               maxLength={80}
-              className="mt-2 h-10 w-full rounded-lg border border-white/[0.08] bg-[#111113] px-3 text-sm text-zinc-100 outline-none placeholder:text-zinc-600 focus:border-[#D4AF37]/40"
+              className="mt-2 h-10 w-full rounded-lg border border-white/[0.08] bg-surface px-3 text-sm text-zinc-100 outline-none placeholder:text-zinc-400 focus:border-gold/40"
             />
           </label>
           <label className="block">
-            <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-zinc-500">
+            <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-zinc-400">
               Prompt to run
             </span>
             <textarea
@@ -297,7 +297,7 @@ export default function ScheduledTasksSection() {
               placeholder="Summarise today's top tech news in 5 bullets."
               maxLength={2000}
               rows={3}
-              className="mt-2 w-full resize-y rounded-lg border border-white/[0.08] bg-[#111113] px-3 py-2 text-sm text-zinc-100 outline-none placeholder:text-zinc-600 focus:border-[#D4AF37]/40"
+              className="mt-2 w-full resize-y rounded-lg border border-white/[0.08] bg-surface px-3 py-2 text-sm text-zinc-100 outline-none placeholder:text-zinc-400 focus:border-gold/40"
             />
           </label>
           <div className="flex flex-wrap gap-2">
@@ -308,7 +308,7 @@ export default function ScheduledTasksSection() {
                 onClick={() => setCron(preset.cron)}
                 className={`rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors ${
                   cron === preset.cron
-                    ? "border-[#D4AF37]/50 text-[#E9C96B]"
+                    ? "border-gold/50 text-gold-hover"
                     : "border-white/[0.1] text-zinc-400 hover:text-zinc-200"
                 }`}
               >
@@ -317,24 +317,24 @@ export default function ScheduledTasksSection() {
             ))}
           </div>
           <label className="block">
-            <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-zinc-500">
+            <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-zinc-400">
               Schedule (cron: minute hour day month weekday)
             </span>
             <input
               value={cron}
               onChange={(event) => setCron(event.target.value)}
               placeholder="0 9 * * *"
-              className="mt-2 h-10 w-full rounded-lg border border-white/[0.08] bg-[#111113] px-3 font-mono text-sm text-zinc-100 outline-none placeholder:text-zinc-600 focus:border-[#D4AF37]/40"
+              className="mt-2 h-10 w-full rounded-lg border border-white/[0.08] bg-surface px-3 font-mono text-sm text-zinc-100 outline-none placeholder:text-zinc-400 focus:border-gold/40"
             />
           </label>
           <label className="block">
-            <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-zinc-500">
+            <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-zinc-400">
               Deliver by
             </span>
             <select
               value={channel}
               onChange={(event) => setChannel(event.target.value)}
-              className="mt-2 h-10 w-full rounded-lg border border-white/[0.08] bg-[#111113] px-3 text-sm text-zinc-100 outline-none focus:border-[#D4AF37]/40"
+              className="mt-2 h-10 w-full rounded-lg border border-white/[0.08] bg-surface px-3 text-sm text-zinc-100 outline-none focus:border-gold/40"
             >
               <option value="in_app">In-app chat</option>
               <option value="telegram">Telegram (needs linking)</option>
@@ -346,7 +346,7 @@ export default function ScheduledTasksSection() {
               type="button"
               disabled={busy || !name.trim() || !prompt.trim()}
               onClick={() => void createTask()}
-              className="inline-flex h-10 items-center rounded-lg bg-[#D4AF37] px-4 text-xs font-semibold text-black transition hover:bg-[#E2C259] disabled:opacity-50"
+              className="inline-flex h-10 items-center rounded-lg bg-gold px-4 text-xs font-semibold text-black transition hover:bg-gold-hover disabled:opacity-50"
             >
               Create task
             </button>
@@ -365,7 +365,7 @@ export default function ScheduledTasksSection() {
           type="button"
           disabled={busy || tasks.filter((t) => t.isActive).length >= 3}
           onClick={() => setFormOpen(true)}
-          className="inline-flex h-10 items-center gap-2 rounded-lg border border-white/[0.1] px-4 text-xs font-medium text-zinc-200 transition hover:border-[#D4AF37]/40 hover:text-white disabled:opacity-50"
+          className="inline-flex h-10 items-center gap-2 rounded-lg border border-white/[0.1] px-4 text-xs font-medium text-zinc-200 transition hover:border-gold/40 hover:text-white disabled:opacity-50"
         >
           <Plus className="h-4 w-4" />
           New scheduled task
@@ -373,14 +373,14 @@ export default function ScheduledTasksSection() {
       )}
 
       {tasks.filter((t) => t.isActive).length >= 3 && (
-        <p className="text-xs text-zinc-500">
+        <p className="text-xs text-zinc-400">
           3 active tasks is the limit — pause or delete one to add another.
         </p>
       )}
 
-      {status && <p className="text-xs text-zinc-500">{status}</p>}
+      {status && <p className="text-xs text-zinc-400">{status}</p>}
 
-      <p className="flex items-center gap-2 text-xs text-zinc-600">
+      <p className="flex items-center gap-2 text-xs text-zinc-400">
         <BellRing className="h-3.5 w-3.5" />
         Each run is one short answer (Flash-Lite). No agent loop runs on
         a schedule.
