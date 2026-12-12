@@ -27,6 +27,7 @@ import {
   updateAssistant,
   type DismissedGeneratedAssistant,
 } from "@/lib/supabase/assistants-memory";
+import { Button } from "@/components/ui/button";
 
 /**
  * /assistants — custom assistants ("skills" pattern, report §8).
@@ -444,13 +445,13 @@ function AssistantsPageContent() {
                 <p className="text-sm leading-6 text-zinc-400">
                   {shared.description || "No description."}
                 </p>
-                <button
+                <Button
                   type="button"
                   onClick={() => void copyShared()}
-                  className="inline-flex h-10 items-center rounded-lg bg-gold px-4 text-xs font-semibold text-black transition hover:bg-gold-hover"
+                 
                 >
                   Copy to my assistants
-                </button>
+                </Button>
                 {sharedStatus && (
                   <p className="text-xs text-zinc-400">{sharedStatus}</p>
                 )}
@@ -501,13 +502,13 @@ function AssistantsPageContent() {
                     Use in chat
                   </Link>
                   {user && (
-                    <button
+                    <Button variant="outline"
                       type="button"
                       onClick={() => void saveStarter(starter)}
-                      className="inline-flex h-9 items-center rounded-lg border border-white/[0.1] px-3.5 text-xs font-medium text-zinc-300 transition hover:border-white/[0.2] hover:text-white"
+                     
                     >
                       Save a copy
-                    </button>
+                    </Button>
                   )}
                 </div>
               </div>
@@ -528,17 +529,17 @@ function AssistantsPageContent() {
               </p>
             </div>
             {user && (
-              <button
+              <Button
                 type="button"
                 onClick={() => {
                   setEditor(emptyEditor);
                   setEditorStatus("");
                   setEditorOpen(true);
                 }}
-                className="inline-flex h-10 items-center rounded-lg bg-gold px-4 text-xs font-semibold text-black transition hover:bg-gold-hover"
+               
               >
                 New assistant
-              </button>
+              </Button>
             )}
           </div>
 
@@ -607,7 +608,7 @@ function AssistantsPageContent() {
                     >
                       Use in chat
                     </Link>
-                    <button
+                    <Button variant="outline"
                       type="button"
                       onClick={() => {
                         setEditor({
@@ -621,26 +622,26 @@ function AssistantsPageContent() {
                         setEditorStatus("");
                         setEditorOpen(true);
                       }}
-                      className="inline-flex h-9 items-center rounded-lg border border-white/[0.1] px-3.5 text-xs font-medium text-zinc-300 transition hover:border-white/[0.2] hover:text-white"
+                     
                     >
                       Edit
-                    </button>
+                    </Button>
                     {assistant.isPublic && (
-                      <button
+                      <Button variant="outline"
                         type="button"
                         onClick={() => void copyShareLink(assistant)}
-                        className="inline-flex h-9 items-center rounded-lg border border-white/[0.1] px-3.5 text-xs font-medium text-zinc-300 transition hover:border-white/[0.2] hover:text-white"
+                       
                       >
                         Copy share link
-                      </button>
+                      </Button>
                     )}
-                    <button
+                    <Button variant="destructive"
                       type="button"
                       onClick={() => void removeAssistant(assistant.id)}
-                      className="inline-flex h-9 items-center rounded-lg border border-red-500/20 px-3.5 text-xs font-medium text-red-400 transition hover:border-red-500/40"
+                     
                     >
                       Delete
-                    </button>
+                    </Button>
                   </div>
                 </div>
               ))}
@@ -677,13 +678,13 @@ function AssistantsPageContent() {
                   <h3 className="min-w-0 truncate text-sm font-semibold text-zinc-100">
                     {row.name}
                   </h3>
-                  <button
+                  <Button variant="outline"
                     type="button"
                     onClick={() => void allowDismissedAgain(row)}
-                    className="inline-flex h-9 shrink-0 items-center rounded-lg border border-white/[0.1] px-3.5 text-xs font-medium text-zinc-300 transition hover:border-white/[0.2] hover:text-white"
+                    className="shrink-0"
                   >
                     Allow again
-                  </button>
+                  </Button>
                 </div>
               ))}
             </div>
@@ -803,23 +804,23 @@ function AssistantsPageContent() {
                 shapes its answers.
               </p>
               <div className="flex flex-wrap gap-2">
-                <button
+                <Button
                   type="button"
                   onClick={() => void saveEditor()}
-                  className="inline-flex h-10 items-center rounded-lg bg-gold px-4 text-xs font-semibold text-black transition hover:bg-gold-hover"
+                 
                 >
                   Save assistant
-                </button>
-                <button
+                </Button>
+                <Button variant="outline"
                   type="button"
                   onClick={() => {
                     setEditorOpen(false);
                     setEditor(emptyEditor);
                   }}
-                  className="inline-flex h-10 items-center rounded-lg border border-white/[0.1] px-4 text-xs font-medium text-zinc-300 transition hover:border-white/[0.2] hover:text-white"
+                 
                 >
                   Cancel
-                </button>
+                </Button>
               </div>
               {editorStatus && (
                 <p className="text-xs text-zinc-400">{editorStatus}</p>
