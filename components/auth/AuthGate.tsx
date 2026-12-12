@@ -48,8 +48,8 @@ export default function AuthGate({ children }: { children: ReactNode }) {
 
   if (loading || !user) {
     return (
-      <main className="flex min-h-screen flex-col items-center justify-center bg-[#09090B] px-4 text-center">
-        <p className="text-sm font-semibold uppercase tracking-[0.4em] text-[#D4AF37]">
+      <main className="flex min-h-screen flex-col items-center justify-center bg-background px-4 text-center">
+        <p className="text-sm font-semibold uppercase tracking-[0.4em] text-gold">
           ANVIX AI
         </p>
         <p className="mt-4 text-sm leading-6 text-zinc-400">
@@ -58,7 +58,7 @@ export default function AuthGate({ children }: { children: ReactNode }) {
         {loading && timedOut && (
           <p className="mt-6 text-sm leading-6 text-zinc-400">
             Having trouble?{" "}
-            <a href="/auth" className="text-[#D4AF37] underline">
+            <a href="/auth" className="text-gold underline">
               Go to sign-in
             </a>
           </p>
