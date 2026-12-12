@@ -26,7 +26,7 @@ export default function SidebarSearch({
         className="
           pointer-events-none absolute left-3
           top-1/2 h-3.5 w-3.5
-          -translate-y-1/2 text-zinc-500
+          -translate-y-1/2 text-zinc-400
         "
         aria-hidden="true"
       />
@@ -40,13 +40,13 @@ export default function SidebarSearch({
         aria-label="Search conversations"
         className="
           w-full rounded-xl border
-          border-[#2A2A2E] bg-[#151518]
+          border-[#2A2A2E] bg-surface-2
           py-2.5 pl-9 pr-9 text-xs
           text-zinc-300 placeholder:text-zinc-500
           outline-none transition
-          focus:border-[#D4AF37]/40
-          focus:bg-[#1A1A1D]
-          focus:ring-2 focus:ring-[#D4AF37]/[0.06]
+          focus:border-gold/40
+          focus:bg-surface-3
+          focus:ring-2 focus:ring-gold/[0.06]
         "
       />
 
@@ -59,7 +59,7 @@ export default function SidebarSearch({
             absolute right-2 top-1/2
             flex h-6 w-6 -translate-y-1/2
             items-center justify-center
-            rounded-md text-zinc-500
+            rounded-md text-zinc-400
             transition hover:bg-[#303034]
             hover:text-zinc-200
           "
