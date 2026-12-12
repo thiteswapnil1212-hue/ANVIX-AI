@@ -20,6 +20,7 @@ import {
   listSharesForResource,
   revokeShare,
 } from "@/lib/share/owner";
+import { Button } from "@/components/ui/button";
 
 interface ShareButtonProps {
   resourceType: ShareResourceType;
@@ -212,18 +213,18 @@ export default function ShareButton({
       className={`relative ${className}`}
       onClick={(event) => event.stopPropagation()}
     >
-      <button
+      <Button variant="secondary" size="sm"
         type="button"
         onClick={() => void handleToggle()}
         disabled={ensuring}
         title={`Share ${resourceLabel}`}
-        className="flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-chat-canvas px-3 py-2 text-[10px] font-medium text-zinc-400 transition hover:border-zinc-700 hover:text-zinc-200 disabled:opacity-50"
+       
       >
         <Share2 className="h-3 w-3" />
         <span className="hidden sm:inline">
           {ensuring ? "Saving…" : "Share"}
         </span>
-      </button>
+      </Button>
 
       {open && (
         <div
@@ -244,14 +245,14 @@ export default function ShareButton({
                 link any time to close it.
               </p>
             </div>
-            <button
+            <Button variant="ghost" size="icon"
               type="button"
               onClick={() => setOpen(false)}
               aria-label="Close share panel"
-              className="rounded p-1 text-zinc-400 transition hover:text-zinc-300"
+              className="text-zinc-400 hover:text-zinc-300"
             >
               <X className="h-3.5 w-3.5" />
-            </button>
+            </Button>
           </div>
 
           {authLoading ? (
@@ -305,15 +306,15 @@ export default function ShareButton({
                 </label>
               </div>
 
-              <button
+              <Button size="sm"
                 type="button"
                 onClick={() => void handleCreate()}
                 disabled={creating}
-                className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-lg bg-gold px-3 py-2 text-[11px] font-semibold text-black transition hover:bg-gold-hover disabled:opacity-50"
+                className="mt-3 w-full"
               >
                 <Link2 className="h-3 w-3" />
                 {creating ? "Creating link…" : "Create share link"}
-              </button>
+              </Button>
 
               {error && (
                 <p className="mt-3 text-[11px] leading-4 text-red-300">
@@ -373,11 +374,11 @@ export default function ShareButton({
                         )}
                       </p>
                       <div className="mt-2 flex gap-2">
-                        <button
+                        <Button variant="outline" size="icon-sm"
                           type="button"
                           onClick={() => void handleCopy(share)}
                           disabled={!live}
-                          className="flex flex-1 items-center justify-center gap-1 rounded-md border border-zinc-800 px-2 py-1.5 text-[10px] font-medium text-zinc-300 transition hover:border-zinc-700 disabled:opacity-40"
+                          className="flex-1"
                         >
                           {copiedToken === share.token ? (
                             <>
@@ -390,16 +391,16 @@ export default function ShareButton({
                               Copy link
                             </>
                           )}
-                        </button>
+                        </Button>
                         {live && (
-                          <button
+                          <Button variant="destructive" size="sm"
                             type="button"
                             onClick={() => void handleRevoke(share)}
                             disabled={revokingId === share.id}
-                            className="rounded-md border border-red-900/60 px-2 py-1.5 text-[10px] font-medium text-red-300 transition hover:border-red-800 disabled:opacity-40"
+                           
                           >
                             {revokingId === share.id ? "Revoking…" : "Revoke"}
-                          </button>
+                          </Button>
                         )}
                       </div>
                     </div>
