@@ -125,7 +125,7 @@ export default function ThreadRow({
           transition-colors duration-150
           focus-visible:outline-none
           focus-visible:ring-1
-          focus-visible:ring-[#D4AF37]/60
+          focus-visible:ring-gold/60
           ${
             active
               ? "bg-[#292821] text-white shadow-[inset_0_0_0_1px_rgba(212,175,55,0.10)]"
@@ -138,7 +138,7 @@ export default function ThreadRow({
             aria-hidden="true"
             className="
               absolute bottom-2 left-0 top-2
-              w-[3px] rounded-r-full bg-[#D4AF37]
+              w-[3px] rounded-r-full bg-gold
             "
           />
         )}
@@ -148,8 +148,8 @@ export default function ThreadRow({
             mt-0.5 h-4 w-4 shrink-0
             ${
               active
-                ? "text-[#D4AF37]"
-                : "text-zinc-500 group-hover/thread:text-zinc-400"
+                ? "text-gold"
+                : "text-zinc-400 group-hover/thread:text-zinc-400"
             }
           `}
           aria-hidden="true"
@@ -183,9 +183,9 @@ export default function ThreadRow({
                 onBlur={() => onCommitRename(thread.id)}
                 className="
                   w-full rounded-md border
-                  border-[#D4AF37]/40 bg-[#151518]
+                  border-gold/40 bg-surface-2
                   px-2 py-1 text-xs text-zinc-100
-                  outline-none focus:border-[#D4AF37]/70
+                  outline-none focus:border-gold/70
                 "
               />
             ) : (
@@ -200,13 +200,13 @@ export default function ThreadRow({
                 </p>
 
                 {thread.preview && (
-                  <p className="mt-1 line-clamp-2 break-words text-[10px] leading-4 text-zinc-500">
+                  <p className="mt-1 line-clamp-2 break-words text-[10px] leading-4 text-zinc-400">
                     {thread.preview}
                   </p>
                 )}
 
                 {thread.folder && (
-                  <p className="mt-1 flex items-center gap-1 truncate text-[10px] font-medium text-[#D4AF37]/80">
+                  <p className="mt-1 flex items-center gap-1 truncate text-[10px] font-medium text-gold/80">
                     <Folder className="h-3 w-3 shrink-0" aria-hidden="true" />
                     <span className="truncate">{thread.folder}</span>
                   </p>
@@ -230,13 +230,13 @@ export default function ThreadRow({
           className={`
             absolute right-1.5 top-2
             flex h-7 w-7 items-center justify-center
-            rounded-lg text-zinc-500
+            rounded-lg text-zinc-400
             transition-colors
             hover:bg-[#343438] hover:text-zinc-100
             focus-visible:opacity-100
             focus-visible:outline-none
             focus-visible:ring-1
-            focus-visible:ring-[#D4AF37]/60
+            focus-visible:ring-gold/60
             ${
               menuOpen
                 ? "bg-[#343438] text-zinc-100 opacity-100"
@@ -282,7 +282,7 @@ export default function ThreadRow({
                 hover:bg-[#303034] hover:text-white
               "
             >
-              <Pin className="h-3.5 w-3.5 text-zinc-500" />
+              <Pin className="h-3.5 w-3.5 text-zinc-400" />
               {thread.pinned ? "Unpin chat" : "Pin chat"}
             </button>
 
@@ -297,7 +297,7 @@ export default function ThreadRow({
                 hover:bg-[#303034] hover:text-white
               "
             >
-              <Pencil className="h-3.5 w-3.5 text-zinc-500" />
+              <Pencil className="h-3.5 w-3.5 text-zinc-400" />
               Rename
             </button>
 
@@ -313,7 +313,7 @@ export default function ThreadRow({
                   hover:bg-[#303034] hover:text-white
                 "
               >
-                <Folder className="h-3.5 w-3.5 text-zinc-500" />
+                <Folder className="h-3.5 w-3.5 text-zinc-400" />
                 Organize (folder / tags)
               </button>
             )}
@@ -381,7 +381,7 @@ export default function ThreadRow({
           "
           aria-label={`Organize ${title}`}
         >
-          <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-500">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-400">
             Folder
           </p>
           <div className="mt-2 flex flex-wrap gap-1">
@@ -394,7 +394,7 @@ export default function ThreadRow({
                 font-medium transition-colors
                 ${
                   !thread.folder
-                    ? "border-[#D4AF37]/50 bg-[#D4AF37]/10 text-[#E9C96B]"
+                    ? "border-gold/50 bg-gold/10 text-gold-hover"
                     : "border-zinc-700 text-zinc-400 hover:bg-zinc-800/70 hover:text-zinc-200"
                 }
               `}
@@ -412,7 +412,7 @@ export default function ThreadRow({
                   font-medium transition-colors
                   ${
                     thread.folder === folder.name
-                      ? "border-[#D4AF37]/50 bg-[#D4AF37]/10 text-[#E9C96B]"
+                      ? "border-gold/50 bg-gold/10 text-gold-hover"
                       : "border-zinc-700 text-zinc-400 hover:bg-zinc-800/70 hover:text-zinc-200"
                   }
                 `}
@@ -438,27 +438,27 @@ export default function ThreadRow({
               aria-label="New folder name"
               className="
                 min-w-0 flex-1 rounded-lg border
-                border-zinc-700 bg-[#151518]
+                border-zinc-700 bg-surface-2
                 px-2.5 py-1.5 text-xs text-zinc-200
                 outline-none placeholder:text-zinc-500
-                focus:border-[#D4AF37]/40
+                focus:border-gold/40
               "
             />
             <button
               type="button"
               onClick={() => onCommitFolder(thread, newFolderValue)}
               className="
-                shrink-0 rounded-lg border border-[#D4AF37]/40
-                bg-[#D4AF37]/10 px-2.5 py-1.5
-                text-xs font-medium text-[#D4AF37]
-                transition hover:bg-[#D4AF37]/20
+                shrink-0 rounded-lg border border-gold/40
+                bg-gold/10 px-2.5 py-1.5
+                text-xs font-medium text-gold
+                transition hover:bg-gold/20
               "
             >
               Move
             </button>
           </div>
 
-          <p className="mt-3 text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-500">
+          <p className="mt-3 text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-400">
             Tags
           </p>
           <div className="mt-2 flex gap-1.5">
@@ -475,27 +475,27 @@ export default function ThreadRow({
               aria-label="Tags, comma separated"
               className="
                 min-w-0 flex-1 rounded-lg border
-                border-zinc-700 bg-[#151518]
+                border-zinc-700 bg-surface-2
                 px-2.5 py-1.5 text-xs text-zinc-200
                 outline-none placeholder:text-zinc-500
-                focus:border-[#D4AF37]/40
+                focus:border-gold/40
               "
             />
             <button
               type="button"
               onClick={() => onCommitTags(thread)}
               className="
-                shrink-0 rounded-lg border border-[#D4AF37]/40
-                bg-[#D4AF37]/10 px-2.5 py-1.5
-                text-xs font-medium text-[#D4AF37]
-                transition hover:bg-[#D4AF37]/20
+                shrink-0 rounded-lg border border-gold/40
+                bg-gold/10 px-2.5 py-1.5
+                text-xs font-medium text-gold
+                transition hover:bg-gold/20
               "
             >
               Save
             </button>
           </div>
           {thread.tags && thread.tags.length > 0 && (
-            <p className="mt-2 flex flex-wrap items-center gap-1 text-[11px] text-zinc-500">
+            <p className="mt-2 flex flex-wrap items-center gap-1 text-[11px] text-zinc-400">
               <Tag className="h-3 w-3" aria-hidden="true" />
               {thread.tags.join(", ")}
             </p>
