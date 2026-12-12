@@ -65,12 +65,12 @@ export default function FollowUpChips({
             onClick={() => onFollowUp(followUp)}
             className="
               inline-flex min-h-8 items-center rounded-full
-              border border-[#D4AF37]/25 bg-[#D4AF37]/[0.06]
-              px-3 py-1.5 text-left text-[13px] text-[#E9C96B]
-              transition-colors hover:border-[#D4AF37]/50
-              hover:bg-[#D4AF37]/[0.12]
+              border border-gold/25 bg-gold/[0.06]
+              px-3 py-1.5 text-left text-[13px] text-gold-hover
+              transition-colors hover:border-gold/50
+              hover:bg-gold/[0.12]
               focus-visible:outline-none focus-visible:ring-2
-              focus-visible:ring-[#D4AF37]/60
+              focus-visible:ring-gold/60
             "
           >
             {followUp}
@@ -88,12 +88,12 @@ export default function FollowUpChips({
         mt-3 inline-flex min-h-8 items-center gap-1.5
         rounded-full border border-white/[0.08] bg-white/[0.03]
         px-3 py-1.5 text-[13px] text-zinc-400
-        transition-colors hover:border-[#D4AF37]/30 hover:text-zinc-200
+        transition-colors hover:border-gold/30 hover:text-zinc-200
         focus-visible:outline-none focus-visible:ring-2
-        focus-visible:ring-[#D4AF37]/60
+        focus-visible:ring-gold/60
       "
     >
-      <Sparkles className="h-3.5 w-3.5 text-[#D4AF37]/80" aria-hidden="true" />
+      <Sparkles className="h-3.5 w-3.5 text-gold/80" aria-hidden="true" />
       Suggest follow-ups
     </button>
   );
