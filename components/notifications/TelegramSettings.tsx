@@ -5,6 +5,7 @@ import { Send, Unlink } from "lucide-react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { getAuthHeaders } from "@/lib/api/auth-headers";
 import { TelegramMark } from "@/components/settings/SettingsArt";
+import { Button } from "@/components/ui/button";
 
 /**
  * Telegram notification settings card.
@@ -179,24 +180,24 @@ export default function TelegramSettings() {
               message you on Telegram.
             </p>
             <div className="flex flex-wrap items-center gap-3">
-              <button
+              <Button
                 type="button"
                 onClick={() => void sendTest()}
                 disabled={busy}
-                className="inline-flex h-10 items-center gap-2 rounded-lg bg-gold px-4 text-xs font-semibold text-black transition hover:bg-gold-hover disabled:opacity-60"
+               
               >
                 <Send className="h-4 w-4" />
                 Send test message
-              </button>
-              <button
+              </Button>
+              <Button variant="outline"
                 type="button"
                 onClick={() => void unlink()}
                 disabled={busy}
-                className="inline-flex h-10 items-center gap-2 rounded-lg border border-white/[0.1] px-4 text-xs font-medium text-zinc-300 transition hover:border-white/[0.2] hover:text-white disabled:opacity-60"
+               
               >
                 <Unlink className="h-4 w-4" />
                 Unlink Telegram
-              </button>
+              </Button>
             </div>
             <p className="text-xs text-zinc-400">
               You can also send /unlink to the bot in Telegram.
@@ -204,15 +205,15 @@ export default function TelegramSettings() {
           </div>
         ) : (
           <div className="space-y-3">
-            <button
+            <Button
               type="button"
               onClick={() => void getCode()}
               disabled={busy}
-              className="inline-flex h-10 items-center gap-2 rounded-lg bg-gold px-4 text-xs font-semibold text-black transition hover:bg-gold-hover disabled:opacity-60"
+             
             >
               <Send className="h-4 w-4" />
               Get link code
-            </button>
+            </Button>
             {code && (
               <div className="rounded-lg border border-white/[0.06] bg-black/20 p-3">
                 <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-zinc-400">
