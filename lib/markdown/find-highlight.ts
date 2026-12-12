@@ -9,7 +9,7 @@ import type { Element, ElementContent, Root, RootContent, Text } from "hast";
  * string split would break the markup. This rehype plugin runs on
  * the hast tree AFTER rehype-katex and wraps every case-insensitive
  * match of the query in a `<mark>` — same gold treatment as the
- * user-text path (`bg-[#D4AF37]/45`), keeping the gold ring on the
+ * user-text path (`bg-gold/45`), keeping the gold ring on the
  * active match's message.
  *
  * Deliberately NOT highlighted:
@@ -27,7 +27,7 @@ import type { Element, ElementContent, Root, RootContent, Text } from "hast";
  * as markup or a regex, so it cannot inject elements. Empty query
  * returns a no-op plugin.
  */
-export const FIND_MARK_CLASSNAME = ["rounded", "bg-[#D4AF37]/45", "text-inherit"];
+export const FIND_MARK_CLASSNAME = ["rounded", "bg-gold/45", "text-inherit"];
 
 const SKIP_TAGS = new Set([
   "code",
