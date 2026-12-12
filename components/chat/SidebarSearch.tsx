@@ -2,6 +2,7 @@
 
 import type { RefObject } from "react";
 import { Search, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
 
 /**
  * Sidebar history search — extracted render-only from ChatSidebar
@@ -51,21 +52,14 @@ export default function SidebarSearch({
       />
 
       {query && (
-        <button
+        <Button variant="ghost" size="icon-xs"
           type="button"
           aria-label="Clear search"
           onClick={() => onQueryChange("")}
-          className="
-            absolute right-2 top-1/2
-            flex h-6 w-6 -translate-y-1/2
-            items-center justify-center
-            rounded-md text-zinc-400
-            transition hover:bg-[#303034]
-            hover:text-zinc-200
-          "
+          className="absolute right-2 top-1/2 -translate-y-1/2 text-zinc-400 hover:bg-[#303034] hover:text-zinc-200"
         >
           <X className="h-3.5 w-3.5" />
-        </button>
+        </Button>
       )}
     </label>
   );
