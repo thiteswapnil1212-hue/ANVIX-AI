@@ -15,7 +15,7 @@ const buttonVariants = cva(
     "text-sm font-medium whitespace-nowrap",
     "transition-colors duration-200 ease-out",
     "outline-none select-none",
-    "focus-visible:ring-2 focus-visible:ring-[#D4AF37]/70",
+    "focus-visible:ring-2 focus-visible:ring-gold/70",
     "focus-visible:ring-offset-2 focus-visible:ring-offset-background",
     "active:translate-y-px",
     "disabled:pointer-events-none disabled:opacity-50",
@@ -28,10 +28,10 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default:
-          "border-[#D4AF37]/20 bg-[#D4AF37] text-black shadow-sm shadow-[#D4AF37]/10 hover:border-[#E5C45B] hover:bg-[#E5C45B] hover:shadow-md hover:shadow-[#D4AF37]/10",
+          "border-gold/20 bg-gold text-black shadow-sm shadow-gold/10 hover:border-gold-hover hover:bg-gold-hover hover:shadow-md hover:shadow-gold/10",
 
         outline:
-          "border-border bg-background text-foreground hover:border-[#D4AF37]/40 hover:bg-[#D4AF37]/5",
+          "border-border bg-background text-foreground hover:border-gold/40 hover:bg-gold/5",
 
         secondary:
           "border-zinc-800 bg-zinc-900 text-zinc-100 hover:border-zinc-700 hover:bg-zinc-800",
