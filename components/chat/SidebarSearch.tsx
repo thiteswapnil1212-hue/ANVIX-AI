@@ -42,7 +42,7 @@ export default function SidebarSearch({
           w-full rounded-xl border
           border-[#2A2A2E] bg-surface-2
           py-2.5 pl-9 pr-9 text-xs
-          text-zinc-300 placeholder:text-zinc-500
+          text-zinc-300 placeholder:text-zinc-400
           outline-none transition
           focus:border-gold/40
           focus:bg-surface-3
