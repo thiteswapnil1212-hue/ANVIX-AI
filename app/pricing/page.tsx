@@ -8,7 +8,6 @@ import {
   ArrowRight,
   Check,
   ChevronDown,
-  Crown,
   Globe2,
   Sparkles,
   ShieldCheck,
@@ -16,73 +15,35 @@ import {
   Zap,
 } from "lucide-react";
 
-const tiers = [
-  {
-    name: "Launch",
-    price: "Free",
-    period: "",
-    description:
-      "Everything you need to turn ideas into intelligent products.",
-    icon: Zap,
-    eyebrow: "For individuals",
-    features: [
-      "AI chat",
-      "AI-generated projects",
-      "Core AI models",
-    ],
-    button: "Start Building",
-    popular: false,
-    accent: "Starter",
-    usage: "Perfect for getting started",
-  },
-  {
-    name: "Accelerate",
-    price: "Free",
-    period: "",
-    description:
-      "For ambitious builders ready to move from ideas to execution at full speed.",
-    icon: Sparkles,
-    eyebrow: "For serious builders",
-    features: [
-      "Everything in Launch",
-      "Advanced AI agents",
-      "Workspace agent",
-      "Project export (ZIP)",
-    ],
-    button: "Start Building",
-    popular: false,
-    accent: "Build",
-    usage: "For active builders",
-  },
-  {
-    name: "Enterprise",
-    price: "Free",
-    period: "",
-    description:
-      "For organizations getting started with AI — the same product, free during early access.",
-    icon: Crown,
-    eyebrow: "For organizations",
-    features: [
-      "Everything in Accelerate",
-      "Account cloud sync",
-    ],
-    button: "Start Building",
-    popular: false,
-    accent: "Scale",
-    usage: "Same product, free for now",
-  },
-];
+const plan = {
+  name: "Free during early access",
+  price: "Free",
+  description:
+    "Everything you need to turn ideas into intelligent products.",
+  eyebrow: "For everyone",
+  features: [
+    "AI chat",
+    "AI-generated projects",
+    "Core AI models",
+    "Advanced AI agents",
+    "Workspace agent",
+    "Project export (ZIP)",
+    "Account cloud sync",
+  ],
+  button: "Start Building",
+  usage: "Perfect for getting started",
+};
 
 const faqs = [
   {
     question: "Is anything paid right now?",
     answer:
-      "No. Early access is free — every plan opens the same product and there is no checkout. Paid tiers will arrive later, and this page will be updated when they do.",
+      "No. Early access is free — there is a single free plan and no checkout. Paid tiers will arrive later, and this page will be updated when they do.",
   },
   {
-    question: "Do the plans change what I can use?",
+    question: "Does the plan change what I can use?",
     answer:
-      "Not during early access. Every plan includes the same features today; the tiers describe where paid plans will sit once they exist.",
+      "Not during early access. Every plan includes the same features today; there is a single free plan until paid plans arrive.",
   },
   {
     question: "Do I get all future ANVIX improvements?",
@@ -97,7 +58,7 @@ export default function PricingPage() {
 
   function handlePlanClick() {
     // Early access: everything is free for now and there is no checkout,
-    // so every plan goes straight into the product.
+    // so the plan goes straight into the product.
     router.push("/generate");
   }
   const [openFaq, setOpenFaq] = useState<number | null>(null);
@@ -141,7 +102,7 @@ export default function PricingPage() {
               w-[420px]
               -translate-x-1/2
               rounded-full
-              bg-[#D4AF37]/[0.09]
+              bg-primary/[0.09]
               blur-[120px]
             "
           />
@@ -157,7 +118,7 @@ export default function PricingPage() {
               w-[280px]
               -translate-x-1/2
               rounded-full
-              bg-[#D4AF37]/[0.035]
+              bg-primary/[0.035]
               blur-[100px]
             "
           />
@@ -173,15 +134,15 @@ export default function PricingPage() {
                 gap-2
                 rounded-full
                 border
-                border-[#D4AF37]/20
-                bg-[#D4AF37]/[0.06]
+                border-primary/20
+                bg-primary/[0.06]
                 px-3.5
                 py-1.5
                 shadow-[0_0_30px_rgba(212,175,55,0.04)]
               "
             >
               <Sparkles
-                className="h-3.5 w-3.5 text-[#D4AF37]"
+                className="h-3.5 w-3.5 text-primary"
                 strokeWidth={1.8}
               />
 
@@ -191,7 +152,7 @@ export default function PricingPage() {
                   font-semibold
                   uppercase
                   tracking-[0.18em]
-                  text-[#D4AF37]
+                  text-primary
                 "
               >
                 Choose your power
@@ -214,7 +175,7 @@ export default function PricingPage() {
               Build faster.
               <br />
 
-              <span className="text-[#D4AF37]">
+              <span className="text-primary">
                 Think bigger.
               </span>
             </h2>
@@ -226,7 +187,7 @@ export default function PricingPage() {
                 max-w-2xl
                 text-sm
                 leading-7
-                text-zinc-500
+                text-zinc-400
                 sm:text-base
               "
             >
@@ -237,32 +198,32 @@ export default function PricingPage() {
             {/* Trust */}
 
             <div className="mt-7 flex flex-wrap justify-center gap-x-6 gap-y-3">
-              <div className="flex items-center gap-2 text-xs text-zinc-500">
+              <div className="flex items-center gap-2 text-xs text-zinc-400">
                 <Check
-                  className="h-3.5 w-3.5 text-[#D4AF37]"
+                  className="h-3.5 w-3.5 text-primary"
                   strokeWidth={2.2}
                 />
                 No long-term commitment
               </div>
 
-              <div className="flex items-center gap-2 text-xs text-zinc-500">
+              <div className="flex items-center gap-2 text-xs text-zinc-400">
                 <Check
-                  className="h-3.5 w-3.5 text-[#D4AF37]"
+                  className="h-3.5 w-3.5 text-primary"
                   strokeWidth={2.2}
                 />
                 Free during early access
               </div>
 
-              <div className="flex items-center gap-2 text-xs text-zinc-500">
+              <div className="flex items-center gap-2 text-xs text-zinc-400">
                 <Check
-                  className="h-3.5 w-3.5 text-[#D4AF37]"
+                  className="h-3.5 w-3.5 text-primary"
                   strokeWidth={2.2}
                 />
                 Built around your workflow
               </div>
             </div>
 
-            <p className="mt-5 text-xs text-zinc-500">
+            <p className="mt-5 text-xs text-zinc-400">
               Early access — everything is free for now. No payment needed.
             </p>
           </div>
@@ -292,8 +253,8 @@ export default function PricingPage() {
                   items-center
                   justify-center
                   rounded-xl
-                  bg-[#D4AF37]/[0.07]
-                  text-[#D4AF37]
+                  bg-primary/[0.07]
+                  text-primary
                 "
               >
                 <Zap className="h-4 w-4" />
@@ -304,7 +265,7 @@ export default function PricingPage() {
                   AI-first workflow
                 </p>
 
-                <p className="mt-0.5 text-[10px] text-zinc-600">
+                <p className="mt-0.5 text-[10px] text-zinc-400">
                   From idea to execution
                 </p>
               </div>
@@ -330,8 +291,8 @@ export default function PricingPage() {
                   items-center
                   justify-center
                   rounded-xl
-                  bg-[#D4AF37]/[0.07]
-                  text-[#D4AF37]
+                  bg-primary/[0.07]
+                  text-primary
                 "
               >
                 <Users className="h-4 w-4" />
@@ -350,7 +311,7 @@ export default function PricingPage() {
                     product capability ("Projects sync to your
                     account") rather than either personal state, so
                     first paint never claims the wrong one. */}
-                <p className="mt-0.5 text-[10px] text-zinc-600">
+                <p className="mt-0.5 text-[10px] text-zinc-400">
                   {user
                     ? "Your projects sync to your account"
                     : authLoading
@@ -380,8 +341,8 @@ export default function PricingPage() {
                   items-center
                   justify-center
                   rounded-xl
-                  bg-[#D4AF37]/[0.07]
-                  text-[#D4AF37]
+                  bg-primary/[0.07]
+                  text-primary
                 "
               >
                 <Globe2 className="h-4 w-4" />
@@ -392,7 +353,7 @@ export default function PricingPage() {
                   Export anytime
                 </p>
 
-                <p className="mt-0.5 text-[10px] text-zinc-600">
+                <p className="mt-0.5 text-[10px] text-zinc-400">
                   Download any project as a ZIP
                 </p>
               </div>
@@ -401,322 +362,227 @@ export default function PricingPage() {
         </section>
 
         {/* =========================================================
-            PRICING GRID
+            PLAN — one honest plan during early access.
+            Paid tiers do not exist yet, so there is nothing to
+            compare: a single free plan until they do.
         ========================================================= */}
 
-        <section className="grid gap-5 lg:grid-cols-3">
-          {tiers.map((tier) => {
-            const Icon = tier.icon;
+        <section className="mx-auto max-w-xl">
+          <article
+            className="
+              group
+              relative
+              flex
+              flex-col
+              overflow-hidden
+              rounded-[28px]
+              border
+              border-zinc-800
+              bg-[#111113]
+              transition-all
+              duration-300
+              ease-out
+              hover:border-zinc-700
+              hover:shadow-[0_18px_45px_rgba(0,0,0,0.25)]
+            "
+          >
+            {/* =================================================
+                CARD GLOW
+            ================================================= */}
 
-            return (
-              <article
-                key={tier.name}
-                className={`
-                  group
-                  relative
+            <div
+              aria-hidden="true"
+              className="
+                pointer-events-none
+                absolute
+                left-1/2
+                top-[-100px]
+                h-56
+                w-56
+                -translate-x-1/2
+                rounded-full
+                bg-primary/[0.04]
+                opacity-0
+                blur-[90px]
+                transition-opacity
+                duration-500
+                group-hover:opacity-100
+              "
+            />
+
+            {/* =================================================
+                CARD CONTENT
+            ================================================= */}
+
+            <div className="relative z-10 flex flex-1 flex-col p-6 sm:p-7">
+              {/* Icon */}
+
+              <div
+                className="
                   flex
-                  min-h-[610px]
-                  flex-col
-                  overflow-hidden
-                  rounded-[28px]
+                  h-11
+                  w-11
+                  items-center
+                  justify-center
+                  rounded-xl
                   border
-                  bg-[#111113]
+                  border-zinc-800
+                  bg-[#0D0D0F]
+                  text-zinc-400
                   transition-all
                   duration-300
-                  ease-out
-
-                  ${
-                    tier.popular
-                      ? `
-                        border-[#D4AF37]/35
-                        shadow-[0_20px_60px_rgba(212,175,55,0.08)]
-                        lg:-translate-y-2
-                        lg:hover:-translate-y-3
-                      `
-                      : `
-                        border-zinc-800
-                        hover:-translate-y-1
-                        hover:border-zinc-700
-                        hover:shadow-[0_18px_45px_rgba(0,0,0,0.25)]
-                      `
-                  }
-                `}
+                  group-hover:scale-105
+                "
               >
-                {/* =================================================
-                    CARD GLOW
-                ================================================= */}
-
-                <div
-                  aria-hidden="true"
-                  className={`
-                    pointer-events-none
-                    absolute
-                    left-1/2
-                    top-[-100px]
-                    h-56
-                    w-56
-                    -translate-x-1/2
-                    rounded-full
-                    blur-[90px]
-                    transition-opacity
-                    duration-500
-
-                    ${
-                      tier.popular
-                        ? "bg-[#D4AF37]/[0.11] opacity-100"
-                        : "bg-[#D4AF37]/[0.04] opacity-0 group-hover:opacity-100"
-                    }
-                  `}
+                <Zap
+                  className="h-5 w-5"
+                  strokeWidth={1.7}
                 />
+              </div>
 
-                {/* =================================================
-                    CARD CONTENT
-                ================================================= */}
+              {/* Eyebrow */}
 
-                <div className="relative z-10 flex flex-1 flex-col p-6 sm:p-7">
-                  {/* Icon */}
+              <p
+                className="
+                  mt-6
+                  text-[10px]
+                  font-semibold
+                  uppercase
+                  tracking-[0.15em]
+                  text-zinc-400
+                "
+              >
+                {plan.eyebrow}
+              </p>
 
-                  <div
-                    className={`
-                      flex
-                      h-11
-                      w-11
-                      items-center
-                      justify-center
-                      rounded-xl
-                      border
-                      transition-all
-                      duration-300
+              {/* Name */}
 
-                      ${
-                        tier.popular
-                          ? `
-                            border-[#D4AF37]/20
-                            bg-[#D4AF37]/[0.09]
-                            text-[#D4AF37]
-                            group-hover:scale-105
-                            group-hover:shadow-[0_0_25px_rgba(212,175,55,0.08)]
-                          `
-                          : `
-                            border-zinc-800
-                            bg-[#0D0D0F]
-                            text-zinc-400
-                            group-hover:scale-105
-                          `
-                      }
-                    `}
-                  >
-                    <Icon
-                      className="h-5 w-5"
-                      strokeWidth={1.7}
-                    />
-                  </div>
+              <div className="mt-1.5">
+                <h2 className="text-2xl font-semibold tracking-tight text-white">
+                  {plan.name}
+                </h2>
 
-                  {/* Eyebrow */}
+                <p className="mt-2 text-sm leading-6 text-zinc-400">
+                  {plan.description}
+                </p>
+              </div>
 
-                  <p
-                    className="
-                      mt-6
-                      text-[10px]
-                      font-semibold
-                      uppercase
-                      tracking-[0.15em]
-                      text-zinc-600
-                    "
-                  >
-                    {tier.eyebrow}
-                  </p>
+              {/* Price */}
 
-                  {/* Name */}
-
-                  <div className="mt-1.5">
-                    <h2 className="text-2xl font-semibold tracking-tight text-white">
-                      {tier.name}
-                    </h2>
-
-                    <p className="mt-2 min-h-[52px] text-sm leading-6 text-zinc-500">
-                      {tier.description}
-                    </p>
-                  </div>
-
-                  {/* Price */}
-
-                  <div className="mt-7">
-                    <div className="flex items-end gap-1.5">
-                      <span className="text-4xl font-semibold tracking-tight text-white">
-                        {tier.price}
-                      </span>
-
-                      {tier.period && (
-                        <span className="mb-1.5 text-xs text-zinc-600">
-                          {tier.period}
-                        </span>
-                      )}
-                    </div>
-
-                    <p className="mt-2 text-[10px] text-zinc-700">
-                      {tier.usage}
-                    </p>
-                  </div>
-
-                  {/* CTA */}
-
-                  <button
-                    type="button"
-                    onClick={handlePlanClick}
-                    className={`
-                      mt-7
-                      flex
-                      w-full
-                      items-center
-                      justify-center
-                      gap-2
-                      rounded-xl
-                      px-4
-                      py-3.5
-                      text-sm
-                      font-semibold
-                      transition-all
-                      duration-200
-
-                      ${
-                        tier.popular
-                          ? `
-                            bg-[#D4AF37]
-                            text-black
-
-                            hover:scale-[1.01]
-                            hover:bg-[#E3C45F]
-                            hover:shadow-[0_10px_30px_rgba(212,175,55,0.18)]
-
-                            active:scale-[0.99]
-                          `
-                          : `
-                            border
-                            border-zinc-800
-                            bg-[#0D0D0F]
-                            text-zinc-200
-
-                            hover:border-zinc-700
-                            hover:bg-[#171719]
-                            hover:text-white
-
-                            active:scale-[0.99]
-                          `
-                      }
-                    `}
-                  >
-                    {tier.button}
-
-                    <ArrowRight
-                      className="
-                        h-4
-                        w-4
-                        transition-transform
-                        duration-200
-                        group-hover:translate-x-0.5
-                      "
-                    />
-                  </button>
-
-                  {/* Divider */}
-
-                  <div className="my-7 h-px bg-zinc-800/80" />
-
-                  {/* Feature heading */}
-
-                  <div className="flex items-center justify-between">
-                    <p
-                      className="
-                        text-[10px]
-                        font-semibold
-                        uppercase
-                        tracking-[0.15em]
-                        text-zinc-600
-                      "
-                    >
-                      Everything included
-                    </p>
-
-                    <span className="text-[10px] text-zinc-700">
-                      {tier.features.length} features
-                    </span>
-                  </div>
-
-                  {/* Features */}
-
-                  <ul className="mt-4 space-y-3.5">
-                    {tier.features.map((feature) => (
-                      <li
-                        key={feature}
-                        className="
-                          flex
-                          items-start
-                          gap-3
-                          text-sm
-                          text-zinc-300
-                        "
-                      >
-                        <span
-                          className={`
-                            mt-0.5
-                            flex
-                            h-4
-                            w-4
-                            shrink-0
-                            items-center
-                            justify-center
-                            rounded-full
-
-                            ${
-                              tier.popular
-                                ? "bg-[#D4AF37]/10"
-                                : "bg-zinc-800"
-                            }
-                          `}
-                        >
-                          <Check
-                            className={`
-                              h-2.5
-                              w-2.5
-
-                              ${
-                                tier.popular
-                                  ? "text-[#D4AF37]"
-                                  : "text-zinc-400"
-                              }
-                            `}
-                            strokeWidth={2.2}
-                          />
-                        </span>
-
-                        <span>{feature}</span>
-                      </li>
-                    ))}
-                  </ul>
+              <div className="mt-7">
+                <div className="flex items-end gap-1.5">
+                  <span className="text-4xl font-semibold tracking-tight text-white">
+                    {plan.price}
+                  </span>
                 </div>
 
-                {/* Bottom accent */}
+                <p className="mt-2 text-[10px] text-zinc-400">
+                  {plan.usage}
+                </p>
+              </div>
 
-                <div
-                  className={`
-                    absolute
-                    bottom-0
-                    left-0
-                    h-px
-                    transition-all
-                    duration-500
+              {/* CTA */}
 
-                    ${
-                      tier.popular
-                        ? "w-full bg-[#D4AF37]/35"
-                        : "w-0 bg-[#D4AF37]/30 group-hover:w-20"
-                    }
-                  `}
+              <button
+                type="button"
+                onClick={handlePlanClick}
+                className="
+                  mt-7
+                  flex
+                  w-full
+                  items-center
+                  justify-center
+                  gap-2
+                  rounded-xl
+                  bg-primary
+                  px-4
+                  py-3.5
+                  text-sm
+                  font-semibold
+                  text-black
+                  transition-all
+                  duration-200
+                  hover:bg-[#E3C45F]
+                  hover:shadow-[0_10px_30px_rgba(212,175,55,0.18)]
+                  active:scale-[0.99]
+                "
+              >
+                {plan.button}
+
+                <ArrowRight
+                  className="
+                    h-4
+                    w-4
+                    transition-transform
+                    duration-200
+                    group-hover:translate-x-0.5
+                  "
                 />
-              </article>
-            );
-          })}
+              </button>
+
+              {/* Divider */}
+
+              <div className="my-7 h-px bg-zinc-800/80" />
+
+              {/* Feature heading */}
+
+              <div className="flex items-center justify-between">
+                <p
+                  className="
+                    text-[10px]
+                    font-semibold
+                    uppercase
+                    tracking-[0.15em]
+                    text-zinc-400
+                  "
+                >
+                  Everything included
+                </p>
+
+                <span className="text-[10px] text-zinc-400">
+                  {plan.features.length} features
+                </span>
+              </div>
+
+              {/* Features */}
+
+              <ul className="mt-4 space-y-3.5">
+                {plan.features.map((feature) => (
+                  <li
+                    key={feature}
+                    className="
+                      flex
+                      items-start
+                      gap-3
+                      text-sm
+                      text-zinc-300
+                    "
+                  >
+                    <span
+                      className="
+                        mt-0.5
+                        flex
+                        h-4
+                        w-4
+                        shrink-0
+                        items-center
+                        justify-center
+                        rounded-full
+                        bg-zinc-800
+                      "
+                    >
+                      <Check
+                        className="h-2.5 w-2.5 text-zinc-400"
+                        strokeWidth={2.2}
+                      />
+                    </span>
+
+                    <span>{feature}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </article>
         </section>
 
         {/* =========================================================
@@ -778,7 +644,7 @@ export default function PricingPage() {
                   Built for real AI workflows
                 </p>
 
-                <p className="mt-1 max-w-2xl text-xs leading-5 text-zinc-500">
+                <p className="mt-1 max-w-2xl text-xs leading-5 text-zinc-400">
                   From solo experimentation to larger
                   deployments, ANVIX is designed to grow
                   with how you build.
@@ -809,7 +675,7 @@ export default function PricingPage() {
                 font-semibold
                 uppercase
                 tracking-[0.16em]
-                text-[#D4AF37]
+                text-primary
               "
             >
               Questions
@@ -819,8 +685,8 @@ export default function PricingPage() {
               Still deciding?
             </h2>
 
-            <p className="mt-2 text-sm leading-6 text-zinc-500">
-              A few things worth knowing before you choose.
+            <p className="mt-2 text-sm leading-6 text-zinc-400">
+              A few things worth knowing before you start.
             </p>
           </div>
 
@@ -854,7 +720,7 @@ export default function PricingPage() {
                         h-4
                         w-4
                         shrink-0
-                        text-zinc-600
+                        text-zinc-400
                         transition-transform
                         duration-200
 
@@ -876,7 +742,7 @@ export default function PricingPage() {
                     `}
                   >
                     <div className="overflow-hidden">
-                      <p className="max-w-2xl text-sm leading-6 text-zinc-600">
+                      <p className="max-w-2xl text-sm leading-6 text-zinc-400">
                         {faq.answer}
                       </p>
                     </div>
@@ -897,7 +763,7 @@ export default function PricingPage() {
             overflow-hidden
             rounded-[32px]
             border
-            border-[#D4AF37]/15
+            border-primary/15
             bg-[#111113]
             px-6
             py-10
@@ -919,7 +785,7 @@ export default function PricingPage() {
               -translate-x-1/2
               -translate-y-1/2
               rounded-full
-              bg-[#D4AF37]/[0.06]
+              bg-primary/[0.06]
               blur-[80px]
             "
           />
@@ -935,12 +801,12 @@ export default function PricingPage() {
                 justify-center
                 rounded-xl
                 border
-                border-[#D4AF37]/15
-                bg-[#D4AF37]/[0.07]
+                border-primary/15
+                bg-primary/[0.07]
               "
             >
               <Sparkles
-                className="h-5 w-5 text-[#D4AF37]"
+                className="h-5 w-5 text-primary"
                 strokeWidth={1.7}
               />
             </div>
@@ -949,9 +815,9 @@ export default function PricingPage() {
               Your next build starts here.
             </h2>
 
-            <p className="mx-auto mt-2 max-w-xl text-sm leading-6 text-zinc-500">
-              Choose a plan, open your workspace, and let
-              ANVIX turn your next idea into something real.
+            <p className="mx-auto mt-2 max-w-xl text-sm leading-6 text-zinc-400">
+              Open your workspace, and let ANVIX turn your
+              next idea into something real.
             </p>
 
             <button
@@ -963,7 +829,7 @@ export default function PricingPage() {
                 items-center
                 gap-2
                 rounded-xl
-                bg-[#D4AF37]
+                bg-primary
                 px-5
                 py-3
                 text-sm
