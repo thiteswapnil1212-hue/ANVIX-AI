@@ -39,7 +39,7 @@ test("Q3 highlight: hero headline second line stays solid theme gold", () => {
     "the headline copy must be unchanged"
   );
   assert.ok(
-    hero.includes('className="text-[#D4AF37]"'),
-    "the second line must render in solid theme gold (#D4AF37)"
+    hero.includes('className="text-primary"'),
+    "the second line must render in solid theme gold (text-primary resolves to --gold #D4AF37)"
   );
 });
