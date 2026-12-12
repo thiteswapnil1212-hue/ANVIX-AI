@@ -42,12 +42,12 @@ export default function AttachChips({
                 aria-label={`Remove ${attachment.name}`}
                 className="
                   flex h-4 w-4 shrink-0 items-center
-                  justify-center rounded text-zinc-500
+                  justify-center rounded text-zinc-400
                   transition-colors hover:bg-white/10
                   hover:text-zinc-200
                   focus-visible:outline-none
                   focus-visible:ring-2
-                  focus-visible:ring-[#D4AF37]/60
+                  focus-visible:ring-gold/60
                 "
               >
                 <X className="h-3 w-3" aria-hidden="true" />
