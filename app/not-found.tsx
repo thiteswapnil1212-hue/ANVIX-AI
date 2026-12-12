@@ -15,7 +15,7 @@ export const metadata: Metadata = {
 // gold + black styling here matches the rest of the app.
 export default function NotFound() {
   return (
-    <main className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-[#09090B] px-4 py-16 text-center text-white">
+    <main className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-background px-4 py-16 text-center text-white">
       {/* Subtle gold atmosphere, same as AppShell */}
       <div
         aria-hidden="true"
@@ -38,29 +38,29 @@ export default function NotFound() {
             className="h-10 w-10 object-contain"
           />
           <span className="text-[17px] font-semibold tracking-tight text-white">
-            ANVIX <span className="text-[#D4AF37]">AI</span>
+            ANVIX <span className="text-gold">AI</span>
           </span>
         </Link>
 
-        <p className="mt-10 text-sm font-semibold uppercase tracking-[0.22em] text-[#D4AF37]">
+        <p className="mt-10 text-sm font-semibold uppercase tracking-[0.22em] text-gold">
           404
         </p>
 
         <h1 className="mx-auto mt-4 max-w-md text-4xl font-semibold tracking-[-0.03em] text-white sm:text-5xl">
           This page{" "}
-          <span className="text-[#D4AF37]">
+          <span className="text-gold">
             doesn&apos;t exist.
           </span>
         </h1>
 
-        <p className="mx-auto mt-5 max-w-md text-sm leading-7 text-zinc-500 sm:text-base">
+        <p className="mx-auto mt-5 max-w-md text-sm leading-7 text-zinc-400 sm:text-base">
           The link you followed may be broken, or the page may have
           moved. Head back home to keep building.
         </p>
 
         <Link
           href="/"
-          className="mt-8 inline-flex items-center gap-2 rounded-xl bg-[#D4AF37] px-5 py-3 text-sm font-semibold text-black transition hover:bg-[#E2C259]"
+          className="mt-8 inline-flex items-center gap-2 rounded-xl bg-gold px-5 py-3 text-sm font-semibold text-black transition hover:bg-gold-hover"
         >
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           Back to home
