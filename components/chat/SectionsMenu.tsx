@@ -109,16 +109,16 @@ export default function SectionsMenu({
           justify-center
           rounded-xl
           border
-          border-[#D4AF37]/40
-          bg-[#D4AF37]/10
-          text-[#E9C96B]
+          border-gold/40
+          bg-gold/10
+          text-gold-hover
           transition
-          hover:border-[#D4AF37]/60
-          hover:bg-[#D4AF37]/20
-          hover:text-[#F2CA50]
+          hover:border-gold/60
+          hover:bg-gold/20
+          hover:text-gold-hover
           focus-visible:outline-none
           focus-visible:ring-2
-          focus-visible:ring-[#D4AF37]/60
+          focus-visible:ring-gold/60
         "
       >
         <ArrowUpRight className="h-5 w-5" aria-hidden="true" />
@@ -136,7 +136,7 @@ export default function SectionsMenu({
           <div
             role="menu"
             aria-label="Sections"
-            className={`absolute top-full z-50 mt-2 w-64 rounded-xl border border-white/[0.09] bg-[#121214] p-2 shadow-[0_15px_40px_rgba(0,0,0,0.45)] ${
+            className={`absolute top-full z-50 mt-2 w-64 rounded-xl border border-white/[0.09] bg-surface p-2 shadow-[0_15px_40px_rgba(0,0,0,0.45)] ${
               align === "left" ? "left-0" : "right-0"
             }`}
           >
@@ -157,7 +157,7 @@ export default function SectionsMenu({
                   >
                     <span className="flex items-center gap-2.5">
                       <Icon
-                        className="h-4 w-4 text-[#D4AF37]"
+                        className="h-4 w-4 text-gold"
                         aria-hidden="true"
                         strokeWidth={1.8}
                       />
@@ -165,7 +165,7 @@ export default function SectionsMenu({
                     </span>
                     <span
                       aria-hidden="true"
-                      className="h-1.5 w-1.5 rounded-full bg-[#D4AF37]"
+                      className="h-1.5 w-1.5 rounded-full bg-gold"
                     />
                   </span>
                 );
@@ -177,7 +177,7 @@ export default function SectionsMenu({
                   href={item.href}
                   role="menuitem"
                   onClick={closeMenu}
-                  className="flex min-h-10 items-center justify-between rounded-lg px-3 text-sm font-medium text-zinc-200 transition-colors hover:bg-white/[0.06] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#D4AF37]/70"
+                  className="flex min-h-10 items-center justify-between rounded-lg px-3 text-sm font-medium text-zinc-200 transition-colors hover:bg-white/[0.06] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gold/70"
                 >
                   <span className="flex items-center gap-2.5">
                     <Icon
@@ -189,7 +189,7 @@ export default function SectionsMenu({
                   </span>
                   <ChevronRight
                     aria-hidden="true"
-                    className="h-4 w-4 text-zinc-600"
+                    className="h-4 w-4 text-zinc-400"
                     strokeWidth={1.8}
                   />
                 </Link>
