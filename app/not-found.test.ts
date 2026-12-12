@@ -25,11 +25,11 @@ test("Q3 Pages: the 404 page carries the ANVIX mark in the gold + black theme", 
     "the 404 must name ANVIX"
   );
   assert.ok(
-    notFound.includes("#D4AF37"),
+    notFound.includes("bg-gold"),
     "the 404 must use the gold accent"
   );
   assert.ok(
-    notFound.includes("bg-[#09090B]"),
+    notFound.includes("bg-background"),
     "the 404 must use the black app background"
   );
 });
