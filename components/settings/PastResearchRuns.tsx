@@ -11,6 +11,7 @@ import {
   type ResearchRun,
   type ResearchStatus,
 } from "@/lib/research";
+import { Button } from "@/components/ui/button";
 
 /**
  * Past deep research runs.
@@ -196,13 +197,13 @@ export default function PastResearchRuns() {
                 ) : openRun?.reportMarkdown ? (
                   <>
                     <div className="mb-3 flex justify-end">
-                      <button
+                      <Button variant="outline"
                         type="button"
                         onClick={() => void handleCopyReport()}
-                        className="inline-flex h-9 items-center rounded-lg border border-white/[0.1] px-3 text-xs font-medium text-zinc-300 transition hover:border-white/[0.2] hover:text-white"
+                       
                       >
                         {copied ? "Copied" : "Copy report"}
-                      </button>
+                      </Button>
                     </div>
                     <div className="markdown-content min-w-0 text-sm leading-6 text-zinc-300 [&_h1]:mb-3 [&_h1]:mt-5 [&_h1]:text-lg [&_h1]:font-bold [&_h1]:text-white [&_h2]:mb-3 [&_h2]:mt-5 [&_h2]:text-base [&_h2]:font-bold [&_h2]:text-white [&_h3]:mb-2 [&_h3]:mt-4 [&_h3]:text-sm [&_h3]:font-semibold [&_h3]:text-white [&_p]:my-3 [&_strong]:font-semibold [&_strong]:text-white [&_ul]:my-3 [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:my-3 [&_ol]:list-decimal [&_ol]:pl-6 [&_li]:my-1">
                       <ReactMarkdown remarkPlugins={[remarkGfm]} skipHtml>
