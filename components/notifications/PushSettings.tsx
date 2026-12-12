@@ -9,6 +9,7 @@ import {
   subscribeToPush,
   unsubscribeFromPush,
 } from "@/lib/notify/push-client";
+import { Button } from "@/components/ui/button";
 
 /**
  * Push notification settings card.
@@ -154,34 +155,34 @@ export default function PushSettings() {
           <div className="flex flex-wrap items-center gap-3">
             {subscribed ? (
               <>
-                <button
+                <Button variant="outline"
                   type="button"
                   onClick={() => void disable()}
                   disabled={busy}
-                  className="inline-flex h-10 items-center gap-2 rounded-lg border border-white/[0.1] px-4 text-xs font-medium text-zinc-300 transition hover:border-white/[0.2] hover:text-white disabled:opacity-60"
+                 
                 >
                   <BellOff className="h-4 w-4" />
                   Disable push
-                </button>
-                <button
+                </Button>
+                <Button
                   type="button"
                   onClick={() => void sendTest()}
                   disabled={busy}
-                  className="inline-flex h-10 items-center rounded-lg bg-gold px-4 text-xs font-semibold text-black transition hover:bg-gold-hover disabled:opacity-60"
+                 
                 >
                   Send test notification
-                </button>
+                </Button>
               </>
             ) : (
-              <button
+              <Button
                 type="button"
                 onClick={() => void enable()}
                 disabled={busy}
-                className="inline-flex h-10 items-center gap-2 rounded-lg bg-gold px-4 text-xs font-semibold text-black transition hover:bg-gold-hover disabled:opacity-60"
+               
               >
                 <Bell className="h-4 w-4" />
                 Enable push notifications
-              </button>
+              </Button>
             )}
           </div>
         )}
