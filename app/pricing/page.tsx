@@ -502,7 +502,7 @@ export default function PricingPage() {
                   text-black
                   transition-all
                   duration-200
-                  hover:bg-[#E3C45F]
+                  hover:bg-gold-hover
                   hover:shadow-[0_10px_30px_rgba(212,175,55,0.18)]
                   active:scale-[0.99]
                 "
@@ -840,7 +840,7 @@ export default function PricingPage() {
                 duration-200
 
                 hover:scale-[1.02]
-                hover:bg-[#E3C45F]
+                hover:bg-gold-hover
                 hover:shadow-[0_10px_30px_rgba(212,175,55,0.16)]
 
                 active:scale-[0.99]
