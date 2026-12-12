@@ -119,16 +119,16 @@ export default function PushSettings() {
   };
 
   return (
-    <div className="rounded-2xl border border-white/[0.07] bg-[#111113] p-5 sm:p-6">
+    <div className="rounded-2xl border border-white/[0.07] bg-surface p-5 sm:p-6">
       <div className="flex items-start gap-3">
         <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/[0.08] bg-black/20">
-          <Bell className="h-4 w-4 text-[#D4AF37]" />
+          <Bell className="h-4 w-4 text-gold" />
         </div>
         <div>
           <h3 className="text-sm font-semibold text-white">
             Push notifications
           </h3>
-          <p className="mt-1 text-xs leading-5 text-zinc-500">
+          <p className="mt-1 text-xs leading-5 text-zinc-400">
             Get notified in this browser when a task finishes or the daily
             question arrives — even when ANVIX is closed.
           </p>
@@ -137,15 +137,15 @@ export default function PushSettings() {
 
       <div className="mt-4">
         {loading ? (
-          <p className="text-xs text-zinc-500">Checking push status…</p>
+          <p className="text-xs text-zinc-400">Checking push status…</p>
         ) : !supported ? (
-          <p className="text-xs leading-5 text-zinc-500">
+          <p className="text-xs leading-5 text-zinc-400">
             Web Push is not supported in this browser. Try Chrome, Edge, or
             Firefox — or install ANVIX on Android, where push works from the
             home-screen app.
           </p>
         ) : !configured ? (
-          <p className="text-xs leading-5 text-zinc-500">
+          <p className="text-xs leading-5 text-zinc-400">
             Push notifications are not configured on this deployment yet —
             the server needs VAPID keys (see docs/notifications.md). Nothing
             to enable until then.
@@ -167,7 +167,7 @@ export default function PushSettings() {
                   type="button"
                   onClick={() => void sendTest()}
                   disabled={busy}
-                  className="inline-flex h-10 items-center rounded-lg bg-[#D4AF37] px-4 text-xs font-semibold text-black transition hover:bg-[#E2C259] disabled:opacity-60"
+                  className="inline-flex h-10 items-center rounded-lg bg-gold px-4 text-xs font-semibold text-black transition hover:bg-gold-hover disabled:opacity-60"
                 >
                   Send test notification
                 </button>
@@ -177,7 +177,7 @@ export default function PushSettings() {
                 type="button"
                 onClick={() => void enable()}
                 disabled={busy}
-                className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#D4AF37] px-4 text-xs font-semibold text-black transition hover:bg-[#E2C259] disabled:opacity-60"
+                className="inline-flex h-10 items-center gap-2 rounded-lg bg-gold px-4 text-xs font-semibold text-black transition hover:bg-gold-hover disabled:opacity-60"
               >
                 <Bell className="h-4 w-4" />
                 Enable push notifications
@@ -186,7 +186,7 @@ export default function PushSettings() {
           </div>
         )}
 
-        {status && <p className="mt-3 text-xs text-zinc-500">{status}</p>}
+        {status && <p className="mt-3 text-xs text-zinc-400">{status}</p>}
       </div>
     </div>
   );
