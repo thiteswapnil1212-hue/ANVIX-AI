@@ -77,11 +77,11 @@ export default function ArtifactViewer({
   }, [artifact.code, artifact.title]);
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-[#0B0B0C]">
+    <div className="flex h-full min-h-0 flex-col bg-chat-canvas">
       <header className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-white/[0.08] px-3">
         <div className="flex min-w-0 items-center gap-2">
-          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[#D4AF37]/25 bg-[#D4AF37]/10">
-            <Play className="h-3.5 w-3.5 text-[#D4AF37]" aria-hidden="true" />
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-gold/25 bg-gold/10">
+            <Play className="h-3.5 w-3.5 text-gold" aria-hidden="true" />
           </span>
           <span className="truncate text-sm font-medium text-zinc-100" title={artifact.title}>
             {artifact.title}
@@ -91,7 +91,7 @@ export default function ArtifactViewer({
           type="button"
           onClick={onClose}
           aria-label="Close artifact panel"
-          className="tap-target flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-zinc-400 transition-colors hover:bg-white/10 hover:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF37]/60"
+          className="tap-target flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-zinc-400 transition-colors hover:bg-white/10 hover:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
         >
           <X className="h-4 w-4" aria-hidden="true" />
         </button>
@@ -99,7 +99,7 @@ export default function ArtifactViewer({
 
       <div className="flex shrink-0 items-center justify-between gap-2 border-b border-white/[0.06] px-3 py-2">
         <div
-          className="flex items-center gap-1 rounded-lg border border-zinc-800 bg-[#09090B] p-0.5"
+          className="flex items-center gap-1 rounded-lg border border-zinc-800 bg-background p-0.5"
           role="group"
           aria-label="Artifact view"
         >
@@ -114,10 +114,10 @@ export default function ArtifactViewer({
               type="button"
               onClick={() => setView(value)}
               aria-pressed={view === value}
-              className={`tap-target flex min-h-11 items-center gap-1.5 rounded-md px-2.5 py-1.5 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF37]/60 ${
+              className={`tap-target flex min-h-11 items-center gap-1.5 rounded-md px-2.5 py-1.5 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60 ${
                 view === value
-                  ? "bg-[#D4AF37]/10 text-[#E9C96B]"
-                  : "text-zinc-500 hover:text-zinc-200"
+                  ? "bg-gold/10 text-gold-hover"
+                  : "text-zinc-400 hover:text-zinc-200"
               }`}
             >
               <Icon className="h-3 w-3" aria-hidden="true" />
@@ -130,7 +130,7 @@ export default function ArtifactViewer({
           <button
             type="button"
             onClick={handleCopy}
-            className="tap-target inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.04] px-2 text-[11px] font-medium text-zinc-400 transition-colors hover:border-[#D4AF37]/30 hover:text-[#E9C96B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF37]/60"
+            className="tap-target inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.04] px-2 text-[11px] font-medium text-zinc-400 transition-colors hover:border-gold/30 hover:text-gold-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
           >
             {copied ? (
               <Check className="h-3 w-3 text-emerald-400" aria-hidden="true" />
@@ -142,7 +142,7 @@ export default function ArtifactViewer({
           <button
             type="button"
             onClick={handleDownload}
-            className="tap-target inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.04] px-2 text-[11px] font-medium text-zinc-400 transition-colors hover:border-[#D4AF37]/30 hover:text-[#E9C96B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF37]/60"
+            className="tap-target inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.04] px-2 text-[11px] font-medium text-zinc-400 transition-colors hover:border-gold/30 hover:text-gold-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
           >
             <Download className="h-3 w-3" aria-hidden="true" />
             .html
@@ -159,7 +159,7 @@ export default function ArtifactViewer({
         </p>
       )}
 
-      <p className="flex shrink-0 items-center gap-1.5 border-b border-white/[0.06] px-3 py-1.5 text-[11px] leading-5 text-zinc-500">
+      <p className="flex shrink-0 items-center gap-1.5 border-b border-white/[0.06] px-3 py-1.5 text-[11px] leading-5 text-zinc-400">
         <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-emerald-400/80" aria-hidden="true" />
         Sandboxed &amp; offline — the artifact runs only in your browser,
         with no network and no access to ANVIX.
@@ -176,7 +176,7 @@ export default function ArtifactViewer({
           />
         </div>
       ) : (
-        <div className="min-h-0 flex-1 overflow-auto bg-[#09090B] p-4">
+        <div className="min-h-0 flex-1 overflow-auto bg-background p-4">
           <pre className="whitespace-pre-wrap break-words font-mono text-[12px] leading-6 text-zinc-300">
             {artifact.code}
           </pre>
