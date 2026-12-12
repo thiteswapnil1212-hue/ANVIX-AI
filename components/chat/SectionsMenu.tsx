@@ -14,6 +14,7 @@ import {
   Tag,
   type LucideIcon,
 } from "lucide-react";
+import { Button } from "@/components/ui/button";
 
 /**
  * F6 (sections arrow, 2026-12-03): the global Navbar hides on /chat
@@ -94,35 +95,17 @@ export default function SectionsMenu({
 
   return (
     <div className="relative">
-      <button
+      <Button variant="ghost" size="icon-lg"
         type="button"
         onClick={() => setMenuOpen((open) => !open)}
         aria-expanded={menuOpen}
         aria-haspopup="menu"
         aria-label="Go to sections"
         title="Go to sections"
-        className="
-          flex
-          h-11
-          w-11
-          items-center
-          justify-center
-          rounded-xl
-          border
-          border-gold/40
-          bg-gold/10
-          text-gold-hover
-          transition
-          hover:border-gold/60
-          hover:bg-gold/20
-          hover:text-gold-hover
-          focus-visible:outline-none
-          focus-visible:ring-2
-          focus-visible:ring-gold/60
-        "
+        className="border-gold/40 bg-gold/10 text-gold-hover hover:border-gold/60 hover:bg-gold/20 hover:text-gold-hover"
       >
         <ArrowUpRight className="h-5 w-5" aria-hidden="true" />
-      </button>
+      </Button>
 
       {menuOpen && (
         <>
