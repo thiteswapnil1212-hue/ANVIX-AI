@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import type { GenerationResult } from "@/lib/api/generate";
+import { Button } from "@/components/ui/button";
 
 interface GenerationResultCardProps {
   result: GenerationResult;
@@ -197,15 +198,15 @@ export default function GenerationResultCard({
           )}
 
           {/* CTA */}
-          <button
+          <Button
             type="button"
             onClick={handleContinue}
-            className="group inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-gold px-5 py-2.5 text-sm font-semibold text-black transition-all duration-200 hover:bg-gold-hover hover:shadow-[0_8px_30px_rgba(212,175,55,0.15)] focus:outline-none focus:ring-2 focus:ring-gold/50 focus:ring-offset-2 focus:ring-offset-chat-canvas"
+            className="shrink-0"
           >
             Continue to Build
 
-            <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" />
-          </button>
+            <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover/button:translate-x-0.5" />
+          </Button>
         </div>
       </div>
     </motion.section>
