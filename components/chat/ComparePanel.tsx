@@ -12,6 +12,7 @@ import {
   saveStoredOpenRouterKey,
   type CompareResult,
 } from "@/lib/compare-client";
+import { Button } from "@/components/ui/button";
 
 /**
  * Side-by-side second answer, opt-in per message.
@@ -90,16 +91,16 @@ export default function ComparePanel({ prompt }: { prompt: string }) {
               {result.note}
             </p>
           ) : null}
-          <button
+          <Button variant="link"
             type="button"
             onClick={() => {
               setResult(null);
               setError(null);
             }}
-            className="mt-2 text-xs font-medium text-zinc-400 underline underline-offset-4 transition-colors hover:text-gold-hover"
+            className="h-auto px-0 mt-2"
           >
             Compare again with another model
-          </button>
+          </Button>
         </div>
       ) : (
         <div className="mt-3 space-y-2">
@@ -162,22 +163,15 @@ export default function ComparePanel({ prompt }: { prompt: string }) {
           ) : null}
 
           <div className="flex gap-2">
-            <button
+            <Button size="sm"
               type="button"
               onClick={() => void handleCompare()}
               disabled={loading}
-              className="
-                rounded-lg bg-gold px-3 py-2 text-xs
-                font-semibold text-black transition-colors
-                hover:bg-gold-hover disabled:cursor-not-allowed
-                disabled:opacity-40
-                focus-visible:outline-none focus-visible:ring-2
-                focus-visible:ring-gold
-              "
+             
             >
               {loading ? "Asking second model…" : "Get second answer"}
-            </button>
-            <button
+            </Button>
+            <Button variant="outline" size="sm"
               type="button"
               // P5 #9: storage was cleared but the controlled input
               // still held the key — the next compare re-saved it.
@@ -186,15 +180,10 @@ export default function ComparePanel({ prompt }: { prompt: string }) {
                 setKey("");
               }}
               disabled={loading || !key.trim()}
-              className="
-                rounded-lg border border-white/10 px-3 py-2
-                text-xs font-medium text-zinc-400 transition-colors
-                hover:text-zinc-200 disabled:cursor-not-allowed
-                disabled:opacity-40
-              "
+             
             >
               Forget key
-            </button>
+            </Button>
           </div>
         </div>
       )}
