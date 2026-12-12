@@ -120,13 +120,13 @@ function UsageFailed({
 
   return (
     <div className="mb-2 flex items-center justify-between gap-2 rounded-xl border border-white/[0.06] bg-white/[0.02] px-2.5 py-2">
-      <p className="text-[11px] font-medium text-zinc-500">
+      <p className="text-[11px] font-medium text-zinc-400">
         Usage unavailable
       </p>
       <button
         type="button"
         onClick={onRetry}
-        className="shrink-0 rounded-md px-1.5 py-0.5 text-[11px] font-medium text-[#D4AF37] transition hover:text-yellow-300 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#D4AF37]/60"
+        className="shrink-0 rounded-md px-1.5 py-0.5 text-[11px] font-medium text-gold transition hover:text-yellow-300 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-gold/60"
       >
         Retry
       </button>
@@ -241,12 +241,12 @@ function UsageChip({
         title="Own key active — shared daily limits do not apply"
         className={`
           mb-2 flex items-center gap-2 rounded-xl
-          border border-[#D4AF37]/25 bg-[#D4AF37]/[0.06]
-          px-2.5 py-2 text-[11px] font-medium text-[#E9C96B]
+          border border-gold/25 bg-gold/[0.06]
+          px-2.5 py-2 text-[11px] font-medium text-gold-hover
           ${collapsed ? "justify-center px-0" : ""}
         `}
       >
-        <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#D4AF37]" />
+        <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-gold" />
         {!collapsed && "Own key · no shared limits"}
       </div>
     );
@@ -282,7 +282,7 @@ function UsageChip({
       <div title={label} className="mb-2 px-1">
         <div className="h-1 w-full overflow-hidden rounded-full bg-[#2A2A2E]">
           <div
-            className="h-full rounded-full bg-[#D4AF37]"
+            className="h-full rounded-full bg-gold"
             style={{ width: `${displayPercent}%` }}
           />
         </div>
@@ -305,13 +305,13 @@ function UsageChip({
       </div>
       <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-[#2A2A2E]">
         <div
-          className="h-full rounded-full bg-[#D4AF37]"
+          className="h-full rounded-full bg-gold"
           style={{ width: `${displayPercent}%` }}
         />
       </div>
       {/* P1-1: never "limit reached" — passing the daily guide does
           not stop sending; the binding limit is 30 requests/min. */}
-      <p className="mt-1.5 text-[10px] text-zinc-500">
+      <p className="mt-1.5 text-[10px] text-zinc-400">
         {displayOverLimit
           ? `Past the ${chatMeter.limit}-chat daily guide — sending still works. Requests are limited to 30 per minute.`
           : "Daily guide, not a hard limit — requests are limited to 30 per minute."}
@@ -402,7 +402,7 @@ export default function SidebarFooter({
   }, [menuOpen]);
 
   return (
-    <div className="shrink-0 border-t border-[#D4AF37]/10 bg-[#1D1D20] px-3 py-3">
+    <div className="shrink-0 border-t border-gold/10 bg-surface-3 px-3 py-3">
       <UsageChip
         collapsed={collapsed}
         usageRefreshKey={usageRefreshKey}
@@ -427,16 +427,16 @@ export default function SidebarFooter({
           className={`
             group/export mb-2 flex w-full items-center gap-3
             rounded-xl px-2.5 py-2.5 text-xs
-            text-zinc-500 transition
+            text-zinc-400 transition
             hover:bg-[#222225] hover:text-zinc-200
             disabled:opacity-40
             focus-visible:outline-none
             focus-visible:ring-1
-            focus-visible:ring-[#D4AF37]/60
+            focus-visible:ring-gold/60
             ${collapsed ? "justify-center" : ""}
           `}
         >
-          <Download className="h-4 w-4 shrink-0 text-zinc-500 transition group-hover/export:text-zinc-400" />
+          <Download className="h-4 w-4 shrink-0 text-zinc-400 transition group-hover/export:text-zinc-400" />
           {!collapsed &&
             (exportingAllChats ? "Exporting…" : "Export all chats")}
         </button>
@@ -450,15 +450,15 @@ export default function SidebarFooter({
         className={`
           group/settings flex w-full items-center gap-3
           rounded-xl px-2.5 py-2.5 text-xs
-          text-zinc-500 transition
+          text-zinc-400 transition
           hover:bg-[#222225] hover:text-zinc-200
           focus-visible:outline-none
           focus-visible:ring-1
-          focus-visible:ring-[#D4AF37]/60
+          focus-visible:ring-gold/60
           ${collapsed ? "justify-center" : ""}
         `}
       >
-        <Settings className="h-4 w-4 shrink-0 text-zinc-500 transition group-hover/settings:text-zinc-400" />
+        <Settings className="h-4 w-4 shrink-0 text-zinc-400 transition group-hover/settings:text-zinc-400" />
         {!collapsed && "Settings"}
       </button>
 
@@ -477,7 +477,7 @@ export default function SidebarFooter({
             hover:bg-[#222225]
             focus-visible:outline-none
             focus-visible:ring-1
-            focus-visible:ring-[#D4AF37]/60
+            focus-visible:ring-gold/60
             ${collapsed ? "justify-center" : ""}
           `}
         >
@@ -487,7 +487,7 @@ export default function SidebarFooter({
               user?.email as userName). */}
           <div
             aria-hidden="true"
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[#D4AF37]/40 bg-[#D4AF37]/15 text-[11px] font-semibold text-[#E2C259]"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-gold/40 bg-gold/15 text-[11px] font-semibold text-gold-hover"
           >
             {accountInitials(nameLine)}
           </div>
@@ -499,18 +499,18 @@ export default function SidebarFooter({
                   {nameLine}
                 </p>
                 {showEmailLine && (
-                  <p className="mt-0.5 truncate text-[10px] text-zinc-500">
+                  <p className="mt-0.5 truncate text-[10px] text-zinc-400">
                     {email}
                   </p>
                 )}
                 {/* P6 #11: a real plan name when one exists; otherwise
                     the sync status with its dot — never a fake plan. */}
                 {plan ? (
-                  <p className="mt-0.5 truncate text-[10px] text-zinc-500">
+                  <p className="mt-0.5 truncate text-[10px] text-zinc-400">
                     {plan}
                   </p>
                 ) : syncLabel ? (
-                  <p className="mt-0.5 flex items-center gap-1.5 truncate text-[10px] text-zinc-500">
+                  <p className="mt-0.5 flex items-center gap-1.5 truncate text-[10px] text-zinc-400">
                     <span
                       aria-hidden="true"
                       className={`h-1.5 w-1.5 shrink-0 rounded-full ${
@@ -526,7 +526,7 @@ export default function SidebarFooter({
                 ) : null}
               </div>
               <ChevronRight
-                className={`h-3.5 w-3.5 shrink-0 text-zinc-500 transition group-hover/account:translate-x-0.5 group-hover/account:text-zinc-400 ${
+                className={`h-3.5 w-3.5 shrink-0 text-zinc-400 transition group-hover/account:translate-x-0.5 group-hover/account:text-zinc-400 ${
                   menuOpen ? "rotate-90" : ""
                 }`}
               />
@@ -547,9 +547,9 @@ export default function SidebarFooter({
                 setMenuOpen(false);
                 onOpenAccount();
               }}
-              className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs text-zinc-300 transition hover:bg-white/[0.06] hover:text-white focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#D4AF37]/60"
+              className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs text-zinc-300 transition hover:bg-white/[0.06] hover:text-white focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-gold/60"
             >
-              <User className="h-4 w-4 shrink-0 text-zinc-500" />
+              <User className="h-4 w-4 shrink-0 text-zinc-400" />
               Account
             </button>
             <button
@@ -559,9 +559,9 @@ export default function SidebarFooter({
                 setMenuOpen(false);
                 onOpenSettings();
               }}
-              className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs text-zinc-300 transition hover:bg-white/[0.06] hover:text-white focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#D4AF37]/60"
+              className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs text-zinc-300 transition hover:bg-white/[0.06] hover:text-white focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-gold/60"
             >
-              <Settings className="h-4 w-4 shrink-0 text-zinc-500" />
+              <Settings className="h-4 w-4 shrink-0 text-zinc-400" />
               Settings
             </button>
             <div className="my-1 h-px bg-white/[0.06]" />
@@ -570,9 +570,9 @@ export default function SidebarFooter({
               role="menuitem"
               onClick={() => void handleSignOut()}
               disabled={signingOut}
-              className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs text-zinc-300 transition hover:bg-white/[0.06] hover:text-white focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#D4AF37]/60 disabled:opacity-50"
+              className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs text-zinc-300 transition hover:bg-white/[0.06] hover:text-white focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-gold/60 disabled:opacity-50"
             >
-              <LogOut className="h-4 w-4 shrink-0 text-zinc-500" />
+              <LogOut className="h-4 w-4 shrink-0 text-zinc-400" />
               {signingOut ? "Signing out…" : "Sign out"}
             </button>
             {signOutFailed && (
