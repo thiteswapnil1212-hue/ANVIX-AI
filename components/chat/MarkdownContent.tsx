@@ -110,15 +110,15 @@ export default function MarkdownContent({
         [&_ul]:my-3 [&_ul]:list-disc [&_ul]:pl-6
         [&_ol]:my-3 [&_ol]:list-decimal [&_ol]:pl-6
         [&_li]:my-1 [&_li]:pl-1
-        [&_li::marker]:text-[#D4AF37]
+        [&_li::marker]:text-gold
         [&_blockquote]:my-3
         [&_blockquote]:border-l-2
-        [&_blockquote]:border-[#D4AF37]/50
+        [&_blockquote]:border-gold/50
         [&_blockquote]:pl-4
         [&_blockquote]:text-zinc-400
         [&_hr]:my-5 [&_hr]:border-white/10
         [&_input[type=checkbox]]:mr-2
-        [&_input[type=checkbox]]:accent-[#D4AF37]
+        [&_input[type=checkbox]]:accent-gold
       "
     >
       {hasMath ? <KatexStyles /> : null}
