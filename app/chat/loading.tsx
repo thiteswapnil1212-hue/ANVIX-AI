@@ -5,7 +5,7 @@
  */
 export default function Loading() {
   return (
-    <div className="flex min-h-screen flex-col bg-[#0B0B0C]">
+    <div className="flex min-h-screen flex-col bg-chat-canvas">
       <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col justify-center gap-6 px-4 py-8">
         <div className="h-4 w-3/4 animate-pulse rounded-full bg-white/10" />
         <div className="ml-auto h-4 w-1/2 animate-pulse rounded-full bg-white/10" />
