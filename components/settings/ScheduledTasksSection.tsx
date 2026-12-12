@@ -5,6 +5,7 @@ import { BellRing, Pause, Play, Plus, Trash2 } from "lucide-react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { getAuthHeaders } from "@/lib/api/auth-headers";
 import { EmptyStateArt } from "@/components/settings/SettingsArt";
+import { Button } from "@/components/ui/button";
 
 interface ScheduledTask {
   id: string;
@@ -244,28 +245,28 @@ export default function ScheduledTasksSection() {
                   </p>
                 </div>
                 <div className="flex shrink-0 gap-2">
-                  <button
+                  <Button variant="outline" size="icon"
                     type="button"
                     disabled={busy}
                     onClick={() => void setActive(task, !task.isActive)}
                     aria-label={task.isActive ? "Pause task" : "Resume task"}
-                    className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/[0.1] text-zinc-300 transition hover:border-white/[0.2] hover:text-white disabled:opacity-50"
+                   
                   >
                     {task.isActive ? (
                       <Pause className="h-4 w-4" />
                     ) : (
                       <Play className="h-4 w-4" />
                     )}
-                  </button>
-                  <button
+                  </Button>
+                  <Button variant="destructive" size="icon"
                     type="button"
                     disabled={busy}
                     onClick={() => void deleteTask(task)}
                     aria-label="Delete task"
-                    className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-red-500/30 text-red-300 transition hover:border-red-500/50 hover:text-red-200 disabled:opacity-50"
+                   
                   >
                     <Trash2 className="h-4 w-4" />
-                  </button>
+                  </Button>
                 </div>
               </div>
             </li>
@@ -342,34 +343,34 @@ export default function ScheduledTasksSection() {
             </select>
           </label>
           <div className="flex gap-2">
-            <button
+            <Button
               type="button"
               disabled={busy || !name.trim() || !prompt.trim()}
               onClick={() => void createTask()}
-              className="inline-flex h-10 items-center rounded-lg bg-gold px-4 text-xs font-semibold text-black transition hover:bg-gold-hover disabled:opacity-50"
+             
             >
               Create task
-            </button>
-            <button
+            </Button>
+            <Button variant="outline"
               type="button"
               disabled={busy}
               onClick={() => setFormOpen(false)}
-              className="inline-flex h-10 items-center rounded-lg border border-white/[0.1] px-4 text-xs font-medium text-zinc-300 transition hover:text-white disabled:opacity-50"
+             
             >
               Cancel
-            </button>
+            </Button>
           </div>
         </div>
       ) : (
-        <button
+        <Button variant="outline"
           type="button"
           disabled={busy || tasks.filter((t) => t.isActive).length >= 3}
           onClick={() => setFormOpen(true)}
-          className="inline-flex h-10 items-center gap-2 rounded-lg border border-white/[0.1] px-4 text-xs font-medium text-zinc-200 transition hover:border-gold/40 hover:text-white disabled:opacity-50"
+         
         >
           <Plus className="h-4 w-4" />
           New scheduled task
-        </button>
+        </Button>
       )}
 
       {tasks.filter((t) => t.isActive).length >= 3 && (
