@@ -278,7 +278,7 @@ export default function DictationButton({
         transition-colors
         focus-visible:outline-none
         focus-visible:ring-2
-        focus-visible:ring-[#D4AF37]/60
+        focus-visible:ring-gold/60
         disabled:cursor-not-allowed
         disabled:opacity-40
         ${
@@ -286,7 +286,7 @@ export default function DictationButton({
             ? "bg-red-500/15 text-red-300 hover:bg-red-500/25"
             : supported
               ? "text-zinc-400 hover:bg-zinc-800/70 hover:text-zinc-200"
-              : "text-zinc-600 opacity-60 hover:bg-zinc-800/70 hover:text-zinc-400"
+              : "text-zinc-400 opacity-60 hover:bg-zinc-800/70 hover:text-zinc-400"
         }
       `}
     >
