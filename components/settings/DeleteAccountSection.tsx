@@ -6,6 +6,7 @@ import { Trash2 } from "lucide-react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { getAuthHeaders } from "@/lib/api/auth-headers";
 import { USE_OWN_KEY_STORAGE_KEY } from "@/lib/byok/client";
+import { Button } from "@/components/ui/button";
 
 /**
  * Account deletion danger zone (Wave 2).
@@ -123,14 +124,14 @@ export default function DeleteAccountSection() {
         />
       </div>
 
-      <button
+      <Button variant="destructive"
         type="button"
         disabled={!confirmed || busy}
         onClick={() => void deleteAccount()}
-        className="inline-flex h-10 items-center rounded-lg bg-red-500 px-4 text-xs font-semibold text-white transition hover:bg-red-600 disabled:cursor-not-allowed disabled:opacity-40"
+        className="bg-red-500 text-xs text-white hover:bg-red-600"
       >
         {busy ? "Deleting…" : "Delete my account"}
-      </button>
+      </Button>
 
       {status && <p className="text-xs text-red-300">{status}</p>}
     </div>
