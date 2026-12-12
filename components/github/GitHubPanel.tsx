@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { GitHubMark } from "@/components/settings/SettingsArt";
 import { getAuthHeaders } from "@/lib/api/auth-headers";
+import { Button } from "@/components/ui/button";
 
 interface GitHubStatus {
   configured: boolean;
@@ -242,26 +243,26 @@ export default function GitHubPanel() {
               Connected as{" "}
               <span className="font-semibold text-white">{status.login ?? "GitHub user"}</span>
             </p>
-            <button
+            <Button variant="outline" size="sm"
               type="button"
               onClick={() => void handleDisconnect()}
               disabled={disconnecting}
-              className="rounded-lg border border-zinc-800 px-3 py-1.5 text-[11px] font-medium text-zinc-300 transition hover:border-zinc-700 disabled:opacity-50"
+             
             >
               {disconnecting ? "Disconnecting…" : "Disconnect"}
-            </button>
+            </Button>
           </div>
         ) : (
           <div>
-            <button
+            <Button size="sm"
               type="button"
               onClick={() => void handleConnect()}
               disabled={connecting}
-              className="inline-flex items-center gap-2 rounded-lg bg-gold px-4 py-2 text-xs font-semibold text-black transition hover:bg-gold-hover disabled:opacity-50"
+             
             >
               <GitHubMark className="h-3.5 w-3.5" />
               {connecting ? "Starting…" : "Connect GitHub"}
-            </button>
+            </Button>
             {connectError && (
               <p className="mt-2 text-[11px] text-red-300">{connectError}</p>
             )}
@@ -290,14 +291,14 @@ export default function GitHubPanel() {
             placeholder="github.com/owner/repo or owner/repo"
             className="min-w-0 flex-1 rounded-lg border border-zinc-800 bg-chat-canvas px-3 py-2 text-xs text-zinc-200 outline-none placeholder:text-zinc-400"
           />
-          <button
+          <Button size="sm"
             type="button"
             onClick={() => void handleImport({ repoUrl: repoUrl.trim() })}
             disabled={!repoUrl.trim() || importing !== null}
-            className="shrink-0 rounded-lg bg-gold px-4 py-2 text-[11px] font-semibold text-black transition hover:bg-gold-hover disabled:opacity-50"
+            className="shrink-0"
           >
             {importing ? "Importing…" : "Import"}
-          </button>
+          </Button>
         </div>
 
         {importError && (
@@ -332,18 +333,18 @@ export default function GitHubPanel() {
                         <span className="ml-2 text-[10px] text-zinc-400">private</span>
                       )}
                     </span>
-                    <button
+                    <Button variant="outline" size="xs"
                       type="button"
                       onClick={() =>
                         void handleImport({ owner: repo.owner, repo: repo.name })
                       }
                       disabled={importing !== null}
-                      className="shrink-0 rounded-md border border-zinc-800 px-2 py-1 text-[10px] font-medium text-zinc-300 transition hover:border-zinc-700 disabled:opacity-50"
+                      className="shrink-0"
                     >
                       {importing === `${repo.owner}/${repo.name}`
                         ? "Importing…"
                         : "Import"}
-                    </button>
+                    </Button>
                   </li>
                 ))}
               </ul>
