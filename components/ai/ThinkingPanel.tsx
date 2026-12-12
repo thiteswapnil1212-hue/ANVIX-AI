@@ -24,22 +24,22 @@ export default function ThinkingPanel({ active = false }: { active?: boolean }) 
     <section
       aria-live="polite"
       aria-busy="true"
-      className="relative mt-6 overflow-hidden rounded-2xl border border-white/[0.08] bg-[#0B0B0C] p-5 shadow-[0_12px_40px_rgba(0,0,0,0.25)] sm:p-6"
+      className="relative mt-6 overflow-hidden rounded-2xl border border-white/[0.08] bg-chat-canvas p-5 shadow-[0_12px_40px_rgba(0,0,0,0.25)] sm:p-6"
     >
       {/* Ambient gold glow */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -right-16 -top-20 h-48 w-48 rounded-full bg-[#D4AF37]/[0.07] blur-3xl"
+        className="pointer-events-none absolute -right-16 -top-20 h-48 w-48 rounded-full bg-gold/[0.07] blur-3xl"
       />
 
       <div className="relative">
         {/* Header */}
         <div className="flex items-start gap-3.5">
-          <div className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#D4AF37]/25 bg-[#D4AF37]/10">
-            <Sparkles className="h-5 w-5 text-[#D4AF37]" />
+          <div className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-gold/25 bg-gold/10">
+            <Sparkles className="h-5 w-5 text-gold" />
             <span className="absolute -right-1 -top-1 flex h-3 w-3">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#D4AF37]/50" />
-              <span className="relative inline-flex h-3 w-3 rounded-full border-2 border-[#0B0B0C] bg-[#D4AF37]" />
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-gold/50" />
+              <span className="relative inline-flex h-3 w-3 rounded-full border-2 border-chat-canvas bg-gold" />
             </span>
           </div>
 
@@ -49,13 +49,13 @@ export default function ThinkingPanel({ active = false }: { active?: boolean }) 
                 Building your blueprint
               </h3>
 
-              <span className="inline-flex items-center gap-1 rounded-full border border-[#D4AF37]/20 bg-[#D4AF37]/[0.08] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#D4AF37]">
+              <span className="inline-flex items-center gap-1 rounded-full border border-gold/20 bg-gold/[0.08] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-gold">
                 <Loader2 className="h-3 w-3 animate-spin" />
                 In progress
               </span>
             </div>
 
-            <p className="mt-1 text-sm leading-5 text-zinc-500">
+            <p className="mt-1 text-sm leading-5 text-zinc-400">
               ANVIX AI is working through your request.
             </p>
           </div>
@@ -67,7 +67,7 @@ export default function ThinkingPanel({ active = false }: { active?: boolean }) 
             <span className="text-xs font-medium text-zinc-400">
               Workflow progress
             </span>
-            <span className="text-xs font-semibold tabular-nums text-[#D4AF37]">
+            <span className="text-xs font-semibold tabular-nums text-gold">
               {progress}%
             </span>
           </div>
@@ -81,7 +81,7 @@ export default function ThinkingPanel({ active = false }: { active?: boolean }) 
             aria-valuenow={progress}
           >
             <div
-              className="h-full rounded-full bg-gradient-to-r from-[#A98522] via-[#D4AF37] to-[#F1D77A] transition-all duration-500"
+              className="h-full rounded-full bg-gradient-to-r from-gold via-gold to-gold-hover transition-all duration-500"
               style={{ width: `${progress}%` }}
             />
           </div>
@@ -98,7 +98,7 @@ export default function ThinkingPanel({ active = false }: { active?: boolean }) 
                 key={step}
                 className={`flex items-center gap-3 rounded-xl border px-3.5 py-3 transition-colors duration-200 sm:px-4 ${
                   isActive
-                    ? "border-[#D4AF37]/20 bg-[#D4AF37]/[0.055]"
+                    ? "border-gold/20 bg-gold/[0.055]"
                     : "border-transparent bg-white/[0.025]"
                 }`}
               >
@@ -108,8 +108,8 @@ export default function ThinkingPanel({ active = false }: { active?: boolean }) 
                     isComplete
                       ? "bg-emerald-500/10 text-emerald-400"
                       : isActive
-                      ? "bg-[#D4AF37]/10 text-[#D4AF37]"
-                      : "bg-white/[0.04] text-zinc-600"
+                      ? "bg-gold/10 text-gold"
+                      : "bg-white/[0.04] text-zinc-400"
                   }`}
                 >
                   {isComplete ? (
@@ -128,7 +128,7 @@ export default function ThinkingPanel({ active = false }: { active?: boolean }) 
                       ? "font-medium text-zinc-100"
                       : isComplete
                       ? "text-emerald-400/80"
-                      : "text-zinc-500"
+                      : "text-zinc-400"
                   }`}
                 >
                   {step}
@@ -140,7 +140,7 @@ export default function ThinkingPanel({ active = false }: { active?: boolean }) 
                 </span>
 
                 {isActive && (
-                  <span className="hidden text-[10px] font-semibold uppercase tracking-wider text-[#D4AF37] sm:inline">
+                  <span className="hidden text-[10px] font-semibold uppercase tracking-wider text-gold sm:inline">
                     Active
                   </span>
                 )}
@@ -151,8 +151,8 @@ export default function ThinkingPanel({ active = false }: { active?: boolean }) 
 
         {/* Footer */}
         <div className="mt-4 flex items-center gap-2 border-t border-white/[0.06] pt-4">
-          <Cpu className="h-3.5 w-3.5 shrink-0 text-zinc-600" />
-          <p className="text-xs leading-5 text-zinc-600">
+          <Cpu className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
+          <p className="text-xs leading-5 text-zinc-400">
             Keep this page open while your blueprint is being generated.
           </p>
         </div>
