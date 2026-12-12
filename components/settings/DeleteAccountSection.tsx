@@ -119,7 +119,7 @@ export default function DeleteAccountSection() {
           onChange={(event) => setConfirmation(event.target.value)}
           placeholder="DELETE"
           autoComplete="off"
-          className="mt-2 h-10 w-full max-w-xs rounded-lg border border-red-500/30 bg-[#0D0D0D] px-3 text-sm text-zinc-100 outline-none placeholder:text-zinc-600 focus:border-red-400/60"
+          className="mt-2 h-10 w-full max-w-xs rounded-lg border border-red-500/30 bg-chat-canvas px-3 text-sm text-zinc-100 outline-none placeholder:text-zinc-400 focus:border-red-400/60"
         />
       </div>
 
