@@ -179,7 +179,7 @@ function highlightFindMatches(text: string, query: string): ReactNode {
     if (at === -1) break;
     if (at > from) parts.push(text.slice(from, at));
     parts.push(
-      <mark key={key++} className="rounded bg-[#D4AF37]/45 text-inherit">
+      <mark key={key++} className="rounded bg-gold/45 text-inherit">
         {text.slice(at, at + needle.length)}
       </mark>
     );
@@ -205,7 +205,7 @@ const markdownComponents: Components = {
         target={safeHref?.startsWith("http") ? "_blank" : undefined}
         rel={safeHref?.startsWith("http") ? "noopener noreferrer" : undefined}
         className="
-          break-words text-[#D4AF37] underline
+          break-words text-gold underline
           underline-offset-4 transition-colors
           hover:text-yellow-300
         "
@@ -249,13 +249,13 @@ const markdownComponents: Components = {
       codeProps?.className?.match(/language-([\w+-]+)/)?.[1];
 
     return (
-      <div className="my-4 min-w-0 overflow-hidden rounded-xl border border-white/10 bg-[#09090B]">
+      <div className="my-4 min-w-0 overflow-hidden rounded-xl border border-white/10 bg-background">
         <div className="
           flex min-h-10 items-center justify-between gap-3
           border-b border-white/[0.07] bg-white/[0.025]
           px-3 py-2
         ">
-          <span className="truncate text-[11px] font-medium uppercase tracking-wider text-zinc-500">
+          <span className="truncate text-[11px] font-medium uppercase tracking-wider text-zinc-400">
             {language || "Code"}
           </span>
           <CopyButton
@@ -291,7 +291,7 @@ const markdownComponents: Components = {
             : `
               rounded-md border border-white/[0.06]
               bg-white/[0.07] px-1.5 py-0.5
-              font-mono text-[0.9em] text-[#E9C96B]
+              font-mono text-[0.9em] text-gold-hover
               ${className || ""}
             `
         }
@@ -334,7 +334,7 @@ const markdownComponents: Components = {
   ),
 
   img: ({ alt }) => (
-    <span className="text-xs text-zinc-500">
+    <span className="text-xs text-zinc-400">
       [Image{alt ? `: ${alt}` : ""}]
     </span>
   ),
@@ -454,15 +454,15 @@ function ChatMessageBubble({
           className="
             mt-1 flex h-8 w-8 shrink-0 items-center
             justify-center rounded-xl border
-            border-[#D4AF37]/25
-            bg-gradient-to-br from-[#D4AF37]/[0.13]
-            to-[#D4AF37]/[0.03]
+            border-gold/25
+            bg-gradient-to-br from-gold/[0.13]
+            to-gold/[0.03]
             shadow-[0_0_18px_rgba(212,175,55,0.06)]
           "
           title="ANVIX AI"
         >
           <Sparkles
-            className="h-4 w-4 text-[#D4AF37]"
+            className="h-4 w-4 text-gold"
             strokeWidth={1.8}
             aria-hidden="true"
           />
@@ -481,14 +481,14 @@ function ChatMessageBubble({
       >
         {isAssistant && (
           <div className="mb-2 flex min-h-4 items-center gap-2 px-1">
-            <span className="text-[10px] font-bold uppercase tracking-[0.17em] text-[#D4AF37]">
+            <span className="text-[10px] font-bold uppercase tracking-[0.17em] text-gold">
               ANVIX AI
             </span>
             <span
               className="h-1 w-1 rounded-full bg-zinc-700"
               aria-hidden="true"
             />
-            <span className="text-[10px] font-medium text-zinc-500">
+            <span className="text-[10px] font-medium text-zinc-400">
               Assistant
             </span>
           </div>
@@ -505,22 +505,22 @@ function ChatMessageBubble({
               // the message text renders in <mark> (user plain
               // text directly; assistant Markdown via the
               // rehypeFindHighlight plugin).
-              findActive ? " ring-2 ring-[#D4AF37] ring-offset-2 ring-offset-[#0B0B0C]" : ""
+              findActive ? " ring-2 ring-gold ring-offset-2 ring-offset-chat-canvas" : ""
             }
             ${
               isAssistant
                 ? `
                   rounded-tl-md border-white/[0.07]
-                  bg-[#151518]/95 text-zinc-200
+                  bg-surface-2/95 text-zinc-200
                   shadow-[0_8px_30px_rgba(0,0,0,0.12)]
                   hover:border-white/[0.12]
                 `
                 : `
-                  rounded-tr-md border-[#D4AF37]/20
+                  rounded-tr-md border-gold/20
                   bg-gradient-to-br from-[#302E25]
                   to-[#24231F] text-zinc-100
                   shadow-[0_8px_30px_rgba(0,0,0,0.10)]
-                  hover:border-[#D4AF37]/35
+                  hover:border-gold/35
                 `
             }
           `}
@@ -528,7 +528,7 @@ function ChatMessageBubble({
           {/* Pinned chip (Wave 1 feature 3): visible without
               opening the action row, for both roles. */}
           {pinned ? (
-            <p className="mb-2 flex items-center gap-1.5 text-[11px] font-medium text-[#E9C96B]">
+            <p className="mb-2 flex items-center gap-1.5 text-[11px] font-medium text-gold-hover">
               <Pin className="h-3 w-3" aria-hidden="true" />
               Pinned
             </p>
@@ -540,7 +540,7 @@ function ChatMessageBubble({
               text-[14px] leading-[1.8] sm:text-[15px]
               ${
                 isAssistant
-                  ? "selection:bg-[#D4AF37]/25"
+                  ? "selection:bg-gold/25"
                   : "whitespace-pre-wrap selection:bg-zinc-500/30"
               }
             `}
@@ -550,9 +550,9 @@ function ChatMessageBubble({
                 Thinking block, and cleared by the first real chunk,
                 so it can only ever show before content arrives. */}
             {isAssistant && statusText?.trim() ? (
-              <span className="mb-1 flex items-center gap-2 text-xs text-zinc-500">
+              <span className="mb-1 flex items-center gap-2 text-xs text-zinc-400">
                 <span
-                  className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#D4AF37]"
+                  className="h-1.5 w-1.5 animate-pulse rounded-full bg-gold"
                   aria-hidden="true"
                 />
                 {statusText}
@@ -590,9 +590,9 @@ function ChatMessageBubble({
                       : displayText}
                   </p>
                   {buildingArtifact ? (
-                    <span className="mt-2 flex items-center gap-2 text-xs text-zinc-500">
+                    <span className="mt-2 flex items-center gap-2 text-xs text-zinc-400">
                       <span
-                        className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#D4AF37]"
+                        className="h-1.5 w-1.5 animate-pulse rounded-full bg-gold"
                         aria-hidden="true"
                       />
                       Building{" "}
@@ -631,10 +631,10 @@ function ChatMessageBubble({
                   aria-label="Edit message"
                   className="
                     w-full resize-y rounded-lg border
-                    border-[#D4AF37]/40 bg-black/30 px-3 py-2
+                    border-gold/40 bg-black/30 px-3 py-2
                     text-[14px] leading-[1.8] text-zinc-100
                     outline-none focus:ring-2
-                    focus:ring-[#D4AF37]/60
+                    focus:ring-gold/60
                   "
                 />
                 <div className="mt-2 flex gap-2">
@@ -644,11 +644,11 @@ function ChatMessageBubble({
                     disabled={!editDraft.trim()}
                     className="
                       inline-flex min-h-11 items-center rounded-lg
-                      bg-[#D4AF37] px-3 text-[13px] font-medium
+                      bg-gold px-3 text-[13px] font-medium
                       text-black transition-opacity
                       hover:opacity-90 disabled:opacity-40
                       focus-visible:outline-none focus-visible:ring-2
-                      focus-visible:ring-[#D4AF37]/60
+                      focus-visible:ring-gold/60
                     "
                   >
                     Save &amp; resend
@@ -662,7 +662,7 @@ function ChatMessageBubble({
                       text-[13px] font-medium text-zinc-300
                       transition-colors hover:bg-white/[0.08]
                       focus-visible:outline-none focus-visible:ring-2
-                      focus-visible:ring-[#D4AF37]/60
+                      focus-visible:ring-gold/60
                     "
                   >
                     Cancel
@@ -706,13 +706,13 @@ function ChatMessageBubble({
                   hover:bg-white/[0.08] hover:text-zinc-200
                   disabled:opacity-40
                   focus-visible:outline-none focus-visible:ring-2
-                  focus-visible:ring-[#D4AF37]/60
+                  focus-visible:ring-gold/60
                 "
               >
                 <ChevronLeft className="h-4 w-4" aria-hidden="true" />
               </button>
               <span
-                className="min-w-12 text-center text-xs font-medium text-zinc-500"
+                className="min-w-12 text-center text-xs font-medium text-zinc-400"
                 aria-live="polite"
               >
                 {activeVariant + 1} / {variantCount}
@@ -733,7 +733,7 @@ function ChatMessageBubble({
                   hover:bg-white/[0.08] hover:text-zinc-200
                   disabled:opacity-40
                   focus-visible:outline-none focus-visible:ring-2
-                  focus-visible:ring-[#D4AF37]/60
+                  focus-visible:ring-gold/60
                 "
               >
                 <ChevronRight className="h-4 w-4" aria-hidden="true" />
@@ -764,12 +764,12 @@ function ChatMessageBubble({
                 aria-label="Retry sending this prompt"
                 className="
                   inline-flex min-h-11 items-center gap-2
-                  rounded-lg border border-[#D4AF37]/40
-                  bg-[#D4AF37]/10 px-3 py-2
-                  text-[13px] font-medium text-[#E9C96B]
-                  transition-colors hover:bg-[#D4AF37]/20
+                  rounded-lg border border-gold/40
+                  bg-gold/10 px-3 py-2
+                  text-[13px] font-medium text-gold-hover
+                  transition-colors hover:bg-gold/20
                   focus-visible:outline-none
-                  focus-visible:ring-2 focus-visible:ring-[#D4AF37]/60
+                  focus-visible:ring-2 focus-visible:ring-gold/60
                 "
               >
                 <RotateCcw
@@ -795,7 +795,7 @@ function ChatMessageBubble({
           {isAssistant &&
           groundingDegraded &&
           (!sources || sources.length === 0) ? (
-            <p className="mt-2 text-xs leading-5 text-zinc-500">
+            <p className="mt-2 text-xs leading-5 text-zinc-400">
               Web grounding unavailable — answered from model knowledge
             </p>
           ) : null}
