@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import { CHAT_MODELS, resolveChatModels } from "@/lib/chat-models";
 import ProviderMark from "./ProviderMark";
+import { Button } from "@/components/ui/button";
 
 type ModelGuideProps = {
   onClose: () => void;
@@ -516,15 +517,15 @@ export default function ModelGuide({ onClose }: ModelGuideProps) {
             </div>
           </div>
 
-          <button
+          <Button variant="secondary" size="icon-lg"
             ref={closeButtonRef}
             type="button"
             onClick={handleClose}
             aria-label="Close model library"
-            className="tap-target flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/[0.06] bg-white/[0.03] text-zinc-400 transition hover:border-white/15 hover:bg-white/[0.08] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
+            className="tap-target shrink-0"
           >
             <X className="h-5 w-5" />
-          </button>
+          </Button>
         </header>
 
         {/* Main content */}
@@ -714,14 +715,14 @@ export default function ModelGuide({ onClose }: ModelGuideProps) {
                 </p>
 
                 {hasActiveFilters && (
-                  <button
+                  <Button variant="ghost" size="xs"
                     type="button"
                     onClick={clearFilters}
-                    className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs text-zinc-400 transition hover:bg-white/[0.04] hover:text-gold focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-gold"
+                    className="text-xs text-zinc-400 hover:bg-white/[0.04] hover:text-gold"
                   >
                     <RotateCcw className="h-3 w-3" />
                     Reset filters
-                  </button>
+                  </Button>
                 )}
               </div>
 
@@ -739,13 +740,13 @@ export default function ModelGuide({ onClose }: ModelGuideProps) {
                     Try another search or adjust your filters.
                   </p>
 
-                  <button
+                  <Button variant="outline" size="sm"
                     type="button"
                     onClick={clearFilters}
-                    className="mt-4 rounded-lg border border-gold/20 px-3 py-2 text-xs font-medium text-gold transition hover:bg-gold/[0.08]"
+                    className="mt-4"
                   >
                     Clear filters
-                  </button>
+                  </Button>
                 </div>
               ) : (
                 <>
@@ -788,14 +789,14 @@ export default function ModelGuide({ onClose }: ModelGuideProps) {
             choose the route.
           </p>
 
-          <button
+          <Button variant="secondary"
             type="button"
             onClick={handleClose}
-            className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border border-white/[0.08] bg-white/[0.04] px-4 py-2.5 text-xs font-medium text-zinc-300 transition hover:border-gold/25 hover:bg-gold/[0.06] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
+            className="shrink-0"
           >
             Back to chat
             <ArrowLeft className="h-3.5 w-3.5" />
-          </button>
+          </Button>
         </footer>
       </section>
     </div>
