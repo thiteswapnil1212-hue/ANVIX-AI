@@ -2,6 +2,7 @@
 
 import { X } from "lucide-react";
 import type { ChatAttachmentInput } from "@/lib/chat-attachments";
+import { Button } from "@/components/ui/button";
 
 /**
  * Attachment chips + attach error (P2 split). Render-only extraction
@@ -36,22 +37,14 @@ export default function AttachChips({
               "
             >
               <span className="truncate">{attachment.name}</span>
-              <button
+              <Button variant="ghost" size="icon-xs"
                 type="button"
                 onClick={() => onRemove(attachment.name)}
                 aria-label={`Remove ${attachment.name}`}
-                className="
-                  flex h-4 w-4 shrink-0 items-center
-                  justify-center rounded text-zinc-400
-                  transition-colors hover:bg-white/10
-                  hover:text-zinc-200
-                  focus-visible:outline-none
-                  focus-visible:ring-2
-                  focus-visible:ring-gold/60
-                "
+                className="shrink-0 text-zinc-400 hover:bg-white/10 hover:text-zinc-200"
               >
                 <X className="h-3 w-3" aria-hidden="true" />
-              </button>
+              </Button>
             </span>
           ))}
         </div>
