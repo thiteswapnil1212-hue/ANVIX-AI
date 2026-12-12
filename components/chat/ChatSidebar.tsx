@@ -32,6 +32,7 @@ import SpacesSection, { type SpaceDocument } from "./SpacesSection";
 import PersonalisePanel from "../personalisation/PersonalisePanel";
 import ThreadRow, { type SidebarThread } from "./ThreadRow";
 import type { Space } from "@/lib/chat/spaces-api";
+import { Button } from "@/components/ui/button";
 
 /**
  * Chat sidebar shell (P1 split): state, keyboard shortcuts, search
@@ -638,30 +639,20 @@ function ChatSidebar({
           </div>
 
           {!hideCollapse && (
-            <button
+            <Button variant="ghost" size="icon-lg"
               type="button"
               aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
               aria-expanded={!collapsed}
               title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
               onClick={toggleCollapse}
-              className="
-              tap-target
-              flex h-11 w-11 shrink-0 items-center
-              justify-center rounded-xl border border-white/[0.06]
-              bg-white/[0.02] text-zinc-400
-              transition hover:border-gold/30
-              hover:bg-[#27272A] hover:text-zinc-100
-              focus-visible:outline-none
-              focus-visible:ring-1
-              focus-visible:ring-gold/60
-            "
+              className="tap-target shrink-0 border-white/[0.06] bg-white/[0.02] text-zinc-400 hover:border-gold/30 hover:bg-[#27272A] hover:text-zinc-100"
             >
               <PanelLeft
                 className={`h-5 w-5 transition-transform ${
                   collapsed ? "rotate-180" : ""
                 }`}
               />
-            </button>
+            </Button>
           )}
         </div>
 
@@ -803,7 +794,7 @@ function ChatSidebar({
                 — open a chat once to include its messages.
                 Try another term or clear the filters.`}
               </p>
-              <button
+              <Button variant="link"
                 type="button"
                 onClick={() => {
                   setQuery("");
@@ -814,10 +805,10 @@ function ChatSidebar({
                   // this branch except re-tapping the Space row.
                   onSelectSpace(null);
                 }}
-                className="mt-3 text-[11px] font-medium text-gold hover:text-yellow-300"
+                className="h-auto px-0 mt-3"
               >
                 Clear search &amp; filters
-              </button>
+              </Button>
               {loadMoreSection && (
                 <div className="mt-4 text-left">{loadMoreSection}</div>
               )}
@@ -898,20 +889,14 @@ function ChatSidebar({
               <p className="mx-auto mt-1 max-w-[190px] text-[11px] leading-4 text-zinc-400">
                 Start a new chat to see it here.
               </p>
-              <button
+              <Button variant="outline" size="sm"
                 type="button"
                 onClick={onNewThread}
-                className="
-                  mt-4 inline-flex items-center gap-1.5
-                  rounded-lg border border-gold/20
-                  bg-gold/[0.05] px-3 py-2
-                  text-[11px] font-medium text-gold
-                  transition hover:bg-gold/[0.10]
-                "
+                className="mt-4"
               >
                 <Plus className="h-3.5 w-3.5" />
                 Start a chat
-              </button>
+              </Button>
             </div>
           )}
         </div>
