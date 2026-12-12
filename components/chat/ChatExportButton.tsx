@@ -9,6 +9,7 @@ import {
   downloadTextFile,
 } from "@/lib/chat/chat-export";
 import type { ChatConversation } from "@/lib/chat/chat-state";
+import { Button } from "@/components/ui/button";
 
 /**
  * Single-chat export button (Wave 1 feature 2) — sits in the chat
@@ -71,7 +72,7 @@ export default function ChatExportButton({
 
   return (
     <div ref={menuRef} className="relative">
-      <button
+      <Button variant="ghost" size="lg"
         type="button"
         onClick={() => setMenuOpen((open) => !open)}
         disabled={disabled}
@@ -79,18 +80,11 @@ export default function ChatExportButton({
         aria-expanded={menuOpen}
         aria-label="Export this chat"
         title="Download this chat as a file"
-        className="
-          inline-flex min-h-11 items-center gap-1.5 rounded-lg
-          px-2.5 text-xs font-medium text-zinc-400
-          transition-colors hover:bg-white/[0.06] hover:text-zinc-100
-          disabled:opacity-40
-          focus-visible:outline-none focus-visible:ring-2
-          focus-visible:ring-gold/60
-        "
+        className="text-xs text-zinc-400 hover:bg-white/[0.06] hover:text-zinc-100"
       >
         <Download className="h-4 w-4" aria-hidden="true" />
         <span className="hidden sm:inline">Export</span>
-      </button>
+      </Button>
 
       {menuOpen && !disabled ? (
         <div
