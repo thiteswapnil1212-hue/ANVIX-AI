@@ -27,10 +27,10 @@ const STATUS_TONE: Record<ResearchStatus, string> = {
   done: "border-emerald-400/30 bg-emerald-400/10 text-emerald-300",
   failed: "border-red-400/30 bg-red-400/10 text-red-300",
   cancelled: "border-white/[0.1] bg-white/[0.04] text-zinc-400",
-  queued: "border-[#D4AF37]/30 bg-[#D4AF37]/10 text-[#E9C96B]",
-  planning: "border-[#D4AF37]/30 bg-[#D4AF37]/10 text-[#E9C96B]",
-  searching: "border-[#D4AF37]/30 bg-[#D4AF37]/10 text-[#E9C96B]",
-  synthesizing: "border-[#D4AF37]/30 bg-[#D4AF37]/10 text-[#E9C96B]",
+  queued: "border-gold/30 bg-gold/10 text-gold-hover",
+  planning: "border-gold/30 bg-gold/10 text-gold-hover",
+  searching: "border-gold/30 bg-gold/10 text-gold-hover",
+  synthesizing: "border-gold/30 bg-gold/10 text-gold-hover",
 };
 
 function statusLabel(run: ResearchRun): string {
@@ -169,13 +169,13 @@ export default function PastResearchRuns() {
               type="button"
               onClick={() => void handleToggle(run)}
               aria-expanded={open}
-              className="flex w-full items-start justify-between gap-3 px-4 py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF37]/60"
+              className="flex w-full items-start justify-between gap-3 px-4 py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
             >
               <span className="min-w-0">
                 <span className="block truncate text-sm font-medium text-zinc-100">
                   {run.question}
                 </span>
-                <span className="mt-0.5 block text-xs text-zinc-500">
+                <span className="mt-0.5 block text-xs text-zinc-400">
                   {new Date(run.createdAt).toLocaleString()}
                   {run.sources.length > 0
                     ? ` · ${run.sources.length} source${run.sources.length === 1 ? "" : "s"}`
@@ -211,7 +211,7 @@ export default function PastResearchRuns() {
                     </div>
                     {openRun.sources.length > 0 && (
                       <div className="mt-4 border-t border-white/[0.06] pt-3">
-                        <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.17em] text-zinc-500">
+                        <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.17em] text-zinc-400">
                           Sources
                         </p>
                         <ol className="space-y-1.5">
@@ -221,7 +221,7 @@ export default function PastResearchRuns() {
                                 href={source.uri}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="text-[13px] leading-5 text-zinc-400 transition-colors hover:text-[#E9C96B]"
+                                className="text-[13px] leading-5 text-zinc-400 transition-colors hover:text-gold-hover"
                               >
                                 {source.title || source.uri}
                               </a>
