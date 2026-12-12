@@ -37,6 +37,7 @@ import {
   generateProject,
   type GenerateProjectResponse,
 } from "@/lib/api/generate";
+import { Button } from "@/components/ui/button";
 
 const MAX_CHARS = 2000;
 
@@ -313,23 +314,15 @@ export default function PromptEditor() {
               </span>
             </div>
 
-            <button
+            <Button variant="ghost" size="xs"
               type="button"
               onClick={resetPrompt}
               disabled={loading || !prompt}
-              className="
-                inline-flex items-center gap-1.5
-                rounded-lg px-2 py-1
-                text-xs text-zinc-400
-                transition hover:bg-white/[0.05]
-                hover:text-zinc-200
-                disabled:pointer-events-none
-                disabled:opacity-30
-              "
+              className="text-xs text-zinc-400 hover:bg-white/[0.05] hover:text-zinc-200"
             >
               <RotateCcw className="h-3 w-3" />
               Clear
-            </button>
+            </Button>
           </div>
 
           <textarea
