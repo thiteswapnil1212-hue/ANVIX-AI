@@ -14,6 +14,7 @@ import {
   buildSandboxedSrcDoc,
   type ChatArtifact,
 } from "@/lib/artifacts";
+import { Button } from "@/components/ui/button";
 
 interface ArtifactViewerProps {
   artifact: ChatArtifact;
@@ -87,14 +88,14 @@ export default function ArtifactViewer({
             {artifact.title}
           </span>
         </div>
-        <button
+        <Button variant="ghost" size="icon-lg"
           type="button"
           onClick={onClose}
           aria-label="Close artifact panel"
-          className="tap-target flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-zinc-400 transition-colors hover:bg-white/10 hover:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
+          className="tap-target shrink-0 text-zinc-400 hover:bg-white/10 hover:text-zinc-100"
         >
           <X className="h-4 w-4" aria-hidden="true" />
-        </button>
+        </Button>
       </header>
 
       <div className="flex shrink-0 items-center justify-between gap-2 border-b border-white/[0.06] px-3 py-2">
@@ -127,10 +128,10 @@ export default function ArtifactViewer({
         </div>
 
         <div className="flex shrink-0 items-center gap-1">
-          <button
+          <Button variant="secondary" size="lg"
             type="button"
             onClick={handleCopy}
-            className="tap-target inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.04] px-2 text-[11px] font-medium text-zinc-400 transition-colors hover:border-gold/30 hover:text-gold-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
+            className="tap-target"
           >
             {copied ? (
               <Check className="h-3 w-3 text-emerald-400" aria-hidden="true" />
@@ -138,15 +139,15 @@ export default function ArtifactViewer({
               <Copy className="h-3 w-3" aria-hidden="true" />
             )}
             {copied ? "Copied" : "Copy"}
-          </button>
-          <button
+          </Button>
+          <Button variant="secondary" size="lg"
             type="button"
             onClick={handleDownload}
-            className="tap-target inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.04] px-2 text-[11px] font-medium text-zinc-400 transition-colors hover:border-gold/30 hover:text-gold-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
+            className="tap-target"
           >
             <Download className="h-3 w-3" aria-hidden="true" />
             .html
-          </button>
+          </Button>
         </div>
       </div>
 
