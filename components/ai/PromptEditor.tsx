@@ -209,7 +209,7 @@ export default function PromptEditor() {
       className="
         relative isolate overflow-hidden
         rounded-3xl border border-white/[0.09]
-        bg-[#101012]
+        bg-surface
         shadow-[0_24px_80px_rgba(0,0,0,0.28)]
       "
     >
@@ -219,7 +219,7 @@ export default function PromptEditor() {
         className="
           pointer-events-none absolute
           -right-32 -top-40 h-96 w-96
-          rounded-full bg-[#D4AF37]/[0.09]
+          rounded-full bg-gold/[0.09]
           blur-[100px]
         "
       />
@@ -243,9 +243,9 @@ export default function PromptEditor() {
                 flex h-11 w-11 shrink-0
                 items-center justify-center
                 rounded-2xl border
-                border-[#D4AF37]/25
-                bg-[#D4AF37]/[0.09]
-                text-[#D4AF37]
+                border-gold/25
+                bg-gold/[0.09]
+                text-gold
                 shadow-[0_0_24px_rgba(212,175,55,0.08)]
               "
             >
@@ -262,11 +262,11 @@ export default function PromptEditor() {
                   className="
                     inline-flex items-center gap-1
                     rounded-full border
-                    border-[#D4AF37]/20
-                    bg-[#D4AF37]/[0.08]
+                    border-gold/20
+                    bg-gold/[0.08]
                     px-2 py-0.5
                     text-[10px] font-medium
-                    text-[#D4AF37]
+                    text-gold
                   "
                 >
                   <Sparkles className="h-3 w-3" />
@@ -274,7 +274,7 @@ export default function PromptEditor() {
                 </span>
               </div>
 
-              <p className="mt-1.5 max-w-lg text-sm leading-6 text-zinc-500">
+              <p className="mt-1.5 max-w-lg text-sm leading-6 text-zinc-400">
                 Turn your rough idea into a structured product
                 blueprint with features and a technical direction.
               </p>
@@ -289,7 +289,7 @@ export default function PromptEditor() {
               text-xs text-zinc-400 sm:flex
             "
           >
-            <Sparkles className="h-3.5 w-3.5 text-[#D4AF37]" />
+            <Sparkles className="h-3.5 w-3.5 text-gold" />
             Gemini 3.5 Flash-Lite
           </div>
         </div>
@@ -299,15 +299,15 @@ export default function PromptEditor() {
           className="
             group overflow-hidden rounded-2xl
             border border-white/[0.09]
-            bg-[#0B0B0D]
+            bg-chat-canvas
             transition-all duration-200
-            focus-within:border-[#D4AF37]/50
+            focus-within:border-gold/50
             focus-within:shadow-[0_0_0_3px_rgba(212,175,55,0.05)]
           "
         >
           <div className="flex items-center justify-between gap-3 border-b border-white/[0.06] px-4 py-3 sm:px-5">
             <div className="flex items-center gap-2">
-              <span className="h-2 w-2 rounded-full bg-[#D4AF37]" />
+              <span className="h-2 w-2 rounded-full bg-gold" />
               <span className="text-xs font-medium text-zinc-400">
                 Your product idea
               </span>
@@ -320,7 +320,7 @@ export default function PromptEditor() {
               className="
                 inline-flex items-center gap-1.5
                 rounded-lg px-2 py-1
-                text-xs text-zinc-500
+                text-xs text-zinc-400
                 transition hover:bg-white/[0.05]
                 hover:text-zinc-200
                 disabled:pointer-events-none
@@ -360,7 +360,7 @@ Describe your product, who it's for, the features you need, and any preferred te
               bg-transparent px-4 py-5
               text-sm leading-7 text-zinc-100
               outline-none
-              placeholder:text-zinc-600
+              placeholder:text-zinc-400
               disabled:cursor-not-allowed
               disabled:opacity-60
               sm:min-h-[230px] sm:px-5
@@ -376,7 +376,7 @@ Describe your product, who it's for, the features you need, and any preferred te
                 className="
                   h-full rounded-full
                   bg-gradient-to-r
-                  from-[#A88624] to-[#E6C65B]
+                  from-gold to-gold-hover
                   transition-[width] duration-200
                 "
                 style={{ width: `${progress}%` }}
@@ -384,7 +384,7 @@ Describe your product, who it's for, the features you need, and any preferred te
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <span className="inline-flex items-center gap-2 text-xs text-zinc-500">
+              <span className="inline-flex items-center gap-2 text-xs text-zinc-400">
                 <span className="flex items-center gap-1 rounded-md border border-white/[0.08] bg-white/[0.04] px-1.5 py-1">
                   <Command className="h-3 w-3" />
                   <span>Ctrl</span>
@@ -404,7 +404,7 @@ Describe your product, who it's for, the features you need, and any preferred te
                   ${
                     remainingChars < 200
                       ? "text-amber-400"
-                      : "text-zinc-500"
+                      : "text-zinc-400"
                   }
                 `}
                 aria-live="polite"
@@ -418,9 +418,9 @@ Describe your product, who it's for, the features you need, and any preferred te
         {/* Example prompts */}
         <div className="mt-6">
           <div className="mb-3 flex items-center gap-2">
-            <Lightbulb className="h-4 w-4 text-[#D4AF37]" />
+            <Lightbulb className="h-4 w-4 text-gold" />
 
-            <p className="text-xs font-semibold uppercase tracking-[0.13em] text-zinc-500">
+            <p className="text-xs font-semibold uppercase tracking-[0.13em] text-zinc-400">
               Need inspiration?
             </p>
           </div>
@@ -444,8 +444,8 @@ Describe your product, who it's for, the features you need, and any preferred te
                     disabled:opacity-50
                     ${
                       active
-                        ? "border-[#D4AF37]/40 bg-[#D4AF37]/[0.07]"
-                        : "border-white/[0.07] bg-white/[0.02] hover:border-[#D4AF37]/25 hover:bg-white/[0.04]"
+                        ? "border-gold/40 bg-gold/[0.07]"
+                        : "border-white/[0.07] bg-white/[0.02] hover:border-gold/25 hover:bg-white/[0.04]"
                     }
                   `}
                 >
@@ -458,11 +458,11 @@ Describe your product, who it's for, the features you need, and any preferred te
                       bg-white/[0.04]
                       text-zinc-400
                       transition
-                      group-hover:text-[#D4AF37]
+                      group-hover:text-gold
                     "
                   >
                     {active ? (
-                      <Check className="h-4 w-4 text-[#D4AF37]" />
+                      <Check className="h-4 w-4 text-gold" />
                     ) : (
                       <example.icon className="h-4 w-4" />
                     )}
@@ -473,7 +473,7 @@ Describe your product, who it's for, the features you need, and any preferred te
                       {example.title}
                     </p>
 
-                    <p className="mt-1 text-xs leading-5 text-zinc-500">
+                    <p className="mt-1 text-xs leading-5 text-zinc-400">
                       {example.description}
                     </p>
                   </div>
@@ -512,8 +512,8 @@ Describe your product, who it's for, the features you need, and any preferred te
         </div>
 
         {/* Bottom note */}
-        <p className="mt-4 text-center text-[11px] leading-5 text-zinc-600">
-          <Sparkles className="mr-1 inline h-3 w-3 text-[#D4AF37]/70" />
+        <p className="mt-4 text-center text-[11px] leading-5 text-zinc-400">
+          <Sparkles className="mr-1 inline h-3 w-3 text-gold/70" />
           Your idea is the starting point. Review and refine
           the generated blueprint before building.
         </p>
