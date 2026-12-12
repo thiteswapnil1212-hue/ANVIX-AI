@@ -266,16 +266,16 @@ function CalendarPageContent() {
       description="Your Google Calendar, inside ANVIX."
     >
       <div className="mx-auto w-full max-w-4xl space-y-6 pb-10">
-        <section className="rounded-3xl border border-white/[0.08] bg-[#111113] p-5 sm:p-8">
+        <section className="rounded-3xl border border-white/[0.08] bg-surface p-5 sm:p-8">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#D4AF37]/20 bg-[#D4AF37]/[0.07]">
-              <CalendarIcon className="h-4 w-4 text-[#D4AF37]" />
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-gold/20 bg-gold/[0.07]">
+              <CalendarIcon className="h-4 w-4 text-gold" />
             </div>
             <div>
               <h2 className="text-xl font-semibold tracking-tight text-white">
                 Google Calendar
               </h2>
-              <p className="mt-0.5 text-sm text-zinc-500">
+              <p className="mt-0.5 text-sm text-zinc-400">
                 Ask what is on your day, or add events without leaving ANVIX.
               </p>
             </div>
@@ -320,7 +320,7 @@ function CalendarPageContent() {
               </p>
               <a
                 href="/api/integrations/google/auth"
-                className="inline-flex items-center gap-2 rounded-lg bg-[#D4AF37] px-4 py-2 text-xs font-semibold text-black transition hover:bg-[#E2C259]"
+                className="inline-flex items-center gap-2 rounded-lg bg-gold px-4 py-2 text-xs font-semibold text-black transition hover:bg-gold-hover"
               >
                 <Link2 className="h-3.5 w-3.5" />
                 Connect Google Calendar
@@ -365,28 +365,32 @@ function CalendarPageContent() {
         {status?.connected && (
           <>
             {/* ASK */}
-            <section className="rounded-2xl border border-white/[0.07] bg-[#111113] p-5">
+            <section className="rounded-2xl border border-white/[0.07] bg-surface p-5">
               <div className="flex items-center gap-3">
-                <MessageSquareText className="h-4 w-4 text-[#D4AF37]" />
+                <MessageSquareText className="h-4 w-4 text-gold" />
                 <h3 className="text-sm font-semibold text-white">
                   Ask your calendar
                 </h3>
               </div>
               <div className="mt-3 flex flex-wrap gap-3">
+                <label htmlFor="calendar-ask-input" className="sr-only">
+                  Ask your calendar
+                </label>
                 <input
+                  id="calendar-ask-input"
                   value={askQuestion}
                   onChange={(event) => setAskQuestion(event.target.value)}
                   onKeyDown={(event) => {
                     if (event.key === "Enter") void handleAsk();
                   }}
                   placeholder="What is on my calendar today?"
-                  className="h-10 min-w-56 flex-1 rounded-lg border border-white/[0.08] bg-[#0D0D0D] px-3 text-sm text-zinc-100 outline-none transition placeholder:text-zinc-600 focus:border-[#D4AF37]/40"
+                  className="h-10 min-w-56 flex-1 rounded-lg border border-white/[0.08] bg-chat-canvas px-3 text-sm text-zinc-100 outline-none transition placeholder:text-zinc-400 focus:border-gold/40"
                 />
                 <button
                   type="button"
                   onClick={() => void handleAsk()}
                   disabled={askBusy || !askQuestion.trim()}
-                  className="inline-flex h-10 items-center rounded-lg bg-[#D4AF37] px-4 text-xs font-semibold text-black transition hover:bg-[#E2C259] disabled:opacity-50"
+                  className="inline-flex h-10 items-center rounded-lg bg-gold px-4 text-xs font-semibold text-black transition hover:bg-gold-hover disabled:opacity-50"
                 >
                   {askBusy ? "Asking…" : "Ask"}
                 </button>
@@ -399,17 +403,24 @@ function CalendarPageContent() {
             </section>
 
             {/* DAY VIEW */}
-            <section className="rounded-2xl border border-white/[0.07] bg-[#111113] p-5">
+            <section className="rounded-2xl border border-white/[0.07] bg-surface p-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <h3 className="text-sm font-semibold text-white">
                   Events
                 </h3>
                 <div className="flex items-center gap-2">
+                  <label
+                    htmlFor="calendar-date-input"
+                    className="text-xs text-zinc-400"
+                  >
+                    Date
+                  </label>
                   <input
+                    id="calendar-date-input"
                     type="date"
                     value={date}
                     onChange={(event) => setDate(event.target.value)}
-                    className="h-9 rounded-lg border border-white/[0.08] bg-[#0D0D0D] px-3 text-sm text-zinc-100 outline-none focus:border-[#D4AF37]/40"
+                    className="h-9 rounded-lg border border-white/[0.08] bg-chat-canvas px-3 text-sm text-zinc-100 outline-none focus:border-gold/40"
                   />
                   <button
                     type="button"
@@ -451,7 +462,7 @@ function CalendarPageContent() {
                         formatEventLine(event)
                       )}
                       {event.description && (
-                        <span className="block text-xs text-zinc-500">
+                        <span className="block text-xs text-zinc-400">
                           {event.description}
                         </span>
                       )}
@@ -462,39 +473,43 @@ function CalendarPageContent() {
             </section>
 
             {/* ADD EVENT */}
-            <section className="rounded-2xl border border-white/[0.07] bg-[#111113] p-5">
+            <section className="rounded-2xl border border-white/[0.07] bg-surface p-5">
               <div className="flex items-center gap-3">
-                <CalendarPlus className="h-4 w-4 text-[#D4AF37]" />
+                <CalendarPlus className="h-4 w-4 text-gold" />
                 <h3 className="text-sm font-semibold text-white">
                   Add an event
                 </h3>
               </div>
               <div className="mt-3 flex flex-wrap gap-3">
+                <label htmlFor="calendar-event-title" className="sr-only">
+                  Event title
+                </label>
                 <input
+                  id="calendar-event-title"
                   value={title}
                   onChange={(event) => setTitle(event.target.value)}
                   placeholder="Event title"
-                  className="h-10 min-w-56 flex-1 rounded-lg border border-white/[0.08] bg-[#0D0D0D] px-3 text-sm text-zinc-100 outline-none transition placeholder:text-zinc-600 focus:border-[#D4AF37]/40"
+                  className="h-10 min-w-56 flex-1 rounded-lg border border-white/[0.08] bg-chat-canvas px-3 text-sm text-zinc-100 outline-none transition placeholder:text-zinc-400 focus:border-gold/40"
                 />
                 <input
                   type="time"
                   value={startTime}
                   onChange={(event) => setStartTime(event.target.value)}
                   aria-label="Start time"
-                  className="h-10 rounded-lg border border-white/[0.08] bg-[#0D0D0D] px-3 text-sm text-zinc-100 outline-none focus:border-[#D4AF37]/40"
+                  className="h-10 rounded-lg border border-white/[0.08] bg-chat-canvas px-3 text-sm text-zinc-100 outline-none focus:border-gold/40"
                 />
                 <input
                   type="time"
                   value={endTime}
                   onChange={(event) => setEndTime(event.target.value)}
                   aria-label="End time"
-                  className="h-10 rounded-lg border border-white/[0.08] bg-[#0D0D0D] px-3 text-sm text-zinc-100 outline-none focus:border-[#D4AF37]/40"
+                  className="h-10 rounded-lg border border-white/[0.08] bg-chat-canvas px-3 text-sm text-zinc-100 outline-none focus:border-gold/40"
                 />
                 <button
                   type="button"
                   onClick={() => void handleAdd()}
                   disabled={addBusy}
-                  className="inline-flex h-10 items-center rounded-lg bg-[#D4AF37] px-4 text-xs font-semibold text-black transition hover:bg-[#E2C259] disabled:opacity-50"
+                  className="inline-flex h-10 items-center rounded-lg bg-gold px-4 text-xs font-semibold text-black transition hover:bg-gold-hover disabled:opacity-50"
                 >
                   {addBusy ? "Adding…" : "Add event"}
                 </button>
@@ -502,7 +517,7 @@ function CalendarPageContent() {
               {addError && (
                 <p className="mt-2 text-xs text-zinc-400">{addError}</p>
               )}
-              <p className="mt-2 text-xs text-zinc-500">
+              <p className="mt-2 text-xs text-zinc-400">
                 Times are Asia/Kolkata, on the day picked above.
               </p>
             </section>
