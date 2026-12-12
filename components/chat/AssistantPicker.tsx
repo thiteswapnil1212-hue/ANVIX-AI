@@ -21,6 +21,7 @@ import {
   recentTopicLabels,
   topTopicLabels,
 } from "@/lib/personalisation-signals";
+import { Button } from "@/components/ui/button";
 
 /**
  * Assistant picker (P2 rebuild) — replaces the native <select> that
@@ -235,7 +236,7 @@ export default function AssistantPicker({
   // and stays inside the viewport on a phone.
   return (
     <div ref={ref} className="shrink-0">
-      <button
+      <Button variant="secondary" size="sm"
         type="button"
         disabled={disabled}
         onClick={() => {
@@ -250,18 +251,7 @@ export default function AssistantPicker({
             ? "Chat with a custom assistant (optional)"
             : `Assistant: ${currentName} — its instructions shape every reply in this chat`
         }
-        className="
-          tap-target
-          flex h-8 max-w-[170px] items-center gap-1.5
-          rounded-full border border-white/[0.08] bg-white/[0.03]
-          px-3 text-xs font-medium text-zinc-400
-          transition-colors
-          hover:bg-white/[0.06] hover:text-zinc-200
-          disabled:cursor-not-allowed disabled:opacity-50
-          focus-visible:outline-none
-          focus-visible:ring-2
-          focus-visible:ring-gold/60
-        "
+        className="tap-target max-w-[170px] rounded-full"
       >
         <AssistantIcon icon={CurrentIcon} size={14} />
         <span className="truncate">{currentName}</span>
@@ -273,7 +263,7 @@ export default function AssistantPicker({
           `}
           aria-hidden="true"
         />
-      </button>
+      </Button>
 
       {open && (
         <div
