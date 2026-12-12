@@ -27,13 +27,13 @@ export default function ProjectCard({
         group relative isolate flex h-full min-w-0 flex-col
         overflow-hidden rounded-2xl
         border border-white/[0.08]
-        bg-[#101012]
+        bg-surface
         p-5 sm:p-6
         transition-[transform,border-color,background-color,box-shadow]
         duration-300 ease-out
         hover:-translate-y-1
-        hover:border-[#D4AF37]/25
-        hover:bg-[#121214]
+        hover:border-gold/25
+        hover:bg-surface
         hover:shadow-[0_18px_50px_-24px_rgba(212,175,55,0.14)]
         motion-reduce:transform-none
         motion-reduce:transition-none
@@ -45,7 +45,7 @@ export default function ProjectCard({
         className="
           pointer-events-none absolute -right-16 -top-20
           -z-10 h-40 w-40 rounded-full
-          bg-[#D4AF37]/[0.07] blur-[70px]
+          bg-gold/[0.07] blur-[70px]
           opacity-0 transition-opacity duration-500
           group-hover:opacity-100
           motion-reduce:transition-none
@@ -58,9 +58,9 @@ export default function ProjectCard({
         className="
           pointer-events-none absolute inset-x-8 top-0 h-px
           bg-gradient-to-r from-transparent
-          via-[#D4AF37]/0 to-transparent
+          via-gold/0 to-transparent
           transition-colors duration-500
-          group-hover:via-[#D4AF37]/50
+          group-hover:via-gold/50
           motion-reduce:transition-none
         "
       />
@@ -72,12 +72,12 @@ export default function ProjectCard({
             aria-hidden="true"
             className="
               flex h-11 w-11 shrink-0 items-center justify-center
-              rounded-xl border border-[#D4AF37]/15
-              bg-[#D4AF37]/[0.07] text-[#D4AF37]
+              rounded-xl border border-gold/15
+              bg-gold/[0.07] text-gold
               transition-[border-color,background-color,box-shadow]
               duration-300
-              group-hover:border-[#D4AF37]/30
-              group-hover:bg-[#D4AF37]/[0.12]
+              group-hover:border-gold/30
+              group-hover:bg-gold/[0.12]
               group-hover:shadow-[0_0_24px_rgba(212,175,55,0.08)]
               motion-reduce:transition-none
             "
@@ -106,7 +106,7 @@ export default function ProjectCard({
               {title}
             </h3>
 
-            <div className="mt-1.5 flex min-w-0 items-center gap-1.5 text-xs text-zinc-500">
+            <div className="mt-1.5 flex min-w-0 items-center gap-1.5 text-xs text-zinc-400">
               <Clock3
                 className="h-3 w-3 shrink-0"
                 aria-hidden="true"
@@ -126,8 +126,8 @@ export default function ProjectCard({
             text-[10px] font-medium tracking-wide
             text-zinc-400
             transition-colors duration-300
-            group-hover:border-[#D4AF37]/20
-            group-hover:text-[#D4AF37]
+            group-hover:border-gold/20
+            group-hover:text-gold
             sm:text-[11px]
             motion-reduce:transition-none
           "
@@ -173,14 +173,14 @@ export default function ProjectCard({
             text-sm font-medium text-zinc-300
             transition-[border-color,background-color,color]
             duration-200
-            hover:border-[#D4AF37]/25
-            hover:bg-[#D4AF37]/[0.06]
-            hover:text-[#D4AF37]
+            hover:border-gold/25
+            hover:bg-gold/[0.06]
+            hover:text-gold
             focus-visible:outline-none
             focus-visible:ring-2
-            focus-visible:ring-[#D4AF37]/70
+            focus-visible:ring-gold/70
             focus-visible:ring-offset-2
-            focus-visible:ring-offset-[#101012]
+            focus-visible:ring-offset-surface
             motion-reduce:transition-none
           "
         >
@@ -195,8 +195,8 @@ export default function ProjectCard({
               transition-[transform,border-color,background-color]
               duration-200
               group-hover:translate-x-0.5
-              group-hover:border-[#D4AF37]/20
-              group-hover:bg-[#D4AF37]/[0.08]
+              group-hover:border-gold/20
+              group-hover:bg-gold/[0.08]
               motion-reduce:transition-none
             "
           >
@@ -210,7 +210,7 @@ export default function ProjectCard({
         aria-hidden="true"
         className="
           pointer-events-none absolute bottom-0 left-6
-          h-px w-0 bg-[#D4AF37]/60
+          h-px w-0 bg-gold/60
           transition-[width] duration-500
           group-hover:w-20
           motion-reduce:transition-none
