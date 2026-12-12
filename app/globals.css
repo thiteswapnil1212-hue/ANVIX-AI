@@ -17,6 +17,14 @@
   --color-background: var(--background);
   --color-foreground: var(--foreground);
 
+  /* C-04 gold tokens + C-05 surface tokens (Tailwind v4 utilities) */
+  --color-gold: var(--gold);
+  --color-gold-hover: var(--gold-hover);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-chat-canvas: var(--chat-canvas);
+
   /* Safe font fallbacks; custom fonts can be mapped in layout.tsx */
   --font-sans: var(--font-geist-sans, ui-sans-serif, system-ui, sans-serif);
   --font-mono: var(--font-geist-mono, ui-monospace, monospace);
@@ -78,6 +86,7 @@
 
   /* Brand */
   --gold: #d4af37;
+  --gold-hover: #e2c259;
   --gold-light: #f3d46b;
   --gold-dark: #9c7b17;
 
@@ -100,9 +109,10 @@
   --surface-3: #18181b;
   --border-soft: rgba(255, 255, 255, 0.08);
   --border-strong: #2a2a2e;
-  /* Tertiary text floor: zinc-500 (#71717a). zinc-600 (#52525b) is
-     RETIRED for text — it fails contrast at 11–12px. */
-  --text-tertiary: #71717a;
+  /* Tertiary text floor: zinc-400 (#a1a1aa). zinc-500 (#71717a) and
+     zinc-600 (#52525b) are RETIRED for text — they fail contrast at
+     11–12px. */
+  --text-tertiary: #a1a1aa;
 
   /* Cards */
   --card: #111111;
@@ -372,7 +382,7 @@ select {
 
 input::placeholder,
 textarea::placeholder {
-  color: #71717a;
+  color: #a1a1aa;
   opacity: 1;
 }
 
