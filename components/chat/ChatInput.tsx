@@ -1083,7 +1083,7 @@ function ChatInput({
                   resize-none overflow-y-auto bg-transparent
                   px-0.5 py-1.5 text-[15px] leading-6
                   text-zinc-100 outline-none
-                  placeholder:text-zinc-500
+                  placeholder:text-zinc-400
                   disabled:cursor-wait disabled:opacity-70
                 "
               />
