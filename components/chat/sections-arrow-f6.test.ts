@@ -91,9 +91,9 @@ test("F6: the arrow is a gold 44px diagonal arrow, labelled, distinct from F3's"
     "the sections arrow must be a 44px (h-11 w-11) tap target"
   );
   assert.ok(
-    button.includes("border-[#D4AF37]/40") &&
-      button.includes("bg-[#D4AF37]/10") &&
-      button.includes("text-[#E9C96B]"),
+    button.includes("border-gold/40") &&
+      button.includes("bg-gold/10") &&
+      button.includes("text-gold-hover"),
     "the sections arrow must be gold on black like F3's"
   );
   assert.ok(
