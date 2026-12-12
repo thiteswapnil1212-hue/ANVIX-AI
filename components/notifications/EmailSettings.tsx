@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Mail } from "lucide-react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { getAuthHeaders } from "@/lib/api/auth-headers";
+import { Button } from "@/components/ui/button";
 
 /**
  * Email notification settings card.
@@ -128,22 +129,22 @@ export default function EmailSettings() {
               )}
             </p>
             <div className="flex flex-wrap items-center gap-3">
-              <button
+              <Button
                 type="button"
                 onClick={() => void sendSample("welcome")}
                 disabled={busy}
-                className="inline-flex h-10 items-center rounded-lg bg-gold px-4 text-xs font-semibold text-black transition hover:bg-gold-hover disabled:opacity-60"
+               
               >
                 Send welcome sample
-              </button>
-              <button
+              </Button>
+              <Button variant="outline"
                 type="button"
                 onClick={() => void sendSample("digest")}
                 disabled={busy}
-                className="inline-flex h-10 items-center rounded-lg border border-white/[0.1] px-4 text-xs font-medium text-zinc-300 transition hover:border-white/[0.2] hover:text-white disabled:opacity-60"
+               
               >
                 Send digest sample
-              </button>
+              </Button>
             </div>
           </div>
         )}
