@@ -16,6 +16,7 @@ import {
 import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { accountInitials } from "@/lib/account-initials";
+import { Button } from "@/components/ui/button";
 
 const links = [
   { href: "/generate", label: "Generate" },
@@ -232,13 +233,13 @@ export default function Navbar() {
           />
         ) : user ? (
           <div className="relative hidden md:block">
-            <button
+            <Button variant="outline"
               type="button"
               onClick={() => setAccountMenuOpen((open) => !open)}
               aria-expanded={accountMenuOpen}
               aria-haspopup="menu"
               aria-label={`Account menu for ${user.email ?? "your account"}`}
-              className="flex items-center gap-2 rounded-lg border border-gold/40 bg-gold/10 px-4 py-2 text-[13px] font-semibold text-gold-hover transition-colors hover:bg-gold/20 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/70 focus-visible:ring-offset-2 focus-visible:ring-offset-black"
+             
             >
               {/* P8 (pictorial): initials monogram in place of the
                   generic person glyph. */}
@@ -254,7 +255,7 @@ export default function Navbar() {
                 aria-hidden="true"
                 strokeWidth={1.8}
               />
-            </button>
+            </Button>
 
             {accountMenuOpen && (
               <>
@@ -314,10 +315,10 @@ export default function Navbar() {
         )}
 
         {/* Mobile Menu Toggle */}
-        <button
+        <Button variant="secondary" size="icon-lg"
           type="button"
           onClick={() => setMobileOpen((open) => !open)}
-          className="flex h-10 w-10 items-center justify-center rounded-lg border border-white/[0.10] bg-white/[0.035] text-zinc-300 transition-colors hover:border-white/[0.18] hover:bg-white/[0.07] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/70 md:hidden"
+          className="md:hidden"
           aria-label={mobileOpen ? "Close navigation" : "Open navigation"}
           aria-expanded={mobileOpen}
           aria-controls="mobile-navigation"
@@ -327,7 +328,7 @@ export default function Navbar() {
           ) : (
             <Menu className="h-5 w-5" aria-hidden="true" strokeWidth={1.8} />
           )}
-        </button>
+        </Button>
       </div>
 
       {/* Mobile Navigation */}
