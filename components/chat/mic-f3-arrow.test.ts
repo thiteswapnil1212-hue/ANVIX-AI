@@ -67,19 +67,19 @@ test("F3: the arrow is a 44px gold-on-black target", () => {
     "the arrow must be a 44px (h-11 w-11) tap target"
   );
   assert.ok(
-    button.includes("border-[#D4AF37]/40"),
+    button.includes("border-gold/40"),
     "the arrow border must be gold"
   );
   assert.ok(
-    button.includes("bg-[#D4AF37]/10"),
+    button.includes("bg-gold/10"),
     "the arrow background must be gold-tinted black"
   );
   assert.ok(
-    button.includes("text-[#E9C96B]"),
+    button.includes("text-gold-hover"),
     "the arrow icon must be gold"
   );
   assert.ok(
-    button.includes("focus-visible:ring-[#D4AF37]/60"),
+    button.includes("focus-visible:ring-gold/60"),
     "the arrow focus ring must be gold"
   );
 });
