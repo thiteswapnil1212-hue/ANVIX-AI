@@ -183,7 +183,7 @@ export default function ProviderMark({
         textAnchor="middle"
         fontSize="14"
         fontWeight="700"
-        fill="#D4AF37"
+        className="fill-gold"
         fontFamily="inherit"
       >
         {initial}
