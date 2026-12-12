@@ -634,7 +634,7 @@ export default function ModelGuide({ onClose }: ModelGuideProps) {
                     onChange={(event) => setSearch(event.target.value)}
                     placeholder="Search models, providers, or use cases..."
                     aria-label="Search models"
-                    className="h-11 w-full rounded-xl border border-white/[0.08] bg-surface-2 pl-10 pr-4 text-sm text-white outline-none transition placeholder:text-zinc-500 hover:border-white/[0.13] focus:border-gold/45 focus:ring-2 focus:ring-gold/10"
+                    className="h-11 w-full rounded-xl border border-white/[0.08] bg-surface-2 pl-10 pr-4 text-sm text-white outline-none transition placeholder:text-zinc-400 hover:border-white/[0.13] focus:border-gold/45 focus:ring-2 focus:ring-gold/10"
                   />
                 </div>
 
