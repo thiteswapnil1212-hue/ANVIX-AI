@@ -42,14 +42,14 @@ export default function GenerationResultCard({
       initial={{ opacity: 0, y: 16, scale: 0.99 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
       transition={{ duration: 0.35, ease: "easeOut" }}
-      className="mt-6 overflow-hidden rounded-3xl border border-white/[0.08] bg-[#0B0B0B] shadow-[0_20px_70px_rgba(0,0,0,0.35)]"
+      className="mt-6 overflow-hidden rounded-3xl border border-white/[0.08] bg-chat-canvas shadow-[0_20px_70px_rgba(0,0,0,0.35)]"
       aria-live="polite"
     >
       {/* Header */}
       <div className="border-b border-white/[0.06] p-5 sm:p-6">
         <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0">
-            <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-[#D4AF37]/20 bg-[#D4AF37]/[0.08] px-3 py-1.5 text-xs font-medium text-[#D4AF37]">
+            <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-gold/20 bg-gold/[0.08] px-3 py-1.5 text-xs font-medium text-gold">
               <Sparkles className="h-3.5 w-3.5" />
               Blueprint ready
             </div>
@@ -58,7 +58,7 @@ export default function GenerationResultCard({
               {result.summary}
             </h3>
 
-            <p className="mt-2 text-sm text-zinc-500">
+            <p className="mt-2 text-sm text-zinc-400">
               AI-generated implementation blueprint
             </p>
           </div>
@@ -67,11 +67,11 @@ export default function GenerationResultCard({
           {result.confidence && (
             <div className="shrink-0 rounded-2xl border border-white/[0.07] bg-white/[0.025] px-4 py-3 sm:min-w-[130px]">
               <div className="flex items-center justify-between gap-4">
-                <span className="text-xs text-zinc-500">Confidence</span>
-                <Cpu className="h-3.5 w-3.5 text-[#D4AF37]" />
+                <span className="text-xs text-zinc-400">Confidence</span>
+                <Cpu className="h-3.5 w-3.5 text-gold" />
               </div>
 
-              <p className="mt-1 text-lg font-semibold text-[#D4AF37]">
+              <p className="mt-1 text-lg font-semibold text-gold">
                 {result.confidence}
               </p>
             </div>
@@ -82,13 +82,13 @@ export default function GenerationResultCard({
       {/* Main Content */}
       <div className="grid gap-px bg-white/[0.05] lg:grid-cols-[1.25fr_0.75fr]">
         {/* Response */}
-        <div className="bg-[#0B0B0B] p-5 sm:p-6">
+        <div className="bg-chat-canvas p-5 sm:p-6">
           <div className="flex items-center gap-2">
             <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/[0.05]">
-              <Sparkles className="h-3.5 w-3.5 text-[#D4AF37]" />
+              <Sparkles className="h-3.5 w-3.5 text-gold" />
             </div>
 
-            <p className="text-xs font-medium uppercase tracking-[0.18em] text-zinc-500">
+            <p className="text-xs font-medium uppercase tracking-[0.18em] text-zinc-400">
               Response
             </p>
           </div>
@@ -103,8 +103,8 @@ export default function GenerationResultCard({
         <div className="space-y-px bg-white/[0.05]">
           {/* Stack */}
           {hasStack && (
-            <div className="bg-[#0B0B0B] p-5 sm:p-6">
-              <p className="text-xs font-medium uppercase tracking-[0.18em] text-zinc-500">
+            <div className="bg-chat-canvas p-5 sm:p-6">
+              <p className="text-xs font-medium uppercase tracking-[0.18em] text-zinc-400">
                 Technology Stack
               </p>
 
@@ -112,7 +112,7 @@ export default function GenerationResultCard({
                 {result.stack!.map((item) => (
                   <span
                     key={item}
-                    className="rounded-lg border border-white/[0.07] bg-white/[0.035] px-2.5 py-1.5 text-xs font-medium text-zinc-300 transition-colors hover:border-[#D4AF37]/25 hover:text-[#D4AF37]"
+                    className="rounded-lg border border-white/[0.07] bg-white/[0.035] px-2.5 py-1.5 text-xs font-medium text-zinc-300 transition-colors hover:border-gold/25 hover:text-gold"
                   >
                     {item}
                   </span>
@@ -122,18 +122,18 @@ export default function GenerationResultCard({
           )}
 
           {/* Delivery */}
-          <div className="bg-[#0B0B0B] p-5 sm:p-6">
-            <p className="text-xs font-medium uppercase tracking-[0.18em] text-zinc-500">
+          <div className="bg-chat-canvas p-5 sm:p-6">
+            <p className="text-xs font-medium uppercase tracking-[0.18em] text-zinc-400">
               Delivery
             </p>
 
             <div className="mt-4 space-y-3">
               {result.estimatedTime && (
                 <div className="flex items-center gap-3">
-                  <Clock3 className="h-4 w-4 shrink-0 text-[#D4AF37]" />
+                  <Clock3 className="h-4 w-4 shrink-0 text-gold" />
 
                   <div className="min-w-0">
-                    <p className="text-xs text-zinc-500">Estimated build</p>
+                    <p className="text-xs text-zinc-400">Estimated build</p>
 
                     <p className="mt-0.5 text-sm text-zinc-300">
                       {result.estimatedTime}
@@ -143,10 +143,10 @@ export default function GenerationResultCard({
               )}
 
               <div className="flex items-center gap-3">
-                <CheckCircle2 className="h-4 w-4 shrink-0 text-[#D4AF37]" />
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-gold" />
 
                 <div className="min-w-0">
-                  <p className="text-xs text-zinc-500">Model</p>
+                  <p className="text-xs text-zinc-400">Model</p>
 
                   <p className="mt-0.5 truncate text-sm text-zinc-300">
                     {result.model}
@@ -165,9 +165,9 @@ export default function GenerationResultCard({
           {hasModules ? (
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <Layers3 className="h-4 w-4 text-[#D4AF37]" />
+                <Layers3 className="h-4 w-4 text-gold" />
 
-                <p className="text-xs font-medium uppercase tracking-[0.18em] text-zinc-500">
+                <p className="text-xs font-medium uppercase tracking-[0.18em] text-zinc-400">
                   Modules
                 </p>
               </div>
@@ -178,7 +178,7 @@ export default function GenerationResultCard({
                     key={module}
                     className="flex items-center gap-2 rounded-xl border border-white/[0.07] bg-white/[0.025] px-3 py-2"
                   >
-                    <span className="text-[10px] font-semibold text-[#D4AF37]">
+                    <span className="text-[10px] font-semibold text-gold">
                       {String(index + 1).padStart(2, "0")}
                     </span>
 
@@ -189,7 +189,7 @@ export default function GenerationResultCard({
             </div>
           ) : (
             <div className="min-w-0">
-              <p className="text-sm text-zinc-500">
+              <p className="text-sm text-zinc-400">
                 Review the blueprint, then continue to build it in the
                 workspace.
               </p>
@@ -200,7 +200,7 @@ export default function GenerationResultCard({
           <button
             type="button"
             onClick={handleContinue}
-            className="group inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-[#D4AF37] px-5 py-2.5 text-sm font-semibold text-black transition-all duration-200 hover:bg-[#E2C259] hover:shadow-[0_8px_30px_rgba(212,175,55,0.15)] focus:outline-none focus:ring-2 focus:ring-[#D4AF37]/50 focus:ring-offset-2 focus:ring-offset-[#0B0B0B]"
+            className="group inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-gold px-5 py-2.5 text-sm font-semibold text-black transition-all duration-200 hover:bg-gold-hover hover:shadow-[0_8px_30px_rgba(212,175,55,0.15)] focus:outline-none focus:ring-2 focus:ring-gold/50 focus:ring-offset-2 focus:ring-offset-chat-canvas"
           >
             Continue to Build
 
