@@ -20,11 +20,11 @@ const ACTION_BUTTON_CLASS = `
   tap-target
   inline-flex min-h-11 items-center justify-center gap-1.5
   rounded-lg border border-white/10 bg-white/[0.04]
-  px-2.5 text-xs font-medium text-zinc-500
-  transition-colors hover:border-[#D4AF37]/30
-  hover:bg-[#D4AF37]/[0.08] hover:text-[#E9C96B]
+  px-2.5 text-xs font-medium text-zinc-400
+  transition-colors hover:border-gold/30
+  hover:bg-gold/[0.08] hover:text-gold-hover
   focus-visible:outline-none focus-visible:ring-2
-  focus-visible:ring-[#D4AF37]/60
+  focus-visible:ring-gold/60
 `;
 
 interface MessageActionsProps {
@@ -133,7 +133,7 @@ export default function MessageActions({
             ${ACTION_BUTTON_CLASS}
             ${
               pinned
-                ? "border-[#D4AF37]/40 text-[#E9C96B]"
+                ? "border-gold/40 text-gold-hover"
                 : ""
             }
           `}
@@ -159,7 +159,7 @@ export default function MessageActions({
           }
           className={`
             ${ACTION_BUTTON_CLASS}
-            ${templateSaved ? "border-[#D4AF37]/40 text-[#E9C96B]" : ""}
+            ${templateSaved ? "border-gold/40 text-gold-hover" : ""}
           `}
         >
           <BookmarkPlus className="h-3.5 w-3.5" aria-hidden="true" />
