@@ -5,7 +5,7 @@
  */
 export default function Loading() {
   return (
-    <div className="flex min-h-screen bg-[#090909]">
+    <div className="flex min-h-screen bg-background">
       <div className="hidden w-64 shrink-0 flex-col gap-3 border-r border-white/10 p-4 md:flex">
         <div className="h-4 w-3/4 animate-pulse rounded-full bg-white/10" />
         <div className="h-4 w-1/2 animate-pulse rounded-full bg-white/10" />
