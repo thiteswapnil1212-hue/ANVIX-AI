@@ -16,12 +16,12 @@ export default function AppShell({
   description,
 }: AppShellProps) {
   return (
-    <div className="relative isolate flex min-h-screen w-full flex-col overflow-x-clip bg-[#09090B] text-white">
+    <div className="relative isolate flex min-h-screen w-full flex-col overflow-x-clip bg-background text-white">
       {/* Cinematic background (static glows — the autoplaying video
           was removed: it lagged the app and cost 11.9 MB per load). */}
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-[#09090B]"
+        className="pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-background"
       >
         {/* Contrast layer for readable content */}
         <div className="absolute inset-0 bg-black/45" />
