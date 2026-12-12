@@ -19,6 +19,12 @@ const chatSidebar = readFileSync(
   new URL("./ChatSidebar.tsx", import.meta.url),
   "utf8"
 );
+// The focus ring now comes from the design-system Button base
+// (C-03 migration), not from the arrow's own classes.
+const buttonComponent = readFileSync(
+  new URL("../ui/button.tsx", import.meta.url),
+  "utf8"
+);
 
 function section(source: string, startMarker: string, endMarker: string) {
   const start = source.indexOf(startMarker);
@@ -63,8 +69,8 @@ test("F3: the arrow is a 44px gold-on-black target", () => {
     ");\n\n  return ("
   );
   assert.ok(
-    button.includes("h-11") && button.includes("w-11"),
-    "the arrow must be a 44px (h-11 w-11) tap target"
+    button.includes('size="icon-lg"'),
+    "the arrow must be a 44px (Button icon-lg = size-11) tap target"
   );
   assert.ok(
     button.includes("border-gold/40"),
@@ -79,8 +85,8 @@ test("F3: the arrow is a 44px gold-on-black target", () => {
     "the arrow icon must be gold"
   );
   assert.ok(
-    button.includes("focus-visible:ring-gold/60"),
-    "the arrow focus ring must be gold"
+    buttonComponent.includes("focus-visible:ring-gold/70"),
+    "the arrow focus ring must be gold (provided by the design-system Button base)"
   );
 });
 
