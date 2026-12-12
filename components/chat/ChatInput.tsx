@@ -756,7 +756,7 @@ function ChatInput({
             className="
               relative flex w-full flex-col
               rounded-2xl border border-zinc-800/90
-              bg-[#151518] p-2
+              bg-surface-2 p-2
               shadow-[0_8px_30px_rgba(0,0,0,0.22)]
               transition-[border-color,box-shadow]
               duration-200
@@ -784,7 +784,7 @@ function ChatInput({
             {/* Dictation (Wave 2): live interim line while listening
                 + mic error line. Same inline pattern as above. */}
             {dictationInterim && (
-              <p className="mb-2 px-1 text-[11px] italic leading-5 text-zinc-500">
+              <p className="mb-2 px-1 text-[11px] italic leading-5 text-zinc-400">
                 Listening… {dictationInterim}
               </p>
             )}
@@ -852,11 +852,11 @@ function ChatInput({
                   text-xs font-medium transition-colors
                   focus-visible:outline-none
                   focus-visible:ring-2
-                  focus-visible:ring-[#D4AF37]/60
+                  focus-visible:ring-gold/60
                   disabled:cursor-not-allowed disabled:opacity-50
                   ${
                     webEnabled
-                      ? "border-[#D4AF37]/50 bg-[#D4AF37]/10 text-[#E9C96B]"
+                      ? "border-gold/50 bg-gold/10 text-gold-hover"
                       : "border-white/[0.08] bg-white/[0.03] text-zinc-400 hover:bg-white/[0.06] hover:text-zinc-200"
                   }
                 `}
@@ -882,11 +882,11 @@ function ChatInput({
                   text-xs font-medium transition-colors
                   focus-visible:outline-none
                   focus-visible:ring-2
-                  focus-visible:ring-[#D4AF37]/60
+                  focus-visible:ring-gold/60
                   disabled:cursor-not-allowed disabled:opacity-50
                   ${
                     researchEnabled
-                      ? "border-[#D4AF37]/50 bg-[#D4AF37]/10 text-[#E9C96B]"
+                      ? "border-gold/50 bg-gold/10 text-gold-hover"
                       : "border-white/[0.08] bg-white/[0.03] text-zinc-400 hover:bg-white/[0.06] hover:text-zinc-200"
                   }
                 `}
@@ -908,7 +908,7 @@ function ChatInput({
                   hover:bg-white/[0.06] hover:text-zinc-200
                   focus-visible:outline-none
                   focus-visible:ring-2
-                  focus-visible:ring-[#D4AF37]/60
+                  focus-visible:ring-gold/60
                 "
               >
                 <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
@@ -918,7 +918,7 @@ function ChatInput({
             {/* P5 #9: today's research run is spent — visible before
                 the user types a question, not after a 429. */}
             {researchUsedToday && (
-              <p className="px-1 pb-1 text-[11px] text-zinc-500">
+              <p className="px-1 pb-1 text-[11px] text-zinc-400">
                 Research used today — returns tomorrow
               </p>
             )}
@@ -956,7 +956,7 @@ function ChatInput({
                   disabled:opacity-40
                   focus-visible:outline-none
                   focus-visible:ring-2
-                  focus-visible:ring-[#D4AF37]/60
+                  focus-visible:ring-gold/60
                 "
                 aria-label="Attach image or PDF"
                 title="Attach image or PDF (max 3, images downscaled to 768px, PDFs up to 3 MB)"
@@ -986,7 +986,7 @@ function ChatInput({
                     disabled:opacity-40
                     focus-visible:outline-none
                     focus-visible:ring-2
-                    focus-visible:ring-[#D4AF37]/60
+                    focus-visible:ring-gold/60
                   "
                   aria-label="Browse prompt templates"
                   aria-expanded={templateOpen}
@@ -1039,7 +1039,7 @@ function ChatInput({
                     disabled:opacity-40
                     focus-visible:outline-none
                     focus-visible:ring-2
-                    focus-visible:ring-[#D4AF37]/60
+                    focus-visible:ring-gold/60
                   "
                   aria-label="Generate an image"
                   aria-expanded={imagePromptOpen}
@@ -1137,15 +1137,15 @@ function ChatInput({
                   transition-all duration-150
                   focus-visible:outline-none
                   focus-visible:ring-2
-                  focus-visible:ring-[#D4AF37]
+                  focus-visible:ring-gold
                   focus-visible:ring-offset-2
-                  focus-visible:ring-offset-[#151518]
+                  focus-visible:ring-offset-surface-2
                   ${
                     isGenerating
                       ? "bg-zinc-200 text-black hover:bg-white active:scale-95"
                       : canSend
-                        ? "bg-[#D4AF37] text-black hover:bg-[#E0BB4C] active:scale-95"
-                        : "cursor-not-allowed bg-zinc-800 text-zinc-500"
+                        ? "bg-gold text-black hover:bg-gold-hover active:scale-95"
+                        : "cursor-not-allowed bg-zinc-800 text-zinc-400"
                   }
                 `}
               >
