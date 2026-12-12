@@ -48,6 +48,7 @@ import {
   recordTemplateTap,
   topTopicLabels,
 } from "@/lib/personalisation-signals";
+import { Button } from "@/components/ui/button";
 
 /**
  * Dismiss (P2): a dismissed template sinks to the bottom of its
@@ -346,37 +347,25 @@ export default function TemplatePicker({
                     the delete × (zinc on hover), which removes the
                     template entirely. Dismissing only sinks the row
                     to the bottom of this list. */}
-                <button
+                <Button variant="ghost" size="icon-sm"
                   type="button"
                   onClick={() => handleDismiss(template.id)}
                   aria-label={`Not interested in ${template.title}`}
                   title="Not interested"
-                  className="
-                      mt-2 mr-1 inline-flex h-7 w-7 shrink-0 items-center
-                      justify-center rounded-md text-zinc-400 transition
-                      hover:bg-white/[0.06] hover:text-gold-hover
-                      focus-visible:outline-none focus-visible:ring-2
-                      focus-visible:ring-gold/60
-                    "
+                  className="mt-2 mr-1 shrink-0 text-zinc-400 hover:bg-white/[0.06] hover:text-gold-hover"
                 >
                   <X className="h-3.5 w-3.5" aria-hidden="true" />
-                </button>
+                </Button>
                 {onDeleteUserTemplate && (
-                  <button
+                  <Button variant="ghost" size="icon-sm"
                     type="button"
                     onClick={() => onDeleteUserTemplate(template.id)}
                     aria-label={`Delete template ${template.title}`}
                     title="Delete this template"
-                    className="
-                      mt-2 mr-1 inline-flex h-7 w-7 shrink-0 items-center
-                      justify-center rounded-md text-zinc-400 transition
-                      hover:bg-white/[0.06] hover:text-zinc-200
-                      focus-visible:outline-none focus-visible:ring-2
-                      focus-visible:ring-gold/60
-                    "
+                    className="mt-2 mr-1 shrink-0 text-zinc-400 hover:bg-white/[0.06] hover:text-zinc-200"
                   >
                     <X className="h-3.5 w-3.5" aria-hidden="true" />
-                  </button>
+                  </Button>
                 )}
               </div>
             ))}
@@ -417,21 +406,15 @@ export default function TemplatePicker({
               </span>
             </button>
             {/* Dismiss (P2): its own × — never applies the template. */}
-            <button
+            <Button variant="ghost" size="icon-sm"
               type="button"
               onClick={() => handleDismiss(template.id)}
               aria-label={`Not interested in ${template.title}`}
               title="Not interested"
-              className="
-                      mt-2 mr-1 inline-flex h-7 w-7 shrink-0 items-center
-                      justify-center rounded-md text-zinc-400 transition
-                      hover:bg-white/[0.06] hover:text-gold-hover
-                      focus-visible:outline-none focus-visible:ring-2
-                      focus-visible:ring-gold/60
-                    "
+              className="mt-2 mr-1 shrink-0 text-zinc-400 hover:bg-white/[0.06] hover:text-gold-hover"
             >
               <X className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
+            </Button>
           </div>
         ))}
 
