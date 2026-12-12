@@ -13,6 +13,7 @@ import {
   MessageSquareText,
   RefreshCw,
 } from "lucide-react";
+import { Button } from "@/components/ui/button";
 
 interface CalendarEventView {
   id: string;
@@ -344,14 +345,14 @@ function CalendarPageContent() {
               <p className="text-sm text-zinc-400">
                 Connected to Google Calendar.
               </p>
-              <button
+              <Button variant="outline" size="sm"
                 type="button"
                 onClick={() => void handleDisconnect()}
-                className="inline-flex items-center gap-2 rounded-lg border border-white/[0.1] px-3 py-2 text-xs font-medium text-zinc-300 transition hover:border-white/[0.2] hover:text-white"
+               
               >
                 <LogOut className="h-3.5 w-3.5" />
                 Disconnect
-              </button>
+              </Button>
             </div>
           ) : (
             // Status still loading (no error, no status yet): say so
@@ -386,14 +387,14 @@ function CalendarPageContent() {
                   placeholder="What is on my calendar today?"
                   className="h-10 min-w-56 flex-1 rounded-lg border border-white/[0.08] bg-chat-canvas px-3 text-sm text-zinc-100 outline-none transition placeholder:text-zinc-400 focus:border-gold/40"
                 />
-                <button
+                <Button
                   type="button"
                   onClick={() => void handleAsk()}
                   disabled={askBusy || !askQuestion.trim()}
-                  className="inline-flex h-10 items-center rounded-lg bg-gold px-4 text-xs font-semibold text-black transition hover:bg-gold-hover disabled:opacity-50"
+                 
                 >
                   {askBusy ? "Asking…" : "Ask"}
-                </button>
+                </Button>
               </div>
               {askAnswer && (
                 <p className="mt-3 text-sm leading-6 text-zinc-300">
@@ -422,15 +423,15 @@ function CalendarPageContent() {
                     onChange={(event) => setDate(event.target.value)}
                     className="h-9 rounded-lg border border-white/[0.08] bg-chat-canvas px-3 text-sm text-zinc-100 outline-none focus:border-gold/40"
                   />
-                  <button
+                  <Button variant="outline" size="icon"
                     type="button"
                     onClick={() => void loadEvents(date)}
                     disabled={eventsLoading}
                     aria-label="Reload events"
-                    className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/[0.1] text-zinc-300 transition hover:border-white/[0.2] hover:text-white disabled:opacity-50"
+                   
                   >
                     <RefreshCw className="h-3.5 w-3.5" />
-                  </button>
+                  </Button>
                 </div>
               </div>
 
@@ -505,14 +506,14 @@ function CalendarPageContent() {
                   aria-label="End time"
                   className="h-10 rounded-lg border border-white/[0.08] bg-chat-canvas px-3 text-sm text-zinc-100 outline-none focus:border-gold/40"
                 />
-                <button
+                <Button
                   type="button"
                   onClick={() => void handleAdd()}
                   disabled={addBusy}
-                  className="inline-flex h-10 items-center rounded-lg bg-gold px-4 text-xs font-semibold text-black transition hover:bg-gold-hover disabled:opacity-50"
+                 
                 >
                   {addBusy ? "Adding…" : "Add event"}
-                </button>
+                </Button>
               </div>
               {addError && (
                 <p className="mt-2 text-xs text-zinc-400">{addError}</p>
