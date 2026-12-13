@@ -143,7 +143,7 @@ export default function TelegramSettings() {
   };
 
   return (
-    <div className="rounded-2xl border border-white/[0.07] bg-surface p-5 sm:p-6">
+    <div className="rounded-card border border-line bg-surface p-5 sm:p-6">
       <div className="flex items-start gap-3">
         <TelegramMark className="h-10 w-10 shrink-0" />
         <div>
@@ -215,8 +215,8 @@ export default function TelegramSettings() {
               Get link code
             </Button>
             {code && (
-              <div className="rounded-lg border border-white/[0.06] bg-black/20 p-3">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-zinc-400">
+              <div className="rounded-lg border border-line-soft bg-black/20 p-3">
+                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-zinc-400">
                   Your link code
                 </p>
                 <p className="mt-1 font-mono text-2xl font-semibold tracking-[0.2em] text-white">
