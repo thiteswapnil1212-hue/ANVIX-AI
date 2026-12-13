@@ -23,6 +23,11 @@ const sectionsMenu = readFileSync(
   new URL("./SectionsMenu.tsx", import.meta.url),
   "utf8"
 );
+// H-11/H-18: routes now come from the one NAV_LINKS source.
+const navLinks = readFileSync(
+  new URL("../../lib/nav-links.ts", import.meta.url),
+  "utf8"
+);
 
 function section(source: string, startMarker: string, endMarker: string) {
   const start = source.indexOf(startMarker);
@@ -39,20 +44,29 @@ const EXPECTED_SECTIONS: Array<[string, string]> = [
   ["/assistants", "Assistants"],
   ["/dashboard", "Dashboard"],
   ["/pricing", "Pricing"],
+  ["/settings", "Settings"],
 ];
 
 // A4 item 14: Calendar is out of the nav until the /calendar build
 // lands — the page is a dead end today, so the menu must not list
-// it. Six entries (Home + 4 sections + Chat), not seven.
-test("F6: the menu lists all five sections plus Chat, with the real routes", () => {
+// it. H-11 adds Settings: seven entries (Home + NAV_LINKS).
+test("F6: the menu lists all sections plus Chat, with the real routes", () => {
+  assert.ok(
+    sectionsMenu.includes("NAV_LINKS.map"),
+    "the menu must derive from the shared NAV_LINKS source"
+  );
   const items = section(
-    sectionsMenu,
-    "export const SECTIONS_NAV_ITEMS",
-    "];"
+    navLinks,
+    "export const NAV_LINKS = [",
+    "] as const;"
   );
   for (const [href, label] of EXPECTED_SECTIONS) {
     assert.ok(
-      items.includes(`href: "${href}"`) && items.includes(`label: "${label}"`),
+      href === "/"
+      ? sectionsMenu.includes('href: "/"') &&
+        sectionsMenu.includes('label: "Home"')
+      : items.includes(`href: "${href}"`) &&
+        items.includes(`label: "${label}"`),
       `the menu must list ${label} (${href})`
     );
   }
@@ -60,11 +74,11 @@ test("F6: the menu lists all five sections plus Chat, with the real routes", () 
     !items.includes('href: "/calendar"'),
     "the menu must not list Calendar until the /calendar build lands"
   );
-  // The five sections the task names, plus Chat as the current one.
+  // NAV_LINKS entries; Home is prepended in SectionsMenu.
   assert.equal(
     (items.match(/href: "/g) ?? []).length,
     6,
-    "the menu must list exactly 6 entries (Home + 4 sections + Chat)"
+    "NAV_LINKS must list exactly 6 entries (incl. Settings, excl. Calendar)"
   );
 });
 
