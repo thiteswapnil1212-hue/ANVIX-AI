@@ -21,6 +21,8 @@ import AuthGate from "@/components/auth/AuthGate";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { fetchProjects, type CloudProject } from "@/lib/supabase/cloud";
 import { Button } from "@/components/ui/button";
+import PanelCard from "@/components/common/PanelCard";
+import { Skeleton } from "@/components/common/Skeleton";
 
 const slugifyProjectName = (name: string) =>
   name
@@ -170,7 +172,7 @@ function DashboardPageContent() {
 
           <Link
             href="/generate"
-            className="inline-flex w-fit items-center gap-2 rounded-xl bg-gold px-4 py-2.5 text-sm font-semibold text-black transition hover:bg-gold-hover"
+            className="inline-flex h-9 w-fit items-center gap-2 rounded-xl bg-gold px-3.5 text-sm font-medium text-black transition hover:bg-gold-hover"
           >
             <Plus className="h-4 w-4" />
             New project
@@ -179,30 +181,18 @@ function DashboardPageContent() {
         </div>
 
         {/* Start Building */}
-        <section className="relative mb-6 overflow-hidden rounded-card border border-line bg-surface p-6 sm:p-8">
+        <PanelCard
+          title="Start building"
+          description="Describe what you want to build and let ANVIX understand, plan, and create your project."
+          icon={<Bot aria-hidden="true" />}
+          className="mb-6 p-6 sm:p-8"
+        >
           <div className="pointer-events-none absolute -right-24 -top-24 h-64 w-64 rounded-full bg-gold/10 blur-3xl" />
-
           <div className="relative">
-            <div className="mb-6 flex items-start justify-between gap-4">
-              <div>
-                <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl border border-line bg-chat-canvas">
-                  <Bot className="h-5 w-5 text-gold" />
-                </div>
-
-                <h2 className="text-xl font-semibold text-white">
-                  Start building
-                </h2>
-
-                <p className="mt-2 max-w-xl text-sm leading-6 text-zinc-400">
-                  Describe what you want to build and let ANVIX understand,
-                  plan, and create your project.
-                </p>
-              </div>
-            </div>
 
             <Link
               href="/generate"
-              className="group flex min-h-[88px] w-full items-center justify-between rounded-card border border-line bg-chat-canvas px-5 py-4 transition hover:border-line-strong hover:bg-surface"
+              className="group flex min-h-[88px] w-full items-center justify-between rounded-card bg-fill-soft px-5 py-4 transition hover:bg-fill"
             >
               <div className="flex items-center gap-4">
                 <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-line bg-surface-3">
@@ -224,34 +214,25 @@ function DashboardPageContent() {
               </div>
             </Link>
           </div>
-        </section>
+        </PanelCard>
 
         {/* Main Grid */}
-        <div className="grid gap-6 lg:grid-cols-[1.55fr_0.85fr]">
+        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-[1.55fr_0.85fr]">
           {/* Recent Projects */}
-          <section className="rounded-card border border-line bg-surface p-6 backdrop-blur-xl">
-            <div className="mb-6 flex items-center justify-between gap-4">
-              <div>
-                <div className="flex items-center gap-2">
-                  <FolderGit2 className="h-4 w-4 text-zinc-400" />
-                  <h2 className="text-xl font-semibold tracking-tight text-white">
-                    Recent projects
-                  </h2>
-                </div>
-
-                <p className="mt-2 text-sm text-zinc-400">
-                  Continue where you left off.
-                </p>
-              </div>
-
-              {(project || visibleCloudProjects.length > 0) && (
+          <PanelCard
+            title="Recent projects"
+            description="Continue where you left off."
+            icon={<FolderGit2 aria-hidden="true" />}
+            action={
+              project || visibleCloudProjects.length > 0 ? (
                 <span className="hidden rounded-full border border-line-soft bg-surface-3 px-3 py-1 text-xs text-zinc-400 sm:inline-flex">
                   {visibleCloudProjects.length > 0
                     ? `${visibleCloudProjects.length} saved project${visibleCloudProjects.length === 1 ? "" : "s"}`
                     : `${projectFileCount} files`}
                 </span>
-              )}
-            </div>
+              ) : undefined
+            }
+          >
 
             {cloudProjectsLoading ? (
               // F-P1-2: skeleton while the cloud fetch is in flight —
@@ -259,16 +240,16 @@ function DashboardPageContent() {
               <div
                 role="status"
                 aria-label="Loading your projects"
-                className="flex min-h-[250px] flex-col justify-center gap-4 rounded-card border border-line bg-chat-canvas px-6 py-6"
+                className="flex min-h-[250px] flex-col justify-center gap-4 px-2 py-6"
               >
-                <div className="h-4 w-40 animate-pulse rounded bg-fill-strong" />
-                <div className="h-12 animate-pulse rounded-xl bg-fill-strong" />
-                <div className="h-12 animate-pulse rounded-xl bg-fill-strong" />
+                <Skeleton className="h-4 w-40" />
+                <Skeleton className="h-12 rounded-xl" />
+                <Skeleton className="h-12 rounded-xl" />
               </div>
             ) : cloudProjectsFailed && !project ? (
               // F-P1-2: the fetch failed — say so honestly instead of
               // presenting the failure as an empty account.
-              <div className="flex min-h-[250px] flex-col items-center justify-center rounded-card border border-dashed border-line bg-chat-canvas px-6 text-center">
+              <div className="flex min-h-[250px] flex-col items-center justify-center px-6 text-center">
                 <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-card border border-line bg-surface-3">
                   <FolderGit2 className="h-5 w-5 text-zinc-400" />
                 </div>
@@ -292,9 +273,9 @@ function DashboardPageContent() {
                 </Button>
               </div>
             ) : project || visibleCloudProjects.length > 0 ? (
-              <div className="grid gap-4">
+              <div className="divide-y divide-line-soft">
                 {cloudProjectsFailed && (
-                  <p className="rounded-xl border border-line bg-chat-canvas px-4 py-3 text-xs leading-5 text-zinc-400">
+                  <p className="py-3 text-xs leading-5 text-zinc-400">
                     {"Couldn't load your saved projects — showing the project saved in this browser. "}
                     <Button variant="link"
                       type="button"
@@ -320,7 +301,7 @@ function DashboardPageContent() {
                     key={cloudProject.id}
                     type="button"
                     onClick={() => openCloudProject(cloudProject)}
-                    className="group flex items-center justify-between rounded-card border border-line bg-chat-canvas px-4 py-3 text-left transition hover:border-line-strong"
+                    className="group flex w-full items-center justify-between px-2 py-3 text-left transition hover:bg-fill-soft"
                   >
                     <div className="flex items-center gap-3">
                       <Code2 className="h-4 w-4 text-zinc-400" />
@@ -340,7 +321,7 @@ function DashboardPageContent() {
                 ))}
               </div>
             ) : (
-              <div className="flex min-h-[250px] flex-col items-center justify-center rounded-card border border-dashed border-line bg-chat-canvas px-6 text-center">
+              <div className="flex min-h-[250px] flex-col items-center justify-center px-6 text-center">
                 <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-card border border-line bg-surface-3">
                   <FolderGit2 className="h-5 w-5 text-zinc-400" />
                 </div>
@@ -363,24 +344,15 @@ function DashboardPageContent() {
                 </Link>
               </div>
             )}
-          </section>
+          </PanelCard>
 
           {/* ANVIX Agent */}
-          <aside className="rounded-card border border-line bg-surface p-6 backdrop-blur-xl">
-            <div className="mb-6">
-              <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl border border-line bg-chat-canvas">
-                <Zap className="h-5 w-5 text-gold" />
-              </div>
-
-              <h2 className="text-xl font-semibold tracking-tight text-white">
-                ANVIX Agent
-              </h2>
-
-              <p className="mt-2 text-sm leading-6 text-zinc-400">
-                Your AI engineering agent for understanding and working across
-                your project.
-              </p>
-            </div>
+          <PanelCard
+            as="aside"
+            title="ANVIX Agent"
+            description="Your AI engineering agent for understanding and working across your project."
+            icon={<Zap aria-hidden="true" />}
+          >
 
             <div className="space-y-2">
               {[
@@ -410,7 +382,7 @@ function DashboardPageContent() {
                 return (
                   <div
                     key={item.title}
-                    className="group flex gap-3 rounded-card border border-transparent p-3 transition hover:border-line-strong hover:bg-chat-canvas"
+                    className="group flex gap-3 p-3 transition hover:bg-fill-soft"
                   >
                     <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-line bg-surface-3">
                       <Icon className="h-4 w-4 text-zinc-400 transition group-hover:text-gold" />
@@ -442,7 +414,7 @@ function DashboardPageContent() {
                 <ArrowRight className="h-4 w-4 text-gold" />
               </Link>
             </div>
-          </aside>
+          </PanelCard>
         </div>
       </main>
     </AppShell>
