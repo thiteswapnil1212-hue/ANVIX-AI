@@ -48,14 +48,14 @@ function StatusPill({ run }: { run: ResearchRun }) {
       ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-300"
       : run.status === "failed"
         ? "border-red-400/30 bg-red-400/10 text-red-300"
-        : "border-gold/30 bg-gold/10 text-gold-hover";
+        : "border-gold/20 bg-gold/10 text-gold-hover";
   return (
     <span
-      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium ${tone}`}
+      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium ${tone}`}
     >
       {!isResearchTerminal(run.status) && (
         <LoaderCircle
-          className="h-3 w-3 animate-spin"
+          className="h-4 w-4 animate-spin"
           aria-hidden="true"
         />
       )}
@@ -137,11 +137,11 @@ export default function ResearchPanel({
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-chat-canvas">
-      <header className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-white/[0.08] px-3">
+      <header className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-line-soft px-3">
         <div className="flex min-w-0 items-center gap-2">
-          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-gold/25 bg-gold/10">
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-gold/20 bg-gold/10">
             <FileSearch
-              className="h-3.5 w-3.5 text-gold"
+              className="h-4 w-4 text-gold"
               aria-hidden="true"
             />
           </span>
@@ -159,21 +159,21 @@ export default function ResearchPanel({
               ? "Close and cancel this run"
               : "Close research panel"
           }
-          className="tap-target shrink-0 text-zinc-400 hover:bg-white/10 hover:text-zinc-100"
+          className="tap-target shrink-0 text-zinc-400 hover:bg-fill-strong hover:text-zinc-100"
         >
           <X className="h-4 w-4" aria-hidden="true" />
         </Button>
       </header>
 
       <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
-        <p className="text-[13px] font-medium leading-6 text-zinc-200">
+        <p className="text-sm font-medium leading-6 text-zinc-200">
           {run.question}
         </p>
 
         {/* Progress */}
         <div className="mt-4">
           <div
-            className="h-1.5 overflow-hidden rounded-full bg-zinc-800"
+            className="h-1.5 overflow-hidden rounded-full bg-fill-strong"
             role="progressbar"
             aria-valuenow={progress.done}
             aria-valuemax={progress.total}
@@ -188,7 +188,7 @@ export default function ResearchPanel({
               }}
             />
           </div>
-          <p className="mt-1.5 text-[11px] text-zinc-400">
+          <p className="mt-1.5 text-xs text-zinc-400">
             {progress.label} · {progress.done} of {progress.total} steps
             · {run.sources.length} source{run.sources.length === 1 ? "" : "s"} (max 15)
           </p>
@@ -200,7 +200,7 @@ export default function ResearchPanel({
             {stepItems.map((step, index) => (
               <li
                 key={`${step.label}-${index}`}
-                className="flex items-start gap-2 text-[12px] leading-5"
+                className="flex items-start gap-2 text-xs leading-5"
               >
                 <span
                   aria-hidden="true"
@@ -229,7 +229,7 @@ export default function ResearchPanel({
         )}
 
         {run.direction && (
-          <p className="mt-3 rounded-lg border border-white/[0.07] bg-white/[0.02] px-3 py-2 text-[12px] leading-5 text-zinc-400">
+          <p className="mt-3 rounded-lg border border-line-soft bg-fill-soft px-3 py-2 text-xs leading-5 text-zinc-400">
             <span className="font-medium text-zinc-300">Direction: </span>
             {run.direction}
           </p>
@@ -238,7 +238,7 @@ export default function ResearchPanel({
         {run.error && (
           <p
             role="alert"
-            className="mt-3 rounded-lg border border-red-400/20 bg-red-400/[0.06] px-3 py-2 text-[12px] leading-5 text-red-300"
+            className="mt-3 rounded-lg border border-red-400/20 bg-red-400/[0.06] px-3 py-2 text-xs leading-5 text-red-300"
           >
             {run.error}
           </p>
@@ -247,7 +247,7 @@ export default function ResearchPanel({
         {/* Sources */}
         {run.sources.length > 0 && (
           <div className="mt-5">
-            <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.17em] text-zinc-400">
+            <p className="mb-2 text-xs font-bold uppercase tracking-[0.17em] text-zinc-400">
               Sources
             </p>
             <ol className="space-y-1.5">
@@ -257,7 +257,7 @@ export default function ResearchPanel({
                     href={source.uri}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="group flex items-start gap-1.5 text-[13px] leading-5 text-zinc-400 transition-colors hover:text-gold-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
+                    className="group flex items-start gap-1.5 text-sm leading-5 text-zinc-400 transition-colors hover:text-gold-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/70"
                   >
                     <span className="shrink-0 font-medium tabular-nums text-zinc-400">
                       {index + 1}.
@@ -266,7 +266,7 @@ export default function ResearchPanel({
                       {source.title}
                     </span>
                     <ExternalLink
-                      className="mt-0.5 h-3 w-3 shrink-0 text-zinc-400 group-hover:text-gold"
+                      className="mt-0.5 h-4 w-4 shrink-0 text-zinc-400 group-hover:text-gold"
                       aria-hidden="true"
                     />
                   </a>
@@ -278,9 +278,9 @@ export default function ResearchPanel({
 
         {/* Report */}
         {run.status === "done" && report && (
-          <div className="mt-5 border-t border-white/[0.06] pt-4">
+          <div className="mt-5 border-t border-line-soft pt-4">
             <div className="mb-3 flex items-center justify-between gap-2">
-              <p className="text-[10px] font-bold uppercase tracking-[0.17em] text-zinc-400">
+              <p className="text-xs font-bold uppercase tracking-[0.17em] text-zinc-400">
                 Report
               </p>
               <div className="flex gap-1">
@@ -291,11 +291,11 @@ export default function ResearchPanel({
                 >
                   {copied ? (
                     <Check
-                      className="h-3 w-3 text-emerald-400"
+                      className="h-4 w-4 text-emerald-400"
                       aria-hidden="true"
                     />
                   ) : (
-                    <Copy className="h-3 w-3" aria-hidden="true" />
+                    <Copy className="h-4 w-4" aria-hidden="true" />
                   )}
                   {copied ? "Copied" : "Copy"}
                 </Button>
@@ -304,14 +304,14 @@ export default function ResearchPanel({
                   onClick={handleExport}
                   className="tap-target"
                 >
-                  <Download className="h-3 w-3" aria-hidden="true" />
+                  <Download className="h-4 w-4" aria-hidden="true" />
                   Export .md
                 </Button>
               </div>
             </div>
             <div
               className="
-                markdown-content min-w-0 break-words text-[14px] leading-[1.8] text-zinc-200
+                markdown-content min-w-0 break-words text-sm leading-[1.8] text-zinc-200
                 [&_h1]:mb-3 [&_h1]:mt-5 [&_h1]:text-xl [&_h1]:font-bold [&_h1]:text-white
                 [&_h2]:mb-3 [&_h2]:mt-5 [&_h2]:text-lg [&_h2]:font-bold [&_h2]:text-white
                 [&_h3]:mb-2 [&_h3]:mt-4 [&_h3]:text-base [&_h3]:font-semibold [&_h3]:text-white
@@ -344,7 +344,7 @@ export default function ResearchPanel({
 
       {/* Steer / cancel */}
       {running && (
-        <div className="shrink-0 border-t border-white/[0.06] px-3 py-3">
+        <div className="shrink-0 border-t border-line-soft px-3 py-3">
           <div className="flex gap-2">
             <input
               type="text"
@@ -359,7 +359,7 @@ export default function ResearchPanel({
               maxLength={500}
               placeholder="Steer the research… (e.g. focus on costs)"
               aria-label="Steer the research"
-              className="min-w-0 flex-1 rounded-xl border border-zinc-800 bg-surface-2 px-3 py-2 text-[13px] text-zinc-100 outline-none placeholder:text-zinc-400 focus:border-gold/50"
+              className="min-w-0 flex-1 rounded-xl border border-line bg-surface-2 px-3 py-2 text-sm text-zinc-100 outline-none placeholder:text-zinc-400 focus:border-gold/40"
             />
             <Button variant="outline"
               type="button"
@@ -380,10 +380,10 @@ export default function ResearchPanel({
               title="Cancel research run"
               className="tap-target shrink-0"
             >
-              <Square className="h-3.5 w-3.5" fill="currentColor" aria-hidden="true" />
+              <Square className="h-4 w-4" fill="currentColor" aria-hidden="true" />
             </Button>
           </div>
-          <p className="mt-2 text-[11px] leading-5 text-zinc-400">
+          <p className="mt-2 text-xs leading-5 text-zinc-400">
             Scoped research: sequential grounded searches on Flash-Lite,
             1 run/day, max 15 sources. Not an autonomous agent — no
             replanning or tool use. Closing the panel cancels the run.
