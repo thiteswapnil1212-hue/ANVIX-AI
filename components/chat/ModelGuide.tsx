@@ -373,17 +373,17 @@ export default function ModelGuide({ onClose }: ModelGuideProps) {
   return (
     <article
       key={model.id}
-      className="group relative flex min-w-0 flex-col overflow-hidden rounded-2xl border border-white/[0.075] bg-surface p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-gold/25 hover:bg-surface-3 hover:shadow-[0_12px_35px_rgba(0,0,0,0.2)] motion-reduce:transform-none motion-reduce:transition-none xl:p-5"
+      className="group relative flex min-w-0 flex-col overflow-hidden rounded-card border border-line bg-surface p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-gold/20 hover:bg-surface-3 hover:shadow-card motion-reduce:transform-none motion-reduce:transition-none xl:p-5"
     >
       <div
         aria-hidden="true"
-        className="absolute inset-x-5 top-0 h-px bg-gradient-to-r from-transparent via-gold/0 to-transparent transition-all duration-300 group-hover:via-gold/50"
+        className="absolute inset-x-5 top-0 h-px bg-gradient-to-r from-transparent via-gold/0 to-transparent transition-all duration-300 group-hover:via-gold/40"
       />
 
       <div className="flex items-start gap-3">
         <div
           aria-hidden="true"
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/[0.07] bg-surface-3"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-line bg-surface-3"
         >
           <ProviderMark provider={provider} className="h-6 w-6" />
         </div>
@@ -399,16 +399,16 @@ export default function ModelGuide({ onClose }: ModelGuideProps) {
         </div>
 
         <span
-          className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-1 text-[10px] font-medium ${
+          className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-1 text-xs font-medium ${
             available
               ? "border-emerald-500/15 bg-emerald-500/[0.06] text-emerald-400"
-              : "border-zinc-700/70 bg-white/[0.025] text-zinc-400"
+              : "border-line bg-fill-soft text-zinc-400"
           }`}
         >
           {available ? (
-            <Check className="h-3 w-3" />
+            <Check className="h-4 w-4" />
           ) : (
-            <Lock className="h-3 w-3" />
+            <Lock className="h-4 w-4" />
           )}
           {available ? "Ready" : "Locked"}
         </span>
@@ -420,7 +420,7 @@ export default function ModelGuide({ onClose }: ModelGuideProps) {
       </p>
 
       <div className="mt-4">
-        <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-400">
+        <p className="mb-2 text-xs font-semibold uppercase tracking-[0.14em] text-zinc-400">
           Best for
         </p>
 
@@ -429,7 +429,7 @@ export default function ModelGuide({ onClose }: ModelGuideProps) {
             (item) => (
               <span
                 key={item}
-                className="rounded-md border border-white/[0.055] bg-white/[0.025] px-2 py-1 text-[10px] leading-4 text-zinc-400"
+                className="rounded-lg border border-line-soft bg-fill-soft px-2 py-1 text-xs leading-4 text-zinc-400"
               >
                 {item}
               </span>
@@ -438,8 +438,8 @@ export default function ModelGuide({ onClose }: ModelGuideProps) {
         </div>
       </div>
 
-      <div className="mt-4 flex flex-1 flex-col rounded-xl border border-white/[0.055] bg-black/20 p-3">
-        <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-zinc-400">
+      <div className="mt-4 flex flex-1 flex-col rounded-xl border border-line-soft bg-black/20 p-3">
+        <p className="text-xs font-semibold uppercase tracking-[0.12em] text-zinc-400">
           Example prompt
         </p>
 
@@ -448,14 +448,14 @@ export default function ModelGuide({ onClose }: ModelGuideProps) {
         </p>
       </div>
 
-      <div className="mt-4 flex items-center justify-between gap-2 border-t border-white/[0.06] pt-3">
-        <span className="text-[10px] text-zinc-400">
+      <div className="mt-4 flex items-center justify-between gap-2 border-t border-line-soft pt-3">
+        <span className="text-xs text-zinc-400">
           {available
             ? "Configured in ANVIX"
             : "Integration pending"}
         </span>
 
-        <BookOpen className="h-3.5 w-3.5 text-zinc-400" />
+        <BookOpen className="h-4 w-4 text-zinc-400" />
       </div>
     </article>
   );
@@ -477,12 +477,12 @@ export default function ModelGuide({ onClose }: ModelGuideProps) {
         aria-labelledby="model-guide-title"
         aria-describedby="model-guide-description"
         tabIndex={-1}
-        className="flex h-[96dvh] max-h-[1000px] w-full max-w-[1500px] flex-col overflow-hidden rounded-2xl border border-white/10 bg-chat-canvas shadow-[0_30px_120px_rgba(0,0,0,0.7)] outline-none sm:rounded-3xl"
+        className="flex h-[96dvh] max-h-[1000px] w-full max-w-[1500px] flex-col overflow-hidden rounded-card border border-line bg-chat-canvas shadow-modal outline-none sm:rounded-modal"
       >
         {/* Header */}
-        <header className="flex shrink-0 items-center justify-between gap-4 border-b border-white/[0.07] px-4 py-3.5 sm:px-6 lg:px-8 lg:py-5">
+        <header className="flex shrink-0 items-center justify-between gap-4 border-b border-line px-4 py-3.5 sm:px-6 lg:px-8 lg:py-5">
           <div className="flex min-w-0 items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-surface-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-line bg-surface-3">
               <Image
                 src="/logo.png"
                 alt="ANVIX AI"
@@ -501,7 +501,7 @@ export default function ModelGuide({ onClose }: ModelGuideProps) {
                   Model Library
                 </h2>
 
-                <span className="rounded-full border border-gold/20 bg-gold/10 px-2 py-0.5 text-[10px] font-semibold tracking-wide text-gold">
+                <span className="rounded-full border border-gold/20 bg-gold/10 px-2 py-0.5 text-xs font-semibold tracking-wide text-gold">
                   ANVIX AI
                 </span>
               </div>
@@ -531,9 +531,9 @@ export default function ModelGuide({ onClose }: ModelGuideProps) {
         {/* Main content */}
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden lg:flex-row">
           {/* Provider sidebar */}
-          <aside className="hidden w-[235px] shrink-0 flex-col border-r border-white/[0.07] bg-white/[0.015] p-5 lg:flex xl:w-[260px] xl:p-6">
+          <aside className="hidden w-[235px] shrink-0 flex-col border-r border-line-soft bg-fill-soft p-5 lg:flex xl:w-[260px] xl:p-6">
             <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.16em] text-zinc-400">
-              <SlidersHorizontal className="h-3.5 w-3.5" />
+              <SlidersHorizontal className="h-4 w-4" />
               Providers
             </div>
 
@@ -550,8 +550,8 @@ export default function ModelGuide({ onClose }: ModelGuideProps) {
                     aria-pressed={active}
                     className={`flex w-full items-center justify-between rounded-xl border px-3.5 py-3 text-left text-sm transition ${
                       active
-                        ? "border-gold/25 bg-gold/[0.08] font-medium text-gold-hover"
-                        : "border-transparent text-zinc-400 hover:border-white/[0.06] hover:bg-white/[0.04] hover:text-white"
+                        ? "border-gold/20 bg-gold/10 font-medium text-gold-hover"
+                        : "border-transparent text-zinc-400 hover:border-line-strong hover:bg-fill hover:text-white"
                     }`}
                   >
                     <span className="flex min-w-0 items-center gap-2.5">
@@ -563,10 +563,10 @@ export default function ModelGuide({ onClose }: ModelGuideProps) {
                     </span>
 
                     <span
-                      className={`rounded-md px-2 py-0.5 text-[10px] tabular-nums ${
+                      className={`rounded-lg px-2 py-0.5 text-xs tabular-nums ${
                         active
                           ? "bg-gold/10 text-gold"
-                          : "bg-white/[0.04] text-zinc-400"
+                          : "bg-fill text-zinc-400"
                       }`}
                     >
                       {count}
@@ -576,7 +576,7 @@ export default function ModelGuide({ onClose }: ModelGuideProps) {
               })}
             </div>
 
-            <div className="mt-auto rounded-2xl border border-gold/15 bg-gradient-to-br from-gold/[0.08] to-transparent p-4">
+            <div className="mt-auto rounded-card border border-gold/20 bg-gradient-to-br from-gold/10 to-transparent p-4">
               <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gold/10 text-gold">
                 <Sparkles className="h-4 w-4" />
               </div>
@@ -589,8 +589,8 @@ export default function ModelGuide({ onClose }: ModelGuideProps) {
                 Search by model name, provider, or task.
               </p>
 
-              <p className="mt-3 flex items-center gap-1.5 text-[10px] text-zinc-400">
-                <Command className="h-3 w-3" />
+              <p className="mt-3 flex items-center gap-1.5 text-xs text-zinc-400">
+                <Command className="h-4 w-4" />
                 Press / to search
               </p>
             </div>
@@ -599,7 +599,7 @@ export default function ModelGuide({ onClose }: ModelGuideProps) {
           {/* Library */}
           <main className="flex min-h-0 min-w-0 flex-1 flex-col">
             {/* Search and filters */}
-            <div className="shrink-0 space-y-4 border-b border-white/[0.06] px-4 py-4 sm:px-6 lg:px-7 lg:py-5">
+            <div className="shrink-0 space-y-4 border-b border-line-soft px-4 py-4 sm:px-6 lg:px-7 lg:py-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h3 className="text-sm font-semibold text-zinc-100 sm:text-base">
@@ -614,12 +614,12 @@ export default function ModelGuide({ onClose }: ModelGuideProps) {
 
                 <div className="flex items-center gap-2">
                   <span className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/15 bg-emerald-500/[0.06] px-2.5 py-1.5 text-xs text-emerald-400">
-                    <Check className="h-3.5 w-3.5" />
+                    <Check className="h-4 w-4" />
                     {availableCount} ready
                   </span>
 
-                  <span className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.07] bg-white/[0.025] px-2.5 py-1.5 text-xs text-zinc-400">
-                    <Lock className="h-3.5 w-3.5" />
+                  <span className="inline-flex items-center gap-1.5 rounded-lg border border-line-soft bg-fill-soft px-2.5 py-1.5 text-xs text-zinc-400">
+                    <Lock className="h-4 w-4" />
                     {lockedCount}
                   </span>
                 </div>
@@ -635,7 +635,7 @@ export default function ModelGuide({ onClose }: ModelGuideProps) {
                     onChange={(event) => setSearch(event.target.value)}
                     placeholder="Search models, providers, or use cases..."
                     aria-label="Search models"
-                    className="h-11 w-full rounded-xl border border-white/[0.08] bg-surface-2 pl-10 pr-4 text-sm text-white outline-none transition placeholder:text-zinc-400 hover:border-white/[0.13] focus:border-gold/45 focus:ring-2 focus:ring-gold/10"
+                    className="h-11 w-full rounded-xl border border-line bg-surface-2 pl-10 pr-4 text-sm text-white outline-none transition placeholder:text-zinc-400 hover:border-line-strong focus:border-gold/40 focus:ring-2 focus:ring-gold/10"
                   />
                 </div>
 
@@ -646,7 +646,7 @@ export default function ModelGuide({ onClose }: ModelGuideProps) {
                       setAvailability(event.target.value as AvailabilityFilter)
                     }
                     aria-label="Filter by availability"
-                    className="h-11 min-w-0 flex-1 rounded-xl border border-white/[0.08] bg-surface-2 px-3 text-xs text-zinc-300 outline-none focus:border-gold/45 focus:ring-2 focus:ring-gold/10 sm:flex-none"
+                    className="h-11 min-w-0 flex-1 rounded-xl border border-line bg-surface-2 px-3 text-xs text-zinc-300 outline-none focus:border-gold/40 focus:ring-2 focus:ring-gold/10 sm:flex-none"
                   >
                     <option value="all">All statuses</option>
                     <option value="available">Ready only</option>
@@ -654,7 +654,7 @@ export default function ModelGuide({ onClose }: ModelGuideProps) {
                   </select>
 
                   <div className="relative">
-                    <ArrowUpDown className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-400" />
+                    <ArrowUpDown className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
 
                     <select
                       value={sortBy}
@@ -662,7 +662,7 @@ export default function ModelGuide({ onClose }: ModelGuideProps) {
                         setSortBy(event.target.value as SortOption)
                       }
                       aria-label="Sort models"
-                      className="h-11 w-full rounded-xl border border-white/[0.08] bg-surface-2 pl-8 pr-3 text-xs text-zinc-300 outline-none focus:border-gold/45 focus:ring-2 focus:ring-gold/10 sm:w-auto"
+                      className="h-11 w-full rounded-xl border border-line bg-surface-2 pl-8 pr-3 text-xs text-zinc-300 outline-none focus:border-gold/40 focus:ring-2 focus:ring-gold/10 sm:w-auto"
                     >
                       <option value="default">Default order</option>
                       <option value="name">Name A–Z</option>
@@ -685,16 +685,16 @@ export default function ModelGuide({ onClose }: ModelGuideProps) {
                       aria-pressed={active}
                       className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-medium transition ${
                         active
-                          ? "border-gold/35 bg-gold/10 text-gold"
-                          : "border-white/[0.08] bg-white/[0.025] text-zinc-400 hover:text-white"
+                          ? "border-gold/40 bg-gold/10 text-gold"
+                          : "border-line-soft bg-fill-soft text-zinc-400 hover:text-white"
                       }`}
                     >
                       <ProviderMark
                         provider={provider}
-                        className="h-3.5 w-3.5 shrink-0"
+                        className="h-4 w-4 shrink-0"
                       />
                       {provider}
-                      <span className="text-[10px] opacity-60">
+                      <span className="text-xs opacity-60">
                         {providerCounts[provider] ?? 0}
                       </span>
                     </button>
@@ -718,9 +718,9 @@ export default function ModelGuide({ onClose }: ModelGuideProps) {
                   <Button variant="ghost" size="xs"
                     type="button"
                     onClick={clearFilters}
-                    className="text-xs text-zinc-400 hover:bg-white/[0.04] hover:text-gold"
+                    className="text-xs text-zinc-400 hover:bg-fill hover:text-gold"
                   >
-                    <RotateCcw className="h-3 w-3" />
+                    <RotateCcw className="h-4 w-4" />
                     Reset filters
                   </Button>
                 )}
@@ -728,7 +728,7 @@ export default function ModelGuide({ onClose }: ModelGuideProps) {
 
               {models.length === 0 ? (
                 <div className="flex min-h-64 flex-col items-center justify-center text-center">
-                  <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-white/[0.07] bg-white/[0.03]">
+                  <div className="flex h-12 w-12 items-center justify-center rounded-card border border-line bg-fill-soft">
                     <Search className="h-5 w-5 text-zinc-400" />
                   </div>
 
@@ -759,11 +759,11 @@ export default function ModelGuide({ onClose }: ModelGuideProps) {
                   {lockedModels.length > 0 && (
                     <div className={availableModels.length > 0 ? "mt-8" : ""}>
                       <div className="mb-3 flex items-center gap-2">
-                        <Lock className="h-3.5 w-3.5 text-zinc-400" />
+                        <Lock className="h-4 w-4 text-zinc-400" />
                         <h3 className="text-xs font-semibold uppercase tracking-[0.14em] text-zinc-400">
                           Locked — integration pending
                         </h3>
-                        <span className="text-[11px] tabular-nums text-zinc-400">
+                        <span className="text-xs tabular-nums text-zinc-400">
                           {lockedModels.length}
                         </span>
                       </div>
@@ -783,8 +783,8 @@ export default function ModelGuide({ onClose }: ModelGuideProps) {
         </div>
 
         {/* Footer */}
-        <footer className="flex shrink-0 flex-col gap-2 border-t border-white/[0.07] bg-chat-canvas px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
-          <p className="text-[11px] leading-4 text-zinc-400">
+        <footer className="flex shrink-0 flex-col gap-2 border-t border-line-soft bg-chat-canvas px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
+          <p className="text-xs leading-4 text-zinc-400">
             Models aren&apos;t selectable in chat; Fast/Smart/Deep modes
             choose the route.
           </p>
@@ -795,7 +795,7 @@ export default function ModelGuide({ onClose }: ModelGuideProps) {
             className="shrink-0"
           >
             Back to chat
-            <ArrowLeft className="h-3.5 w-3.5" />
+            <ArrowLeft className="h-4 w-4" />
           </Button>
         </footer>
       </section>
