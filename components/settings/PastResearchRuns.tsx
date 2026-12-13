@@ -153,7 +153,7 @@ export default function PastResearchRuns() {
   }
 
   return (
-    <div className="space-y-3">
+    <div>
       {status && (
         <p role="alert" className="text-xs leading-5 text-red-400">
           {status}
@@ -164,13 +164,13 @@ export default function PastResearchRuns() {
         return (
           <div
             key={run.id}
-            className="overflow-hidden rounded-xl border border-line-soft bg-black/20"
+            className="border-b border-line-soft last:border-b-0"
           >
             <button
               type="button"
               onClick={() => void handleToggle(run)}
               aria-expanded={open}
-              className="flex w-full items-start justify-between gap-3 px-4 py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/70"
+              className="flex w-full items-start justify-between gap-3 px-1 py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/70"
             >
               <span className="min-w-0">
                 <span className="block truncate text-sm font-medium text-zinc-100">
@@ -191,7 +191,7 @@ export default function PastResearchRuns() {
             </button>
 
             {open && (
-              <div className="border-t border-line-soft px-4 py-4">
+              <div className="border-t border-line-soft px-1 py-4">
                 {opening ? (
                   <p className="text-sm text-zinc-400">Loading the run…</p>
                 ) : openRun?.reportMarkdown ? (
