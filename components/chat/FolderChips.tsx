@@ -1,6 +1,7 @@
 "use client";
 
 import { ORGANIZATION_MIN_CHATS } from "@/lib/chat-organization";
+import { Button } from "@/components/ui/button";
 import type { FolderCount } from "./ThreadRow";
 
 /**
@@ -23,15 +24,11 @@ interface FolderChipsProps {
 }
 
 function chipClass(active: boolean) {
-  return `
-    rounded-full border px-2.5 py-1 text-xs
-    font-medium transition-colors
-    ${
-      active
-        ? "border-gold/40 bg-gold/10 text-gold-hover"
-        : "border-line text-zinc-400 hover:bg-fill-strong hover:text-zinc-200"
-    }
-  `;
+  return `rounded-full border px-2.5 text-xs ${
+    active
+      ? "border-gold/40 bg-gold/10 text-gold-hover hover:bg-gold/10 hover:text-gold-hover"
+      : "border-line text-zinc-400 hover:bg-fill-strong hover:text-zinc-200"
+  }`;
 }
 
 export default function FolderChips({
@@ -62,16 +59,16 @@ export default function FolderChips({
         Folders
       </p>
       <div className="mt-1.5 flex flex-wrap gap-1">
-        <button
+        <Button variant="ghost" size="xs"
           type="button"
           onClick={onClearFilters}
           aria-pressed={folderFilter === null && tagFilter === null}
           className={chipClass(folderFilter === null && tagFilter === null)}
         >
           All chats
-        </button>
+        </Button>
         {folders.map((folder) => (
-          <button
+          <Button variant="ghost" size="xs"
             key={folder.name}
             type="button"
             onClick={() => onFolderFilter(folder.name)}
@@ -79,16 +76,16 @@ export default function FolderChips({
             className={chipClass(folderFilter === folder.name)}
           >
             {folder.name} ({folder.count})
-          </button>
+          </Button>
         ))}
-        <button
+        <Button variant="ghost" size="xs"
           type="button"
           onClick={() => onFolderFilter("")}
           aria-pressed={folderFilter === ""}
           className={chipClass(folderFilter === "")}
         >
           No folder
-        </button>
+        </Button>
       </div>
 
       {allTags.length > 0 && (
@@ -98,7 +95,7 @@ export default function FolderChips({
           </p>
           <div className="mt-1.5 flex flex-wrap gap-1">
             {allTags.map((tag) => (
-              <button
+              <Button variant="ghost" size="xs"
                 key={tag.name}
                 type="button"
                 onClick={() =>
@@ -108,7 +105,7 @@ export default function FolderChips({
                 className={chipClass(tagFilter === tag.name)}
               >
                 #{tag.name} ({tag.count})
-              </button>
+              </Button>
             ))}
           </div>
         </>
