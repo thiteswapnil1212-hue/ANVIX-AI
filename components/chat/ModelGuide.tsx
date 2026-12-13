@@ -367,13 +367,13 @@ export default function ModelGuide({ onClose }: ModelGuideProps) {
             {model.name}
           </h4>
 
-          <p className="mt-1 text-xs text-zinc-400">
+          <p className="mt-1 text-small text-zinc-400">
             {provider}
           </p>
         </div>
 
         <span
-          className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-1 text-xs font-medium ${
+          className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-1 text-micro font-medium ${
             available
               ? "border-emerald-500/15 bg-emerald-500/[0.06] text-emerald-400"
               : "border-line bg-fill-soft text-zinc-400"
@@ -388,13 +388,13 @@ export default function ModelGuide({ onClose }: ModelGuideProps) {
         </span>
       </div>
 
-      <p className="mt-4 text-xs leading-5 text-zinc-400">
+      <p className="mt-4 text-small text-zinc-300">
         {info?.description ??
           "Details for this model have not been added yet."}
       </p>
 
       <div className="mt-4">
-        <p className="mb-2 text-xs font-semibold uppercase tracking-[0.14em] text-zinc-400">
+        <p className="mb-2 eyebrow text-zinc-400">
           Best for
         </p>
 
@@ -403,7 +403,7 @@ export default function ModelGuide({ onClose }: ModelGuideProps) {
             (item) => (
               <span
                 key={item}
-                className="rounded-lg border border-line-soft bg-fill-soft px-2 py-1 text-xs leading-4 text-zinc-400"
+                className="rounded-lg border border-line-soft bg-fill-soft px-2 py-1 text-micro leading-4 text-zinc-400"
               >
                 {item}
               </span>
@@ -413,17 +413,17 @@ export default function ModelGuide({ onClose }: ModelGuideProps) {
       </div>
 
       <div className="mt-4 flex flex-1 flex-col rounded-xl border border-line-soft bg-black/20 p-3">
-        <p className="text-xs font-semibold uppercase tracking-[0.12em] text-zinc-400">
+        <p className="eyebrow text-zinc-400">
           Example prompt
         </p>
 
-        <p className="mt-1.5 text-xs leading-5 text-zinc-400">
+        <p className="mt-1.5 text-small text-zinc-300">
           “{info?.example ?? "Ask a general question."}”
         </p>
       </div>
 
       <div className="mt-4 flex items-center justify-between gap-2 border-t border-line-soft pt-3">
-        <span className="text-xs text-zinc-400">
+        <span className="text-micro text-zinc-400">
           {available
             ? "Configured in ANVIX"
             : "Integration pending"}
@@ -475,14 +475,14 @@ export default function ModelGuide({ onClose }: ModelGuideProps) {
                   Model Library
                 </h2>
 
-                <span className="rounded-full border border-gold/20 bg-gold/10 px-2 py-0.5 text-xs font-semibold tracking-wide text-gold">
+                <span className="rounded-full border border-gold/20 bg-gold/10 px-2 py-0.5 text-micro font-semibold tracking-wide text-gold">
                   ANVIX AI
                 </span>
               </div>
 
               <p
                 id="model-guide-description"
-                className="mt-0.5 hidden text-xs text-zinc-400 sm:block"
+                className="mt-0.5 hidden text-small text-zinc-400 sm:block"
               >
                 Chat uses Fast, Smart and Deep modes — pick a mode in the
                 chat box. The library below shows every model ANVIX knows
@@ -506,7 +506,7 @@ export default function ModelGuide({ onClose }: ModelGuideProps) {
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden lg:flex-row">
           {/* Provider sidebar */}
           <aside className="hidden w-[235px] shrink-0 flex-col border-r border-line-soft bg-fill-soft p-5 lg:flex xl:w-[260px] xl:p-6">
-            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.16em] text-zinc-400">
+            <div className="flex items-center gap-2 eyebrow text-zinc-400">
               <SlidersHorizontal className="h-4 w-4" />
               Providers
             </div>
@@ -537,7 +537,7 @@ export default function ModelGuide({ onClose }: ModelGuideProps) {
                     </span>
 
                     <span
-                      className={`rounded-lg px-2 py-0.5 text-xs tabular-nums ${
+                      className={`rounded-lg px-2 py-0.5 text-micro tabular-nums ${
                         active
                           ? "bg-gold/10 text-gold"
                           : "bg-fill text-zinc-400"
@@ -559,11 +559,11 @@ export default function ModelGuide({ onClose }: ModelGuideProps) {
                 Find your workflow
               </p>
 
-              <p className="mt-1 text-xs leading-5 text-zinc-400">
+              <p className="mt-1 text-small text-zinc-400">
                 Search by model name, provider, or task.
               </p>
 
-              <p className="mt-3 flex items-center gap-1.5 text-xs text-zinc-400">
+              <p className="mt-3 flex items-center gap-1.5 text-micro text-zinc-400">
                 <Command className="h-4 w-4" />
                 Press / to search
               </p>
@@ -580,19 +580,19 @@ export default function ModelGuide({ onClose }: ModelGuideProps) {
                     Explore models
                   </h3>
 
-                  <p className="mt-1 text-xs text-zinc-400">
+                  <p className="mt-1 text-small text-zinc-400">
                     {availableCount} ready — nothing is directly
                     selectable; modes route to 3.8 Flash / Groq in Deep
                   </p>
                 </div>
 
                 <div className="flex items-center gap-2">
-                  <span className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/15 bg-emerald-500/[0.06] px-2.5 py-1.5 text-xs text-emerald-400">
+                  <span className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/15 bg-emerald-500/[0.06] px-2.5 py-1.5 text-micro text-emerald-400">
                     <Check className="h-4 w-4" />
                     {availableCount} ready
                   </span>
 
-                  <span className="inline-flex items-center gap-1.5 rounded-lg border border-line-soft bg-fill-soft px-2.5 py-1.5 text-xs text-zinc-400">
+                  <span className="inline-flex items-center gap-1.5 rounded-lg border border-line-soft bg-fill-soft px-2.5 py-1.5 text-micro text-zinc-400">
                     <Lock className="h-4 w-4" />
                     {lockedCount}
                   </span>
@@ -620,7 +620,7 @@ export default function ModelGuide({ onClose }: ModelGuideProps) {
                       setAvailability(event.target.value as AvailabilityFilter)
                     }
                     aria-label="Filter by availability"
-                    className="h-11 min-w-0 flex-1 rounded-xl border border-line bg-surface-2 px-3 text-xs text-zinc-300 outline-none focus:border-gold/40 focus:ring-2 focus:ring-gold/10 sm:flex-none"
+                    className="h-11 min-w-0 flex-1 rounded-xl border border-line bg-surface-2 px-3 text-small text-zinc-200 outline-none focus:border-gold/40 focus:ring-2 focus:ring-gold/10 sm:flex-none"
                   >
                     <option value="all">All statuses</option>
                     <option value="available">Ready only</option>
@@ -636,7 +636,7 @@ export default function ModelGuide({ onClose }: ModelGuideProps) {
                         setSortBy(event.target.value as SortOption)
                       }
                       aria-label="Sort models"
-                      className="h-11 w-full rounded-xl border border-line bg-surface-2 pl-8 pr-3 text-xs text-zinc-300 outline-none focus:border-gold/40 focus:ring-2 focus:ring-gold/10 sm:w-auto"
+                      className="h-11 w-full rounded-xl border border-line bg-surface-2 pl-8 pr-3 text-small text-zinc-200 outline-none focus:border-gold/40 focus:ring-2 focus:ring-gold/10 sm:w-auto"
                     >
                       <option value="default">Default order</option>
                       <option value="name">Name A–Z</option>
@@ -657,7 +657,7 @@ export default function ModelGuide({ onClose }: ModelGuideProps) {
                       type="button"
                       onClick={() => setSelectedProvider(provider)}
                       aria-pressed={active}
-                      className={`shrink-0 gap-1.5 rounded-full border px-3.5 text-xs font-medium ${
+                      className={`shrink-0 gap-1.5 rounded-full border px-3.5 text-micro font-medium ${
                         active
                           ? "border-gold/40 bg-gold/10 text-gold hover:bg-gold/10 hover:text-gold"
                           : "border-line-soft bg-fill-soft text-zinc-400 hover:bg-fill-soft hover:text-white"
@@ -668,7 +668,7 @@ export default function ModelGuide({ onClose }: ModelGuideProps) {
                         className="h-4 w-4 shrink-0"
                       />
                       {provider}
-                      <span className="text-xs opacity-60">
+                      <span className="text-micro opacity-60">
                         {providerCounts[provider] ?? 0}
                       </span>
                     </Button>
@@ -680,7 +680,7 @@ export default function ModelGuide({ onClose }: ModelGuideProps) {
             {/* Results */}
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6 lg:px-7 lg:py-6">
               <div className="mb-4 flex items-center justify-between gap-3">
-                <p className="text-xs text-zinc-400" aria-live="polite">
+                <p className="text-small text-zinc-400" aria-live="polite">
                   Showing{" "}
                   <span className="font-semibold text-zinc-300">
                     {models.length}
@@ -692,7 +692,7 @@ export default function ModelGuide({ onClose }: ModelGuideProps) {
                   <Button variant="ghost" size="xs"
                     type="button"
                     onClick={clearFilters}
-                    className="text-xs text-zinc-400 hover:bg-fill hover:text-gold"
+                    className="text-micro text-zinc-400 hover:bg-fill hover:text-gold"
                   >
                     <RotateCcw className="h-4 w-4" />
                     Reset filters
@@ -710,7 +710,7 @@ export default function ModelGuide({ onClose }: ModelGuideProps) {
                     No models found
                   </p>
 
-                  <p className="mt-1 text-xs text-zinc-400">
+                  <p className="mt-1 text-small text-zinc-400">
                     Try another search or adjust your filters.
                   </p>
 
@@ -734,14 +734,14 @@ export default function ModelGuide({ onClose }: ModelGuideProps) {
                     <div className={availableModels.length > 0 ? "mt-8" : ""}>
                       <div className="mb-3 flex items-center gap-2">
                         <Lock className="h-4 w-4 text-zinc-400" />
-                        <h3 className="text-xs font-semibold uppercase tracking-[0.14em] text-zinc-400">
+                        <h3 className="eyebrow text-zinc-400">
                           Locked — integration pending
                         </h3>
-                        <span className="text-xs tabular-nums text-zinc-400">
+                        <span className="text-micro tabular-nums text-zinc-400">
                           {lockedModels.length}
                         </span>
                       </div>
-                      <p className="mb-3 text-xs text-zinc-400">
+                      <p className="mb-3 text-small text-zinc-400">
                         Listed for reference only — these models are not
                         connected yet.
                       </p>
@@ -758,7 +758,7 @@ export default function ModelGuide({ onClose }: ModelGuideProps) {
 
         {/* Footer */}
         <footer className="flex shrink-0 flex-col gap-2 border-t border-line-soft bg-chat-canvas px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
-          <p className="text-xs leading-4 text-zinc-400">
+          <p className="text-micro text-zinc-400">
             Models aren&apos;t selectable in chat; Fast/Smart/Deep modes
             choose the route.
           </p>
