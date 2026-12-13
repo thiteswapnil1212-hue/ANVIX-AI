@@ -267,9 +267,9 @@ function CalendarPageContent() {
       description="Your Google Calendar, inside ANVIX."
     >
       <div className="mx-auto w-full max-w-4xl space-y-6 pb-10">
-        <section className="rounded-3xl border border-white/[0.08] bg-surface p-5 sm:p-8">
+        <section className="rounded-card border border-line bg-surface p-5 sm:p-8">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-gold/20 bg-gold/[0.07]">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-gold/20 bg-gold/10">
               <CalendarIcon className="h-4 w-4 text-gold" />
             </div>
             <div>
@@ -283,7 +283,7 @@ function CalendarPageContent() {
           </div>
 
           {notice && (
-            <p className="mt-4 rounded-lg border border-white/[0.08] bg-black/20 px-3 py-2 text-xs leading-5 text-zinc-300">
+            <p className="mt-4 rounded-lg border border-line-soft bg-black/20 px-3 py-2 text-xs leading-5 text-zinc-300">
               {notice}
             </p>
           )}
@@ -323,7 +323,7 @@ function CalendarPageContent() {
                 href="/api/integrations/google/auth"
                 className="inline-flex items-center gap-2 rounded-lg bg-gold px-4 py-2 text-xs font-semibold text-black transition hover:bg-gold-hover"
               >
-                <Link2 className="h-3.5 w-3.5" />
+                <Link2 className="h-4 w-4" />
                 Connect Google Calendar
               </a>
               {/* Honest empty state (Q3 Pages): without a Google
@@ -350,7 +350,7 @@ function CalendarPageContent() {
                 onClick={() => void handleDisconnect()}
                
               >
-                <LogOut className="h-3.5 w-3.5" />
+                <LogOut className="h-4 w-4" />
                 Disconnect
               </Button>
             </div>
@@ -366,7 +366,7 @@ function CalendarPageContent() {
         {status?.connected && (
           <>
             {/* ASK */}
-            <section className="rounded-2xl border border-white/[0.07] bg-surface p-5">
+            <section className="rounded-card border border-line bg-surface p-5">
               <div className="flex items-center gap-3">
                 <MessageSquareText className="h-4 w-4 text-gold" />
                 <h3 className="text-sm font-semibold text-white">
@@ -385,7 +385,7 @@ function CalendarPageContent() {
                     if (event.key === "Enter") void handleAsk();
                   }}
                   placeholder="What is on my calendar today?"
-                  className="h-10 min-w-56 flex-1 rounded-lg border border-white/[0.08] bg-chat-canvas px-3 text-sm text-zinc-100 outline-none transition placeholder:text-zinc-400 focus:border-gold/40"
+                  className="h-10 min-w-56 flex-1 rounded-lg border border-line bg-chat-canvas px-3 text-sm text-zinc-100 outline-none transition placeholder:text-zinc-400 focus:border-gold/40"
                 />
                 <Button
                   type="button"
@@ -404,7 +404,7 @@ function CalendarPageContent() {
             </section>
 
             {/* DAY VIEW */}
-            <section className="rounded-2xl border border-white/[0.07] bg-surface p-5">
+            <section className="rounded-card border border-line bg-surface p-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <h3 className="text-sm font-semibold text-white">
                   Events
@@ -421,7 +421,7 @@ function CalendarPageContent() {
                     type="date"
                     value={date}
                     onChange={(event) => setDate(event.target.value)}
-                    className="h-9 rounded-lg border border-white/[0.08] bg-chat-canvas px-3 text-sm text-zinc-100 outline-none focus:border-gold/40"
+                    className="h-9 rounded-lg border border-line bg-chat-canvas px-3 text-sm text-zinc-100 outline-none focus:border-gold/40"
                   />
                   <Button variant="outline" size="icon"
                     type="button"
@@ -430,7 +430,7 @@ function CalendarPageContent() {
                     aria-label="Reload events"
                    
                   >
-                    <RefreshCw className="h-3.5 w-3.5" />
+                    <RefreshCw className="h-4 w-4" />
                   </Button>
                 </div>
               </div>
@@ -448,7 +448,7 @@ function CalendarPageContent() {
                   {events.map((event) => (
                     <li
                       key={event.id}
-                      className="rounded-lg border border-white/[0.06] bg-black/20 px-3 py-2 text-sm text-zinc-200"
+                      className="rounded-lg border border-line-soft bg-black/20 px-3 py-2 text-sm text-zinc-200"
                     >
                       {event.htmlLink ? (
                         <a
@@ -474,7 +474,7 @@ function CalendarPageContent() {
             </section>
 
             {/* ADD EVENT */}
-            <section className="rounded-2xl border border-white/[0.07] bg-surface p-5">
+            <section className="rounded-card border border-line bg-surface p-5">
               <div className="flex items-center gap-3">
                 <CalendarPlus className="h-4 w-4 text-gold" />
                 <h3 className="text-sm font-semibold text-white">
@@ -490,21 +490,21 @@ function CalendarPageContent() {
                   value={title}
                   onChange={(event) => setTitle(event.target.value)}
                   placeholder="Event title"
-                  className="h-10 min-w-56 flex-1 rounded-lg border border-white/[0.08] bg-chat-canvas px-3 text-sm text-zinc-100 outline-none transition placeholder:text-zinc-400 focus:border-gold/40"
+                  className="h-10 min-w-56 flex-1 rounded-lg border border-line bg-chat-canvas px-3 text-sm text-zinc-100 outline-none transition placeholder:text-zinc-400 focus:border-gold/40"
                 />
                 <input
                   type="time"
                   value={startTime}
                   onChange={(event) => setStartTime(event.target.value)}
                   aria-label="Start time"
-                  className="h-10 rounded-lg border border-white/[0.08] bg-chat-canvas px-3 text-sm text-zinc-100 outline-none focus:border-gold/40"
+                  className="h-10 rounded-lg border border-line bg-chat-canvas px-3 text-sm text-zinc-100 outline-none focus:border-gold/40"
                 />
                 <input
                   type="time"
                   value={endTime}
                   onChange={(event) => setEndTime(event.target.value)}
                   aria-label="End time"
-                  className="h-10 rounded-lg border border-white/[0.08] bg-chat-canvas px-3 text-sm text-zinc-100 outline-none focus:border-gold/40"
+                  className="h-10 rounded-lg border border-line bg-chat-canvas px-3 text-sm text-zinc-100 outline-none focus:border-gold/40"
                 />
                 <Button
                   type="button"
