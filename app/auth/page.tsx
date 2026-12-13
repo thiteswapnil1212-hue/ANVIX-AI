@@ -641,29 +641,29 @@ export default function AuthPage() {
 
               {/* Mode selector */}
               <div className="mb-7 grid grid-cols-2 rounded-xl border border-line-soft bg-black/30 p-1">
-                <button
+                <Button variant="ghost" size="lg"
                   type="button"
                   onClick={() => switchMode("signin")}
-                  className={`rounded-lg py-2.5 text-sm font-medium transition ${
+                  className={`h-10 rounded-lg text-sm font-medium ${
                     !isSignup
-                      ? "bg-gold text-black shadow-card shadow-gold/10"
-                      : "text-zinc-400 hover:text-white"
+                      ? "bg-gold text-black shadow-card shadow-gold/10 hover:bg-gold-hover hover:text-black"
+                      : "text-zinc-400 hover:bg-transparent hover:text-white"
                   }`}
                 >
                   Sign In
-                </button>
+                </Button>
 
-                <button
+                <Button variant="ghost" size="lg"
                   type="button"
                   onClick={() => switchMode("signup")}
-                  className={`rounded-lg py-2.5 text-sm font-medium transition ${
+                  className={`h-10 rounded-lg text-sm font-medium ${
                     isSignup
-                      ? "bg-gold text-black shadow-card shadow-gold/10"
-                      : "text-zinc-400 hover:text-white"
+                      ? "bg-gold text-black shadow-card shadow-gold/10 hover:bg-gold-hover hover:text-black"
+                      : "text-zinc-400 hover:bg-transparent hover:text-white"
                   }`}
                 >
                   Sign Up
-                </button>
+                </Button>
               </div>
 
               {/* Google sign-in hidden: provider disabled in Supabase —
