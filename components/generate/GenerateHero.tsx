@@ -42,11 +42,11 @@ export default function GenerateHero({
       className="
         relative
         overflow-hidden
-        rounded-[28px]
+        rounded-card
         border
-        border-zinc-800/80
+        border-line
         bg-surface
-        shadow-[0_20px_70px_rgba(0,0,0,0.24)]
+        shadow-modal
       "
     >
       {/* Ambient glow */}
@@ -60,7 +60,7 @@ export default function GenerateHero({
           h-80
           w-80
           rounded-full
-          bg-gold/[0.07]
+          bg-gold/10
           blur-[110px]
         "
       />
@@ -75,7 +75,7 @@ export default function GenerateHero({
           h-72
           w-72
           rounded-full
-          bg-gold/[0.035]
+          bg-gold/10
           blur-[100px]
         "
       />
@@ -90,7 +90,7 @@ export default function GenerateHero({
           h-px
           bg-gradient-to-r
           from-transparent
-          via-gold/30
+          via-gold/20
           to-transparent
         "
       />
@@ -127,20 +127,20 @@ export default function GenerateHero({
                 rounded-full
                 border
                 border-gold/20
-                bg-gold/[0.055]
+                bg-gold/10
                 px-3
                 py-1.5
               "
             >
               <Sparkles
-                className="h-3.5 w-3.5 text-gold"
+                className="h-4 w-4 text-gold"
                 strokeWidth={1.8}
                 aria-hidden="true"
               />
 
               <span
                 className="
-                  text-[10px]
+                  text-xs
                   font-semibold
                   uppercase
                   tracking-[0.18em]
@@ -196,9 +196,9 @@ export default function GenerateHero({
               shrink-0
               items-center
               gap-3
-              rounded-2xl
+              rounded-card
               border
-              border-zinc-800
+              border-line
               bg-chat-canvas/80
               px-4
               py-3
@@ -231,11 +231,11 @@ export default function GenerateHero({
             </div>
 
             <div>
-              <p className="text-[11px] font-medium text-zinc-300">
+              <p className="text-xs font-medium text-zinc-300">
                 Builder ready
               </p>
 
-              <p className="mt-0.5 text-[10px] text-zinc-400">
+              <p className="mt-0.5 text-xs text-zinc-400">
                 {hasPrompt
                   ? "Prompt detected"
                   : "Waiting for your idea"}
@@ -255,7 +255,7 @@ export default function GenerateHero({
                 gap-2
                 rounded-full
                 border
-                border-zinc-800/90
+                border-line
                 bg-chat-canvas/70
                 px-3
                 py-1.5
@@ -274,12 +274,12 @@ export default function GenerateHero({
               >
                 <Check
                   className="h-2.5 w-2.5 text-gold"
-                  strokeWidth={2.5}
+                  strokeWidth={1.8}
                   aria-hidden="true"
                 />
               </span>
 
-              <span className="text-[11px] text-zinc-400">
+              <span className="text-xs text-zinc-400">
                 {benefit}
               </span>
             </div>
@@ -294,7 +294,7 @@ export default function GenerateHero({
             flex-col
             gap-5
             border-t
-            border-zinc-800/70
+            border-line-soft
             pt-5
             sm:flex-row
             sm:items-center
@@ -313,13 +313,13 @@ export default function GenerateHero({
                 justify-center
                 rounded-xl
                 border
-                border-gold/15
-                bg-gold/[0.06]
+                border-gold/20
+                bg-gold/10
               "
             >
               <WandSparkles
                 className="h-4 w-4 text-gold"
-                strokeWidth={1.7}
+                strokeWidth={1.8}
                 aria-hidden="true"
               />
             </div>
@@ -329,7 +329,7 @@ export default function GenerateHero({
                 Your prompt is the blueprint
               </p>
 
-              <p className="mt-0.5 max-w-md text-[10px] leading-5 text-zinc-400">
+              <p className="mt-0.5 max-w-md text-xs leading-5 text-zinc-400">
                 Mention your users, features, pages, workflows,
                 and preferred experience for a stronger first build.
               </p>
@@ -339,13 +339,13 @@ export default function GenerateHero({
           {/* Character capacity */}
           <div className="w-full sm:w-48">
             <div className="mb-1.5 flex items-center justify-between">
-              <span className="text-[10px] text-zinc-400">
+              <span className="text-xs text-zinc-400">
                 Prompt capacity
               </span>
 
               <span
                 className={`
-                  text-[10px]
+                  text-xs
                   ${
                     progress >= 90
                       ? "text-gold"
@@ -363,7 +363,7 @@ export default function GenerateHero({
                 h-1
                 overflow-hidden
                 rounded-full
-                bg-zinc-800
+                bg-fill-strong
               "
               role="progressbar"
               aria-label="Prompt capacity"
@@ -394,13 +394,13 @@ export default function GenerateHero({
             flex
             items-center
             gap-2
-            text-[10px]
+            text-xs
             text-zinc-400
             sm:hidden
           "
         >
           <ArrowDown
-            className="h-3 w-3"
+            className="h-4 w-4"
             aria-hidden="true"
           />
 
