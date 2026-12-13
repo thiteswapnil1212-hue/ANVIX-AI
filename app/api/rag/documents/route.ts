@@ -6,6 +6,12 @@ import { enforceRateLimit } from "@/lib/rate-limit";
 import { chunkText } from "@/lib/rag/chunk.ts";
 import { embedTexts } from "@/lib/rag/embed.ts";
 import { getAuthedCaller } from "@/lib/supabase/server-user.ts";
+import {
+  RAG_ALLOWED_EXTENSIONS,
+  RAG_MAX_DOCUMENTS_PER_USER,
+  RAG_MAX_FILE_BYTES,
+  RAG_MAX_FILE_MB,
+} from "@/lib/ui-limits";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -36,9 +42,11 @@ export const maxDuration = 60;
  * insert with a 500.
  */
 
-const MAX_RAG_DOCUMENTS_PER_USER = 10;
-const MAX_RAG_FILE_BYTES = 1 * 1024 * 1024;
-const ALLOWED_RAG_EXTENSIONS = [".txt", ".md"] as const;
+// H-31: caps live in lib/ui-limits.ts so upload copy renders the
+// same limits this route enforces (values unchanged).
+const MAX_RAG_DOCUMENTS_PER_USER = RAG_MAX_DOCUMENTS_PER_USER;
+const MAX_RAG_FILE_BYTES = RAG_MAX_FILE_BYTES;
+const ALLOWED_RAG_EXTENSIONS = RAG_ALLOWED_EXTENSIONS;
 
 function ragError(status: number, message: string): NextResponse {
   return NextResponse.json({ error: message }, { status });
@@ -118,7 +126,7 @@ export async function POST(request: Request) {
     );
   }
   if (file.size > MAX_RAG_FILE_BYTES) {
-    return ragError(400, "Documents must be 1 MB or smaller.");
+    return ragError(400, `Documents must be ${RAG_MAX_FILE_MB} MB or smaller.`);
   }
 
   const spaceIdRaw = form.get("spaceId");
