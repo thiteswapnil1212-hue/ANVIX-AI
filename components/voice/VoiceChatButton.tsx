@@ -542,19 +542,19 @@ export default function VoiceChatButton({
             ${
               live
                 ? "bg-red-500/15 text-red-300 hover:bg-red-500/25"
-                : "text-zinc-400 hover:bg-zinc-800/70 hover:text-zinc-200"
+                : "text-zinc-400 hover:bg-fill-strong hover:text-zinc-200"
             }
           `}
         >
           {live ? (
-            <PhoneOff className="h-[18px] w-[18px]" aria-hidden="true" />
+            <PhoneOff className="h-5 w-5" aria-hidden="true" />
           ) : (
-            <Mic className="h-[18px] w-[18px]" aria-hidden="true" />
+            <Mic className="h-5 w-5" aria-hidden="true" />
           )}
         </button>
 
         {live && (
-          <span className="text-[11px] tabular-nums text-red-300/90">
+          <span className="text-xs tabular-nums text-red-300/90">
             {formatSeconds(secondsLeft)}
           </span>
         )}
@@ -562,7 +562,7 @@ export default function VoiceChatButton({
         {!live && status && (
           <span
             title={status}
-            className="max-w-[160px] truncate text-[11px] text-zinc-400"
+            className="max-w-[160px] truncate text-xs text-zinc-400"
           >
             {status}
           </span>
@@ -598,7 +598,7 @@ export default function VoiceChatButton({
         </Button>
       )}
 
-      <p className="max-w-md text-center text-[11px] leading-5 text-zinc-400">
+      <p className="max-w-md text-center text-xs leading-5 text-zinc-400">
         Beta: audio sessions end after 15 minutes
         {modelUsed ? ` · model: ${modelUsed}` : ""}. Your voice is sent
         to Google&apos;s Live API for this session only.
