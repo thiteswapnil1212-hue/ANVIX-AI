@@ -134,8 +134,8 @@ test("F-P1-2 (c): loaded empty, the empty panel is the final else of the chain",
     dashboardPage.indexOf("No projects yet")
   );
   assert.ok(
-    emptyPanel.includes("Create your first project"),
-    "the empty panel must still link to creating a first project"
+    emptyPanel.includes("Create your first app from a prompt"),
+    "the empty panel must still link to creating a first app from a prompt (item 15 label)"
   );
   // The empty panel is reached only after loading settled, the
   // fetch did not fail, and the list branch did not match.
