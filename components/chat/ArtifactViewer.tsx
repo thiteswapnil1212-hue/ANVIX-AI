@@ -110,20 +110,20 @@ export default function ArtifactViewer({
               ["code", "Code", Code2],
             ] as const
           ).map(([value, label, Icon]) => (
-            <button
+            <Button variant="ghost" size="lg"
               key={value}
               type="button"
               onClick={() => setView(value)}
               aria-pressed={view === value}
-              className={`tap-target flex min-h-11 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/70 ${
+              className={`tap-target gap-1.5 rounded-lg px-2.5 text-xs ${
                 view === value
-                  ? "bg-gold/10 text-gold-hover"
-                  : "text-zinc-400 hover:text-zinc-200"
+                  ? "bg-gold/10 text-gold-hover hover:bg-gold/10 hover:text-gold-hover"
+                  : "text-zinc-400 hover:bg-transparent hover:text-zinc-200"
               }`}
             >
               <Icon className="h-4 w-4" aria-hidden="true" />
               {label}
-            </button>
+            </Button>
           ))}
         </div>
 
