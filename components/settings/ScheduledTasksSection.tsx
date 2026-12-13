@@ -218,7 +218,7 @@ export default function ScheduledTasksSection() {
           {tasks.map((task) => (
             <li
               key={task.id}
-              className="rounded-xl border border-white/[0.07] bg-chat-canvas p-4"
+              className="rounded-xl border border-line bg-chat-canvas p-4"
             >
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
@@ -275,9 +275,9 @@ export default function ScheduledTasksSection() {
       )}
 
       {formOpen ? (
-        <div className="space-y-3 rounded-xl border border-white/[0.07] bg-chat-canvas p-4">
+        <div className="space-y-3 rounded-xl border border-line bg-chat-canvas p-4">
           <label className="block">
-            <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-zinc-400">
+            <span className="text-xs font-semibold uppercase tracking-[0.18em] text-zinc-400">
               Name
             </span>
             <input
@@ -285,11 +285,11 @@ export default function ScheduledTasksSection() {
               onChange={(event) => setName(event.target.value)}
               placeholder="Morning digest"
               maxLength={80}
-              className="mt-2 h-10 w-full rounded-lg border border-white/[0.08] bg-surface px-3 text-sm text-zinc-100 outline-none placeholder:text-zinc-400 focus:border-gold/40"
+              className="mt-2 h-10 w-full rounded-lg border border-line bg-surface px-3 text-sm text-zinc-100 outline-none placeholder:text-zinc-400 focus:border-gold/40"
             />
           </label>
           <label className="block">
-            <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-zinc-400">
+            <span className="text-xs font-semibold uppercase tracking-[0.18em] text-zinc-400">
               Prompt to run
             </span>
             <textarea
@@ -298,7 +298,7 @@ export default function ScheduledTasksSection() {
               placeholder="Summarise today's top tech news in 5 bullets."
               maxLength={2000}
               rows={3}
-              className="mt-2 w-full resize-y rounded-lg border border-white/[0.08] bg-surface px-3 py-2 text-sm text-zinc-100 outline-none placeholder:text-zinc-400 focus:border-gold/40"
+              className="mt-2 w-full resize-y rounded-lg border border-line bg-surface px-3 py-2 text-sm text-zinc-100 outline-none placeholder:text-zinc-400 focus:border-gold/40"
             />
           </label>
           <div className="flex flex-wrap gap-2">
@@ -307,10 +307,10 @@ export default function ScheduledTasksSection() {
                 key={preset.label}
                 type="button"
                 onClick={() => setCron(preset.cron)}
-                className={`rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                className={`rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${
                   cron === preset.cron
-                    ? "border-gold/50 text-gold-hover"
-                    : "border-white/[0.1] text-zinc-400 hover:text-zinc-200"
+                    ? "border-gold/40 text-gold-hover"
+                    : "border-line text-zinc-400 hover:text-zinc-200"
                 }`}
               >
                 {preset.label}
@@ -318,24 +318,24 @@ export default function ScheduledTasksSection() {
             ))}
           </div>
           <label className="block">
-            <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-zinc-400">
+            <span className="text-xs font-semibold uppercase tracking-[0.18em] text-zinc-400">
               Schedule (cron: minute hour day month weekday)
             </span>
             <input
               value={cron}
               onChange={(event) => setCron(event.target.value)}
               placeholder="0 9 * * *"
-              className="mt-2 h-10 w-full rounded-lg border border-white/[0.08] bg-surface px-3 font-mono text-sm text-zinc-100 outline-none placeholder:text-zinc-400 focus:border-gold/40"
+              className="mt-2 h-10 w-full rounded-lg border border-line bg-surface px-3 font-mono text-sm text-zinc-100 outline-none placeholder:text-zinc-400 focus:border-gold/40"
             />
           </label>
           <label className="block">
-            <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-zinc-400">
+            <span className="text-xs font-semibold uppercase tracking-[0.18em] text-zinc-400">
               Deliver by
             </span>
             <select
               value={channel}
               onChange={(event) => setChannel(event.target.value)}
-              className="mt-2 h-10 w-full rounded-lg border border-white/[0.08] bg-surface px-3 text-sm text-zinc-100 outline-none focus:border-gold/40"
+              className="mt-2 h-10 w-full rounded-lg border border-line bg-surface px-3 text-sm text-zinc-100 outline-none focus:border-gold/40"
             >
               <option value="in_app">In-app chat</option>
               <option value="telegram">Telegram (needs linking)</option>
@@ -382,7 +382,7 @@ export default function ScheduledTasksSection() {
       {status && <p className="text-xs text-zinc-400">{status}</p>}
 
       <p className="flex items-center gap-2 text-xs text-zinc-400">
-        <BellRing className="h-3.5 w-3.5" />
+        <BellRing className="h-4 w-4" />
         Each run is one short answer (Flash-Lite). No agent loop runs on
         a schedule.
       </p>
