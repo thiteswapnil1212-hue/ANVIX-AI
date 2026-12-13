@@ -420,35 +420,29 @@ export default function AssistantPicker({
           })}
 
           {starterSplit.filtered && (
-            <button
+            <Button variant="ghost"
               type="button"
               onClick={() => setShowAll((current) => !current)}
               className="
-                flex w-full items-center gap-2
-                rounded-lg px-2.5 py-2 text-left
-                text-sm font-medium text-zinc-400
-                transition-colors hover:bg-fill-strong hover:text-zinc-200
+h-auto w-full justify-start gap-2 rounded-lg px-2.5 py-2 text-left text-sm font-medium text-zinc-400 hover:bg-fill-strong hover:text-zinc-200
               "
             >
               {showAll
                 ? "Show relevant only"
                 : `Show all assistants (${starterSplit.hiddenCount} more)`}
-            </button>
+            </Button>
           )}
 
           <div className="mt-1 border-t border-line-soft pt-1">
-            <button
+            <Button variant="ghost"
               type="button"
               onClick={() => pick("manage")}
               className="
-                flex w-full items-center gap-2
-                rounded-lg px-2.5 py-2 text-left
-                text-sm font-medium text-gold
-                transition-colors hover:bg-fill-strong
+h-auto w-full justify-start gap-2 rounded-lg px-2.5 py-2 text-left text-sm font-medium text-gold hover:bg-fill-strong hover:text-gold
               "
             >
               Manage assistants…
-            </button>
+            </Button>
           </div>
         </div>
       )}
