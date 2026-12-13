@@ -4,6 +4,7 @@ import { useState } from "react";
 import { FolderKanban, MoreHorizontal, Plus } from "lucide-react";
 import type { Space } from "@/lib/chat/spaces-api";
 import { Button } from "@/components/ui/button";
+import { TextInput } from "@/components/ui/text-input";
 
 /**
  * Spaces section for the chat sidebar (Wave 2).
@@ -296,13 +297,13 @@ export default function SpacesSection({
                     : "Instructions for every chat in this Space"}
                 </label>
                 {editingMode === "rename" ? (
-                  <input
+                  <TextInput
                     id="space-edit-field"
                     value={editValue}
                     onChange={(event) => setEditValue(event.target.value)}
                     maxLength={80}
                     autoFocus
-                    className="h-9 w-full rounded-lg border border-line bg-chat-canvas px-2.5 text-sm text-zinc-100 outline-none focus:border-gold/40"
+                    className="h-9 px-2.5"
                   />
                 ) : (
                   <textarea
@@ -438,14 +439,14 @@ export default function SpacesSection({
           >
             Space name
           </label>
-          <input
+          <TextInput
             id="new-space-name"
             value={newName}
             onChange={(event) => setNewName(event.target.value)}
             placeholder="Space name"
             maxLength={80}
             autoFocus
-            className="h-9 w-full rounded-lg border border-line bg-chat-canvas px-2.5 text-sm text-zinc-100 outline-none placeholder:text-zinc-400 focus:border-gold/40"
+            className="h-9 px-2.5"
           />
           <label
             htmlFor="new-space-instructions"
