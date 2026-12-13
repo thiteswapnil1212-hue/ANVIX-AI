@@ -45,7 +45,7 @@ export default function FollowUpChips({
           <span
             key={index}
             aria-hidden="true"
-            className="h-8 w-28 animate-pulse rounded-full border border-white/[0.08] bg-white/[0.04]"
+            className="h-8 w-28 animate-pulse rounded-full border border-line-soft bg-fill"
           />
         ))}
       </div>
@@ -79,7 +79,7 @@ export default function FollowUpChips({
       onClick={onRequest}
       className="mt-3 rounded-full"
     >
-      <Sparkles className="h-3.5 w-3.5 text-gold/80" aria-hidden="true" />
+      <Sparkles className="h-4 w-4 text-gold/70" aria-hidden="true" />
       Suggest follow-ups
     </Button>
   );
