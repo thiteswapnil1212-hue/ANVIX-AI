@@ -7,6 +7,7 @@ import { slugifyRepoName } from "@/lib/github/github";
 import type { GeneratedProject } from "@/lib/project/project-schema";
 import { getAuthHeaders } from "@/lib/api/auth-headers";
 import { Button } from "@/components/ui/button";
+import { TextInput } from "@/components/ui/text-input";
 
 interface GitHubPushButtonProps {
   project: GeneratedProject;
@@ -137,12 +138,12 @@ export default function GitHubPushButton({ project }: GitHubPushButtonProps) {
             <span className="text-xs uppercase tracking-[0.14em] text-zinc-400">
               Repo name
             </span>
-            <input
+            <TextInput
               type="text"
               value={repoName}
               onChange={(event) => setRepoName(event.target.value)}
               maxLength={100}
-              className="mt-1 w-full rounded-lg border border-line bg-chat-canvas px-2 py-1.5 font-mono text-xs text-zinc-200 outline-none"
+              className="h-auto mt-1 px-2 py-1.5 font-mono text-xs text-zinc-200"
             />
           </label>
 
