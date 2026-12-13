@@ -37,11 +37,11 @@ test("home fix 1: the empty state mounts no Voice chat (beta) block", () => {
 // height, so it grows and the icon/title/folder stay aligned.
 test("home fix 2: the sidebar preview wraps to two lines", () => {
   assert.ok(
-    threadRow.includes("line-clamp-2 break-words text-[10px]"),
+    threadRow.includes("line-clamp-2 break-words text-xs"),
     "the preview must use line-clamp-2, not single-line truncate"
   );
   assert.ok(
-    !threadRow.includes("mt-1 truncate text-[10px]"),
+    !threadRow.includes("mt-1 truncate text-xs"),
     "the preview must not be single-line truncate anymore"
   );
 });
