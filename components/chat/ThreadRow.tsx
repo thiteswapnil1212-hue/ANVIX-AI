@@ -126,7 +126,7 @@ export default function ThreadRow({
           transition-colors duration-150
           focus-visible:outline-none
           focus-visible:ring-1
-          focus-visible:ring-gold/60
+          focus-visible:ring-gold/70
           ${
             active
               ? "bg-[#292821] text-white shadow-[inset_0_0_0_1px_rgba(212,175,55,0.10)]"
@@ -183,7 +183,7 @@ export default function ThreadRow({
                 }}
                 onBlur={() => onCommitRename(thread.id)}
                 className="
-                  w-full rounded-md border
+                  w-full rounded-lg border
                   border-gold/40 bg-surface-2
                   px-2 py-1 text-xs text-zinc-100
                   outline-none focus:border-gold/70
@@ -193,7 +193,7 @@ export default function ThreadRow({
               <>
                 <p
                   className={`
-                    truncate text-[12px] font-medium
+                    truncate text-xs font-medium
                     ${active ? "text-zinc-100" : "text-zinc-300"}
                   `}
                 >
@@ -201,14 +201,14 @@ export default function ThreadRow({
                 </p>
 
                 {thread.preview && (
-                  <p className="mt-1 line-clamp-2 break-words text-[10px] leading-4 text-zinc-400">
+                  <p className="mt-1 line-clamp-2 break-words text-xs leading-4 text-zinc-400">
                     {thread.preview}
                   </p>
                 )}
 
                 {thread.folder && (
-                  <p className="mt-1 flex items-center gap-1 truncate text-[10px] font-medium text-gold/80">
-                    <Folder className="h-3 w-3 shrink-0" aria-hidden="true" />
+                  <p className="mt-1 flex items-center gap-1 truncate text-xs font-medium text-gold/70">
+                    <Folder className="h-4 w-4 shrink-0" aria-hidden="true" />
                     <span className="truncate">{thread.folder}</span>
                   </p>
                 )}
@@ -237,7 +237,7 @@ export default function ThreadRow({
             focus-visible:opacity-100
             focus-visible:outline-none
             focus-visible:ring-1
-            focus-visible:ring-gold/60
+            focus-visible:ring-gold/70
             ${
               menuOpen
                 ? "bg-[#343438] text-zinc-100 opacity-100"
@@ -266,7 +266,7 @@ export default function ThreadRow({
               overflow-hidden rounded-xl
               border border-[#353539]
               bg-[#202023] p-1
-              shadow-[0_12px_36px_rgba(0,0,0,0.55)]
+              shadow-popover
             "
           >
             <button
@@ -283,7 +283,7 @@ export default function ThreadRow({
                 hover:bg-[#303034] hover:text-white
               "
             >
-              <Pin className="h-3.5 w-3.5 text-zinc-400" />
+              <Pin className="h-4 w-4 text-zinc-400" />
               {thread.pinned ? "Unpin chat" : "Pin chat"}
             </button>
 
@@ -298,7 +298,7 @@ export default function ThreadRow({
                 hover:bg-[#303034] hover:text-white
               "
             >
-              <Pencil className="h-3.5 w-3.5 text-zinc-400" />
+              <Pencil className="h-4 w-4 text-zinc-400" />
               Rename
             </button>
 
@@ -314,12 +314,12 @@ export default function ThreadRow({
                   hover:bg-[#303034] hover:text-white
                 "
               >
-                <Folder className="h-3.5 w-3.5 text-zinc-400" />
+                <Folder className="h-4 w-4 text-zinc-400" />
                 Organize (folder / tags)
               </button>
             )}
 
-            <div className="my-1 border-t border-white/[0.06]" />
+            <div className="my-1 border-t border-line-soft" />
 
             {confirmingDelete ? (
               <div className="px-3 py-2" role="group" aria-label="Confirm delete">
@@ -358,7 +358,7 @@ export default function ThreadRow({
                   hover:bg-red-500/10 hover:text-red-300
                 "
               >
-                <Trash2 className="h-3.5 w-3.5" />
+                <Trash2 className="h-4 w-4" />
                 Delete chat
               </button>
             )}
@@ -374,7 +374,7 @@ export default function ThreadRow({
           "
           aria-label={`Organize ${title}`}
         >
-          <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-400">
+          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-zinc-400">
             Folder
           </p>
           <div className="mt-2 flex flex-wrap gap-1">
@@ -383,12 +383,12 @@ export default function ThreadRow({
               onClick={() => onCommitFolder(thread, null)}
               aria-pressed={!thread.folder}
               className={`
-                rounded-full border px-2.5 py-1 text-[11px]
+                rounded-full border px-2.5 py-1 text-xs
                 font-medium transition-colors
                 ${
                   !thread.folder
-                    ? "border-gold/50 bg-gold/10 text-gold-hover"
-                    : "border-zinc-700 text-zinc-400 hover:bg-zinc-800/70 hover:text-zinc-200"
+                    ? "border-gold/40 bg-gold/10 text-gold-hover"
+                    : "border-line text-zinc-400 hover:bg-fill-strong hover:text-zinc-200"
                 }
               `}
             >
@@ -401,12 +401,12 @@ export default function ThreadRow({
                 onClick={() => onCommitFolder(thread, folder.name)}
                 aria-pressed={thread.folder === folder.name}
                 className={`
-                  rounded-full border px-2.5 py-1 text-[11px]
+                  rounded-full border px-2.5 py-1 text-xs
                   font-medium transition-colors
                   ${
                     thread.folder === folder.name
-                      ? "border-gold/50 bg-gold/10 text-gold-hover"
-                      : "border-zinc-700 text-zinc-400 hover:bg-zinc-800/70 hover:text-zinc-200"
+                      ? "border-gold/40 bg-gold/10 text-gold-hover"
+                      : "border-line text-zinc-400 hover:bg-fill-strong hover:text-zinc-200"
                   }
                 `}
               >
@@ -431,7 +431,7 @@ export default function ThreadRow({
               aria-label="New folder name"
               className="
                 min-w-0 flex-1 rounded-lg border
-                border-zinc-700 bg-surface-2
+                border-line bg-surface-2
                 px-2.5 py-1.5 text-xs text-zinc-200
                 outline-none placeholder:text-zinc-400
                 focus:border-gold/40
@@ -446,7 +446,7 @@ export default function ThreadRow({
             </Button>
           </div>
 
-          <p className="mt-3 text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-400">
+          <p className="mt-3 text-xs font-semibold uppercase tracking-[0.14em] text-zinc-400">
             Tags
           </p>
           <div className="mt-2 flex gap-1.5">
@@ -463,7 +463,7 @@ export default function ThreadRow({
               aria-label="Tags, comma separated"
               className="
                 min-w-0 flex-1 rounded-lg border
-                border-zinc-700 bg-surface-2
+                border-line bg-surface-2
                 px-2.5 py-1.5 text-xs text-zinc-200
                 outline-none placeholder:text-zinc-400
                 focus:border-gold/40
@@ -478,8 +478,8 @@ export default function ThreadRow({
             </Button>
           </div>
           {thread.tags && thread.tags.length > 0 && (
-            <p className="mt-2 flex flex-wrap items-center gap-1 text-[11px] text-zinc-400">
-              <Tag className="h-3 w-3" aria-hidden="true" />
+            <p className="mt-2 flex flex-wrap items-center gap-1 text-xs text-zinc-400">
+              <Tag className="h-4 w-4" aria-hidden="true" />
               {thread.tags.join(", ")}
             </p>
           )}
@@ -488,9 +488,9 @@ export default function ThreadRow({
             type="button"
             onClick={onCloseOrganize}
             className="
-              mt-3 w-full rounded-lg border border-zinc-700
+              mt-3 w-full rounded-lg border border-line
               px-2.5 py-1.5 text-xs font-medium
-              text-zinc-300 transition hover:bg-zinc-800/70
+              text-zinc-300 transition hover:bg-fill-strong
             "
           >
             Done
