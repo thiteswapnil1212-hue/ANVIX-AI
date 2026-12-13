@@ -166,11 +166,11 @@ export default function PastResearchRuns() {
             key={run.id}
             className="border-b border-line-soft last:border-b-0"
           >
-            <button
+            <Button variant="ghost"
               type="button"
               onClick={() => void handleToggle(run)}
               aria-expanded={open}
-              className="flex w-full items-start justify-between gap-3 px-1 py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/70"
+              className="h-auto w-full items-start justify-between gap-3 whitespace-normal rounded-none px-1 py-3 text-left hover:bg-transparent"
             >
               <span className="min-w-0">
                 <span className="block truncate text-sm font-medium text-zinc-100">
@@ -188,7 +188,7 @@ export default function PastResearchRuns() {
               >
                 {statusLabel(run)}
               </span>
-            </button>
+            </Button>
 
             {open && (
               <div className="border-t border-line-soft px-1 py-4">
