@@ -89,7 +89,7 @@ export default function DeleteAccountSection() {
   }
 
   return (
-    <div className="space-y-4 rounded-2xl border border-red-500/30 bg-red-500/[0.04] p-5">
+    <div className="space-y-4 rounded-card border border-red-500/30 bg-red-500/[0.04] p-5">
       <div className="flex items-start gap-3">
         <Trash2 className="mt-0.5 h-5 w-5 shrink-0 text-red-300" />
         <div>
@@ -128,7 +128,7 @@ export default function DeleteAccountSection() {
         type="button"
         disabled={!confirmed || busy}
         onClick={() => void deleteAccount()}
-        className="bg-red-500 text-xs text-white hover:bg-red-600"
+        className="bg-red-600 text-sm text-white hover:bg-red-700"
       >
         {busy ? "Deleting…" : "Delete my account"}
       </Button>
