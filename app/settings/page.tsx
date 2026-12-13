@@ -403,21 +403,21 @@ function SettingsPageContent() {
     >
       <div className="mx-auto w-full max-w-6xl space-y-8 pb-10">
         {/* HERO */}
-        <section className="relative isolate overflow-hidden rounded-3xl border border-white/[0.08] bg-surface">
+        <section className="relative isolate overflow-hidden rounded-card border border-line bg-surface">
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute -right-24 -top-28 -z-10 h-72 w-72 rounded-full bg-gold/[0.08] blur-[100px]"
+            className="pointer-events-none absolute -right-24 -top-28 -z-10 h-72 w-72 rounded-full bg-gold/10 blur-[100px]"
           />
 
           <div className="relative p-5 sm:p-8 lg:p-9">
             <div className="flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
               <div>
                 <div className="mb-4 flex items-center gap-3">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-gold/20 bg-gold/[0.07]">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-gold/20 bg-gold/10">
                     <SlidersHorizontal className="h-4 w-4 text-gold" />
                   </div>
 
-                  <span className="text-[10px] font-semibold uppercase tracking-[0.2em] text-gold">
+                  <span className="text-xs font-semibold uppercase tracking-[0.2em] text-gold">
                     ANVIX / Control center
                   </span>
                 </div>
@@ -432,7 +432,7 @@ function SettingsPageContent() {
                 </p>
               </div>
 
-              <div className="flex w-fit items-center gap-2 rounded-full border border-white/[0.08] bg-white/[0.03] px-3 py-2">
+              <div className="flex w-fit items-center gap-2 rounded-full border border-line-soft bg-fill-soft px-3 py-2">
                 <span className="h-1.5 w-1.5 rounded-full bg-gold" />
                 <span className="text-xs text-zinc-400">
                   Workspace preferences
@@ -445,7 +445,7 @@ function SettingsPageContent() {
         {/* SETTINGS CATEGORIES */}
         <section>
           <div className="mb-5">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-gold">
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-gold">
               Configuration
             </p>
 
@@ -504,17 +504,17 @@ function SettingsPageContent() {
                     }
                   }}
                   className="
-                    group flex w-full items-start gap-4 rounded-2xl
-                    border border-white/[0.07] bg-surface p-4
+                    group flex w-full items-start gap-4 rounded-card
+                    border border-line bg-surface p-4
                     text-left transition-all duration-200
                     hover:border-gold/20 hover:bg-surface-2
                     focus-visible:outline-none focus-visible:ring-2
-                    focus-visible:ring-gold/50
+                    focus-visible:ring-gold/40
                     disabled:cursor-default disabled:opacity-75
                     sm:p-5
                   "
                 >
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-gold/15 bg-gold/[0.06] transition-colors group-hover:bg-gold/[0.1]">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-gold/20 bg-gold/10 transition-colors group-hover:bg-gold/[0.1]">
                     {section.title === "Google Calendar" ? (
                       <GoogleCalendarMark className="h-5 w-5" />
                     ) : (
@@ -531,7 +531,7 @@ function SettingsPageContent() {
                       {available ? (
                         <ChevronRight className="h-4 w-4 shrink-0 text-zinc-400 transition-transform group-hover:translate-x-0.5 group-hover:text-zinc-300" />
                       ) : (
-                        <span className="shrink-0 rounded-full border border-white/[0.07] px-2 py-1 text-[9px] text-zinc-400">
+                        <span className="shrink-0 rounded-full border border-line-soft px-2 py-1 text-xs text-zinc-400">
                           Coming soon
                         </span>
                       )}
@@ -550,7 +550,7 @@ function SettingsPageContent() {
         {/* ACCOUNT */}
         <section id="account-settings" className="mb-10 scroll-mt-24">
           <div className="mb-5">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-gold">
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-gold">
               Profile
             </p>
 
@@ -559,7 +559,7 @@ function SettingsPageContent() {
             </h2>
           </div>
 
-          <div className="rounded-2xl border border-white/[0.07] bg-surface p-5">
+          <div className="rounded-card border border-line bg-surface p-5">
             {loading ? (
               <p className="text-sm leading-6 text-zinc-400">
                 Checking your account…
@@ -579,14 +579,14 @@ function SettingsPageContent() {
                   />
                   <div className="min-w-0 flex-1 space-y-4">
                 <div>
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-zinc-400">
+                  <p className="text-xs font-semibold uppercase tracking-[0.18em] text-zinc-400">
                     Email
                   </p>
                   <p className="mt-1 text-sm text-zinc-200">{user?.email}</p>
                 </div>
 
                 <div>
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-zinc-400">
+                  <p className="text-xs font-semibold uppercase tracking-[0.18em] text-zinc-400">
                     Sign-in method
                   </p>
                   <p className="mt-1 text-sm text-zinc-200">
@@ -596,7 +596,7 @@ function SettingsPageContent() {
 
                 {storedProfile?.createdAt && (
                   <div>
-                    <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-zinc-400">
+                    <p className="text-xs font-semibold uppercase tracking-[0.18em] text-zinc-400">
                       Member since
                     </p>
                     <p className="mt-1 text-sm text-zinc-200">
@@ -610,7 +610,7 @@ function SettingsPageContent() {
                 <div>
                   <label
                     htmlFor="display-name"
-                    className="text-[10px] font-semibold uppercase tracking-[0.18em] text-zinc-400"
+                    className="text-xs font-semibold uppercase tracking-[0.18em] text-zinc-400"
                   >
                     Display name
                   </label>
@@ -621,7 +621,7 @@ function SettingsPageContent() {
                       value={displayName}
                       onChange={(event) => setDisplayName(event.target.value)}
                       placeholder="Your name"
-                      className="h-10 min-w-56 flex-1 rounded-lg border border-white/[0.08] bg-chat-canvas px-3 text-sm text-zinc-100 outline-none transition placeholder:text-zinc-400 focus:border-gold/40"
+                      className="h-10 min-w-56 flex-1 rounded-lg border border-line bg-chat-canvas px-3 text-sm text-zinc-100 outline-none transition placeholder:text-zinc-400 focus:border-gold/40"
                     />
 
                     <Button
@@ -661,7 +661,7 @@ function SettingsPageContent() {
         {/* USAGE TODAY */}
         <section id="usage-settings" className="scroll-mt-24">
           <div className="mb-5">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-gold">
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-gold">
               Usage
             </p>
 
@@ -679,7 +679,7 @@ function SettingsPageContent() {
             </p>
           </div>
 
-          <div className="rounded-2xl border border-white/[0.07] bg-surface p-5">
+          <div className="rounded-card border border-line bg-surface p-5">
             {!usageLoaded ? (
               <p className="text-sm leading-6 text-zinc-400">
                 Loading your usage…
@@ -703,7 +703,7 @@ function SettingsPageContent() {
                       </span>
                     </div>
                     <div
-                      className="mt-2 h-2 overflow-hidden rounded-full bg-white/[0.06]"
+                      className="mt-2 h-2 overflow-hidden rounded-full bg-fill"
                       role="progressbar"
                       aria-valuenow={meter.used}
                       aria-valuemin={0}
@@ -717,7 +717,7 @@ function SettingsPageContent() {
                     </div>
                   </div>
                 ))}
-                <p className="text-[11px] leading-5 text-zinc-400">
+                <p className="text-xs leading-5 text-zinc-400">
                   Counts from today&apos;s hourly totals (UTC day). The
                   daily numbers are a guide, not a hard cap — requests are
                   limited to 30 per minute.
@@ -730,7 +730,7 @@ function SettingsPageContent() {
         {/* YOUR API KEY (BYOK) */}
         <section id="byok-settings" className="scroll-mt-24">
           <div className="mb-5">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-gold">
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-gold">
               API Keys
             </p>
 
@@ -741,7 +741,7 @@ function SettingsPageContent() {
             <p className="mt-1 text-sm text-zinc-400">
               Optional. Get a free key from{" "}
               <span className="inline-flex items-center gap-1 align-middle">
-                <GoogleMark className="h-3.5 w-3.5" />
+                <GoogleMark className="h-4 w-4" />
                 Google AI Studio
               </span>{" "}
               (no card needed) and your chats run on your own quota instead
@@ -750,7 +750,7 @@ function SettingsPageContent() {
             </p>
           </div>
 
-          <div className="rounded-2xl border border-white/[0.07] bg-surface p-5">
+          <div className="rounded-card border border-line bg-surface p-5">
             {loading ? (
               <p className="text-sm leading-6 text-zinc-400">
                 Checking your account…
@@ -822,7 +822,7 @@ function SettingsPageContent() {
                 <div>
                   <label
                     htmlFor="byok-key"
-                    className="text-[10px] font-semibold uppercase tracking-[0.18em] text-zinc-400"
+                    className="text-xs font-semibold uppercase tracking-[0.18em] text-zinc-400"
                   >
                     {byokStatus?.hasKey
                       ? "Replace key (paste a new one to rotate)"
@@ -836,7 +836,7 @@ function SettingsPageContent() {
                       value={byokKeyInput}
                       onChange={(event) => setByokKeyInput(event.target.value)}
                       placeholder="AIza…"
-                      className="h-10 min-w-56 flex-1 rounded-lg border border-white/[0.08] bg-chat-canvas px-3 text-sm text-zinc-100 outline-none transition placeholder:text-zinc-400 focus:border-gold/40"
+                      className="h-10 min-w-56 flex-1 rounded-lg border border-line bg-chat-canvas px-3 text-sm text-zinc-100 outline-none transition placeholder:text-zinc-400 focus:border-gold/40"
                     />
                     <Button
                       type="button"
@@ -879,7 +879,7 @@ function SettingsPageContent() {
         {/* PUBLIC API KEYS */}
         <section id="public-api-settings" className="scroll-mt-24">
           <div className="mb-5">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-gold">
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-gold">
               Public API
             </p>
 
@@ -895,7 +895,7 @@ function SettingsPageContent() {
             </p>
           </div>
 
-          <div className="rounded-2xl border border-white/[0.07] bg-surface p-5">
+          <div className="rounded-card border border-line bg-surface p-5">
             <ApiKeysPanel />
           </div>
         </section>
@@ -903,7 +903,7 @@ function SettingsPageContent() {
         {/* PAST DEEP RESEARCH RUNS */}
         <section id="research-settings" className="scroll-mt-24">
           <div className="mb-5">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-gold">
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-gold">
               Deep research
             </p>
 
@@ -917,7 +917,7 @@ function SettingsPageContent() {
             </p>
           </div>
 
-          <div className="rounded-2xl border border-white/[0.07] bg-surface p-5">
+          <div className="rounded-card border border-line bg-surface p-5">
             <PastResearchRuns />
           </div>
         </section>
@@ -925,7 +925,7 @@ function SettingsPageContent() {
         {/* SCHEDULED TASKS (Wave 2) */}
         <section id="scheduled-tasks" className="scroll-mt-24">
           <div className="mb-5">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-gold">
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-gold">
               Scheduled tasks
             </p>
 
@@ -940,7 +940,7 @@ function SettingsPageContent() {
             </p>
           </div>
 
-          <div className="rounded-2xl border border-white/[0.07] bg-surface p-5">
+          <div className="rounded-card border border-line bg-surface p-5">
             <ScheduledTasksSection />
           </div>
         </section>
@@ -948,7 +948,7 @@ function SettingsPageContent() {
         {/* DOCUMENTS FOR CHAT / RAG (Wave 2) */}
         <section id="rag-documents" className="scroll-mt-24">
           <div className="mb-5">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-gold">
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-gold">
               Your documents
             </p>
 
@@ -962,7 +962,7 @@ function SettingsPageContent() {
             </p>
           </div>
 
-          <div className="rounded-2xl border border-white/[0.07] bg-surface p-5">
+          <div className="rounded-card border border-line bg-surface p-5">
             <RagDocumentsSection />
           </div>
         </section>
@@ -970,7 +970,7 @@ function SettingsPageContent() {
         {/* CUSTOM INSTRUCTIONS (v1 base layer) */}
         <section id="custom-instructions" className="mb-10 scroll-mt-24">
           <div className="mb-5">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-gold">
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-gold">
               Personalization
             </p>
 
@@ -984,7 +984,7 @@ function SettingsPageContent() {
             </p>
           </div>
 
-          <div className="rounded-2xl border border-white/[0.07] bg-surface p-5">
+          <div className="rounded-card border border-line bg-surface p-5">
             <div className="space-y-3">
               <label htmlFor="custom-instructions-input" className="sr-only">
                 Custom instructions
@@ -999,7 +999,7 @@ function SettingsPageContent() {
                 rows={4}
                 maxLength={4000}
                 disabled={customInstructionsLoading}
-                className="w-full rounded-lg border border-white/[0.08] bg-chat-canvas px-3 py-2 text-sm leading-6 text-zinc-100 outline-none placeholder:text-zinc-400 focus:border-gold/40 disabled:opacity-60"
+                className="w-full rounded-lg border border-line bg-chat-canvas px-3 py-2 text-sm leading-6 text-zinc-100 outline-none placeholder:text-zinc-400 focus:border-gold/40 disabled:opacity-60"
               />
               <div className="flex flex-wrap items-center gap-3">
                 <Button
@@ -1010,7 +1010,7 @@ function SettingsPageContent() {
                 >
                   Save instructions
                 </Button>
-                <span className="text-[11px] text-zinc-400">
+                <span className="text-xs text-zinc-400">
                   {customInstructionsLoading
                     ? "Loading your instructions…"
                     : `${customInstructions.length}/4000 characters`}
@@ -1026,7 +1026,7 @@ function SettingsPageContent() {
         {/* MEMORY v2 */}
         <section id="memory-settings" className="mb-10 scroll-mt-24">
           <div className="mb-5">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-gold">
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-gold">
               Memory
             </p>
 
@@ -1041,7 +1041,7 @@ function SettingsPageContent() {
             </p>
           </div>
 
-          <div className="rounded-2xl border border-white/[0.07] bg-surface p-5">
+          <div className="rounded-card border border-line bg-surface p-5">
             <p className="text-xs leading-5 text-zinc-400">
               Memories are stored per user, only you can see them, and
               every one can be edited or deleted here. Deleting is
@@ -1071,7 +1071,7 @@ function SettingsPageContent() {
                 {memories.map((memory) => (
                   <li
                     key={memory.id}
-                    className="rounded-lg border border-white/[0.06] bg-black/20 px-3 py-2.5"
+                    className="rounded-lg border border-line-soft bg-black/20 px-3 py-2.5"
                   >
                     {editingMemoryId === memory.id ? (
                       <div className="flex flex-wrap items-center gap-2">
@@ -1088,7 +1088,7 @@ function SettingsPageContent() {
                             setEditingMemoryText(event.target.value)
                           }
                           maxLength={280}
-                          className="h-9 min-w-56 flex-1 rounded-lg border border-white/[0.08] bg-chat-canvas px-3 text-sm text-zinc-100 outline-none focus:border-gold/40"
+                          className="h-9 min-w-56 flex-1 rounded-lg border border-line bg-chat-canvas px-3 text-sm text-zinc-100 outline-none focus:border-gold/40"
                         />
                         <Button
                           type="button"
@@ -1111,7 +1111,7 @@ function SettingsPageContent() {
                           <p className="text-sm leading-6 text-zinc-200">
                             {memory.fact}
                           </p>
-                          <p className="mt-0.5 text-[11px] text-zinc-400">
+                          <p className="mt-0.5 text-xs text-zinc-400">
                             Saved{" "}
                             {new Date(memory.createdAt).toLocaleDateString()}
                           </p>
@@ -1150,7 +1150,7 @@ function SettingsPageContent() {
         {/* NOTIFICATIONS + INSTALL */}
         <section>
           <div className="mb-5">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-gold">
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-gold">
               Notifications
             </p>
 
@@ -1164,7 +1164,7 @@ function SettingsPageContent() {
           </div>
 
           <div className="grid gap-3">
-            <div className="rounded-2xl border border-white/[0.07] bg-surface p-5 sm:p-6">
+            <div className="rounded-card border border-line bg-surface p-5 sm:p-6">
               <h3 className="text-sm font-semibold text-white">
                 Install ANVIX
               </h3>
@@ -1190,10 +1190,10 @@ function SettingsPageContent() {
         </section>
 
         {/* KEYBOARD SHORTCUTS */}
-        <section className="rounded-2xl border border-white/[0.07] bg-surface p-5 sm:p-6">
+        <section className="rounded-card border border-line bg-surface p-5 sm:p-6">
           <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
             <div className="flex items-start gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/[0.08] bg-black/20">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-line bg-black/20">
                 <Keyboard className="h-4 w-4 text-gold" />
               </div>
 
@@ -1211,9 +1211,9 @@ function SettingsPageContent() {
               {shortcuts.map((shortcut) => (
                 <div
                   key={shortcut.label}
-                  className="flex items-center justify-between gap-3 rounded-lg border border-white/[0.06] bg-black/20 px-3 py-2"
+                  className="flex items-center justify-between gap-3 rounded-lg border border-line-soft bg-black/20 px-3 py-2"
                 >
-                  <span className="text-[11px] text-zinc-400">
+                  <span className="text-xs text-zinc-400">
                     {shortcut.label}
                   </span>
 
@@ -1221,7 +1221,7 @@ function SettingsPageContent() {
                     {shortcut.keys.map((key) => (
                       <kbd
                         key={key}
-                        className="rounded-md border border-white/[0.1] bg-white/[0.04] px-1.5 py-0.5 text-[9px] font-medium text-zinc-400"
+                        className="rounded-lg border border-line bg-fill px-1.5 py-0.5 text-xs font-medium text-zinc-400"
                       >
                         {key}
                       </kbd>
