@@ -35,6 +35,12 @@ import { NAV_LINKS, isNavLinkActive } from "@/lib/nav-links";
  * H-11/H-12/H-18: the section list derives from the one NAV_LINKS
  * source (lib/nav-links, incl. Settings; Calendar decision-gated
  * there as a dead-end route), with Home (`/`) first.
+ *
+ * UX lane item 13 (2026-12-13): on desktop lg+ the chat headers
+ * now render all six NAV_LINKS inline (sidebar open AND
+ * collapsed), so ChatLayout hides this menu at lg+ — it remains
+ * the wayfinding control on mobile and md widths, where no
+ * inline nav fits.
  */
 export type SectionsNavItem = {
   href: string;
