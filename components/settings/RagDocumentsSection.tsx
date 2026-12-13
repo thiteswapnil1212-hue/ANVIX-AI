@@ -197,7 +197,7 @@ export default function RagDocumentsSection() {
           value={uploadSpaceId}
           disabled={busy}
           onChange={(event) => setUploadSpaceId(event.target.value)}
-          className="h-10 rounded-lg border border-white/[0.1] bg-chat-canvas px-3 text-xs font-medium text-zinc-200 outline-none transition hover:border-gold/40 focus:border-gold/40 disabled:opacity-50"
+          className="h-10 rounded-lg border border-line bg-chat-canvas px-3 text-xs font-medium text-zinc-200 outline-none transition hover:border-gold/40 focus:border-gold/40 disabled:opacity-50"
         >
           <option value="">My documents</option>
           {spaces.map((space) => (
@@ -227,7 +227,7 @@ export default function RagDocumentsSection() {
           {documents.map((document) => (
             <li
               key={document.id}
-              className="flex items-start justify-between gap-3 rounded-xl border border-white/[0.07] bg-chat-canvas p-4"
+              className="flex items-start justify-between gap-3 rounded-xl border border-line bg-chat-canvas p-4"
             >
               <div className="min-w-0">
                 <p className="flex items-center gap-2 text-sm font-medium text-zinc-100">
