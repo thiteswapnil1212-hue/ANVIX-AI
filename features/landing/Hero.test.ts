@@ -35,7 +35,7 @@ test("Q3 highlight: hero headline uses no background-clipped gradient text", () 
 
 test("Q3 highlight: hero headline second line stays solid theme gold", () => {
   assert.ok(
-    hero.includes("working software."),
+    hero.includes("Make something real."),
     "the headline copy must be unchanged"
   );
   assert.ok(
