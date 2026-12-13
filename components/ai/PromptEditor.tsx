@@ -355,7 +355,7 @@ Describe your product, who it's for, the features you need, and any preferred te
               outline-none
               placeholder:text-zinc-400
               disabled:cursor-not-allowed
-              disabled:opacity-60
+              disabled:opacity-50
               sm:min-h-[230px] sm:px-5
               sm:text-base
             "
@@ -423,24 +423,16 @@ Describe your product, who it's for, the features you need, and any preferred te
               const active = prompt === example.prompt;
 
               return (
-                <button
+                <Button variant="outline"
                   key={example.title}
                   type="button"
                   disabled={loading}
                   onClick={() => updatePrompt(example.prompt)}
-                  className={`
-                    group relative flex min-w-0
-                    items-start gap-3 rounded-xl
-                    border p-3.5 text-left
-                    transition-all duration-200
-                    disabled:cursor-not-allowed
-                    disabled:opacity-50
-                    ${
+                  className={`group relative h-auto min-w-0 items-start justify-start gap-3 whitespace-normal rounded-xl border p-3.5 text-left ${
                       active
-                        ? "border-gold/40 bg-gold/10"
+                        ? "border-gold/40 bg-gold/10 hover:bg-gold/10"
                         : "border-line-soft bg-fill-soft hover:border-gold/20 hover:bg-fill"
-                    }
-                  `}
+                    }`}
                 >
                   <div
                     className="
@@ -470,7 +462,7 @@ Describe your product, who it's for, the features you need, and any preferred te
                       {example.description}
                     </p>
                   </div>
-                </button>
+                </Button>
               );
             })}
           </div>
