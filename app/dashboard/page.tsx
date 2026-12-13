@@ -152,20 +152,20 @@ function DashboardPageContent() {
 
   return (
     <AppShell>
-      <main className="mx-auto w-full max-w-7xl">
+      <main className="mx-auto w-full max-w-7xl px-4 sm:px-6">
         {/* Header */}
         <div className="mb-8 flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-line-soft bg-surface-3/70 px-3 py-1.5 text-xs font-medium text-zinc-400">
+            <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-line-soft bg-surface-3/70 px-3 py-1.5 text-micro font-medium text-zinc-400">
               <Sparkles className="h-4 w-4 text-gold" />
               Your ANVIX home
             </div>
 
-            <h1 className="text-3xl font-semibold tracking-tight text-white sm:text-4xl">
+            <h1 className="text-h1 text-white">
               {"Welcome back"}
             </h1>
 
-            <p className="mt-2 max-w-2xl text-sm leading-6 text-zinc-400">
+            <p className="mt-2 max-w-2xl text-body text-zinc-400">
               Ask questions, create things, and pick up where you left off.
             </p>
           </div>
@@ -175,7 +175,7 @@ function DashboardPageContent() {
             className="inline-flex h-9 w-fit items-center gap-2 rounded-xl bg-gold px-3.5 text-sm font-medium text-black transition hover:bg-gold-hover"
           >
             <Plus className="h-4 w-4" />
-            New project
+            Create from a prompt
             <ArrowRight className="h-4 w-4" />
           </Link>
         </div>
@@ -203,8 +203,8 @@ function DashboardPageContent() {
                   <p className="text-sm font-medium text-white">
                     What do you want to build?
                   </p>
-                  <p className="mt-1 text-xs text-zinc-400">
-                    Start with a natural-language idea
+                  <p className="mt-1 text-small text-zinc-400">
+                    Describe it in a prompt — no name needed to start
                   </p>
                 </div>
               </div>
@@ -225,7 +225,7 @@ function DashboardPageContent() {
             icon={<FolderGit2 aria-hidden="true" />}
             action={
               project || visibleCloudProjects.length > 0 ? (
-                <span className="hidden rounded-full border border-line-soft bg-surface-3 px-3 py-1 text-xs text-zinc-400 sm:inline-flex">
+                <span className="hidden rounded-full border border-line-soft bg-surface-3 px-3 py-1 text-micro text-zinc-400 sm:inline-flex">
                   {visibleCloudProjects.length > 0
                     ? `${visibleCloudProjects.length} saved project${visibleCloudProjects.length === 1 ? "" : "s"}`
                     : `${projectFileCount} files`}
@@ -254,11 +254,11 @@ function DashboardPageContent() {
                   <FolderGit2 className="h-5 w-5 text-zinc-400" />
                 </div>
 
-                <h3 className="text-sm font-medium text-white">
+                <h3 className="text-h3 text-white">
                   {"Couldn't load your saved projects"}
                 </h3>
 
-                <p className="mt-2 max-w-sm text-xs leading-5 text-zinc-400">
+                <p className="mt-2 max-w-sm text-small text-zinc-400">
                   Something went wrong while loading your projects. Your
                   saved projects are still there — try loading them again.
                 </p>
@@ -275,7 +275,7 @@ function DashboardPageContent() {
             ) : project || visibleCloudProjects.length > 0 ? (
               <div className="divide-y divide-line-soft">
                 {cloudProjectsFailed && (
-                  <p className="py-3 text-xs leading-5 text-zinc-400">
+                  <p className="py-3 text-small text-zinc-400">
                     {"Couldn't load your saved projects — showing the project saved in this browser. "}
                     <Button variant="link"
                       type="button"
@@ -309,7 +309,7 @@ function DashboardPageContent() {
                         <p className="text-sm font-medium text-zinc-200">
                           {cloudProject.name}
                         </p>
-                        <p className="mt-0.5 text-xs text-zinc-400">
+                        <p className="mt-0.5 text-micro text-zinc-400">
                           {cloudProject.framework} · {cloudProject.files.length}{" "}
                           files · Saved to your account
                         </p>
@@ -326,20 +326,20 @@ function DashboardPageContent() {
                   <FolderGit2 className="h-5 w-5 text-zinc-400" />
                 </div>
 
-                <h3 className="text-sm font-medium text-white">
+                <h3 className="text-h3 text-white">
                   No projects yet
                 </h3>
 
-                <p className="mt-2 max-w-sm text-xs leading-5 text-zinc-400">
+                <p className="mt-2 max-w-sm text-small text-zinc-400">
                   Your generated projects will appear here once you start
                   building with ANVIX.
                 </p>
 
                 <Link
                   href="/generate"
-                  className="mt-5 inline-flex items-center gap-2 rounded-lg border border-line-soft bg-surface-3 px-3.5 py-2 text-xs font-medium text-zinc-200 transition hover:border-line-strong hover:text-white"
+                  className="mt-5 inline-flex items-center gap-2 rounded-lg border border-line-soft bg-surface-3 px-3.5 py-2 text-micro font-medium text-zinc-200 transition hover:border-line-strong hover:text-white"
                 >
-                  Create your first project
+                  Create your first app from a prompt
                   <ArrowRight className="h-4 w-4" />
                 </Link>
               </div>
@@ -392,7 +392,7 @@ function DashboardPageContent() {
                       <p className="text-sm font-medium text-zinc-200">
                         {item.title}
                       </p>
-                      <p className="mt-1 text-xs leading-5 text-zinc-400">
+                      <p className="mt-1 text-small text-zinc-400">
                         {item.description}
                       </p>
                     </div>
@@ -404,7 +404,7 @@ function DashboardPageContent() {
             <div className="mt-5 border-t border-line-soft pt-5">
               <Link
                 href="/generate"
-                className="flex items-center justify-between text-xs font-medium text-zinc-400 transition hover:text-white"
+                className="flex items-center justify-between text-micro font-medium text-zinc-400 transition hover:text-white"
               >
                 <span className="flex items-center gap-2">
                   <Terminal className="h-4 w-4" />
