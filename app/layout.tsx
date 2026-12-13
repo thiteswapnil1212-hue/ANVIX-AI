@@ -106,6 +106,13 @@ export default function RootLayout({
         />
       </head>
       <body className="min-h-screen bg-background font-sans text-white antialiased">
+        {/* H-27: skip link — first focusable element on every page. */}
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-[100] focus:rounded-input focus:bg-gold focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-black"
+        >
+          Skip to main content
+        </a>
         <PwaRegister />
         <AuthProvider>{children}</AuthProvider>
       </body>
