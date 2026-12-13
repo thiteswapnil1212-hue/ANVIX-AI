@@ -1,3 +1,5 @@
+import { MEMORY_EXTRACTION_EVERY_N_USER_TURNS } from "./ui-limits.ts";
+
 /**
  * Memory v2 — auto-extraction + retrieval (report §7).
  *
@@ -24,8 +26,10 @@
  */
 
 export const MAX_MEMORIES_PER_USER = 100;
-/** Extract once per this many user turns in a chat (not per message). */
-export const MEMORY_EXTRACTION_EVERY_N_USER_TURNS = 6;
+/** Extract once per this many user turns in a chat (not per message).
+ * H-31: value lives in lib/ui-limits.ts so Settings copy renders
+ * the same cadence; re-exported here for existing importers. */
+export { MEMORY_EXTRACTION_EVERY_N_USER_TURNS } from "./ui-limits.ts";
 /** Longest single fact worth storing. */
 export const MAX_FACT_CHARS = 280;
 
