@@ -278,20 +278,20 @@ export default function DictationButton({
         transition-colors
         focus-visible:outline-none
         focus-visible:ring-2
-        focus-visible:ring-gold/60
+        focus-visible:ring-gold/70
         disabled:cursor-not-allowed
         disabled:opacity-40
         ${
           listening
             ? "bg-red-500/15 text-red-300 hover:bg-red-500/25"
             : supported
-              ? "text-zinc-400 hover:bg-zinc-800/70 hover:text-zinc-200"
-              : "text-zinc-400 opacity-60 hover:bg-zinc-800/70 hover:text-zinc-400"
+              ? "text-zinc-400 hover:bg-fill-strong hover:text-zinc-200"
+              : "text-zinc-400 opacity-60 hover:bg-fill-strong hover:text-zinc-400"
         }
       `}
     >
       <Mic
-        className={`h-[18px] w-[18px] ${listening ? "animate-pulse" : ""}`}
+        className={`h-5 w-5 ${listening ? "animate-pulse" : ""}`}
         strokeWidth={1.8}
         aria-hidden="true"
       />
