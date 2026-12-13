@@ -70,7 +70,7 @@ export default function Footer() {
         </section>
       )}
 
-      <footer className="border-t border-white/[0.07] bg-background">
+      <footer className="border-t border-line-soft bg-background">
         <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-10 sm:px-6 md:flex-row md:items-center md:justify-between">
           {/* Brand — same wordmark as the Navbar */}
           <Link
@@ -85,7 +85,7 @@ export default function Footer() {
               height={32}
               className="h-8 w-8 object-contain"
             />
-            <span className="text-[15px] font-semibold tracking-tight text-white">
+            <span className="text-base font-semibold tracking-tight text-white">
               ANVIX <span className="text-gold">AI</span>
             </span>
           </Link>
