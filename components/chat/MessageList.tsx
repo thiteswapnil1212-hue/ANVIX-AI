@@ -1253,16 +1253,12 @@ export default function MessageList({
           column, so they cannot overlap it. */}
       {pinnedEntries.length > 0 ? (
         <div className="z-20 shrink-0 border-b border-line-soft bg-chat-canvas">
-          <button
+          <Button variant="ghost" size="lg"
             type="button"
             onClick={() => setPinnedOpen((open) => !open)}
             aria-expanded={pinnedOpen}
             className="
-              flex min-h-11 w-full items-center gap-2 px-4
-              text-left text-xs font-medium text-zinc-300
-              transition-colors hover:text-zinc-100
-              focus-visible:outline-none focus-visible:ring-2
-              focus-visible:ring-inset focus-visible:ring-gold/70
+min-h-11 w-full justify-start gap-2 rounded-none px-4 text-left text-xs font-medium text-zinc-300 hover:bg-transparent hover:text-zinc-100
             "
           >
             <Pin className="h-4 w-4 shrink-0 text-gold" aria-hidden="true" />
@@ -1282,7 +1278,7 @@ export default function MessageList({
             ) : (
               <ChevronDown className="ml-auto h-4 w-4 shrink-0 text-zinc-400" aria-hidden="true" />
             )}
-          </button>
+          </Button>
           {pinnedOpen ? (
             <ul className="max-h-48 overflow-y-auto px-2 pb-2">
               {pinnedEntries.map(({ message, index }) => {
@@ -1304,16 +1300,12 @@ export default function MessageList({
                     : "";
                 return (
                   <li key={message.id}>
-                    <button
+                    <Button variant="ghost" size="lg"
                       type="button"
                       onClick={() => jumpToPinned(index)}
                       aria-label={`Jump to pinned message: ${preview || "empty message"}`}
                       className="
-                        flex min-h-11 w-full items-center gap-2.5
-                        rounded-lg px-2 py-2 text-left
-                        transition-colors hover:bg-fill
-                        focus-visible:outline-none focus-visible:ring-2
-                        focus-visible:ring-gold/70
+min-h-11 w-full justify-start gap-2.5 whitespace-normal rounded-lg px-2 py-2 text-left hover:bg-fill
                       "
                     >
                       <span className="shrink-0 text-xs font-semibold text-gold">
@@ -1327,7 +1319,7 @@ export default function MessageList({
                           {when}
                         </span>
                       ) : null}
-                    </button>
+                    </Button>
                   </li>
                 );
               })}
