@@ -92,8 +92,8 @@ test("Personalise panel is transparency-only: Clear, no forms", () => {
 
 test("Personalise panel is dismissible (Esc / close / outside)", () => {
   assert.ok(
-    panel.includes('"Escape"'),
-    "Esc must close the panel"
+    panel.includes("useFocusTrap") && panel.includes("onEscape: handleClose"),
+    "Esc must close the panel (shared focus trap, H-29)"
   );
   assert.ok(
     panel.includes('aria-label="Close"'),
