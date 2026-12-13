@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { Sparkles, X } from "lucide-react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import {
@@ -23,6 +23,7 @@ import {
 } from "@/lib/personalisation-signals";
 import { updateProfilePersonalisation } from "@/lib/supabase/cloud";
 import { Button } from "@/components/ui/button";
+import { useFocusTrap } from "@/hooks/use-focus-trap";
 
 /**
  * Personalise panel (P2 + P3) — TRANSPARENCY ONLY.
@@ -84,16 +85,10 @@ export default function PersonalisePanel({
     onClose();
   }, [onClose]);
 
-  useEffect(() => {
-    if (!open) return;
-    function handleKey(event: KeyboardEvent) {
-      if (event.key === "Escape") handleClose();
-    }
-    document.addEventListener("keydown", handleKey);
-    return () => {
-      document.removeEventListener("keydown", handleKey);
-    };
-  }, [open, handleClose]);
+  // H-29: aria-modal now actually traps Tab (shared hook);
+  // Escape closes and focus returns to the opener.
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  useFocusTrap({ containerRef: dialogRef, active: open, onEscape: handleClose });
 
   if (!open) return null;
 
@@ -181,6 +176,7 @@ export default function PersonalisePanel({
 
   return (
     <div
+      ref={dialogRef}
       className="fixed inset-0 z-[10000]"
       role="dialog"
       aria-modal="true"
