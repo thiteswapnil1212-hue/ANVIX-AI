@@ -21,10 +21,15 @@ import type { ThinkingChoice } from "@/lib/chat-modes";
 
 const THINKING_ORDER: ThinkingChoice[] = ["off", "fast", "deep"];
 
+// UX item 10: Off/Fast/Deep were unexplained. Short honest
+// descriptions, shown in the title and read in the aria-label
+// (the control is a one-tap cycle, so there is no menu to put
+// them under): Off = fastest, no extra reasoning step; Fast =
+// a quick reasoning pass; Deep = longer, more careful reasoning.
 const THINKING_HINTS: Record<ThinkingChoice, string> = {
-  off: "Fastest, lowest quota use.",
-  fast: "A little reasoning.",
-  deep: "Hardest reasoning, most quota.",
+  off: "fastest — no extra reasoning step",
+  fast: "a quick reasoning pass",
+  deep: "longer, more careful reasoning",
 };
 
 const THINKING_LABELS: Record<ThinkingChoice, string> = {
@@ -54,9 +59,9 @@ export default function ThinkingControl({
       type="button"
       disabled={disabled}
       onClick={() => onThinkingSelect(next)}
-      title={`Thinking: ${THINKING_LABELS[thinking]} — ${THINKING_HINTS[thinking]} Tap for ${THINKING_LABELS[next]} thinking.`}
-      aria-label={`Thinking effort: ${THINKING_LABELS[thinking]}. Tap for ${THINKING_LABELS[next]} thinking.`}
-      className={`shrink-0 gap-1.5 rounded-full border px-3 text-xs ${
+      title={`Thinking: ${THINKING_LABELS[thinking]} — ${THINKING_HINTS[thinking]}. Tap for ${THINKING_LABELS[next]} thinking (${THINKING_HINTS[next]}).`}
+      aria-label={`Thinking effort: ${THINKING_LABELS[thinking]} — ${THINKING_HINTS[thinking]}. Tap for ${THINKING_LABELS[next]} thinking.`}
+      className={`shrink-0 gap-1.5 rounded-full border px-3 text-micro ${
           thinking === "off"
             ? "border-line-soft bg-fill-soft text-zinc-400 hover:bg-fill hover:text-zinc-200"
             : "border-gold/40 bg-gold/10 text-gold-hover hover:bg-gold/10 hover:text-gold-hover"
