@@ -24,21 +24,21 @@ export default function ThinkingPanel({ active = false }: { active?: boolean }) 
     <section
       aria-live="polite"
       aria-busy="true"
-      className="relative mt-6 overflow-hidden rounded-2xl border border-white/[0.08] bg-chat-canvas p-5 shadow-[0_12px_40px_rgba(0,0,0,0.25)] sm:p-6"
+      className="relative mt-6 overflow-hidden rounded-card border border-line bg-chat-canvas p-5 shadow-popover sm:p-6"
     >
       {/* Ambient gold glow */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -right-16 -top-20 h-48 w-48 rounded-full bg-gold/[0.07] blur-3xl"
+        className="pointer-events-none absolute -right-16 -top-20 h-48 w-48 rounded-full bg-gold/10 blur-3xl"
       />
 
       <div className="relative">
         {/* Header */}
         <div className="flex items-start gap-3.5">
-          <div className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-gold/25 bg-gold/10">
+          <div className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-gold/20 bg-gold/10">
             <Sparkles className="h-5 w-5 text-gold" />
-            <span className="absolute -right-1 -top-1 flex h-3 w-3">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-gold/50" />
+            <span className="absolute -right-1 -top-1 flex h-4 w-4">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-gold/40" />
               <span className="relative inline-flex h-3 w-3 rounded-full border-2 border-chat-canvas bg-gold" />
             </span>
           </div>
@@ -49,8 +49,8 @@ export default function ThinkingPanel({ active = false }: { active?: boolean }) 
                 Building your blueprint
               </h3>
 
-              <span className="inline-flex items-center gap-1 rounded-full border border-gold/20 bg-gold/[0.08] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-gold">
-                <Loader2 className="h-3 w-3 animate-spin" />
+              <span className="inline-flex items-center gap-1 rounded-full border border-gold/20 bg-gold/10 px-2 py-0.5 text-xs font-semibold uppercase tracking-wider text-gold">
+                <Loader2 className="h-4 w-4 animate-spin" />
                 In progress
               </span>
             </div>
@@ -73,7 +73,7 @@ export default function ThinkingPanel({ active = false }: { active?: boolean }) 
           </div>
 
           <div
-            className="h-1.5 overflow-hidden rounded-full bg-white/[0.07]"
+            className="h-1.5 overflow-hidden rounded-full bg-fill-strong"
             role="progressbar"
             aria-label="Project generation progress"
             aria-valuemin={0}
@@ -98,8 +98,8 @@ export default function ThinkingPanel({ active = false }: { active?: boolean }) 
                 key={step}
                 className={`flex items-center gap-3 rounded-xl border px-3.5 py-3 transition-colors duration-200 sm:px-4 ${
                   isActive
-                    ? "border-gold/20 bg-gold/[0.055]"
-                    : "border-transparent bg-white/[0.025]"
+                    ? "border-gold/20 bg-gold/10"
+                    : "border-transparent bg-fill-soft"
                 }`}
               >
                 {/* Step indicator */}
@@ -109,7 +109,7 @@ export default function ThinkingPanel({ active = false }: { active?: boolean }) 
                       ? "bg-emerald-500/10 text-emerald-400"
                       : isActive
                       ? "bg-gold/10 text-gold"
-                      : "bg-white/[0.04] text-zinc-400"
+                      : "bg-fill text-zinc-400"
                   }`}
                 >
                   {isComplete ? (
@@ -117,7 +117,7 @@ export default function ThinkingPanel({ active = false }: { active?: boolean }) 
                   ) : isActive ? (
                     <Loader2 className="h-4 w-4 animate-spin" />
                   ) : (
-                    <Circle className="h-3.5 w-3.5" />
+                    <Circle className="h-4 w-4" />
                   )}
                 </div>
 
@@ -140,7 +140,7 @@ export default function ThinkingPanel({ active = false }: { active?: boolean }) 
                 </span>
 
                 {isActive && (
-                  <span className="hidden text-[10px] font-semibold uppercase tracking-wider text-gold sm:inline">
+                  <span className="hidden text-xs font-semibold uppercase tracking-wider text-gold sm:inline">
                     Active
                   </span>
                 )}
@@ -150,8 +150,8 @@ export default function ThinkingPanel({ active = false }: { active?: boolean }) 
         </div>
 
         {/* Footer */}
-        <div className="mt-4 flex items-center gap-2 border-t border-white/[0.06] pt-4">
-          <Cpu className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
+        <div className="mt-4 flex items-center gap-2 border-t border-line-soft pt-4">
+          <Cpu className="h-4 w-4 shrink-0 text-zinc-400" />
           <p className="text-xs leading-5 text-zinc-400">
             Keep this page open while your blueprint is being generated.
           </p>
