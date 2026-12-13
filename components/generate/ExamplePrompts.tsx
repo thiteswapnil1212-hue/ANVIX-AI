@@ -120,7 +120,7 @@ function ExamplePrompts({
       </div>
 
       {/* Blueprint cards */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
         {examples.map((example, index) => {
           const Icon = example.icon;
 
@@ -131,7 +131,7 @@ function ExamplePrompts({
               disabled={disabled}
               onClick={() => handleSelect(example.prompt)}
               aria-label={`Use ${example.title} prompt`}
-              className="relative min-w-0 sm:p-5"
+              className="group/card relative h-auto min-w-0 flex-col items-stretch whitespace-normal rounded-card border-line bg-surface p-5 text-left shadow-card hover:border-line-strong hover:bg-surface"
             >
               {/* Gold glow */}
               <div
