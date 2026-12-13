@@ -5,6 +5,7 @@ import {
   type ChatMode,
   type ChatModeId,
 } from "@/lib/chat-modes";
+import { Button } from "@/components/ui/button";
 
 /**
  * Mode as a segmented control (P2 rebuild) — always visible in the
@@ -36,29 +37,21 @@ export default function ModeControl({
         const selected = selectedMode === mode.id;
 
         return (
-          <button
+          <Button variant="ghost" size="sm"
             key={mode.id}
             type="button"
             aria-pressed={selected}
             disabled={disabled}
             onClick={() => onModeSelect(mode)}
             title={`${mode.name} — ${mode.blurb}`}
-            className={`
-              rounded-full px-3 py-1.5
-              text-xs font-medium transition-colors
-              focus-visible:outline-none
-              focus-visible:ring-2
-              focus-visible:ring-gold/70
-              disabled:cursor-not-allowed disabled:opacity-50
-              ${
+            className={`rounded-full px-3 text-xs ${
                 selected
-                  ? "bg-gold text-black"
+                  ? "bg-gold text-black hover:bg-gold-hover hover:text-black"
                   : "text-zinc-400 hover:bg-fill hover:text-zinc-200"
-              }
-            `}
+              }`}
           >
             {mode.name}
-          </button>
+          </Button>
         );
       })}
     </div>
