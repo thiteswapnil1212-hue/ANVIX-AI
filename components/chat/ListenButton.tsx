@@ -88,17 +88,17 @@ export default function ListenButton({ text }: { text: string }) {
       >
         {state === "playing" ? (
           <Square
-            className="h-3.5 w-3.5"
+            className="h-4 w-4"
             fill="currentColor"
             aria-hidden="true"
           />
         ) : (
-          <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
+          <Volume2 className="h-4 w-4" aria-hidden="true" />
         )}
         <span>{label}</span>
       </Button>
       {state === "playing" && source === "browser" ? (
-        <span className="text-[11px] text-zinc-400">
+        <span className="text-xs text-zinc-400">
           Browser voice — Gemini voice unavailable
         </span>
       ) : null}
