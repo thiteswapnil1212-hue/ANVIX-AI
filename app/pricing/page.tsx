@@ -21,7 +21,7 @@ const plan = {
   name: "Free during early access",
   price: "Free",
   description:
-    "Everything you need to turn ideas into intelligent products.",
+    "Everything ANVIX can do today — chat, create, and organise — free while we are in early access.",
   eyebrow: "For everyone",
   features: [
     "AI chat",
@@ -32,8 +32,8 @@ const plan = {
     "Project export (ZIP)",
     "Account cloud sync",
   ],
-  button: "Start Building",
-  usage: "Perfect for getting started",
+  button: "Start using ANVIX",
+  usage: "No payment, no card, no checkout",
 };
 
 const faqs = [
@@ -66,7 +66,7 @@ export default function PricingPage() {
   const [openFaq, setOpenFaq] = useState<number | null>(null);
 
   return (
-    <AppShell description="Choose the power that matches your ambition.">
+    <AppShell description="One simple plan: free for everyone during early access.">
       <div className="mx-auto w-full max-w-7xl space-y-8 pb-10">
         {/* =========================================================
             HERO
@@ -154,7 +154,7 @@ export default function PricingPage() {
                   text-primary
                 "
               >
-                Choose your power
+                One simple plan
               </span>
             </div>
 
@@ -170,11 +170,11 @@ export default function PricingPage() {
                 sm:text-6xl
               "
             >
-              Build faster.
+              Free for everyone,
               <br />
 
               <span className="text-primary">
-                Think bigger.
+                for now.
               </span>
             </h1>
 
@@ -189,8 +189,9 @@ export default function PricingPage() {
                 sm:text-base
               "
             >
-              Start small, build without friction, and grow
-              with ANVIX as new plans and features arrive.
+              There is only one plan during early access, and it
+              costs nothing. Ask questions, create things, and keep
+              your work organised — everything is included.
             </p>
 
             {/* Trust */}
@@ -217,7 +218,7 @@ export default function PricingPage() {
                   className="h-4 w-4 text-primary"
                   strokeWidth={1.8}
                 />
-                Built around your workflow
+                Everything included
               </div>
             </div>
 
@@ -255,16 +256,16 @@ export default function PricingPage() {
                   text-primary
                 "
               >
-                <Zap className="h-4 w-4" />
+                <Zap className="h-4 w-4" strokeWidth={1.8} />
               </div>
 
               <div>
                 <p className="text-xs font-medium text-zinc-300">
-                  AI-first workflow
+                  Ask, create, organise
                 </p>
 
                 <p className="mt-0.5 text-xs text-zinc-400">
-                  From idea to execution
+                  Chat, images, small apps and more
                 </p>
               </div>
             </div>
@@ -293,7 +294,7 @@ export default function PricingPage() {
                   text-primary
                 "
               >
-                <Users className="h-4 w-4" />
+                <Users className="h-4 w-4" strokeWidth={1.8} />
               </div>
 
               <div>
@@ -343,7 +344,7 @@ export default function PricingPage() {
                   text-primary
                 "
               >
-                <Globe2 className="h-4 w-4" />
+                <Globe2 className="h-4 w-4" strokeWidth={1.8} />
               </div>
 
               <div>
@@ -574,7 +575,7 @@ export default function PricingPage() {
               h-32
               w-32
               rounded-full
-              bg-emerald-400/[0.025]
+              bg-gold/10
               blur-3xl
             "
           />
@@ -591,25 +592,25 @@ export default function PricingPage() {
                   justify-center
                   rounded-xl
                   border
-                  border-emerald-500/15
-                  bg-emerald-500/[0.05]
+                  border-gold/20
+                  bg-gold/10
                 "
               >
                 <ShieldCheck
-                  className="h-5 w-5 text-emerald-400"
+                  className="h-5 w-5 text-gold"
                   strokeWidth={1.8}
                 />
               </div>
 
               <div>
                 <p className="text-sm font-medium text-zinc-200">
-                  Built for real AI workflows
+                  Made for everyday use
                 </p>
 
                 <p className="mt-1 max-w-2xl text-xs leading-5 text-zinc-400">
-                  From solo experimentation to larger
-                  deployments, ANVIX is designed to grow
-                  with how you build.
+                  Whether you are asking a question, planning your
+                  week, learning something new, or making something
+                  of your own, ANVIX is free while in early access.
                 </p>
               </div>
             </div>
@@ -644,15 +645,15 @@ export default function PricingPage() {
             </p>
 
             <h2 className="mt-2 text-2xl font-semibold text-white">
-              Still deciding?
+              Common questions
             </h2>
 
             <p className="mt-2 text-sm leading-6 text-zinc-400">
-              A few things worth knowing before you start.
+              A few things worth knowing about the free plan.
             </p>
           </div>
 
-          <div className="mt-7 divide-y divide-zinc-800/80">
+          <div className="mt-7 divide-y divide-line-soft">
             {faqs.map((faq, index) => {
               const open = openFaq === index;
 
@@ -680,6 +681,7 @@ export default function PricingPage() {
 
                         ${open ? "rotate-180" : ""}
                       `}
+                      strokeWidth={1.8}
                     />
                   </Button>
 
@@ -766,12 +768,12 @@ export default function PricingPage() {
             </div>
 
             <h2 className="mt-5 text-2xl font-semibold tracking-tight text-white">
-              Your next build starts here.
+              Start with a question.
             </h2>
 
             <p className="mx-auto mt-2 max-w-xl text-sm leading-6 text-zinc-400">
-              Open your workspace, and let ANVIX turn your
-              next idea into something real.
+              Open ANVIX and ask for whatever you need today —
+              an answer, a plan, or something made just for you.
             </p>
 
             <Button size="lg"
@@ -779,8 +781,8 @@ export default function PricingPage() {
               onClick={() => router.push("/generate")}
               className="mt-6 gap-2 rounded-xl px-5 font-semibold hover:scale-[1.02] hover:shadow-card active:scale-[0.99]"
             >
-              Start Building
-              <ArrowRight className="h-4 w-4" />
+              Start using ANVIX
+              <ArrowRight className="h-4 w-4" strokeWidth={1.8} />
             </Button>
           </div>
         </section>
