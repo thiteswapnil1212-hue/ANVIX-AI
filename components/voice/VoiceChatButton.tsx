@@ -519,7 +519,7 @@ export default function VoiceChatButton({
 
     return (
       <div className="flex shrink-0 items-center gap-1.5">
-        <button
+        <Button variant="ghost" size="icon-lg"
           type="button"
           onClick={() => void (live ? stopSession() : startSession())}
           aria-label={
@@ -532,26 +532,18 @@ export default function VoiceChatButton({
               ? `Listening — ${formatSeconds(secondsLeft)} left (15-min cap)`
               : "Voice chat (beta) — audio sessions end after 15 minutes"
           }
-          className={`
-            tap-target
-            flex h-11 w-11 shrink-0 items-center justify-center
-            rounded-full transition-colors
-            focus-visible:outline-none
-            focus-visible:ring-2
-            focus-visible:ring-gold
-            ${
+          className={`tap-target shrink-0 rounded-full ${
               live
-                ? "bg-red-500/15 text-red-300 hover:bg-red-500/25"
+                ? "bg-red-500/15 text-red-300 hover:bg-red-500/25 hover:text-red-300"
                 : "text-zinc-400 hover:bg-fill-strong hover:text-zinc-200"
-            }
-          `}
+            }`}
         >
           {live ? (
             <PhoneOff className="h-5 w-5" aria-hidden="true" />
           ) : (
             <Mic className="h-5 w-5" aria-hidden="true" />
           )}
-        </button>
+        </Button>
 
         {live && (
           <span className="text-xs tabular-nums text-red-300/90">
