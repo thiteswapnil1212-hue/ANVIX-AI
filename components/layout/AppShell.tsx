@@ -27,14 +27,14 @@ export default function AppShell({
         <div className="absolute inset-0 bg-black/45" />
 
         {/* Subtle gold atmosphere */}
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(212,175,55,0.08),transparent_55%)]" />
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(212,175,55,0.1),transparent_55%)]" />
       </div>
 
       {/* Site navigation */}
       <Navbar />
 
       {/* Main page */}
-      <main className="relative z-0 flex w-full flex-1 flex-col">
+      <main id="main-content" className="relative z-0 flex w-full flex-1 flex-col">
         {(title || description) && (
           <div className="sr-only">
             {title && <h1>{title}</h1>}
