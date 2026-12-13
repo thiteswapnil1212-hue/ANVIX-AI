@@ -14,22 +14,27 @@ import { readFileSync } from "node:fs";
 // No jsdom in this suite, so — like the auth tests — these pin the
 // mechanism in source; the live check verifies the rendered nav.
 const navbar = readFileSync(new URL("./Navbar.tsx", import.meta.url), "utf8");
+// H-11/H-18: the link list moved to the one NAV_LINKS source.
+const navLinks = readFileSync(
+  new URL("../../lib/nav-links.ts", import.meta.url),
+  "utf8"
+);
 
 test("Q3 Pages: the nav labels the /dashboard link 'Dashboard', not 'Projects'", () => {
   assert.ok(
-    navbar.includes('{ href: "/dashboard", label: "Dashboard" }'),
+    navLinks.includes('{ href: "/dashboard", label: "Dashboard" }'),
     "the /dashboard nav link must be labelled Dashboard"
   );
   assert.ok(
-    !navbar.includes('label: "Projects"'),
+    !navLinks.includes('label: "Projects"'),
     "no nav link may still be labelled Projects"
   );
 });
 
 test("Q3 Pages: the relabel changes the label only — the route still points at /dashboard", () => {
-  const links = navbar.slice(
-    navbar.indexOf("const links = ["),
-    navbar.indexOf("];", navbar.indexOf("const links = ["))
+  const links = navLinks.slice(
+    navLinks.indexOf("export const NAV_LINKS = ["),
+    navLinks.indexOf("] as const;", navLinks.indexOf("export const NAV_LINKS = ["))
   );
   assert.ok(
     links.includes('href: "/dashboard"'),
@@ -69,11 +74,11 @@ test("Q3 header: layout and theme untouched by the bleed fix", () => {
     "the header must stay a sticky top bar above page content"
   );
   assert.ok(
-    navbar.includes("border-white/[0.08]"),
-    "the header must keep its hairline border"
+    navbar.includes("border-line-soft"),
+    "the header must keep its hairline border (H-01 line-soft token)"
   );
   assert.ok(
-    navbar.includes("bg-white/[0.025]"),
-    "the inner nav pill keeps its existing treatment — it now sits over the opaque header, so it can no longer leak page content"
+    navbar.includes("bg-fill-soft"),
+    "the inner nav pill keeps its existing treatment (H-01 fill-soft token) — it now sits over the opaque header, so it can no longer leak page content"
   );
 });
