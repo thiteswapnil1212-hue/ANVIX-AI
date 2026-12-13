@@ -28,10 +28,10 @@ const loadingBranch = dashboardPage.slice(
 );
 const failureBranch = dashboardPage.slice(
   dashboardPage.indexOf("cloudProjectsFailed && !project ? ("),
-  dashboardPage.indexOf("project || visibleCloudProjects.length > 0 ? (")
+  dashboardPage.indexOf(") : project || visibleCloudProjects.length > 0 ? (")
 );
 const listBranch = dashboardPage.slice(
-  dashboardPage.indexOf("project || visibleCloudProjects.length > 0 ? ("),
+  dashboardPage.indexOf(") : project || visibleCloudProjects.length > 0 ? ("),
   dashboardPage.indexOf("No projects yet")
 );
 
@@ -113,7 +113,7 @@ test("F-P1-2 (b): loaded with projects, the list renders and the empty panel doe
     "the list branch must not contain the empty panel"
   );
   assert.ok(
-    dashboardPage.indexOf("project || visibleCloudProjects.length > 0 ? (") <
+    dashboardPage.indexOf(") : project || visibleCloudProjects.length > 0 ? (") <
       dashboardPage.indexOf("No projects yet"),
     "the list branch must come before the empty panel in the conditional"
   );
@@ -144,9 +144,9 @@ test("F-P1-2 (c): loaded empty, the empty panel is the final else of the chain",
       dashboardPage.indexOf("cloudProjectsFailed && !project ? (") &&
       dashboardPage.indexOf("cloudProjectsFailed && !project ? (") <
         dashboardPage.indexOf(
-          "project || visibleCloudProjects.length > 0 ? ("
+          ") : project || visibleCloudProjects.length > 0 ? ("
         ) &&
-      dashboardPage.indexOf("project || visibleCloudProjects.length > 0 ? (") <
+      dashboardPage.indexOf(") : project || visibleCloudProjects.length > 0 ? (") <
         dashboardPage.indexOf("No projects yet"),
     "the conditional must be ordered loading -> failure -> list -> empty"
   );
