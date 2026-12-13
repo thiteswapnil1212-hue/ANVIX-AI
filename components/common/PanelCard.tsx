@@ -1,75 +1,75 @@
-
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
-import { Sparkles } from "lucide-react";
 
+/**
+ * H-07/H-08/H-20: the ONE section-card system. PanelCard was dead
+ * code (0 usages) while dashboard/settings/assistants/pricing each
+ * re-implemented the same shell; it is now adopted as that shell
+ * with the standard card recipe (border-line, bg-surface,
+ * rounded-card, shadow-card). One card level per section: rows
+ * inside a PanelCard stay flat (dividers / hover fill, no nested
+ * bordered cards); icon tiles are the only inner boxes.
+ *
+ * `title`/`description`/`icon`/`action` render the standard header
+ * when provided; omit them for a bare shell whose heading lives
+ * outside (settings sections) or is custom.
+ */
 interface PanelCardProps {
-  title: string;
+  title?: string;
   description?: string;
+  icon?: ReactNode;
+  action?: ReactNode;
   children: ReactNode;
   className?: string;
-  action?: ReactNode;
+  /** Element to render; `aside` for dashboard side panels. */
+  as?: "section" | "aside" | "div" | "article";
+  id?: string;
 }
 
 export default function PanelCard({
   title,
   description,
+  icon,
+  action,
   children,
   className,
-  action,
+  as: Tag = "section",
+  id,
 }: PanelCardProps) {
   return (
-    <section
+    <Tag
+      id={id}
       className={cn(
-        "group relative overflow-hidden rounded-3xl border border-white/[0.08] bg-chat-canvas/90 p-4 shadow-[0_12px_40px_rgba(0,0,0,0.2)] backdrop-blur-xl transition-all duration-300 hover:border-gold/20 sm:p-6",
+        "relative overflow-hidden rounded-card border border-line bg-surface p-5 shadow-card sm:p-6",
         className
       )}
     >
-      {/* Subtle top accent */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-gold/30 to-transparent opacity-70 transition-opacity duration-300 group-hover:opacity-100"
-      />
-
-      {/* Ambient glow */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -right-20 -top-24 h-48 w-48 rounded-full bg-gold/[0.035] blur-3xl transition-opacity duration-300 group-hover:bg-gold/[0.06]"
-      />
-
-      <div className="relative mb-5 flex items-start justify-between gap-4 sm:mb-6">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2.5">
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-gold/15 bg-gold/[0.07]">
-              <Sparkles
-                size={14}
-                className="text-gold"
-                aria-hidden="true"
-              />
-            </span>
-
-            <h2 className="text-base font-semibold tracking-tight text-white sm:text-lg">
-              {title}
-            </h2>
+      {title ? (
+        <div className="mb-5 flex items-start justify-between gap-4 sm:mb-6">
+          <div className="min-w-0">
+            <div className="flex items-center gap-3">
+              {icon ? (
+                <span
+                  aria-hidden="true"
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-line bg-chat-canvas text-gold [&_svg]:h-5 [&_svg]:w-5"
+                >
+                  {icon}
+                </span>
+              ) : null}
+              <h2 className="text-xl font-semibold tracking-tight text-white">
+                {title}
+              </h2>
+            </div>
+            {description ? (
+              <p className="mt-2 max-w-xl text-sm leading-6 text-zinc-400">
+                {description}
+              </p>
+            ) : null}
           </div>
-
-          {description ? (
-            <p className="mt-2.5 max-w-2xl text-sm leading-6 text-zinc-400">
-              {description}
-            </p>
-          ) : null}
+          {action ? <div className="shrink-0">{action}</div> : null}
         </div>
-
-        {action ? (
-          <div className="relative shrink-0 [&>button]:transition-all [&>button]:duration-200">
-            {action}
-          </div>
-        ) : null}
-      </div>
-
-      <div className="relative min-w-0">
-        {children}
-      </div>
-    </section>
+      ) : null}
+      <div className="relative min-w-0">{children}</div>
+    </Tag>
   );
 }
