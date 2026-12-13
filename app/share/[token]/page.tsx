@@ -251,13 +251,13 @@ export default function SharedPage() {
   return (
     <div className="min-h-screen bg-chat-canvas text-white">
       <header className="flex h-14 items-center justify-between border-b border-line-soft bg-surface px-4">
-        <button
+        <Button variant="ghost" size="sm"
           type="button"
           onClick={() => router.push("/")}
-          className="text-sm font-semibold tracking-tight text-zinc-100"
+          className="px-2 text-sm font-semibold tracking-tight text-zinc-100 hover:bg-transparent hover:text-zinc-100"
         >
           ANVIX <span className="text-gold">AI</span>
-        </button>
+        </Button>
         <span className="rounded-full border border-line bg-chat-canvas px-2.5 py-1 text-xs font-medium text-zinc-400">
           Shared {payload.resource_type === "chat" ? "chat" : "app"} · read-only
         </span>
@@ -342,17 +342,17 @@ export default function SharedPage() {
               <ul className="max-h-64 overflow-y-auto bg-chat-canvas">
                 {payload.resource.files.map((file) => (
                   <li key={file.path}>
-                    <button
+                    <Button variant="ghost" size="sm"
                       type="button"
                       onClick={() => setSelectedFile(file.path)}
-                      className={`w-full px-4 py-2 text-left font-mono text-xs transition ${
+                      className={`h-auto w-full justify-start rounded-none px-4 py-2 text-left font-mono text-xs ${
                         file.path === selectedFile
                           ? "bg-gold/10 text-gold"
                           : "text-zinc-400 hover:bg-surface-3 hover:text-zinc-200"
                       }`}
                     >
                       {file.path}
-                    </button>
+                    </Button>
                   </li>
                 ))}
               </ul>
