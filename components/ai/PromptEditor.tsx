@@ -209,9 +209,9 @@ export default function PromptEditor() {
     <section
       className="
         relative isolate overflow-hidden
-        rounded-3xl border border-white/[0.09]
+        rounded-card border border-line
         bg-surface
-        shadow-[0_24px_80px_rgba(0,0,0,0.28)]
+        shadow-modal
       "
     >
       {/* Ambient background */}
@@ -220,7 +220,7 @@ export default function PromptEditor() {
         className="
           pointer-events-none absolute
           -right-32 -top-40 h-96 w-96
-          rounded-full bg-gold/[0.09]
+          rounded-full bg-gold/10
           blur-[100px]
         "
       />
@@ -243,11 +243,11 @@ export default function PromptEditor() {
               className="
                 flex h-11 w-11 shrink-0
                 items-center justify-center
-                rounded-2xl border
-                border-gold/25
-                bg-gold/[0.09]
+                rounded-card border
+                border-gold/20
+                bg-gold/10
                 text-gold
-                shadow-[0_0_24px_rgba(212,175,55,0.08)]
+                shadow-card
               "
             >
               <WandSparkles className="h-5 w-5" />
@@ -264,13 +264,13 @@ export default function PromptEditor() {
                     inline-flex items-center gap-1
                     rounded-full border
                     border-gold/20
-                    bg-gold/[0.08]
+                    bg-gold/10
                     px-2 py-0.5
-                    text-[10px] font-medium
+                    text-xs font-medium
                     text-gold
                   "
                 >
-                  <Sparkles className="h-3 w-3" />
+                  <Sparkles className="h-4 w-4" />
                   AI powered
                 </span>
               </div>
@@ -285,12 +285,12 @@ export default function PromptEditor() {
           <div
             className="
               hidden shrink-0 items-center gap-2
-              rounded-xl border border-white/[0.08]
-              bg-white/[0.03] px-3 py-2
+              rounded-xl border border-line-soft
+              bg-fill-soft px-3 py-2
               text-xs text-zinc-400 sm:flex
             "
           >
-            <Sparkles className="h-3.5 w-3.5 text-gold" />
+            <Sparkles className="h-4 w-4 text-gold" />
             Gemini 3.5 Flash-Lite
           </div>
         </div>
@@ -298,15 +298,15 @@ export default function PromptEditor() {
         {/* Editor */}
         <div
           className="
-            group overflow-hidden rounded-2xl
-            border border-white/[0.09]
+            group overflow-hidden rounded-card
+            border border-line
             bg-chat-canvas
             transition-all duration-200
-            focus-within:border-gold/50
-            focus-within:shadow-[0_0_0_3px_rgba(212,175,55,0.05)]
+            focus-within:border-gold/40
+            focus-within:shadow-[0_0_0_3px_rgba(212,175,55,0.1)]
           "
         >
-          <div className="flex items-center justify-between gap-3 border-b border-white/[0.06] px-4 py-3 sm:px-5">
+          <div className="flex items-center justify-between gap-3 border-b border-line-soft px-4 py-3 sm:px-5">
             <div className="flex items-center gap-2">
               <span className="h-2 w-2 rounded-full bg-gold" />
               <span className="text-xs font-medium text-zinc-400">
@@ -318,9 +318,9 @@ export default function PromptEditor() {
               type="button"
               onClick={resetPrompt}
               disabled={loading || !prompt}
-              className="text-xs text-zinc-400 hover:bg-white/[0.05] hover:text-zinc-200"
+              className="text-xs text-zinc-400 hover:bg-fill hover:text-zinc-200"
             >
-              <RotateCcw className="h-3 w-3" />
+              <RotateCcw className="h-4 w-4" />
               Clear
             </Button>
           </div>
@@ -357,14 +357,14 @@ Describe your product, who it's for, the features you need, and any preferred te
               disabled:cursor-not-allowed
               disabled:opacity-60
               sm:min-h-[230px] sm:px-5
-              sm:text-[15px]
+              sm:text-base
             "
             aria-label="Describe your product idea"
           />
 
           {/* Editor footer */}
-          <div className="border-t border-white/[0.06] px-4 py-3 sm:px-5">
-            <div className="mb-3 h-1 overflow-hidden rounded-full bg-white/[0.06]">
+          <div className="border-t border-line-soft px-4 py-3 sm:px-5">
+            <div className="mb-3 h-1 overflow-hidden rounded-full bg-fill">
               <div
                 className="
                   h-full rounded-full
@@ -378,12 +378,12 @@ Describe your product, who it's for, the features you need, and any preferred te
 
             <div className="flex flex-wrap items-center justify-between gap-3">
               <span className="inline-flex items-center gap-2 text-xs text-zinc-400">
-                <span className="flex items-center gap-1 rounded-md border border-white/[0.08] bg-white/[0.04] px-1.5 py-1">
-                  <Command className="h-3 w-3" />
+                <span className="flex items-center gap-1 rounded-lg border border-line-soft bg-fill px-1.5 py-1">
+                  <Command className="h-4 w-4" />
                   <span>Ctrl</span>
                 </span>
                 <span>+</span>
-                <span className="rounded-md border border-white/[0.08] bg-white/[0.04] px-1.5 py-1">
+                <span className="rounded-lg border border-line-soft bg-fill px-1.5 py-1">
                   Enter
                 </span>
                 <span className="hidden sm:inline">
@@ -437,8 +437,8 @@ Describe your product, who it's for, the features you need, and any preferred te
                     disabled:opacity-50
                     ${
                       active
-                        ? "border-gold/40 bg-gold/[0.07]"
-                        : "border-white/[0.07] bg-white/[0.02] hover:border-gold/25 hover:bg-white/[0.04]"
+                        ? "border-gold/40 bg-gold/10"
+                        : "border-line-soft bg-fill-soft hover:border-gold/20 hover:bg-fill"
                     }
                   `}
                 >
@@ -447,8 +447,8 @@ Describe your product, who it's for, the features you need, and any preferred te
                       mt-0.5 flex h-8 w-8 shrink-0
                       items-center justify-center
                       rounded-lg border
-                      border-white/[0.07]
-                      bg-white/[0.04]
+                      border-line-soft
+                      bg-fill
                       text-zinc-400
                       transition
                       group-hover:text-gold
@@ -505,8 +505,8 @@ Describe your product, who it's for, the features you need, and any preferred te
         </div>
 
         {/* Bottom note */}
-        <p className="mt-4 text-center text-[11px] leading-5 text-zinc-400">
-          <Sparkles className="mr-1 inline h-3 w-3 text-gold/70" />
+        <p className="mt-4 text-center text-xs leading-5 text-zinc-400">
+          <Sparkles className="mr-1 inline h-4 w-4 text-gold/70" />
           Your idea is the starting point. Review and refine
           the generated blueprint before building.
         </p>
