@@ -39,8 +39,9 @@ test("P6 #11: no fake drag-handle pill in either mobile bottom sheet", () => {
 
 test("P6 #11: artifact Preview/Code toggles are 44px tap targets", () => {
   assert.ok(
-    artifactViewer.includes("tap-target flex min-h-11 items-center"),
-    "the Preview/Code toggle buttons must carry min-h-11"
+    artifactViewer.includes('size="lg"') &&
+      artifactViewer.includes("tap-target"),
+    "the Preview/Code toggle buttons must be 44px (Button size lg = h-11)"
   );
 });
 
