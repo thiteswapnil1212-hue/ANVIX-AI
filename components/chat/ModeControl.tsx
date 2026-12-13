@@ -28,7 +28,7 @@ export default function ModeControl({
 }: ModeControlProps) {
   return (
     <div
-      className="flex shrink-0 items-center gap-0.5 rounded-full border border-white/[0.08] bg-white/[0.03] p-0.5"
+      className="flex shrink-0 items-center gap-0.5 rounded-full border border-line-soft bg-fill-soft p-0.5"
       role="group"
       aria-label="Chat mode"
     >
@@ -48,12 +48,12 @@ export default function ModeControl({
               text-xs font-medium transition-colors
               focus-visible:outline-none
               focus-visible:ring-2
-              focus-visible:ring-gold/60
+              focus-visible:ring-gold/70
               disabled:cursor-not-allowed disabled:opacity-50
               ${
                 selected
                   ? "bg-gold text-black"
-                  : "text-zinc-400 hover:bg-white/[0.06] hover:text-zinc-200"
+                  : "text-zinc-400 hover:bg-fill hover:text-zinc-200"
               }
             `}
           >
