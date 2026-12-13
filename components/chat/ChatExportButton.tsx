@@ -80,7 +80,7 @@ export default function ChatExportButton({
         aria-expanded={menuOpen}
         aria-label="Export this chat"
         title="Download this chat as a file"
-        className="text-xs text-zinc-400 hover:bg-white/[0.06] hover:text-zinc-100"
+        className="text-xs text-zinc-400 hover:bg-fill hover:text-zinc-100"
       >
         <Download className="h-4 w-4" aria-hidden="true" />
         <span className="hidden sm:inline">Export</span>
@@ -92,7 +92,7 @@ export default function ChatExportButton({
           aria-label="Export format"
           className="
             absolute right-0 top-12 z-30 w-64 rounded-xl border
-            border-white/10 bg-surface-3 p-1.5 shadow-2xl
+            border-line bg-surface-3 p-1.5 shadow-popover
           "
         >
           <button
@@ -101,16 +101,16 @@ export default function ChatExportButton({
             onClick={() => download("md")}
             className="
               flex min-h-11 w-full items-center gap-2.5 rounded-lg
-              px-3 text-left text-[13px] text-zinc-200
-              transition-colors hover:bg-white/[0.06]
+              px-3 text-left text-sm text-zinc-200
+              transition-colors hover:bg-fill
               focus-visible:outline-none focus-visible:ring-2
-              focus-visible:ring-gold/60
+              focus-visible:ring-gold/70
             "
           >
             <FileText className="h-4 w-4 shrink-0 text-zinc-400" aria-hidden="true" />
             <span>
               Markdown (.md)
-              <span className="block text-[11px] text-zinc-400">
+              <span className="block text-xs text-zinc-400">
                 Headings, timestamps, pinned marks
               </span>
             </span>
@@ -121,16 +121,16 @@ export default function ChatExportButton({
             onClick={() => download("txt")}
             className="
               flex min-h-11 w-full items-center gap-2.5 rounded-lg
-              px-3 text-left text-[13px] text-zinc-200
-              transition-colors hover:bg-white/[0.06]
+              px-3 text-left text-sm text-zinc-200
+              transition-colors hover:bg-fill
               focus-visible:outline-none focus-visible:ring-2
-              focus-visible:ring-gold/60
+              focus-visible:ring-gold/70
             "
           >
             <FileText className="h-4 w-4 shrink-0 text-zinc-400" aria-hidden="true" />
             <span>
               Plain text (.txt)
-              <span className="block text-[11px] text-zinc-400">
+              <span className="block text-xs text-zinc-400">
                 Simple lines, no formatting
               </span>
             </span>
