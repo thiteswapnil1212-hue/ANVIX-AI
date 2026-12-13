@@ -338,7 +338,7 @@ export default function CodePreview({
   }, [filePath]);
 
   const buttonClass =
-    "inline-flex h-7 items-center justify-center gap-1.5 rounded-md px-2 text-[10px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60 disabled:cursor-not-allowed disabled:opacity-35 motion-reduce:transition-none";
+    "inline-flex h-7 items-center justify-center gap-1.5 rounded-lg px-2 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/70 disabled:cursor-not-allowed disabled:opacity-35 motion-reduce:transition-none";
 
   return (
     <div
@@ -366,15 +366,15 @@ export default function CodePreview({
           justify-between
           gap-2
           border-b
-          border-zinc-800/70
+          border-line
           bg-chat-canvas
           px-3
         "
       >
         <div className="flex min-w-0 items-center gap-2">
           <FileCode2
-            className="h-3.5 w-3.5 shrink-0 text-sky-400/80"
-            strokeWidth={1.7}
+            className="h-4 w-4 shrink-0 text-sky-400/80"
+            strokeWidth={1.8}
             aria-hidden="true"
           />
 
@@ -382,7 +382,7 @@ export default function CodePreview({
             className="
               max-w-[180px]
               truncate
-              text-[10px]
+              text-xs
               font-medium
               text-zinc-400
               sm:max-w-[220px]
@@ -405,12 +405,12 @@ export default function CodePreview({
               aria-label="Unsaved changes"
             />
           ) : file ? (
-            <span className="hidden text-[9px] text-zinc-400 sm:inline">
+            <span className="hidden text-xs text-zinc-400 sm:inline">
               Saved
             </span>
           ) : null}
 
-          <span className="hidden text-[9px] text-zinc-400 md:inline">
+          <span className="hidden text-xs text-zinc-400 md:inline">
             {language}
           </span>
         </div>
@@ -425,7 +425,7 @@ export default function CodePreview({
               title="Save changes (Ctrl/Cmd + S)"
             >
               <CheckCircle2
-                className="h-3 w-3"
+                className="h-4 w-4"
                 aria-hidden="true"
               />
               <span className="hidden sm:inline">
@@ -446,16 +446,16 @@ export default function CodePreview({
                 ? "Clipboard access failed"
                 : "Copy code"
             }
-            className={`${buttonClass} text-zinc-400 hover:bg-zinc-800/60 hover:text-zinc-200`}
+            className={`${buttonClass} text-zinc-400 hover:bg-fill-strong hover:text-zinc-200`}
           >
             {copied ? (
               <Check
-                className="h-3 w-3 text-emerald-400"
+                className="h-4 w-4 text-emerald-400"
                 aria-hidden="true"
               />
             ) : (
               <Copy
-                className="h-3 w-3"
+                className="h-4 w-4"
                 aria-hidden="true"
               />
             )}
@@ -471,10 +471,10 @@ export default function CodePreview({
             disabled={!file || !onReset}
             aria-label="Reset file"
             title="Reset file"
-            className={`${buttonClass} w-7 px-0 text-zinc-400 hover:bg-zinc-800/60 hover:text-zinc-200`}
+            className={`${buttonClass} w-7 px-0 text-zinc-400 hover:bg-fill-strong hover:text-zinc-200`}
           >
             <RefreshCw
-              className="h-3 w-3"
+              className="h-4 w-4"
               aria-hidden="true"
             />
           </button>
@@ -492,16 +492,16 @@ export default function CodePreview({
                 ? "Exit fullscreen"
                 : "Fullscreen"
             }
-            className={`${buttonClass} w-7 px-0 text-zinc-400 hover:bg-zinc-800/60 hover:text-zinc-200`}
+            className={`${buttonClass} w-7 px-0 text-zinc-400 hover:bg-fill-strong hover:text-zinc-200`}
           >
             {isFullscreen ? (
               <Minimize2
-                className="h-3 w-3"
+                className="h-4 w-4"
                 aria-hidden="true"
               />
             ) : (
               <Maximize2
-                className="h-3 w-3"
+                className="h-4 w-4"
                 aria-hidden="true"
               />
             )}
@@ -518,7 +518,7 @@ export default function CodePreview({
           items-center
           justify-between
           border-b
-          border-zinc-800/60
+          border-line
           bg-chat-canvas
           px-3
         "
@@ -530,7 +530,7 @@ export default function CodePreview({
             gap-1
             rounded-lg
             border
-            border-zinc-800
+            border-line
             bg-background
             p-0.5
           "
@@ -541,10 +541,10 @@ export default function CodePreview({
               flex
               items-center
               gap-1.5
-              rounded-md
+              rounded-lg
               px-2.5
               py-1.5
-              text-[9px]
+              text-xs
               font-medium
               ${
                 view === "code"
@@ -557,7 +557,7 @@ export default function CodePreview({
             }
           >
             <Code2
-              className="h-3 w-3"
+              className="h-4 w-4"
               aria-hidden="true"
             />
             Code
@@ -568,10 +568,10 @@ export default function CodePreview({
               flex
               items-center
               gap-1.5
-              rounded-md
+              rounded-lg
               px-2.5
               py-1.5
-              text-[9px]
+              text-xs
               font-medium
               ${
                 view === "preview"
@@ -586,7 +586,7 @@ export default function CodePreview({
             }
           >
             <Play
-              className="h-3 w-3"
+              className="h-4 w-4"
               aria-hidden="true"
             />
             Preview
@@ -601,7 +601,7 @@ export default function CodePreview({
               gap-0.5
               rounded-lg
               border
-              border-zinc-800
+              border-line
               bg-background
               p-0.5
             "
@@ -638,21 +638,21 @@ export default function CodePreview({
                   w-7
                   items-center
                   justify-center
-                  rounded-md
+                  rounded-lg
                   transition-colors
                   focus-visible:outline-none
                   focus-visible:ring-2
-                  focus-visible:ring-gold/60
+                  focus-visible:ring-gold/70
                   motion-reduce:transition-none
                   ${
                     device === value
-                      ? "bg-zinc-800 text-zinc-100"
+                      ? "bg-fill-strong text-zinc-100"
                       : "text-zinc-400 hover:text-zinc-300"
                   }
                 `}
               >
                 <Icon
-                  className="h-3 w-3"
+                  className="h-4 w-4"
                   aria-hidden="true"
                 />
               </button>
@@ -689,7 +689,7 @@ export default function CodePreview({
                 min-w-[720px]
                 py-4
                 font-mono
-                text-[11px]
+                text-xs
                 leading-6
               "
             >
@@ -744,7 +744,7 @@ export default function CodePreview({
                   pl-14
                   pr-8
                   font-mono
-                  text-[11px]
+                  text-xs
                   leading-6
                   text-zinc-300
                   caret-gold
@@ -753,7 +753,7 @@ export default function CodePreview({
                   selection:text-white
                   focus-visible:ring-1
                   focus-visible:ring-inset
-                  focus-visible:ring-gold/30
+                  focus-visible:ring-gold/20
                 "
               />
             </div>
@@ -783,9 +783,9 @@ export default function CodePreview({
               overflow-hidden
               rounded-xl
               border
-              border-zinc-800
+              border-line
               bg-chat-canvas
-              shadow-2xl
+              shadow-popover
               transition-[width]
               duration-300
               motion-reduce:transition-none
@@ -801,7 +801,7 @@ export default function CodePreview({
                 items-center
                 gap-2
                 border-b
-                border-zinc-800
+                border-line
                 bg-surface
                 px-3
               "
@@ -823,21 +823,21 @@ export default function CodePreview({
                   flex-1
                   items-center
                   justify-center
-                  rounded-md
+                  rounded-lg
                   border
-                  border-zinc-800
+                  border-line
                   bg-chat-canvas
                   px-3
                   py-1
                 "
               >
-                <span className="truncate text-[8px] text-zinc-400">
+                <span className="truncate text-xs text-zinc-400">
                   preview.anvix.ai
                 </span>
               </div>
 
               <ExternalLink
-                className="h-3 w-3 text-zinc-400"
+                className="h-4 w-4 text-zinc-400"
                 aria-hidden="true"
               />
             </div>
@@ -850,7 +850,7 @@ export default function CodePreview({
                   items-center
                   justify-between
                   border-b
-                  border-zinc-800/70
+                  border-line-soft
                   px-5
                   py-4
                   sm:px-6
@@ -869,8 +869,8 @@ export default function CodePreview({
                     "
                   >
                     <Sparkles
-                      className="h-3.5 w-3.5 text-black"
-                      strokeWidth={2}
+                      className="h-4 w-4 text-black"
+                      strokeWidth={1.8}
                       aria-hidden="true"
                     />
                   </div>
@@ -880,13 +880,13 @@ export default function CodePreview({
                   </span>
                 </div>
 
-                <div className="hidden items-center gap-5 text-[9px] text-zinc-400 sm:flex">
+                <div className="hidden items-center gap-5 text-xs text-zinc-400 sm:flex">
                   <span>Features</span>
                   <span>Pricing</span>
                   <span>About</span>
                 </div>
 
-                <span className="rounded-lg bg-gold px-3 py-1.5 text-[9px] font-semibold text-black">
+                <span className="rounded-lg bg-gold px-3 py-1.5 text-xs font-semibold text-black">
                   Get started
                 </span>
               </nav>
@@ -902,18 +902,18 @@ export default function CodePreview({
                       gap-2
                       rounded-full
                       border
-                      border-gold/15
-                      bg-gold/5
+                      border-gold/20
+                      bg-gold/10
                       px-3
                       py-1.5
                     "
                   >
                     <Sparkles
-                      className="h-3 w-3 text-gold"
+                      className="h-4 w-4 text-gold"
                       aria-hidden="true"
                     />
 
-                    <span className="text-[8px] text-gold">
+                    <span className="text-xs text-gold">
                       Built with ANVIX AI
                     </span>
                   </div>
@@ -939,17 +939,17 @@ export default function CodePreview({
                       gap-2
                       rounded-xl
                       border
-                      border-zinc-800
+                      border-line
                       bg-surface
                       px-5
                       py-3
-                      text-[10px]
+                      text-xs
                       font-medium
                       text-zinc-400
                     "
                   >
                     <Play
-                      className="h-3 w-3 text-gold"
+                      className="h-4 w-4 text-gold"
                       aria-hidden="true"
                     />
                     Preview environment pending
@@ -957,7 +957,7 @@ export default function CodePreview({
                 </div>
               </section>
 
-              <div className="mx-6 mb-8 rounded-xl border border-zinc-800 bg-surface p-4">
+              <div className="mx-6 mb-8 rounded-xl border border-line bg-surface p-4">
                 <div className="flex items-center gap-2">
                   <CheckCircle2
                     className="h-4 w-4 text-emerald-400"
@@ -965,11 +965,11 @@ export default function CodePreview({
                   />
 
                   <div>
-                    <p className="text-[10px] font-medium text-zinc-300">
+                    <p className="text-xs font-medium text-zinc-300">
                       Preview placeholder
                     </p>
 
-                    <p className="mt-0.5 text-[8px] text-zinc-400">
+                    <p className="mt-0.5 text-xs text-zinc-400">
                       The generated project is not running yet.
                     </p>
                   </div>
@@ -1017,7 +1017,7 @@ function EmptyState({
             justify-center
             rounded-xl
             border
-            border-zinc-800
+            border-line
             bg-chat-canvas
           "
         >
