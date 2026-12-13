@@ -26,7 +26,7 @@ export default function SidebarSearch({
       <Search
         className="
           pointer-events-none absolute left-3
-          top-1/2 h-3.5 w-3.5
+          top-1/2 h-4 w-4
           -translate-y-1/2 text-zinc-400
         "
         aria-hidden="true"
@@ -47,7 +47,7 @@ export default function SidebarSearch({
           outline-none transition
           focus:border-gold/40
           focus:bg-surface-3
-          focus:ring-2 focus:ring-gold/[0.06]
+          focus:ring-2 focus:ring-gold/10
         "
       />
 
@@ -58,7 +58,7 @@ export default function SidebarSearch({
           onClick={() => onQueryChange("")}
           className="absolute right-2 top-1/2 -translate-y-1/2 text-zinc-400 hover:bg-[#303034] hover:text-zinc-200"
         >
-          <X className="h-3.5 w-3.5" />
+          <X className="h-4 w-4" />
         </Button>
       )}
     </label>
