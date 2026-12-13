@@ -9,16 +9,22 @@ import ListenButton from "./ListenButton";
  * Message action row (P3 rebuild) — Branch / Listen / Compare /
  * Copy, plus Edit (user, Wave 1), Regenerate (assistant, Wave 1)
  * and Pin (both roles, Wave 1 feature 3).
- * ALWAYS visible but quiet (zinc-500, gold on hover/focus),
- * 44px hit area, keyboard-focusable. Replaces the hover-reveal
- * row that hid every action on desktop until hover — and the
- * collapse wrapper that once made the buttons unclickable (the
- * 2026-11-29 collapse trap). No hover is needed to discover the
- * actions anymore.
+ *
+ * UX item 12: smaller and subtler. Compact ghost buttons (no
+ * boxed chips crowding the bubble); on hover-capable devices the
+ * row fades in when the message is hovered or focus is inside
+ * it (keyboard users always reveal it via focus-within); on
+ * touch (no hover) it stays visible but compact. The row is
+ * always in-flow at full height — only opacity changes — so
+ * the 2026-11-29 collapse trap (buttons landing outside the
+ * article, unclickable) cannot recur, and layout never shifts.
+ * The bubble article carries `group/message` for the hover.
+ * Copy/Listen take the same compact ghost style via their
+ * `compact` prop, so the whole row is one height.
  */
 
 const ACTION_BUTTON_CLASS =
-  "tap-target gap-1.5 rounded-lg border-line bg-fill px-2.5 text-xs text-zinc-400 hover:border-gold/20 hover:bg-gold/10 hover:text-gold-hover";
+  "gap-1 rounded-lg px-2 text-micro text-zinc-400 hover:bg-gold/10 hover:text-gold-hover";
 
 interface MessageActionsProps {
   isAssistant: boolean;
@@ -66,12 +72,16 @@ export default function MessageActions({
   return (
     <div
       className={`
-        mt-3 flex gap-2
+        mt-1.5 flex flex-wrap items-center gap-0.5
+        transition-opacity duration-150
+        [@media(hover:hover)]:opacity-0
+        [@media(hover:hover)]:group-hover/message:opacity-100
+        focus-within:opacity-100
         ${isAssistant ? "justify-end" : "justify-start"}
       `}
     >
       {onFork && (
-        <Button variant="outline" size="lg"
+        <Button variant="ghost" size="sm"
           type="button"
           onClick={onFork}
           aria-label="Branch chat from this message"
@@ -83,7 +93,7 @@ export default function MessageActions({
         </Button>
       )}
       {!isAssistant && onEdit ? (
-        <Button variant="outline" size="lg"
+        <Button variant="ghost" size="sm"
           type="button"
           onClick={onEdit}
           aria-label="Edit message"
@@ -95,7 +105,7 @@ export default function MessageActions({
         </Button>
       ) : null}
       {isAssistant && onRegenerate ? (
-        <Button variant="outline" size="lg"
+        <Button variant="ghost" size="sm"
           type="button"
           onClick={onRegenerate}
           disabled={regenerateDisabled}
@@ -112,7 +122,7 @@ export default function MessageActions({
         </Button>
       ) : null}
       {onTogglePin ? (
-        <Button variant="outline" size="lg"
+        <Button variant="ghost" size="sm"
           type="button"
           onClick={onTogglePin}
           aria-pressed={pinned === true}
@@ -126,7 +136,7 @@ export default function MessageActions({
             ${ACTION_BUTTON_CLASS}
             ${
               pinned
-                ? "border-gold/40 text-gold-hover"
+                ? "text-gold-hover"
                 : ""
             }
           `}
@@ -136,7 +146,7 @@ export default function MessageActions({
         </Button>
       ) : null}
       {!isAssistant && onSaveTemplate ? (
-        <Button variant="outline" size="lg"
+        <Button variant="ghost" size="sm"
           type="button"
           onClick={onSaveTemplate}
           disabled={templateSaved}
@@ -152,7 +162,7 @@ export default function MessageActions({
           }
           className={`
             ${ACTION_BUTTON_CLASS}
-            ${templateSaved ? "border-gold/40 text-gold-hover" : ""}
+            ${templateSaved ? "text-gold-hover" : ""}
           `}
         >
           <BookmarkPlus className="h-4 w-4" aria-hidden="true" />
@@ -160,10 +170,10 @@ export default function MessageActions({
         </Button>
       ) : null}
       {isAssistant && content.trim() ? (
-        <ListenButton text={content} />
+        <ListenButton text={content} compact />
       ) : null}
       {isAssistant && comparePrompt?.trim() ? (
-        <Button variant="outline" size="lg"
+        <Button variant="ghost" size="sm"
           type="button"
           onClick={onToggleCompare}
           aria-expanded={compareOpen}
@@ -175,7 +185,7 @@ export default function MessageActions({
           <span>Compare</span>
         </Button>
       ) : null}
-      <CopyButton text={content} label="Copy message" />
+      <CopyButton text={content} label="Copy" compact />
     </div>
   );
 }
