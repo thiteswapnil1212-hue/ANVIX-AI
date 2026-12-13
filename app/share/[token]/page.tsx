@@ -11,6 +11,7 @@ import type {
   SharePermission,
 } from "@/lib/share/share";
 import { Button } from "@/components/ui/button";
+import { TextInput } from "@/components/ui/text-input";
 
 type SharePayload =
   | {
@@ -395,14 +396,14 @@ export default function SharedPage() {
                 <label htmlFor="share-report-reason" className="sr-only">
                   Reason for reporting this link
                 </label>
-                <input
+                <TextInput
                   id="share-report-reason"
                   type="text"
                   value={reportReason}
                   onChange={(event) => setReportReason(event.target.value)}
                   maxLength={500}
                   placeholder="Briefly, what is wrong with this link?"
-                  className="min-w-0 flex-1 rounded-lg border border-line bg-chat-canvas px-3 py-2 text-xs text-zinc-200 outline-none placeholder:text-zinc-400"
+                  className="min-w-0 flex-1 py-2 text-xs text-zinc-200"
                 />
                 <Button variant="outline" size="sm"
                   type="button"
