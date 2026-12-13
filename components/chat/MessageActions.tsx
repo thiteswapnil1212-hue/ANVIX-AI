@@ -19,12 +19,12 @@ import ListenButton from "./ListenButton";
 const ACTION_BUTTON_CLASS = `
   tap-target
   inline-flex min-h-11 items-center justify-center gap-1.5
-  rounded-lg border border-white/10 bg-white/[0.04]
+  rounded-lg border border-line bg-fill
   px-2.5 text-xs font-medium text-zinc-400
-  transition-colors hover:border-gold/30
-  hover:bg-gold/[0.08] hover:text-gold-hover
+  transition-colors hover:border-gold/20
+  hover:bg-gold/10 hover:text-gold-hover
   focus-visible:outline-none focus-visible:ring-2
-  focus-visible:ring-gold/60
+  focus-visible:ring-gold/70
 `;
 
 interface MessageActionsProps {
@@ -85,7 +85,7 @@ export default function MessageActions({
           title="Branch chat from here — copies this chat up to this message into a new chat"
           className={ACTION_BUTTON_CLASS}
         >
-          <GitFork className="h-3.5 w-3.5" aria-hidden="true" />
+          <GitFork className="h-4 w-4" aria-hidden="true" />
           <span>Branch</span>
         </button>
       )}
@@ -97,7 +97,7 @@ export default function MessageActions({
           title="Edit and resend this message"
           className={ACTION_BUTTON_CLASS}
         >
-          <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+          <Pencil className="h-4 w-4" aria-hidden="true" />
           <span>Edit</span>
         </button>
       ) : null}
@@ -114,7 +114,7 @@ export default function MessageActions({
           }
           className={ACTION_BUTTON_CLASS}
         >
-          <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+          <RotateCcw className="h-4 w-4" aria-hidden="true" />
           <span>Regenerate</span>
         </button>
       ) : null}
@@ -138,7 +138,7 @@ export default function MessageActions({
             }
           `}
         >
-          <Pin className="h-3.5 w-3.5" aria-hidden="true" />
+          <Pin className="h-4 w-4" aria-hidden="true" />
           <span>{pinned ? "Pinned" : "Pin"}</span>
         </button>
       ) : null}
@@ -162,7 +162,7 @@ export default function MessageActions({
             ${templateSaved ? "border-gold/40 text-gold-hover" : ""}
           `}
         >
-          <BookmarkPlus className="h-3.5 w-3.5" aria-hidden="true" />
+          <BookmarkPlus className="h-4 w-4" aria-hidden="true" />
           <span>{templateSaved ? "Saved ✓" : "Save as template"}</span>
         </button>
       ) : null}
@@ -178,7 +178,7 @@ export default function MessageActions({
           title="Compare with a second model (your own OpenRouter key)"
           className={ACTION_BUTTON_CLASS}
         >
-          <Scale className="h-3.5 w-3.5" aria-hidden="true" />
+          <Scale className="h-4 w-4" aria-hidden="true" />
           <span>Compare</span>
         </button>
       ) : null}
