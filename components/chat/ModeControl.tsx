@@ -44,7 +44,7 @@ export default function ModeControl({
             disabled={disabled}
             onClick={() => onModeSelect(mode)}
             title={`${mode.name} — ${mode.blurb}`}
-            className={`rounded-full px-3 text-xs ${
+            className={`rounded-full px-3 text-micro ${
                 selected
                   ? "bg-gold text-black hover:bg-gold-hover hover:text-black"
                   : "text-zinc-400 hover:bg-fill hover:text-zinc-200"
