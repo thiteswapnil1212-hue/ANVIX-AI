@@ -23,12 +23,12 @@ export default function GeneratedImageView({
 
   if (failed) {
     return (
-      <div className="mb-2 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2.5">
-        <p className="flex items-center gap-2 text-[13px] font-medium text-zinc-300">
+      <div className="mb-2 rounded-xl border border-line bg-fill-soft px-3 py-2.5">
+        <p className="flex items-center gap-2 text-sm font-medium text-zinc-300">
           <ImageOff className="h-4 w-4 shrink-0 text-zinc-400" aria-hidden="true" />
           Image couldn&apos;t load
         </p>
-        <p className="mt-1 text-[13px] leading-6 text-zinc-400">
+        <p className="mt-1 text-sm leading-6 text-zinc-400">
           “{image.prompt}” — the free image service may be busy. Try
           generating it again in a minute.
         </p>
@@ -46,13 +46,13 @@ export default function GeneratedImageView({
         height={768}
         loading="lazy"
         onError={() => setFailed(true)}
-        className="h-auto w-full max-w-[512px] rounded-xl border border-white/10 bg-white/[0.03] object-cover"
+        className="h-auto w-full max-w-[512px] rounded-xl border border-line bg-fill-soft object-cover"
       />
       <figcaption className="mt-2 min-w-0">
-        <p className="truncate text-[13px] text-zinc-400">
+        <p className="truncate text-sm text-zinc-400">
           “{image.prompt}”
         </p>
-        <p className="mt-0.5 text-[11px] leading-5 text-zinc-400">
+        <p className="mt-0.5 text-xs leading-5 text-zinc-400">
           {GENERATED_IMAGE_NOTE}
         </p>
         {image.sourceUrl ? (
@@ -60,10 +60,10 @@ export default function GeneratedImageView({
             href={image.sourceUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-zinc-400 underline underline-offset-4 transition-colors hover:text-gold-hover"
+            className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-zinc-400 underline underline-offset-4 transition-colors hover:text-gold-hover"
           >
             Open original
-            <ExternalLink className="h-3 w-3" aria-hidden="true" />
+            <ExternalLink className="h-4 w-4" aria-hidden="true" />
           </a>
         ) : null}
       </figcaption>
