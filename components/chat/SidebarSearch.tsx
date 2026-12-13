@@ -33,18 +33,25 @@ export default function SidebarSearch({
         aria-hidden="true"
       />
 
+      {/* UX item 3: type="text" (with inputMode="search"), not
+          type="search" — the native search cancel button rendered
+          a second × next to the custom clear button below. The
+          custom button is the single clear control. */}
       <TextInput
         ref={inputRef}
-        type="search"
+        type="text"
+        inputMode="search"
+        autoComplete="off"
+        spellCheck={false}
         value={query}
         onChange={(event) => onQueryChange(event.target.value)}
         placeholder="Search conversations  /"
         aria-label="Search conversations"
-        className="rounded-xl bg-surface-2 py-2.5 pl-9 pr-9 text-xs text-zinc-300 focus:bg-surface-3"
+        className="rounded-xl bg-surface-2 py-2.5 pl-9 pr-9 text-small text-zinc-200 focus:bg-surface-3"
       />
 
       {query && (
-        <Button variant="ghost" size="icon-xs"
+        <Button variant="ghost" size="icon-sm"
           type="button"
           aria-label="Clear search"
           onClick={() => onQueryChange("")}
