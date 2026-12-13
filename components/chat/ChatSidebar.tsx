@@ -523,20 +523,16 @@ function ChatSidebar({
   // branch, so pagination stays reachable whenever more chats exist.
   const loadMoreSection = hasMoreThreads ? (
     <div>
-      <button
+      <Button variant="ghost"
         type="button"
         onClick={onLoadMoreThreads}
         disabled={loadingMoreThreads}
         className="
-          w-full rounded-xl border border-[#2A2A2E]
-          bg-surface-2 px-3 py-2.5 text-xs font-medium
-          text-zinc-400 transition
-          hover:border-gold/20 hover:text-zinc-200
-          disabled:opacity-50
+h-auto w-full rounded-xl border-line bg-surface-2 px-3 py-2.5 text-xs font-medium text-zinc-400 hover:border-gold/20 hover:bg-surface-2 hover:text-zinc-200
         "
       >
         {loadingMoreThreads ? "Loading more chats…" : "Show more chats"}
-      </button>
+      </Button>
       {loadMoreStuck && (
         <p className="mt-2 px-1 text-xs leading-4 text-zinc-400">
           Still loading — this is taking longer than usual. Check your
@@ -656,22 +652,13 @@ function ChatSidebar({
           )}
         </div>
 
-        <button
+        <Button variant="ghost"
           type="button"
           onClick={onNewThread}
           aria-label="New chat"
           title={collapsed ? "New chat" : undefined}
           className={`
-            group/new flex w-full items-center gap-3
-            rounded-xl border border-[#3F3F46]
-            bg-[#202023] px-3 py-2.5
-            text-left transition-colors
-            hover:border-gold/40 hover:bg-[#27272A]
-            focus-visible:outline-none
-            focus-visible:ring-1
-            focus-visible:ring-gold/70
-            ${collapsed ? "justify-center px-0" : ""}
-          `}
+group/new h-auto w-full justify-start gap-3 whitespace-normal rounded-xl border-line bg-surface-3 px-3 py-2.5 text-left hover:border-gold/40 hover:bg-fill ${collapsed ? "justify-center px-0" : ""}`}
         >
           <span
             className="
@@ -694,7 +681,7 @@ function ChatSidebar({
               </kbd>
             </>
           )}
-        </button>
+        </Button>
 
         {!collapsed && (
           <div className="mt-3">
@@ -909,7 +896,7 @@ function ChatSidebar({
               const active = thread.id === activeThread;
 
               return (
-                <button
+                <Button variant="ghost"
                   key={thread.id}
                   type="button"
                   title={thread.title || "Conversation"}
@@ -917,13 +904,10 @@ function ChatSidebar({
                   aria-current={active ? "page" : undefined}
                   onClick={() => onSelectThread(thread.id)}
                   className={`
-                    tap-target
-                    relative flex h-10 w-10 items-center
-                    justify-center rounded-xl transition
-                    ${
+tap-target relative h-10 w-10 rounded-xl ${
                       active
-                        ? "bg-[#292821] text-gold"
-                        : "text-zinc-400 hover:bg-[#27272A] hover:text-zinc-300"
+                        ? "bg-[#292821] text-gold hover:bg-[#292821] hover:text-gold"
+                        : "text-zinc-400 hover:bg-fill hover:text-zinc-300"
                     }
                   `}
                 >
@@ -931,7 +915,7 @@ function ChatSidebar({
                     <span className="absolute bottom-2 left-0 top-2 w-[2px] rounded-full bg-gold" />
                   )}
                   <MessageSquare className="h-4 w-4" />
-                </button>
+                </Button>
               );
             })}
           </div>
@@ -943,22 +927,13 @@ function ChatSidebar({
           transparency-only panel (own labels + Clear), never a
           settings page and never a form. Icon-only when collapsed. */}
       <div className="shrink-0 px-3 pb-2">
-        <button
+        <Button variant="ghost"
           type="button"
           onClick={() => setPersonaliseOpen(true)}
           aria-label="Personalise — why am I seeing these suggestions?"
           title={collapsed ? "Personalise" : undefined}
           className={`
-            flex w-full items-center gap-2.5
-            rounded-xl border border-line-soft
-            bg-fill-soft px-3 py-2
-            text-left transition-colors
-            hover:border-gold/20 hover:bg-[#27272A]
-            focus-visible:outline-none
-            focus-visible:ring-1
-            focus-visible:ring-gold/70
-            ${collapsed ? "justify-center px-0" : ""}
-          `}
+h-auto w-full justify-start gap-2.5 whitespace-normal rounded-xl border border-line-soft bg-fill-soft px-3 py-2 text-left hover:border-gold/20 hover:bg-fill ${collapsed ? "justify-center px-0" : ""}`}
         >
           <Sparkles
             className="h-4 w-4 shrink-0 text-gold/70"
@@ -974,7 +949,7 @@ function ChatSidebar({
               </span>
             </span>
           )}
-        </button>
+        </Button>
       </div>
 
       <SidebarFooter
