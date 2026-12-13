@@ -67,27 +67,27 @@ export default function ComparePanel({ prompt }: { prompt: string }) {
   }
 
   return (
-    <div className="mt-3 rounded-xl border border-white/10 bg-white/[0.02] px-3 py-3">
+    <div className="mt-3 rounded-xl border border-line bg-fill-soft px-3 py-3">
       <p className="flex items-center gap-2 text-xs font-semibold text-zinc-300">
-        <Scale className="h-3.5 w-3.5 text-gold" aria-hidden="true" />
+        <Scale className="h-4 w-4 text-gold" aria-hidden="true" />
         Compare with a second model
-        <span className="rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[10px] font-medium text-zinc-400">
+        <span className="rounded-full border border-line bg-fill px-2 py-0.5 text-xs font-medium text-zinc-400">
           Demo lane · your key
         </span>
       </p>
 
       {result ? (
         <div className="mt-3">
-          <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-zinc-400">
+          <p className="text-xs font-medium uppercase tracking-[0.12em] text-zinc-400">
             Second answer — {modelLabel}
           </p>
-          <div className="mt-1.5 whitespace-pre-wrap break-words text-[13px] leading-6 text-zinc-300">
+          <div className="mt-1.5 whitespace-pre-wrap break-words text-sm leading-6 text-zinc-300">
             <ReactMarkdown remarkPlugins={[remarkGfm]} skipHtml>
               {result.content}
             </ReactMarkdown>
           </div>
           {result.note ? (
-            <p className="mt-2 text-[11px] leading-5 text-zinc-400">
+            <p className="mt-2 text-xs leading-5 text-zinc-400">
               {result.note}
             </p>
           ) : null}
@@ -105,7 +105,7 @@ export default function ComparePanel({ prompt }: { prompt: string }) {
       ) : (
         <div className="mt-3 space-y-2">
           <label className="block">
-            <span className="mb-1 block text-[11px] font-medium text-zinc-400">
+            <span className="mb-1 block text-xs font-medium text-zinc-400">
               Your OpenRouter key
               {needsKey ? " — required" : ""}
             </span>
@@ -119,25 +119,25 @@ export default function ComparePanel({ prompt }: { prompt: string }) {
               placeholder="sk-or-v1-… (free key from openrouter.ai/keys)"
               autoComplete="off"
               className="
-                w-full rounded-lg border border-white/10 bg-white/[0.04]
-                px-2.5 py-2 text-[13px] text-zinc-100 outline-none
+                w-full rounded-lg border border-line bg-fill
+                px-2.5 py-2 text-sm text-zinc-100 outline-none
                 placeholder:text-zinc-400
-                focus-visible:ring-2 focus-visible:ring-gold/60
+                focus-visible:ring-2 focus-visible:ring-gold/70
               "
             />
           </label>
 
           <label className="block">
-            <span className="mb-1 block text-[11px] font-medium text-zinc-400">
+            <span className="mb-1 block text-xs font-medium text-zinc-400">
               Second model (free only)
             </span>
             <select
               value={model}
               onChange={(event) => setModel(event.target.value)}
               className="
-                w-full rounded-lg border border-white/10 bg-surface-3
-                px-2.5 py-2 text-[13px] text-zinc-100 outline-none
-                focus-visible:ring-2 focus-visible:ring-gold/60
+                w-full rounded-lg border border-line bg-surface-3
+                px-2.5 py-2 text-sm text-zinc-100 outline-none
+                focus-visible:ring-2 focus-visible:ring-gold/70
               "
             >
               {OPENROUTER_FREE_MODELS.map((entry) => (
@@ -148,7 +148,7 @@ export default function ComparePanel({ prompt }: { prompt: string }) {
             </select>
           </label>
 
-          <p className="text-[11px] leading-5 text-zinc-400">
+          <p className="text-xs leading-5 text-zinc-400">
             Your key stays in this browser only (it moves to ANVIX&apos;s
             encrypted key store when BYOK lands). Free OpenRouter models:
             50 requests/day per key, the lineup rotates, and only about
@@ -157,7 +157,7 @@ export default function ComparePanel({ prompt }: { prompt: string }) {
           </p>
 
           {error ? (
-            <p role="alert" className="text-[12px] leading-5 text-red-400">
+            <p role="alert" className="text-xs leading-5 text-red-400">
               {error}
             </p>
           ) : null}
