@@ -267,24 +267,24 @@ function CalendarPageContent() {
       title="Calendar"
       description="Your Google Calendar, inside ANVIX."
     >
-      <div className="mx-auto w-full max-w-4xl space-y-6 pb-10">
+      <div className="mx-auto w-full max-w-4xl space-y-6 px-4 pb-10 sm:px-6">
         <section className="rounded-card border border-line bg-surface p-5 sm:p-8">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-gold/20 bg-gold/10">
               <CalendarIcon className="h-4 w-4 text-gold" />
             </div>
             <div>
-              <h2 className="text-xl font-semibold tracking-tight text-white">
+              <h2 className="text-h1 text-white">
                 Google Calendar
               </h2>
-              <p className="mt-0.5 text-sm text-zinc-400">
+              <p className="mt-0.5 text-body text-zinc-400">
                 Ask what is on your day, or add events without leaving ANVIX.
               </p>
             </div>
           </div>
 
           {notice && (
-            <p className="mt-4 rounded-lg border border-line-soft bg-black/20 px-3 py-2 text-xs leading-5 text-zinc-300">
+            <p className="mt-4 rounded-lg border border-line-soft bg-black/20 px-3 py-2 text-small text-zinc-300">
               {notice}
             </p>
           )}
@@ -294,21 +294,34 @@ function CalendarPageContent() {
               Checking your account…
             </p>
           ) : !configured ? (
-            <p className="mt-4 text-sm leading-6 text-zinc-400">
-              Calendar isn&apos;t available yet. Nothing is wrong on your
-              side — please check back later. Chat still works in the
-              meantime.
-            </p>
+            <div className="mt-4 space-y-2">
+              <span className="inline-flex rounded-full border border-gold/20 bg-gold/10 px-2.5 py-1 eyebrow text-gold">
+                Coming soon
+              </span>
+              <p className="text-body text-zinc-400">
+                Calendar isn&apos;t available yet. When it arrives, you
+                will be able to see your schedule here, ask what is on
+                your day, and add events without leaving ANVIX. Nothing
+                is wrong on your side — please check back later. Chat
+                still works in the meantime.
+              </p>
+            </div>
           ) : statusError ? (
             <p className="mt-4 text-sm text-zinc-400">{statusError}</p>
           ) : status && !status.configured ? (
             <div className="mt-4 space-y-2">
-              <p className="text-sm font-medium text-zinc-200">
+              <span className="inline-flex rounded-full border border-gold/20 bg-gold/10 px-2.5 py-1 eyebrow text-gold">
+                Coming soon
+              </span>
+              <p className="text-small font-medium text-zinc-200">
                 Calendar isn&apos;t available yet.
               </p>
-              <p className="text-sm leading-6 text-zinc-400">
-                No Google account is connected, and nothing has been
-                shared with Google. Nothing is wrong on your side — the
+              <p className="text-body text-zinc-400">
+                When it arrives, connecting your Google Calendar will
+                let you see your schedule here, ask what is on your
+                day, and add events without leaving ANVIX. No Google
+                account is connected, and nothing has been shared with
+                Google. Nothing is wrong on your side — the
                 option to connect will appear here once calendar is set
                 up. Please check back later; chat still works in the
                 meantime.
@@ -316,13 +329,13 @@ function CalendarPageContent() {
             </div>
           ) : status && !status.connected ? (
             <div className="mt-4 space-y-3">
-              <p className="text-sm leading-6 text-zinc-400">
+              <p className="text-body text-zinc-400">
                 Connect your Google account to read and add events. ANVIX
                 asks only for Calendar access — it never reads your Gmail.
               </p>
               <a
                 href="/api/integrations/google/auth"
-                className="inline-flex items-center gap-2 rounded-lg bg-gold px-4 py-2 text-xs font-semibold text-black transition hover:bg-gold-hover"
+                className="inline-flex items-center gap-2 rounded-lg bg-gold px-4 py-2 text-micro font-semibold text-black transition hover:bg-gold-hover"
               >
                 <Link2 className="h-4 w-4" />
                 Connect Google Calendar
@@ -334,7 +347,7 @@ function CalendarPageContent() {
                   connect button. Those sections appear here once
                   the connection is made. No full calendar is
                   built here; that is a separate feature decision. */}
-              <p className="text-sm leading-6 text-zinc-400">
+              <p className="text-body text-zinc-400">
                 Until a Google account is connected there is nothing
                 else to show here — no events list, no day view and
                 no way to add events. They appear on this page once
@@ -370,7 +383,7 @@ function CalendarPageContent() {
             <section className="rounded-card border border-line bg-surface p-5">
               <div className="flex items-center gap-3">
                 <MessageSquareText className="h-4 w-4 text-gold" />
-                <h3 className="text-sm font-semibold text-white">
+                <h3 className="text-h3 text-white">
                   Ask your calendar
                 </h3>
               </div>
@@ -398,7 +411,7 @@ function CalendarPageContent() {
                 </Button>
               </div>
               {askAnswer && (
-                <p className="mt-3 text-sm leading-6 text-zinc-300">
+                <p className="mt-3 text-body text-zinc-300">
                   {askAnswer}
                 </p>
               )}
@@ -407,13 +420,13 @@ function CalendarPageContent() {
             {/* DAY VIEW */}
             <section className="rounded-card border border-line bg-surface p-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <h3 className="text-sm font-semibold text-white">
+                <h3 className="text-h3 text-white">
                   Events
                 </h3>
                 <div className="flex items-center gap-2">
                   <label
                     htmlFor="calendar-date-input"
-                    className="text-xs text-zinc-400"
+                    className="text-micro text-zinc-400"
                   >
                     Date
                   </label>
@@ -464,7 +477,7 @@ function CalendarPageContent() {
                         formatEventLine(event)
                       )}
                       {event.description && (
-                        <span className="block text-xs text-zinc-400">
+                        <span className="block text-micro text-zinc-400">
                           {event.description}
                         </span>
                       )}
@@ -478,7 +491,7 @@ function CalendarPageContent() {
             <section className="rounded-card border border-line bg-surface p-5">
               <div className="flex items-center gap-3">
                 <CalendarPlus className="h-4 w-4 text-gold" />
-                <h3 className="text-sm font-semibold text-white">
+                <h3 className="text-h3 text-white">
                   Add an event
                 </h3>
               </div>
@@ -517,9 +530,9 @@ function CalendarPageContent() {
                 </Button>
               </div>
               {addError && (
-                <p className="mt-2 text-xs text-zinc-400">{addError}</p>
+                <p className="mt-2 text-micro text-zinc-400">{addError}</p>
               )}
-              <p className="mt-2 text-xs text-zinc-400">
+              <p className="mt-2 text-micro text-zinc-400">
                 Times are Asia/Kolkata, on the day picked above.
               </p>
             </section>
