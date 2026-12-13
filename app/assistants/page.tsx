@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import AppShell from "@/components/layout/AppShell";
@@ -185,6 +185,22 @@ function AssistantsPageContent() {
     DismissedGeneratedAssistant[] | null
   >(null);
   const [dismissedStatus, setDismissedStatus] = useState("");
+  // Item 5: the editor renders below the fold; opening it must
+  // scroll it into view and focus Name, or the click looks dead.
+  const editorRef = useRef<HTMLDivElement>(null);
+  const nameInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!editorOpen) return;
+    const reduced = window.matchMedia(
+      "(prefers-reduced-motion: reduce)"
+    ).matches;
+    editorRef.current?.scrollIntoView({
+      behavior: reduced ? "auto" : "smooth",
+      block: "start",
+    });
+    nameInputRef.current?.focus({ preventScroll: true });
+  }, [editorOpen, editor.id]);
 
   const load = useCallback(async () => {
     if (!user) return;
@@ -412,16 +428,16 @@ function AssistantsPageContent() {
       title="Assistants"
       description="Reusable AI assistants with their own instructions — the skills pattern."
     >
-      <div className="mx-auto w-full max-w-6xl space-y-8 pb-10">
+      <div className="mx-auto w-full max-w-6xl space-y-8 px-4 pb-10 sm:px-6">
         <section className="relative isolate overflow-hidden rounded-card border border-line bg-surface">
           <div className="relative p-5 sm:p-8 lg:p-9">
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-gold">
+            <p className="eyebrow text-gold">
               ANVIX / Assistants
             </p>
-            <h2 className="mt-3 text-3xl font-semibold tracking-[-0.04em] text-white sm:text-4xl">
+            <h2 className="mt-3 text-h1 text-white">
               Assistants that remember their job.
             </h2>
-            <p className="mt-3 max-w-xl text-sm leading-6 text-zinc-400">
+            <p className="mt-3 max-w-xl text-body text-zinc-400">
               A custom assistant is a name, instructions and a tool set —
               reusable across chats. Pick one in chat and it answers in
               that role. Public assistants can be shared with a link;
@@ -444,7 +460,7 @@ function AssistantsPageContent() {
                 <h3 className="text-sm font-semibold text-white">
                   Shared assistant: {shared.name}
                 </h3>
-                <p className="text-sm leading-6 text-zinc-400">
+                <p className="text-body text-zinc-400">
                   {shared.description || "No description."}
                 </p>
                 <Button
@@ -455,7 +471,7 @@ function AssistantsPageContent() {
                   Copy to my assistants
                 </Button>
                 {sharedStatus && (
-                  <p className="text-xs text-zinc-400">{sharedStatus}</p>
+                  <p className="text-micro text-zinc-400">{sharedStatus}</p>
                 )}
               </div>
             )}
@@ -464,10 +480,10 @@ function AssistantsPageContent() {
 
         {/* STARTERS */}
         <section>
-          <h2 className="text-xl font-semibold tracking-tight text-white">
+          <h2 className="text-h2 text-white">
             Starters
           </h2>
-          <p className="mt-1 text-sm text-zinc-400">
+          <p className="mt-1 text-body text-zinc-400">
             Try one now in chat — or save a copy to your account and
             edit it.
           </p>
@@ -480,7 +496,7 @@ function AssistantsPageContent() {
                     <h3 className="text-sm font-semibold text-zinc-100">
                       {starter.name}
                     </h3>
-                    <p className="mt-1.5 text-xs leading-5 text-zinc-400">
+                    <p className="mt-1.5 text-small text-zinc-400">
                       {starter.description}
                     </p>
                   </div>
@@ -519,10 +535,10 @@ function AssistantsPageContent() {
         <section>
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
-              <h2 className="text-xl font-semibold tracking-tight text-white">
+              <h2 className="text-h2 text-white">
                 Your assistants
               </h2>
-              <p className="mt-1 text-sm text-zinc-400">
+              <p className="mt-1 text-body text-zinc-400">
                 Saved to your account. Pick one in chat from the assistant
                 menu.
               </p>
@@ -554,18 +570,18 @@ function AssistantsPageContent() {
               {loading ? "Checking your account…" : "Loading your assistants…"}
             </p>
           ) : !configured ? (
-            <p className="mt-4 rounded-card border border-line bg-surface p-5 text-sm leading-6 text-zinc-400">
+            <p className="mt-4 rounded-card border border-line bg-surface p-5 text-body text-zinc-400">
               Accounts are not connected on this deployment yet — the
               Supabase environment variables are missing.
             </p>
           ) : loadError ? (
-            <p className="mt-4 rounded-card border border-line bg-surface p-5 text-sm leading-6 text-zinc-400">
+            <p className="mt-4 rounded-card border border-line bg-surface p-5 text-body text-zinc-400">
               {loadError}
             </p>
           ) : assistants && assistants.length === 0 ? (
             <PanelCard as="div" className="mt-4 p-8 text-center sm:p-8 [&>div]:flex [&>div]:flex-col [&>div]:items-center">
               <EmptyAssistantsArt />
-              <p className="mt-4 text-sm leading-6 text-zinc-400">
+              <p className="mt-4 text-body text-zinc-400">
                 You have no assistants yet. Create one, or save a copy
                 of a starter.
               </p>
@@ -581,12 +597,12 @@ function AssistantsPageContent() {
                         {assistant.name}
                       </h3>
                     </div>
-                    <span className="shrink-0 rounded-full border border-line-soft px-2 py-1 text-xs text-zinc-400">
+                    <span className="shrink-0 rounded-full border border-line-soft px-2 py-1 text-micro text-zinc-400">
                       {assistant.isPublic ? "Public" : "Private"}
                       {assistant.mode ? ` · ${assistant.mode}` : ""}
                     </span>
                   </div>
-                  <p className="mt-1.5 text-xs leading-5 text-zinc-400">
+                  <p className="mt-1.5 text-small text-zinc-400">
                     {assistant.description || "No description."}
                   </p>
                   <div className="mt-4 flex flex-wrap gap-2">
@@ -644,7 +660,7 @@ function AssistantsPageContent() {
             </div>
           )}
           {copyStatus && (
-            <p className="mt-3 text-xs text-zinc-400">{copyStatus}</p>
+            <p className="mt-3 text-micro text-zinc-400">{copyStatus}</p>
           )}
         </section>
 
@@ -657,10 +673,10 @@ function AssistantsPageContent() {
             are deleted, so it is where they are allowed again. */}
         {dismissed !== null && dismissed.length > 0 && (
           <section>
-            <h2 className="text-xl font-semibold tracking-tight text-white">
+            <h2 className="text-h2 text-white">
               Dismissed suggestions
             </h2>
-            <p className="mt-1 text-sm text-zinc-400">
+            <p className="mt-1 text-body text-zinc-400">
               Generated assistants you deleted or renamed away. They
               won’t be suggested again for 90 days — allow one again
               to let it come back.
@@ -682,26 +698,28 @@ function AssistantsPageContent() {
               ))}
             </div>
             {dismissedStatus && (
-              <p className="mt-3 text-xs text-zinc-400">{dismissedStatus}</p>
+              <p className="mt-3 text-micro text-zinc-400">{dismissedStatus}</p>
             )}
           </section>
         )}
 
         {/* EDITOR */}
         {editorOpen && user && (
+          <div ref={editorRef} className="scroll-mt-24">
           <PanelCard className="sm:p-5">
-            <h2 className="text-xl font-semibold tracking-tight text-white">
+            <h2 className="text-h2 text-white">
               {editor.id ? "Edit assistant" : "New assistant"}
             </h2>
             <div className="mt-4 space-y-4">
               <div>
                 <label
                   htmlFor="assistant-name"
-                  className="text-xs font-semibold uppercase tracking-[0.18em] text-zinc-400"
+                  className="eyebrow text-zinc-400"
                 >
                   Name
                 </label>
                 <TextInput
+                  ref={nameInputRef}
                   id="assistant-name"
                   value={editor.name}
                   onChange={(event) =>
@@ -715,7 +733,7 @@ function AssistantsPageContent() {
               <div>
                 <label
                   htmlFor="assistant-description"
-                  className="text-xs font-semibold uppercase tracking-[0.18em] text-zinc-400"
+                  className="eyebrow text-zinc-400"
                 >
                   Description
                 </label>
@@ -733,7 +751,7 @@ function AssistantsPageContent() {
               <div>
                 <label
                   htmlFor="assistant-instructions"
-                  className="text-xs font-semibold uppercase tracking-[0.18em] text-zinc-400"
+                  className="eyebrow text-zinc-400"
                 >
                   Instructions — how this assistant behaves
                 </label>
@@ -746,9 +764,9 @@ function AssistantsPageContent() {
                   placeholder="You are a … Ask one question at a time …"
                   rows={8}
                   maxLength={8000}
-                  className="mt-2 w-full rounded-lg border border-line bg-chat-canvas px-3 py-2 text-sm leading-6 text-zinc-100 outline-none placeholder:text-zinc-400 focus:border-gold/40"
+                  className="mt-2 w-full rounded-lg border border-line bg-chat-canvas px-3 py-2 text-body text-zinc-100 outline-none placeholder:text-zinc-400 focus:border-gold/40"
                 />
-                <p className="mt-1 text-xs text-zinc-400">
+                <p className="mt-1 text-micro text-zinc-400">
                   {editor.instructions.length}/8000 characters. Long
                   instructions are added to every chat with this assistant,
                   so keep them tight.
@@ -758,7 +776,7 @@ function AssistantsPageContent() {
                 <div>
                   <label
                     htmlFor="assistant-mode"
-                    className="text-xs font-semibold uppercase tracking-[0.18em] text-zinc-400"
+                    className="eyebrow text-zinc-400"
                   >
                     Preferred mode
                   </label>
@@ -791,7 +809,7 @@ function AssistantsPageContent() {
                   Public — anyone with the link can read and copy it
                 </label>
               </div>
-              <p className="text-xs leading-5 text-zinc-400">
+              <p className="text-small text-zinc-400">
                 Tools: web search only, for now. Reference files are not
                 supported yet — the assistant&apos;s instructions are what
                 shapes its answers.
@@ -816,13 +834,14 @@ function AssistantsPageContent() {
                 </Button>
               </div>
               {editorStatus && (
-                <p className="text-xs text-zinc-400">{editorStatus}</p>
+                <p className="text-micro text-zinc-400">{editorStatus}</p>
               )}
             </div>
           </PanelCard>
+          </div>
         )}
 
-        <p className="text-xs leading-5 text-zinc-400">
+        <p className="text-small text-zinc-400">
           Assistants are stored per account and only you can edit yours.
           Public assistants are readable by anyone with the link — never
           put secrets in instructions.
