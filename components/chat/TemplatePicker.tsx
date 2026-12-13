@@ -254,25 +254,24 @@ export default function TemplatePicker({
           role="group"
           aria-label="Template category"
         >
-          <button
+          <Button variant="ghost" size="xs"
             type="button"
             onClick={() => onCategoryChange("all")}
             aria-pressed={category === "all"}
             className={`
-              inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1
-              text-xs font-medium transition-colors
+gap-1.5 rounded-full border px-2.5 text-xs font-medium
               ${
                 category === "all"
-                  ? "border-gold/40 bg-gold/10 text-gold-hover"
+                  ? "border-gold/40 bg-gold/10 text-gold-hover hover:bg-gold/10 hover:text-gold-hover"
                   : "border-line-soft text-zinc-400 hover:bg-fill-strong hover:text-zinc-200"
               }
             `}
           >
             <PickerIcon iconKey="layout-grid" className="h-4 w-4 shrink-0" />
             All
-          </button>
+          </Button>
           {PROMPT_TEMPLATE_CATEGORIES.map((templateCategory) => (
-              <button
+              <Button variant="ghost" size="xs"
                 key={templateCategory.id}
                 type="button"
                 onClick={() => onCategoryChange(templateCategory.id)}
@@ -293,7 +292,7 @@ export default function TemplatePicker({
                   className="h-4 w-4 shrink-0"
                 />
                 {templateCategory.label}
-              </button>
+              </Button>
             )
           )}
         </div>
@@ -316,14 +315,14 @@ export default function TemplatePicker({
                 aria-selected={false}
                 className="flex w-full items-start gap-1 rounded-lg transition-colors hover:bg-fill-strong"
               >
-                <button
+                <Button variant="ghost" size="xs"
                   type="button"
                   onClick={() => {
                     // Personalisation (P1): observe the tap.
                     recordTemplateTap(template.id);
                     onApply(template.prompt);
                   }}
-                  className="flex min-w-0 flex-1 items-start gap-2.5 rounded-lg px-2.5 py-2.5 text-left"
+                  className="h-auto min-w-0 flex-1 items-start justify-start gap-2.5 whitespace-normal rounded-lg px-2.5 py-2.5 text-left hover:bg-transparent"
                 >
                   <PickerIcon
                     iconKey={template.icon ?? "bookmark"}
@@ -337,7 +336,7 @@ export default function TemplatePicker({
                       {template.description}
                     </span>
                   </span>
-                </button>
+                </Button>
                 {/* Dismiss (P2): its own ×, gold on hover — next to
                     the delete × (zinc on hover), which removes the
                     template entirely. Dismissing only sinks the row
@@ -374,18 +373,14 @@ export default function TemplatePicker({
             aria-selected={false}
             className="flex w-full items-start gap-1 rounded-lg transition-colors hover:bg-fill-strong"
           >
-            <button
+            <Button variant="ghost" size="xs"
               type="button"
               onClick={() => {
                 // Personalisation (P1): observe the tap.
                 recordTemplateTap(template.id);
                 onApply(template.prompt);
               }}
-              className="
-              flex min-w-0 flex-1 items-start gap-2.5
-              rounded-lg px-2.5 py-2.5
-              text-left
-            "
+              className="h-auto min-w-0 flex-1 items-start justify-start gap-2.5 whitespace-normal rounded-lg px-2.5 py-2.5 text-left hover:bg-transparent"
             >
               <PickerIcon
                 iconKey={template.icon ?? "bookmark"}
@@ -399,7 +394,7 @@ export default function TemplatePicker({
                   {template.description}
                 </span>
               </span>
-            </button>
+            </Button>
             {/* Dismiss (P2): its own × — never applies the template. */}
             <Button variant="ghost" size="icon-sm"
               type="button"
