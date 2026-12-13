@@ -142,7 +142,7 @@ function AttachmentChips({
             gap-1.5 rounded-lg border
             border-line bg-fill
             px-2 py-1
-            text-xs font-medium text-zinc-300
+            text-micro font-medium text-zinc-300
           "
         >
           {attachment.mimeType === "application/pdf" ? (
@@ -256,7 +256,7 @@ const markdownComponents: Components = {
           border-b border-line-soft bg-fill-soft
           px-3 py-2
         ">
-          <span className="truncate text-xs font-medium uppercase tracking-wider text-zinc-400">
+          <span className="truncate eyebrow text-zinc-400">
             {language || "Code"}
           </span>
           <CopyButton
@@ -335,7 +335,7 @@ const markdownComponents: Components = {
   ),
 
   img: ({ alt }) => (
-    <span className="text-xs text-zinc-400">
+    <span className="text-micro text-zinc-400">
       [Image{alt ? `: ${alt}` : ""}]
     </span>
   ),
@@ -445,7 +445,7 @@ function ChatMessageBubble({
     <article
       aria-label={isAssistant ? "Assistant message" : "Your message"}
       className={`
-        flex w-full items-start gap-2.5
+        group/message flex w-full items-start gap-2.5
         sm:gap-3
         ${isAssistant ? "justify-start" : "justify-end"}
       `}
@@ -482,14 +482,14 @@ function ChatMessageBubble({
       >
         {isAssistant && (
           <div className="mb-2 flex min-h-4 items-center gap-2 px-1">
-            <span className="text-xs font-bold uppercase tracking-[0.17em] text-gold">
+            <span className="eyebrow text-gold">
               ANVIX AI
             </span>
             <span
               className="h-1 w-1 rounded-full bg-zinc-700"
               aria-hidden="true"
             />
-            <span className="text-xs font-medium text-zinc-400">
+            <span className="text-micro font-medium text-zinc-400">
               Assistant
             </span>
           </div>
@@ -529,7 +529,7 @@ function ChatMessageBubble({
           {/* Pinned chip (Wave 1 feature 3): visible without
               opening the action row, for both roles. */}
           {pinned ? (
-            <p className="mb-2 flex items-center gap-1.5 text-xs font-medium text-gold-hover">
+            <p className="mb-2 flex items-center gap-1.5 text-small font-medium text-gold-hover">
               <Pin className="h-4 w-4" aria-hidden="true" />
               Pinned
             </p>
@@ -551,7 +551,7 @@ function ChatMessageBubble({
                 Thinking block, and cleared by the first real chunk,
                 so it can only ever show before content arrives. */}
             {isAssistant && statusText?.trim() ? (
-              <span className="mb-1 flex items-center gap-2 text-xs text-zinc-400">
+              <span className="mb-1 flex items-center gap-2 text-micro text-zinc-400">
                 <span
                   className="h-1.5 w-1.5 animate-pulse rounded-full bg-gold"
                   aria-hidden="true"
@@ -591,7 +591,7 @@ function ChatMessageBubble({
                       : displayText}
                   </p>
                   {buildingArtifact ? (
-                    <span className="mt-2 flex items-center gap-2 text-xs text-zinc-400">
+                    <span className="mt-2 flex items-center gap-2 text-micro text-zinc-400">
                       <span
                         className="h-1.5 w-1.5 animate-pulse rounded-full bg-gold"
                         aria-hidden="true"
@@ -691,7 +691,7 @@ function ChatMessageBubble({
                 <ChevronLeft className="h-4 w-4" aria-hidden="true" />
               </Button>
               <span
-                className="min-w-12 text-center text-xs font-medium text-zinc-400"
+                className="min-w-12 text-center text-micro font-medium text-zinc-400"
                 aria-live="polite"
               >
                 {activeVariant + 1} / {variantCount}
@@ -758,16 +758,16 @@ function ChatMessageBubble({
           {isAssistant &&
           groundingDegraded &&
           (!sources || sources.length === 0) ? (
-            <p className="mt-2 text-xs leading-5 text-zinc-400">
+            <p className="mt-2 text-micro text-zinc-400">
               Web grounding unavailable — answered from model knowledge
             </p>
           ) : null}
 
-          {/* Action row: always visible, quiet (P3 rebuild). The old
-              hover-reveal + collapse wrapper is gone — no hover is
-              needed to discover Branch / Listen / Compare / Copy,
-              and the 2026-11-29 collapse trap (buttons landing
-              outside the article, unclickable) cannot recur. */}
+          {/* Action row (UX item 12): compact; on hover-capable
+              devices it fades in on message hover / focus-within,
+              on touch it stays visible. Always in-flow at full
+              height (opacity only), so the 2026-11-29 collapse
+              trap cannot recur. */}
           <MessageActions
             isAssistant={isAssistant}
             content={content}
