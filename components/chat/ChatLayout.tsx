@@ -4020,7 +4020,7 @@ export default function ChatLayout() {
     <Button variant="ghost" size="icon-lg"
       type="button"
       onClick={handleOpenSidebar}
-      className="border-gold/40 bg-gold/10 text-gold-hover hover:border-gold/60 hover:bg-gold/20 hover:text-gold-hover"
+      className="border-gold/40 bg-gold/10 text-gold-hover hover:border-gold/70 hover:bg-gold/20 hover:text-gold-hover"
       aria-label="Open sidebar"
       title="Open sidebar"
     >
@@ -4062,7 +4062,7 @@ export default function ChatLayout() {
               [&::-webkit-scrollbar]:w-1.5
               [&::-webkit-scrollbar-track]:bg-transparent
               [&::-webkit-scrollbar-thumb]:rounded-full
-              [&::-webkit-scrollbar-thumb]:bg-zinc-800
+              [&::-webkit-scrollbar-thumb]:bg-fill-strong
               hover:[&::-webkit-scrollbar-thumb]:bg-zinc-700
             "
           >
@@ -4205,7 +4205,7 @@ export default function ChatLayout() {
                   [&::-webkit-scrollbar]:w-1.5
                   [&::-webkit-scrollbar-track]:bg-transparent
                   [&::-webkit-scrollbar-thumb]:rounded-full
-                  [&::-webkit-scrollbar-thumb]:bg-zinc-800
+                  [&::-webkit-scrollbar-thumb]:bg-fill-strong
                   hover:[&::-webkit-scrollbar-thumb]:bg-zinc-700
                 "
               >
@@ -4262,6 +4262,7 @@ export default function ChatLayout() {
 
         {/* MAIN CHAT */}
         <main
+          id="main-content"
           className="
             relative
             flex
@@ -4290,7 +4291,7 @@ export default function ChatLayout() {
                 items-center
                 justify-between
                 border-b
-                border-white/[0.08]
+                border-line-soft
                 bg-transparent
                 px-4
                 md:hidden
@@ -4336,7 +4337,7 @@ export default function ChatLayout() {
                 <Button variant="ghost" size="icon-lg"
                   type="button"
                   onClick={() => setSidebarOpen(true)}
-                  className="border-white/[0.12] bg-transparent text-zinc-400 hover:border-white/[0.2] hover:text-white"
+                  className="border-line bg-transparent text-zinc-400 hover:border-line-strong hover:text-white"
                   aria-label="Open menu"
                 >
                   <Menu className="h-5 w-5" />
@@ -4360,7 +4361,7 @@ export default function ChatLayout() {
                   items-center
                   gap-2
                   border-b
-                  border-white/[0.08]
+                  border-line-soft
                   bg-transparent
                   px-4
                   md:flex
@@ -4397,7 +4398,7 @@ export default function ChatLayout() {
                   items-center
                   justify-between
                   border-b
-                  border-white/[0.08]
+                  border-line-soft
                   bg-transparent
                   px-4
                   md:flex
@@ -4454,11 +4455,11 @@ export default function ChatLayout() {
                       inline-flex h-8 w-8 items-center justify-center
                       rounded-lg transition-colors
                       focus-visible:outline-none focus-visible:ring-2
-                      focus-visible:ring-gold/60
+                      focus-visible:ring-gold/70
                       ${
                         findOpen
-                          ? "bg-gold/15 text-gold-hover"
-                          : "text-zinc-400 hover:bg-white/[0.06] hover:text-white"
+                          ? "bg-gold/20 text-gold-hover"
+                          : "text-zinc-400 hover:bg-fill hover:text-white"
                       }
                     `}
                   >
@@ -4509,7 +4510,7 @@ export default function ChatLayout() {
                         on-brand — the logo stays the only focal mark. */}
                     <div
                       aria-hidden="true"
-                      className="absolute inset-[-64px] rounded-full bg-[radial-gradient(circle,rgba(212,175,55,0.18)_0%,rgba(212,175,55,0.06)_45%,transparent_70%)]"
+                      className="absolute inset-[-64px] rounded-full bg-[radial-gradient(circle,rgba(212,175,55,0.2)_0%,rgba(212,175,55,0.1)_45%,transparent_70%)]"
                     />
                     <EmptyStateArt />
                     <div
@@ -4521,9 +4522,9 @@ export default function ChatLayout() {
                         w-16
                         items-center
                         justify-center
-                        rounded-2xl
+                        rounded-card
                         border
-                        border-white/10
+                        border-line
                         bg-transparent
                       "
                     >
@@ -4532,7 +4533,7 @@ export default function ChatLayout() {
                         alt="ANVIX AI"
                         width={64}
                         height={64}
-                        className="h-full w-full rounded-2xl object-contain"
+                        className="h-full w-full rounded-card object-contain"
                         priority
                       />
                     </div>
@@ -4606,7 +4607,7 @@ export default function ChatLayout() {
                               className="rounded-full"
                             >
                               <Icon
-                                className="h-3.5 w-3.5 text-gold/80"
+                                className="h-4 w-4 text-gold/70"
                                 aria-hidden="true"
                               />
                               {template.title}
@@ -4622,21 +4623,21 @@ export default function ChatLayout() {
                               absolute -right-1.5 -top-1.5
                               inline-flex h-5 w-5 items-center
                               justify-center rounded-full
-                              border border-white/10 bg-surface-3
+                              border border-line bg-surface-3
                               text-zinc-400 opacity-0 transition
                               hover:border-gold/40
                               hover:text-gold-hover
                               focus-visible:opacity-100
                               focus-visible:outline-none
                               focus-visible:ring-2
-                              focus-visible:ring-gold/60
+                              focus-visible:ring-gold/70
                               group-hover:opacity-100
                               group-focus-within:opacity-100
                               max-sm:opacity-100
                             "
                             >
                               <X
-                                className="h-3 w-3"
+                                className="h-4 w-4"
                                 aria-hidden="true"
                               />
                             </button>
@@ -4653,7 +4654,7 @@ export default function ChatLayout() {
                         not render at all — no filler chips. */}
                     {dynamicChips.length > 0 && (
                       <div className="mx-auto mt-4 max-w-2xl">
-                        <p className="text-[11px] tracking-wide text-zinc-400">
+                        <p className="text-xs tracking-wide text-zinc-400">
                           Based on your recent chats
                         </p>
                         <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
@@ -4670,7 +4671,7 @@ export default function ChatLayout() {
                                 className="rounded-full"
                               >
                                 <History
-                                  className="h-3.5 w-3.5 text-gold/80"
+                                  className="h-4 w-4 text-gold/70"
                                   aria-hidden="true"
                                 />
                                 {chip.label}
@@ -4686,21 +4687,21 @@ export default function ChatLayout() {
                               absolute -right-1.5 -top-1.5
                               inline-flex h-5 w-5 items-center
                               justify-center rounded-full
-                              border border-white/10 bg-surface-3
+                              border border-line bg-surface-3
                               text-zinc-400 opacity-0 transition
                               hover:border-gold/40
                               hover:text-gold-hover
                               focus-visible:opacity-100
                               focus-visible:outline-none
                               focus-visible:ring-2
-                              focus-visible:ring-gold/60
+                              focus-visible:ring-gold/70
                               group-hover:opacity-100
                               group-focus-within:opacity-100
                               max-sm:opacity-100
                             "
                               >
                                 <X
-                                  className="h-3 w-3"
+                                  className="h-4 w-4"
                                   aria-hidden="true"
                                 />
                               </button>
@@ -4715,7 +4716,7 @@ export default function ChatLayout() {
                         the input cluster below), it now sits directly
                         above the composer instead of floating
                         mid-void. Copy unchanged. */}
-                    <p className="mt-3 text-[11px] text-zinc-400">
+                    <p className="mt-3 text-xs text-zinc-400">
                       Or tap the template icon in the composer to browse
                       all templates — fill in the{" "}
                       <span className="font-mono">{"{{…}}"}</span>{" "}
@@ -4765,7 +4766,7 @@ export default function ChatLayout() {
                 z-50
                 shrink-0
                 border-t
-                border-white/[0.06]
+                border-line-soft
                 bg-transparent
                 px-3
                 pt-2
@@ -4784,14 +4785,14 @@ export default function ChatLayout() {
                       bg-red-500/10 px-3 py-2
                     "
                   >
-                    <p className="text-[11px] leading-5 text-red-300">
+                    <p className="text-xs leading-5 text-red-300">
                       {syncError}
                     </p>
                     <Button variant="ghost" size="xs"
                       type="button"
                       onClick={() => setSyncError(null)}
                       aria-label="Dismiss sync error"
-                      className="shrink-0 text-[11px] text-red-300 hover:bg-red-500/15"
+                      className="shrink-0 text-xs text-red-300 hover:bg-red-500/15"
                     >
                       Dismiss
                     </Button>
@@ -4803,18 +4804,18 @@ export default function ChatLayout() {
                     role="alert"
                     className="
                       mb-2 flex items-center justify-between gap-2
-                      rounded-xl border border-gold/30
-                      bg-gold/[0.07] px-3 py-2
+                      rounded-xl border border-gold/20
+                      bg-gold/10 px-3 py-2
                     "
                   >
-                    <p className="text-[11px] leading-5 text-gold-hover">
+                    <p className="text-xs leading-5 text-gold-hover">
                       {templateNotice}
                     </p>
                     <Button variant="ghost" size="xs"
                       type="button"
                       onClick={() => setTemplateNotice(null)}
                       aria-label="Dismiss template notice"
-                      className="shrink-0 text-[11px] text-gold-hover hover:bg-gold/15"
+                      className="shrink-0 text-xs text-gold-hover hover:bg-gold/20"
                     >
                       Dismiss
                     </Button>
@@ -4837,7 +4838,7 @@ export default function ChatLayout() {
                   className="
                     mt-1.5
                     text-center
-                    text-[11px]
+                    text-xs
                     leading-4
                     text-zinc-400/70
                   "
@@ -4858,7 +4859,7 @@ export default function ChatLayout() {
                     flex-col
                     overflow-hidden
                     border-l
-                    border-white/[0.08]
+                    border-line
                     bg-chat-canvas
                     md:flex
                   "
@@ -4884,7 +4885,7 @@ export default function ChatLayout() {
                     flex-col
                     overflow-hidden
                     border-l
-                    border-white/[0.08]
+                    border-line
                     bg-chat-canvas
                     md:flex
                   "
@@ -4922,7 +4923,7 @@ export default function ChatLayout() {
                   }}
                   className="absolute inset-0 bg-black/60"
                 />
-                <div className="absolute inset-x-0 bottom-0 flex h-[85dvh] flex-col overflow-hidden rounded-t-2xl border-t border-white/[0.08] bg-chat-canvas">
+                <div className="absolute inset-x-0 bottom-0 flex h-[85dvh] flex-col overflow-hidden rounded-t-card border-t border-line bg-chat-canvas">
                   {/* P6 #11: the drag-handle pill is gone — it was
                       decorative (no swipe handler) and promised a
                       gesture that did nothing. The sheet closes via
@@ -4954,7 +4955,7 @@ export default function ChatLayout() {
                   onClick={() => void handleCloseResearchPanel()}
                   className="absolute inset-0 bg-black/60"
                 />
-                <div className="absolute inset-x-0 bottom-0 flex h-[85dvh] flex-col overflow-hidden rounded-t-2xl border-t border-white/[0.08] bg-chat-canvas">
+                <div className="absolute inset-x-0 bottom-0 flex h-[85dvh] flex-col overflow-hidden rounded-t-card border-t border-line bg-chat-canvas">
                   {/* P6 #11: same fake drag handle as the artifact
                       sheet — removed; backdrop / X closes it. */}
                   <div className="min-h-0 flex-1">
