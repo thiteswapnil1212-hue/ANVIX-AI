@@ -22,49 +22,7 @@ export default function ProjectCard({
   accent,
 }: ProjectCardProps) {
   return (
-    <article
-      className="
-        group relative isolate flex h-full min-w-0 flex-col
-        overflow-hidden rounded-card
-        border border-line
-        bg-surface
-        p-5 sm:p-6
-        transition-[transform,border-color,background-color,box-shadow]
-        duration-300 ease-out
-        hover:-translate-y-1
-        hover:border-gold/20
-        hover:bg-surface
-        hover:shadow-card
-        motion-reduce:transform-none
-        motion-reduce:transition-none
-      "
-    >
-      {/* Ambient glow */}
-      <div
-        aria-hidden="true"
-        className="
-          pointer-events-none absolute -right-16 -top-20
-          -z-10 h-40 w-40 rounded-full
-          bg-gold/10 blur-[70px]
-          opacity-0 transition-opacity duration-500
-          group-hover:opacity-100
-          motion-reduce:transition-none
-        "
-      />
-
-      {/* Top accent */}
-      <div
-        aria-hidden="true"
-        className="
-          pointer-events-none absolute inset-x-8 top-0 h-px
-          bg-gradient-to-r from-transparent
-          via-gold/0 to-transparent
-          transition-colors duration-500
-          group-hover:via-gold/40
-          motion-reduce:transition-none
-        "
-      />
-
+    <article className="group relative flex h-full min-w-0 flex-col py-4">
       {/* Header */}
       <div className="flex min-w-0 items-start justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
@@ -78,7 +36,7 @@ export default function ProjectCard({
               duration-300
               group-hover:border-gold/20
               group-hover:bg-gold/10
-              group-hover:shadow-card
+              group-
               motion-reduce:transition-none
             "
           >
@@ -205,17 +163,6 @@ export default function ProjectCard({
         </Link>
       </div>
 
-      {/* Bottom accent */}
-      <div
-        aria-hidden="true"
-        className="
-          pointer-events-none absolute bottom-0 left-6
-          h-px w-0 bg-gold/70
-          transition-[width] duration-500
-          group-hover:w-20
-          motion-reduce:transition-none
-        "
-      />
     </article>
   );
 }
