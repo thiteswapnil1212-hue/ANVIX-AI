@@ -204,7 +204,7 @@ export default function PromptBuilder({
               outline-none
               placeholder:text-zinc-400
               disabled:cursor-not-allowed
-              disabled:opacity-60
+              disabled:opacity-50
               sm:px-5
               sm:py-5
               sm:text-base
