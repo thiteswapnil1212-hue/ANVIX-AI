@@ -272,7 +272,7 @@ export default function GenerateProgress({
 
         {/* Steps */}
         <ol
-          className="mt-6 grid gap-2.5 lg:grid-cols-2"
+          className="mt-6 grid gap-2.5 md:grid-cols-2"
           aria-label="Workspace generation steps"
         >
           {steps.map((step, index) => {
