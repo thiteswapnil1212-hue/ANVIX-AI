@@ -121,13 +121,13 @@ function UsageFailed({
 
   return (
     <div className="mb-2 flex items-center justify-between gap-2 rounded-xl border border-line-soft bg-fill-soft px-2.5 py-2">
-      <p className="text-xs font-medium text-zinc-400">
+      <p className="text-small font-medium text-zinc-300">
         Usage unavailable
       </p>
       <Button variant="ghost"
         type="button"
         onClick={onRetry}
-        className="shrink-0 text-xs text-gold hover:text-yellow-300"
+        className="shrink-0 text-micro text-gold hover:text-yellow-300"
       >
         Retry
       </Button>
@@ -243,7 +243,7 @@ function UsageChip({
         className={`
           mb-2 flex items-center gap-2 rounded-xl
           border border-gold/20 bg-gold/10
-          px-2.5 py-2 text-xs font-medium text-gold-hover
+          px-2.5 py-2 text-small font-medium text-gold-hover
           ${collapsed ? "justify-center px-0" : ""}
         `}
       >
@@ -297,10 +297,10 @@ function UsageChip({
       className="mb-2 rounded-xl border border-line-soft bg-fill-soft px-2.5 py-2"
     >
       <div className="flex items-center justify-between gap-2">
-        <p className="text-xs font-medium text-zinc-400">
+        <p className="text-small font-medium text-zinc-300">
           Chat today
         </p>
-        <p className="text-xs font-medium tabular-nums text-zinc-300">
+        <p className="text-small font-medium tabular-nums text-zinc-100">
           {displayUsed}/{chatMeter.limit}
         </p>
       </div>
@@ -312,7 +312,7 @@ function UsageChip({
       </div>
       {/* P1-1: never "limit reached" — passing the daily guide does
           not stop sending; the binding limit is 30 requests/min. */}
-      <p className="mt-1.5 text-xs text-zinc-400">
+      <p className="mt-1.5 text-micro text-zinc-400">
         {displayOverLimit
           ? `Past the ${chatMeter.limit}-chat daily guide — sending still works. Requests are limited to 30 per minute.`
           : "Daily guide, not a hard limit — requests are limited to 30 per minute."}
@@ -362,6 +362,7 @@ export default function SidebarFooter({
   const [signingOut, setSigningOut] = useState(false);
   const [signOutFailed, setSignOutFailed] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+  const accountButtonRef = useRef<HTMLButtonElement>(null);
 
   const handleSignOut = useCallback(async () => {
     if (signingOut) return;
@@ -390,7 +391,10 @@ export default function SidebarFooter({
     }
 
     function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") setMenuOpen(false);
+      if (event.key === "Escape") {
+        setMenuOpen(false);
+        accountButtonRef.current?.focus();
+      }
     }
 
     document.addEventListener("mousedown", handlePointerDown);
@@ -426,7 +430,7 @@ export default function SidebarFooter({
           onClick={onExportAllChats}
           disabled={exportingAllChats}
           className={`
-group/export mb-2 h-auto w-full justify-start gap-3 whitespace-normal rounded-xl px-2.5 py-2.5 text-xs text-zinc-400 hover:bg-fill hover:text-zinc-200 ${collapsed ? "justify-center" : ""}
+group/export mb-2 h-auto w-full justify-start gap-3 whitespace-normal rounded-xl px-2.5 py-2.5 text-small text-zinc-300 hover:bg-fill hover:text-zinc-200 ${collapsed ? "justify-center" : ""}
           `}
         >
           <Download className="h-4 w-4 shrink-0 text-zinc-400 transition group-hover/export:text-zinc-400" />
@@ -441,16 +445,17 @@ group/export mb-2 h-auto w-full justify-start gap-3 whitespace-normal rounded-xl
         aria-label="Settings"
         onClick={onOpenSettings}
         className={`
-group/settings h-auto w-full justify-start gap-3 whitespace-normal rounded-xl px-2.5 py-2.5 text-xs text-zinc-400 hover:bg-fill hover:text-zinc-200 ${collapsed ? "justify-center" : ""}
+group/settings h-auto w-full justify-start gap-3 whitespace-normal rounded-xl px-2.5 py-2.5 text-small text-zinc-300 hover:bg-fill hover:text-zinc-200 ${collapsed ? "justify-center" : ""}
         `}
       >
         <Settings className="h-4 w-4 shrink-0 text-zinc-400 transition group-hover/settings:text-zinc-400" />
         {!collapsed && "Settings"}
       </Button>
 
-      <div ref={menuRef} className="relative mt-1">
+      <div ref={menuRef} className="relative mt-1 flex flex-col-reverse">
         <Button variant="ghost"
           type="button"
+          ref={accountButtonRef}
           title={collapsed ? userName : undefined}
           aria-label="Account"
           aria-haspopup="menu"
@@ -466,7 +471,7 @@ group/account h-auto w-full justify-start gap-2.5 whitespace-normal rounded-xl p
               user?.email as userName). */}
           <div
             aria-hidden="true"
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-gold/40 bg-gold/20 text-xs font-semibold text-gold-hover"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-gold/40 bg-gold/20 text-micro font-semibold text-gold-hover"
           >
             {accountInitials(nameLine)}
           </div>
@@ -474,22 +479,22 @@ group/account h-auto w-full justify-start gap-2.5 whitespace-normal rounded-xl p
           {!collapsed && (
             <>
               <div className="min-w-0 flex-1">
-                <p className="truncate text-xs font-medium text-zinc-300">
+                <p className="truncate text-small font-medium text-zinc-100">
                   {nameLine}
                 </p>
                 {showEmailLine && (
-                  <p className="mt-0.5 truncate text-xs text-zinc-400">
+                  <p className="mt-0.5 truncate text-micro text-zinc-400">
                     {email}
                   </p>
                 )}
                 {/* P6 #11: a real plan name when one exists; otherwise
                     the sync status with its dot — never a fake plan. */}
                 {plan ? (
-                  <p className="mt-0.5 truncate text-xs text-zinc-400">
+                  <p className="mt-0.5 truncate text-micro text-zinc-400">
                     {plan}
                   </p>
                 ) : syncLabel ? (
-                  <p className="mt-0.5 flex items-center gap-1.5 truncate text-xs text-zinc-400">
+                  <p className="mt-0.5 flex items-center gap-1.5 truncate text-micro text-zinc-400">
                     <span
                       aria-hidden="true"
                       className={`h-1.5 w-1.5 shrink-0 rounded-full ${
@@ -517,45 +522,55 @@ group/account h-auto w-full justify-start gap-2.5 whitespace-normal rounded-xl p
           <div
             role="menu"
             aria-label="Account menu"
-            className="absolute bottom-full left-0 z-50 mb-2 w-48 rounded-xl border border-line bg-[#202023] p-1.5 shadow-card shadow-black/40"
+            // In-flow in both variants: the sidebar clips
+            // (overflow-hidden), so an overlay beside the 68px
+            // collapsed rail would be cut off — collapsed items
+            // go icon-only below instead.
+            className="mb-2 w-full rounded-xl border border-line bg-[#202023] p-1.5 shadow-card shadow-black/40"
           >
             <button
               type="button"
               role="menuitem"
+              aria-label="Account"
+              title={collapsed ? "Account" : undefined}
               onClick={() => {
                 setMenuOpen(false);
                 onOpenAccount();
               }}
-              className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs text-zinc-300 transition hover:bg-fill hover:text-white focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-gold/70"
+              className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-small text-zinc-200 transition hover:bg-fill hover:text-white focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-gold/70 ${collapsed ? "justify-center" : ""}`}
             >
               <User className="h-4 w-4 shrink-0 text-zinc-400" />
-              Account
+              {!collapsed && "Account"}
             </button>
             <button
               type="button"
               role="menuitem"
+              aria-label="Settings"
+              title={collapsed ? "Settings" : undefined}
               onClick={() => {
                 setMenuOpen(false);
                 onOpenSettings();
               }}
-              className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs text-zinc-300 transition hover:bg-fill hover:text-white focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-gold/70"
+              className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-small text-zinc-200 transition hover:bg-fill hover:text-white focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-gold/70 ${collapsed ? "justify-center" : ""}`}
             >
               <Settings className="h-4 w-4 shrink-0 text-zinc-400" />
-              Settings
+              {!collapsed && "Settings"}
             </button>
             <div className="my-1 h-px bg-fill" />
             <button
               type="button"
               role="menuitem"
+              aria-label={signingOut ? "Signing out…" : "Sign out"}
+              title={collapsed ? "Sign out" : undefined}
               onClick={() => void handleSignOut()}
               disabled={signingOut}
-              className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs text-zinc-300 transition hover:bg-fill hover:text-white focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-gold/70 disabled:opacity-50"
+              className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-small text-zinc-200 transition hover:bg-fill hover:text-white focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-gold/70 disabled:opacity-50 ${collapsed ? "justify-center" : ""}`}
             >
               <LogOut className="h-4 w-4 shrink-0 text-zinc-400" />
-              {signingOut ? "Signing out…" : "Sign out"}
+              {!collapsed && (signingOut ? "Signing out…" : "Sign out")}
             </button>
             {signOutFailed && (
-              <p role="alert" className="px-2.5 pb-1 pt-1 text-xs text-red-300">
+              <p role="alert" className="px-2.5 pb-1 pt-1 text-micro text-red-300">
                 Couldn&apos;t sign out — try again.
               </p>
             )}
