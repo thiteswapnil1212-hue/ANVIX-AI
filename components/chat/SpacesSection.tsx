@@ -151,18 +151,18 @@ export default function SpacesSection({
         them.
       </p>
 
-      <button
+      <Button variant="ghost"
         type="button"
         onClick={() => onSelectSpace(null)}
         aria-pressed={activeSpaceId === null}
-        className={`flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-sm transition-colors hover:bg-fill ${
+        className={`h-auto w-full justify-start gap-2 whitespace-normal rounded-lg px-2 py-2 text-left text-sm hover:bg-fill ${
           activeSpaceId === null
-            ? "bg-fill font-medium text-zinc-100"
-            : "text-zinc-400"
+            ? "bg-fill font-medium text-zinc-100 hover:bg-fill hover:text-zinc-100"
+            : "text-zinc-400 hover:text-zinc-400"
         }`}
       >
         <span className="flex-1 truncate">All chats</span>
-      </button>
+      </Button>
 
       {spaces.map((space) => {
         const isActive = activeSpaceId === space.id;
@@ -170,23 +170,23 @@ export default function SpacesSection({
         return (
           <div key={space.id} className="group/space relative">
             <div
-              className={`flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-sm transition-colors hover:bg-fill ${
+              className={`h-auto w-full justify-start gap-2 whitespace-normal rounded-lg px-2 py-2 text-left text-sm hover:bg-fill ${
                 isActive
                   ? "bg-fill font-medium text-zinc-100"
                   : "text-zinc-400"
               }`}
             >
-              <button
+              <Button variant="ghost"
                 type="button"
                 onClick={() => onSelectSpace(isActive ? null : space.id)}
                 aria-pressed={isActive}
-                className="flex min-w-0 flex-1 items-center gap-2 text-left"
+                className="h-auto min-w-0 flex-1 justify-start gap-2 whitespace-normal rounded-none px-0 py-0 text-left hover:bg-transparent"
               >
                 <span className="min-w-0 flex-1 truncate">{space.name}</span>
                 <span className="shrink-0 text-xs tabular-nums text-zinc-400">
                   {space.conversationCount}
                 </span>
-              </button>
+              </Button>
               <Button variant="ghost" size="icon-xs"
                 type="button"
                 disabled={busy}
@@ -202,7 +202,7 @@ export default function SpacesSection({
 
             {menuOpenId === space.id && !isEditing && (
               <div className="mb-1 ml-2 space-y-0.5 rounded-lg border border-line bg-surface-2 p-1.5">
-                <button
+                <Button variant="ghost"
                   type="button"
                   disabled={busy}
                   onClick={() => {
@@ -211,11 +211,11 @@ export default function SpacesSection({
                     setEditValue(space.name);
                     setConfirmingDeleteId(null);
                   }}
-                  className="block w-full rounded-lg px-2 py-1.5 text-left text-xs text-zinc-300 hover:bg-fill disabled:opacity-50"
+                  className="h-auto w-full justify-start whitespace-normal rounded-lg px-2 py-1.5 text-left text-xs text-zinc-300 hover:bg-fill hover:text-zinc-300"
                 >
                   Rename
-                </button>
-                <button
+                </Button>
+                <Button variant="ghost"
                   type="button"
                   disabled={busy}
                   onClick={() => {
@@ -224,11 +224,11 @@ export default function SpacesSection({
                     setEditValue(space.instructions);
                     setConfirmingDeleteId(null);
                   }}
-                  className="block w-full rounded-lg px-2 py-1.5 text-left text-xs text-zinc-300 hover:bg-fill disabled:opacity-50"
+                  className="h-auto w-full justify-start whitespace-normal rounded-lg px-2 py-1.5 text-left text-xs text-zinc-300 hover:bg-fill hover:text-zinc-300"
                 >
                   Instructions…
-                </button>
-                <button
+                </Button>
+                <Button variant="ghost"
                   type="button"
                   disabled={busy || !activeConversationId}
                   title={
@@ -242,12 +242,12 @@ export default function SpacesSection({
                       setMenuOpenId(null);
                     })
                   }
-                  className="block w-full rounded-lg px-2 py-1.5 text-left text-xs text-zinc-300 hover:bg-fill disabled:opacity-50"
+                  className="h-auto w-full justify-start whitespace-normal rounded-lg px-2 py-1.5 text-left text-xs text-zinc-300 hover:bg-fill hover:text-zinc-300"
                 >
                   Move current chat here
-                </button>
+                </Button>
                 {activeConversationSpaceId === space.id && (
-                  <button
+                  <Button variant="ghost"
                     type="button"
                     disabled={busy}
                     onClick={() =>
@@ -256,12 +256,12 @@ export default function SpacesSection({
                         setMenuOpenId(null);
                       })
                     }
-                    className="block w-full rounded-lg px-2 py-1.5 text-left text-xs text-zinc-300 hover:bg-fill disabled:opacity-50"
+                    className="h-auto w-full justify-start whitespace-normal rounded-lg px-2 py-1.5 text-left text-xs text-zinc-300 hover:bg-fill hover:text-zinc-300"
                   >
                     Remove current chat from this Space
-                  </button>
+                  </Button>
                 )}
-                <button
+                <Button variant="ghost"
                   type="button"
                   disabled={busy}
                   onClick={() => {
@@ -275,12 +275,12 @@ export default function SpacesSection({
                       setConfirmingDeleteId(space.id);
                     }
                   }}
-                  className="block w-full rounded-lg px-2 py-1.5 text-left text-xs text-red-300 hover:bg-red-500/10 disabled:opacity-50"
+                  className="h-auto w-full justify-start whitespace-normal rounded-lg px-2 py-1.5 text-left text-xs text-red-300 hover:bg-red-500/10 hover:text-red-300"
                 >
                   {confirmingDeleteId === space.id
                     ? "Delete this Space? Tap again to confirm"
                     : "Delete Space"}
-                </button>
+                </Button>
               </div>
             )}
 
