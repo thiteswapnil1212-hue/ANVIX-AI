@@ -83,15 +83,15 @@ function ExamplePrompts({
       <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <div className="mb-2 flex items-center gap-2">
-            <span className="flex h-6 w-6 items-center justify-center rounded-lg border border-gold/20 bg-gold/[0.07]">
+            <span className="flex h-6 w-6 items-center justify-center rounded-lg border border-gold/20 bg-gold/10">
               <Sparkles
-                className="h-3.5 w-3.5 text-gold"
+                className="h-4 w-4 text-gold"
                 strokeWidth={1.8}
                 aria-hidden="true"
               />
             </span>
 
-            <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-gold">
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gold">
               Quick start
             </p>
           </div>
@@ -108,12 +108,12 @@ function ExamplePrompts({
           </p>
         </div>
 
-        <div className="inline-flex w-fit items-center gap-2 rounded-full border border-white/[0.07] bg-white/[0.025] px-3 py-1.5">
+        <div className="inline-flex w-fit items-center gap-2 rounded-full border border-line-soft bg-fill-soft px-3 py-1.5">
           <span className="relative flex h-1.5 w-1.5">
             <span className="absolute inline-flex h-full w-full rounded-full bg-emerald-400/40" />
             <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-400" />
           </span>
-          <span className="text-[10px] text-zinc-400">
+          <span className="text-xs text-zinc-400">
             {examples.length} starter blueprints
           </span>
         </div>
@@ -150,25 +150,25 @@ function ExamplePrompts({
               <div className="relative flex w-full items-center justify-between">
                 <div className="
                   flex h-11 w-11 items-center justify-center
-                  rounded-xl border border-gold/15
-                  bg-gold/[0.06]
+                  rounded-xl border border-gold/20
+                  bg-gold/10
                   transition-all duration-200
-                  group-hover/card:border-gold/30
+                  group-hover/card:border-gold/20
                   group-hover/card:bg-gold/[0.10]
                 ">
                   <Icon
                     className="h-5 w-5 text-gold transition-transform duration-200 group-hover/card:scale-110"
-                    strokeWidth={1.7}
+                    strokeWidth={1.8}
                     aria-hidden="true"
                   />
                 </div>
 
                 <span className="
                   flex h-8 w-8 items-center justify-center
-                  rounded-full border border-white/[0.07]
+                  rounded-full border border-line
                   bg-chat-canvas text-zinc-400
                   transition-all duration-200
-                  group-hover/card:border-gold/25
+                  group-hover/card:border-gold/20
                   group-hover/card:text-gold
                 ">
                   <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover/card:translate-x-0.5" />
@@ -179,9 +179,9 @@ function ExamplePrompts({
               <div className="relative mt-5">
                 <span className="
                   inline-flex items-center rounded-full
-                  border border-white/[0.08]
-                  bg-white/[0.025] px-2.5 py-1
-                  text-[9px] font-semibold uppercase
+                  border border-line-soft
+                  bg-fill-soft px-2.5 py-1
+                  text-xs font-semibold uppercase
                   tracking-[0.10em] text-zinc-400
                   transition-colors
                   group-hover/card:border-gold/20
@@ -193,11 +193,11 @@ function ExamplePrompts({
 
               {/* Copy */}
               <div className="relative mt-3 flex-1">
-                <h3 className="text-sm font-semibold text-zinc-100 transition-colors group-hover/card:text-white sm:text-[15px]">
+                <h3 className="text-sm font-semibold text-zinc-100 transition-colors group-hover/card:text-white sm:text-base">
                   {example.title}
                 </h3>
 
-                <p className="mt-2 min-h-[60px] text-xs leading-5 text-zinc-400 sm:text-[13px]">
+                <p className="mt-2 min-h-[60px] text-xs leading-5 text-zinc-400 sm:text-sm">
                   {example.description}
                 </p>
               </div>
@@ -205,15 +205,15 @@ function ExamplePrompts({
               {/* Footer */}
               <div className="
                 relative mt-5 flex items-center
-                justify-between border-t border-white/[0.06]
+                justify-between border-t border-line-soft
                 pt-3
               ">
-                <span className="text-[10px] font-medium text-zinc-400 transition-colors group-hover/card:text-gold">
+                <span className="text-xs font-medium text-zinc-400 transition-colors group-hover/card:text-gold">
                   Use blueprint
                 </span>
 
-                <span className="flex items-center gap-1 text-[10px] text-zinc-400">
-                  <Sparkles className="h-3 w-3" />
+                <span className="flex items-center gap-1 text-xs text-zinc-400">
+                  <Sparkles className="h-4 w-4" />
                   Prompt {index + 1}
                 </span>
               </div>
