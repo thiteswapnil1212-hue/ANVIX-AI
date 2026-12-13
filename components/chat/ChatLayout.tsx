@@ -4073,21 +4073,12 @@ export default function ChatLayout() {
             ${sidebarCollapsed ? "w-[68px]" : "w-56 lg:w-64"}
           `}
         >
-          <div
-            className="
-              min-h-0
-              flex-1
-              overflow-y-auto
-              overscroll-contain
-              [scrollbar-color:#3f3f46_transparent]
-              [scrollbar-width:thin]
-              [&::-webkit-scrollbar]:w-1.5
-              [&::-webkit-scrollbar-track]:bg-transparent
-              [&::-webkit-scrollbar-thumb]:rounded-full
-              [&::-webkit-scrollbar-thumb]:bg-fill-strong
-              hover:[&::-webkit-scrollbar-thumb]:bg-zinc-700
-            "
-          >
+          {/* UX lane item 1: NOT a scroll container any more.
+              ChatSidebar owns its layout — scrollable middle,
+              pinned footer (meter/export/settings/account) — so
+              the footer can never clip or scroll away at short
+              viewport heights. */}
+          <div className="flex min-h-0 flex-1 flex-col">
             <ChatSidebar
               threads={sidebarThreads}
               hasMoreThreads={user !== null && hasMoreConversations}
@@ -4193,7 +4184,7 @@ export default function ChatLayout() {
                       ANVIX AI
                     </p>
 
-                    <p className="text-xs text-zinc-400">
+                    <p className="text-micro text-zinc-400">
                       Expert Partner
                     </p>
                   </div>
@@ -4216,21 +4207,9 @@ export default function ChatLayout() {
                 </div>
               </div>
 
-              <div
-                className="
-                  min-h-0
-                  flex-1
-                  overflow-y-auto
-                  overscroll-contain
-                  [scrollbar-color:#3f3f46_transparent]
-                  [scrollbar-width:thin]
-                  [&::-webkit-scrollbar]:w-1.5
-                  [&::-webkit-scrollbar-track]:bg-transparent
-                  [&::-webkit-scrollbar-thumb]:rounded-full
-                  [&::-webkit-scrollbar-thumb]:bg-fill-strong
-                  hover:[&::-webkit-scrollbar-thumb]:bg-zinc-700
-                "
-              >
+              {/* UX lane item 1: same as desktop — ChatSidebar
+                  owns scroll + pinned footer inside the drawer. */}
+              <div className="flex min-h-0 flex-1 flex-col">
                 <ChatSidebar
                   threads={sidebarThreads}
                   hasMoreThreads={user !== null && hasMoreConversations}
@@ -4339,7 +4318,7 @@ export default function ChatLayout() {
                     ANVIX AI
                   </p>
 
-                  <p className="text-xs text-zinc-400">
+                  <p className="text-micro text-zinc-400">
                     Expert Partner
                   </p>
                 </div>
@@ -4391,11 +4370,43 @@ export default function ChatLayout() {
               >
                 {openSidebarButton}
 
+                {/* UX lane item 13: collapsing the sidebar used to
+                    remove the header nav entirely. The same six
+                    NAV_LINKS render inline here (lg+) with Chat as
+                    the active item, exactly as in the open-sidebar
+                    bar below — nav is identical in both states. */}
+                <nav
+                  aria-label="Main navigation"
+                  className="hidden items-center gap-1 lg:flex"
+                >
+                  {NAV_LINKS.map((link) => (
+                    <Link
+                      key={link.href}
+                      href={link.href}
+                      aria-current={
+                        link.href === "/chat" ? "page" : undefined
+                      }
+                      className={
+                        link.href === "/chat"
+                          ? "rounded-lg bg-gold/10 px-2.5 py-1.5 text-xs font-semibold text-gold-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/70 xl:px-3 xl:text-sm"
+                          : "rounded-lg px-2.5 py-1.5 text-xs font-medium text-zinc-400 transition-colors hover:bg-fill hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/70 xl:px-3 xl:text-sm"
+                      }
+                    >
+                      {link.label}
+                    </Link>
+                  ))}
+                </nav>
+
                 {/* F6: the sections arrow sits beside the F3 arrow
                     while the rail is collapsed. align="left": the
                     buttons sit at the far left here, so a
-                    right-aligned menu would run off-screen. */}
-                <SectionsMenu align="left" />
+                    right-aligned menu would run off-screen.
+                    UX lane item 13: below lg only — at lg+ the
+                    inline nav above covers it, so the duplicate
+                    "Go to sections" menu no longer shows. */}
+                <span className="lg:hidden">
+                  <SectionsMenu align="left" />
+                </span>
               </header>
             )}
 
@@ -4443,28 +4454,36 @@ export default function ChatLayout() {
                   </span>
                 </Link>
 
-                {/* H-12: collapsed wayfinding bar on /chat — the
-                    main sections inline on wide screens (the
-                    SectionsMenu covers narrower widths), from the
-                    same NAV_LINKS source as the Navbar. */}
+                {/* H-12 + UX lane item 13: the main sections
+                    inline on wide screens, from the same NAV_LINKS
+                    source as the Navbar — all six links including
+                    Chat (active), matching every other page's nav.
+                    The SectionsMenu covers narrower widths only. */}
                 <nav
                   aria-label="Main navigation"
                   className="hidden items-center gap-1 lg:flex"
                 >
-                  {NAV_LINKS.filter((link) => link.href !== "/chat").map(
-                    (link) => (
-                      <Link
-                        key={link.href}
-                        href={link.href}
-                        className="rounded-lg px-2.5 py-1.5 text-xs font-medium text-zinc-400 transition-colors hover:bg-fill hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/70 xl:px-3 xl:text-sm"
-                      >
-                        {link.label}
-                      </Link>
-                    )
-                  )}
+                  {NAV_LINKS.map((link) => (
+                    <Link
+                      key={link.href}
+                      href={link.href}
+                      aria-current={
+                        link.href === "/chat" ? "page" : undefined
+                      }
+                      className={
+                        link.href === "/chat"
+                          ? "rounded-lg bg-gold/10 px-2.5 py-1.5 text-xs font-semibold text-gold-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/70 xl:px-3 xl:text-sm"
+                          : "rounded-lg px-2.5 py-1.5 text-xs font-medium text-zinc-400 transition-colors hover:bg-fill hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/70 xl:px-3 xl:text-sm"
+                      }
+                    >
+                      {link.label}
+                    </Link>
+                  ))}
                 </nav>
 
-                <SectionsMenu />
+                <span className="lg:hidden">
+                  <SectionsMenu />
+                </span>
               </header>
             )}
 
@@ -4484,7 +4503,7 @@ export default function ChatLayout() {
                 (was `hidden md:flex`) — Share was desktop-only. */}
             {messages.length > 0 && activeConversationId && (
               <div className="absolute inset-x-0 top-0 z-20 flex h-11 items-center justify-between bg-[linear-gradient(to_bottom,#0B0B0C_0%,#0B0B0C_55%,transparent_100%)] px-4">
-                <p className="min-w-0 truncate text-xs font-medium text-zinc-300">
+                <p className="min-w-0 truncate text-small font-medium text-zinc-300">
                   {activeConversation?.title ?? "Chat"}
                 </p>
                 <div className="flex shrink-0 items-center gap-1">
@@ -4577,42 +4596,13 @@ export default function ChatLayout() {
                   </div>
 
                   <div className="mt-8">
-                    <p
-                      className="
-                        text-sm
-                        font-semibold
-                        uppercase
-                        tracking-[0.4em]
-                        text-gold
-                      "
-                    >
-                      ANVIX AI
-                    </p>
+                    <p className="eyebrow text-gold">ANVIX AI</p>
 
-                    <h1
-                      className="
-                        mt-5
-                        text-3xl
-                        font-semibold
-                        tracking-tight
-                        text-white
-                        sm:text-4xl
-                      "
-                    >
+                    <h1 className="mt-5 text-h1 text-white">
                       How can I help you today?
                     </h1>
 
-                    <p
-                      className="
-                        mx-auto
-                        mt-3
-                        max-w-2xl
-                        text-sm
-                        leading-7
-                        text-zinc-400
-                        sm:text-base
-                      "
-                    >
+                    <p className="mx-auto mt-3 max-w-2xl text-body text-zinc-400">
                       Built for thinking. Designed for building.
                     </p>
 
@@ -4676,6 +4666,14 @@ absolute -right-1.5 -top-1.5 h-5 w-5 rounded-full border border-line bg-surface-
                         );
                       })}
                     </div>
+                    {/* UX lane item 17: the ranked chips rotate
+                        between views — say so, subtly, instead of
+                        leaving the change unexplained. Ties to the
+                        Personalise panel in the sidebar. */}
+                    <p className="mt-3 text-micro text-zinc-400">
+                      Suggestions adapt to your chats — dismiss any
+                      you don&rsquo;t want with &times;.
+                    </p>
                     {/* Dynamic chips (P4): follow-ups on the user's
                         OWN recent topics, alongside the static top
                         6. Same pill, same × (the P2 dismiss handler
@@ -4685,7 +4683,7 @@ absolute -right-1.5 -top-1.5 h-5 w-5 rounded-full border border-line bg-surface-
                         not render at all — no filler chips. */}
                     {dynamicChips.length > 0 && (
                       <div className="mx-auto mt-4 max-w-2xl">
-                        <p className="text-xs tracking-wide text-zinc-400">
+                        <p className="text-micro tracking-wide text-zinc-400">
                           Based on your recent chats
                         </p>
                         <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
@@ -4741,7 +4739,7 @@ absolute -right-1.5 -top-1.5 h-5 w-5 rounded-full border border-line bg-surface-
                         the input cluster below), it now sits directly
                         above the composer instead of floating
                         mid-void. Copy unchanged. */}
-                    <p className="mt-3 text-xs text-zinc-400">
+                    <p className="mt-3 text-micro text-zinc-400">
                       Or tap the template icon in the composer to browse
                       all templates — fill in the{" "}
                       <span className="font-mono">{"{{…}}"}</span>{" "}
@@ -4810,7 +4808,7 @@ absolute -right-1.5 -top-1.5 h-5 w-5 rounded-full border border-line bg-surface-
                       bg-red-500/10 px-3 py-2
                     "
                   >
-                    <p className="text-xs leading-5 text-red-300">
+                    <p className="text-small text-red-300">
                       {syncError}
                     </p>
                     <Button variant="ghost" size="xs"
@@ -4833,7 +4831,7 @@ absolute -right-1.5 -top-1.5 h-5 w-5 rounded-full border border-line bg-surface-
                       bg-gold/10 px-3 py-2
                     "
                   >
-                    <p className="text-xs leading-5 text-gold-hover">
+                    <p className="text-small text-gold-hover">
                       {templateNotice}
                     </p>
                     <Button variant="ghost" size="xs"
@@ -4863,8 +4861,7 @@ absolute -right-1.5 -top-1.5 h-5 w-5 rounded-full border border-line bg-surface-
                   className="
                     mt-1.5
                     text-center
-                    text-xs
-                    leading-4
+                    text-micro
                     text-zinc-400/70
                   "
                 >
