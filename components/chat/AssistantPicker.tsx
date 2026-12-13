@@ -253,11 +253,11 @@ export default function AssistantPicker({
         }
         className="tap-target max-w-[170px] rounded-full"
       >
-        <AssistantIcon icon={CurrentIcon} size={14} />
+        <AssistantIcon icon={CurrentIcon} size={16} />
         <span className="truncate">{currentName}</span>
         <ChevronDown
           className={`
-            h-3.5 w-3.5 shrink-0 text-zinc-400
+            h-4 w-4 shrink-0 text-zinc-400
             transition-transform duration-150
             ${open ? "rotate-180" : ""}
           `}
@@ -272,9 +272,9 @@ export default function AssistantPicker({
             max-h-[min(380px,60vh)]
             w-[min(300px,calc(100vw-32px))]
             overflow-y-auto overflow-x-hidden
-            rounded-xl border border-zinc-800
+            rounded-xl border border-line
             bg-surface-3 p-1.5
-            shadow-[0_16px_45px_rgba(0,0,0,0.55)]
+            shadow-popover
           "
           role="listbox"
           aria-label="Choose an assistant"
@@ -288,7 +288,7 @@ export default function AssistantPicker({
               flex w-full items-center justify-between gap-3
               rounded-lg px-2.5 py-2 text-left
               text-sm font-medium transition-colors
-              hover:bg-zinc-800/70
+              hover:bg-fill-strong
             "
           >
             <span className="flex min-w-0 flex-1 items-center gap-2.5">
@@ -305,7 +305,7 @@ export default function AssistantPicker({
 
           {signedIn && rankedGenerated.length > 0 && (
             <>
-              <p className="px-2.5 pb-1 pt-2 text-[10px] font-medium uppercase tracking-[0.1em] text-zinc-400">
+              <p className="px-2.5 pb-1 pt-2 text-xs font-medium uppercase tracking-[0.1em] text-zinc-400">
                 For you
               </p>
               {rankedGenerated.map((assistant) => {
@@ -321,7 +321,7 @@ export default function AssistantPicker({
                       flex w-full items-center justify-between gap-3
                       rounded-lg px-2.5 py-2 text-left
                       text-sm font-medium transition-colors
-                      hover:bg-zinc-800/70
+                      hover:bg-fill-strong
                     "
                   >
                     <span className="flex min-w-0 flex-1 items-center gap-2.5">
@@ -329,7 +329,7 @@ export default function AssistantPicker({
                       <span className="truncate text-zinc-200">
                         {assistant.name}
                       </span>
-                      <span className="shrink-0 rounded-full border border-gold/40 px-1.5 py-0.5 text-[10px] font-medium text-gold">
+                      <span className="shrink-0 rounded-full border border-gold/40 px-1.5 py-0.5 text-xs font-medium text-gold">
                         Generated
                       </span>
                     </span>
@@ -347,7 +347,7 @@ export default function AssistantPicker({
 
           {signedIn && userAssistants.length > 0 && (
             <>
-              <p className="px-2.5 pb-1 pt-2 text-[10px] font-medium uppercase tracking-[0.1em] text-zinc-400">
+              <p className="px-2.5 pb-1 pt-2 text-xs font-medium uppercase tracking-[0.1em] text-zinc-400">
                 Your assistants
               </p>
               {rankedSaved.map((assistant) => {
@@ -363,7 +363,7 @@ export default function AssistantPicker({
                       flex w-full items-center justify-between gap-3
                       rounded-lg px-2.5 py-2 text-left
                       text-sm font-medium transition-colors
-                      hover:bg-zinc-800/70
+                      hover:bg-fill-strong
                     "
                   >
                     <span className="flex min-w-0 flex-1 items-center gap-2.5">
@@ -384,7 +384,7 @@ export default function AssistantPicker({
             </>
           )}
 
-          <p className="px-2.5 pb-1 pt-2 text-[10px] font-medium uppercase tracking-[0.1em] text-zinc-400">
+          <p className="px-2.5 pb-1 pt-2 text-xs font-medium uppercase tracking-[0.1em] text-zinc-400">
             Starters
           </p>
           {visibleStarters.map((starter) => {
@@ -400,7 +400,7 @@ export default function AssistantPicker({
                   flex w-full items-center justify-between gap-3
                   rounded-lg px-2.5 py-2 text-left
                   text-sm font-medium transition-colors
-                  hover:bg-zinc-800/70
+                  hover:bg-fill-strong
                 "
               >
                 <span className="flex min-w-0 flex-1 items-center gap-2.5">
@@ -427,7 +427,7 @@ export default function AssistantPicker({
                 flex w-full items-center gap-2
                 rounded-lg px-2.5 py-2 text-left
                 text-sm font-medium text-zinc-400
-                transition-colors hover:bg-zinc-800/70 hover:text-zinc-200
+                transition-colors hover:bg-fill-strong hover:text-zinc-200
               "
             >
               {showAll
@@ -436,7 +436,7 @@ export default function AssistantPicker({
             </button>
           )}
 
-          <div className="mt-1 border-t border-zinc-800/80 pt-1">
+          <div className="mt-1 border-t border-line-soft pt-1">
             <button
               type="button"
               onClick={() => pick("manage")}
@@ -444,7 +444,7 @@ export default function AssistantPicker({
                 flex w-full items-center gap-2
                 rounded-lg px-2.5 py-2 text-left
                 text-sm font-medium text-gold
-                transition-colors hover:bg-zinc-800/70
+                transition-colors hover:bg-fill-strong
               "
             >
               Manage assistants…
