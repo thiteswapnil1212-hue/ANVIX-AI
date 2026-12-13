@@ -27,11 +27,11 @@ test("H-05: /pricing renders exactly one h1, its visible hero heading", () => {
 
 test("H-05: the /pricing hero h1 keeps its copy", () => {
   assert.ok(
-    page.includes("Build faster."),
-    "the hero must keep its 'Build faster.' copy"
+    page.includes("Free for everyone,"),
+    "the hero must keep its honest single-plan copy"
   );
   assert.ok(
-    page.includes("Think bigger."),
-    "the hero must keep its 'Think bigger.' copy"
+    page.includes("for now."),
+    "the hero must keep its 'for now.' copy"
   );
 });
