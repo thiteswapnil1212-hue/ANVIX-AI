@@ -173,7 +173,7 @@ export default function ApiKeysPanel() {
   return (
     <div className="space-y-4">
       {newKey && (
-        <div className="rounded-xl border border-gold/30 bg-gold/[0.06] p-4">
+        <div className="rounded-xl border border-gold/20 bg-gold/10 p-4">
           <p className="text-sm font-medium text-zinc-100">
             Your new API key — save it now
           </p>
@@ -184,7 +184,7 @@ export default function ApiKeysPanel() {
             <code className="text-zinc-300">/api/v1/chat</code>.
           </p>
           <div className="mt-3 flex flex-wrap items-center gap-3">
-            <code className="min-w-0 flex-1 break-all rounded-lg border border-white/[0.08] bg-chat-canvas px-3 py-2 text-xs text-zinc-100">
+            <code className="min-w-0 flex-1 break-all rounded-lg border border-line bg-chat-canvas px-3 py-2 text-xs text-zinc-100">
               {newKey}
             </code>
             <Button
@@ -201,7 +201,7 @@ export default function ApiKeysPanel() {
       <div>
         <label
           htmlFor="public-api-key-name"
-          className="text-[10px] font-semibold uppercase tracking-[0.18em] text-zinc-400"
+          className="text-xs font-semibold uppercase tracking-[0.18em] text-zinc-400"
         >
           New key name
         </label>
@@ -213,7 +213,7 @@ export default function ApiKeysPanel() {
             value={name}
             onChange={(event) => setName(event.target.value)}
             placeholder="Default key"
-            className="h-10 min-w-56 flex-1 rounded-lg border border-white/[0.08] bg-chat-canvas px-3 text-sm text-zinc-100 outline-none transition placeholder:text-zinc-400 focus:border-gold/40"
+            className="h-10 min-w-56 flex-1 rounded-lg border border-line bg-chat-canvas px-3 text-sm text-zinc-100 outline-none transition placeholder:text-zinc-400 focus:border-gold/40"
           />
           <Button
             type="button"
@@ -247,7 +247,7 @@ export default function ApiKeysPanel() {
           {keys.map((key) => (
             <li
               key={key.id}
-              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.07] bg-black/20 px-4 py-3"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line-soft bg-black/20 px-4 py-3"
             >
               <div className="min-w-0">
                 <p className="truncate text-sm font-medium text-zinc-100">
@@ -266,7 +266,7 @@ export default function ApiKeysPanel() {
                 </p>
               </div>
               {key.revokedAt ? (
-                <span className="rounded-full border border-white/[0.07] px-2.5 py-1 text-[11px] font-medium text-zinc-400">
+                <span className="rounded-full border border-line-soft px-2.5 py-1 text-xs font-medium text-zinc-400">
                   Revoked
                 </span>
               ) : (
