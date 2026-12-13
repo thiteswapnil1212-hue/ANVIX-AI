@@ -14,6 +14,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { TextInput } from "@/components/ui/text-input";
 
 interface CalendarEventView {
   id: string;
@@ -377,7 +378,7 @@ function CalendarPageContent() {
                 <label htmlFor="calendar-ask-input" className="sr-only">
                   Ask your calendar
                 </label>
-                <input
+                <TextInput
                   id="calendar-ask-input"
                   value={askQuestion}
                   onChange={(event) => setAskQuestion(event.target.value)}
@@ -385,7 +386,7 @@ function CalendarPageContent() {
                     if (event.key === "Enter") void handleAsk();
                   }}
                   placeholder="What is on my calendar today?"
-                  className="h-10 min-w-56 flex-1 rounded-lg border border-line bg-chat-canvas px-3 text-sm text-zinc-100 outline-none transition placeholder:text-zinc-400 focus:border-gold/40"
+                  className="min-w-0 flex-1"
                 />
                 <Button
                   type="button"
@@ -416,12 +417,12 @@ function CalendarPageContent() {
                   >
                     Date
                   </label>
-                  <input
+                  <TextInput
                     id="calendar-date-input"
                     type="date"
                     value={date}
                     onChange={(event) => setDate(event.target.value)}
-                    className="h-9 rounded-lg border border-line bg-chat-canvas px-3 text-sm text-zinc-100 outline-none focus:border-gold/40"
+                    className="h-9 w-auto"
                   />
                   <Button variant="outline" size="icon"
                     type="button"
@@ -485,26 +486,26 @@ function CalendarPageContent() {
                 <label htmlFor="calendar-event-title" className="sr-only">
                   Event title
                 </label>
-                <input
+                <TextInput
                   id="calendar-event-title"
                   value={title}
                   onChange={(event) => setTitle(event.target.value)}
                   placeholder="Event title"
-                  className="h-10 min-w-56 flex-1 rounded-lg border border-line bg-chat-canvas px-3 text-sm text-zinc-100 outline-none transition placeholder:text-zinc-400 focus:border-gold/40"
+                  className="min-w-0 flex-1"
                 />
-                <input
+                <TextInput
                   type="time"
                   value={startTime}
                   onChange={(event) => setStartTime(event.target.value)}
                   aria-label="Start time"
-                  className="h-10 rounded-lg border border-line bg-chat-canvas px-3 text-sm text-zinc-100 outline-none focus:border-gold/40"
+                  className="w-auto"
                 />
-                <input
+                <TextInput
                   type="time"
                   value={endTime}
                   onChange={(event) => setEndTime(event.target.value)}
                   aria-label="End time"
-                  className="h-10 rounded-lg border border-line bg-chat-canvas px-3 text-sm text-zinc-100 outline-none focus:border-gold/40"
+                  className="w-auto"
                 />
                 <Button
                   type="button"
