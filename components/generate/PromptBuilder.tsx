@@ -54,11 +54,11 @@ export default function PromptBuilder({
       className="
         relative
         overflow-hidden
-        rounded-3xl
+        rounded-card
         border
-        border-zinc-800/80
+        border-line
         bg-surface
-        shadow-2xl
+        shadow-popover
         shadow-black/20
       "
     >
@@ -73,7 +73,7 @@ export default function PromptBuilder({
           h-80
           w-80
           rounded-full
-          bg-gold/[0.045]
+          bg-gold/10
           blur-[100px]
         "
       />
@@ -86,7 +86,7 @@ export default function PromptBuilder({
           flex-col
           gap-4
           border-b
-          border-zinc-800/70
+          border-line-soft
           px-5
           py-5
           sm:flex-row
@@ -105,11 +105,11 @@ export default function PromptBuilder({
                 items-center
                 justify-center
                 rounded-lg
-                bg-gold/[0.08]
+                bg-gold/10
               "
             >
               <Sparkles
-                className="h-3.5 w-3.5 text-gold"
+                className="h-4 w-4 text-gold"
                 strokeWidth={1.8}
                 aria-hidden="true"
               />
@@ -137,7 +137,7 @@ export default function PromptBuilder({
             gap-2
             rounded-full
             border
-            border-zinc-800
+            border-line
             bg-chat-canvas
             px-3
             py-1.5
@@ -145,11 +145,11 @@ export default function PromptBuilder({
           "
         >
           <Keyboard
-            className="h-3.5 w-3.5 text-zinc-400"
+            className="h-4 w-4 text-zinc-400"
             aria-hidden="true"
           />
 
-          <span className="text-[10px] text-zinc-400">
+          <span className="text-xs text-zinc-400">
             Ctrl/Cmd + Enter
           </span>
         </div>
@@ -160,7 +160,7 @@ export default function PromptBuilder({
         <div
           className={`
             overflow-hidden
-            rounded-2xl
+            rounded-card
             border
             bg-chat-canvas
             transition-all
@@ -169,10 +169,10 @@ export default function PromptBuilder({
             ${
               hasPrompt
                 ? `
-                  border-gold/35
-                  shadow-[0_0_35px_rgba(212,175,55,0.045)]
+                  border-gold/40
+                  shadow-card
                 `
-                : "border-zinc-800"
+                : "border-line"
             }
           `}
         >
@@ -223,7 +223,7 @@ export default function PromptBuilder({
               flex-col
               gap-2
               border-t
-              border-zinc-800/70
+              border-line-soft
               px-4
               py-3
               sm:flex-row
@@ -246,7 +246,7 @@ export default function PromptBuilder({
                 aria-hidden="true"
               />
 
-              <span className="text-[10px] text-zinc-400">
+              <span className="text-xs text-zinc-400">
                 {hasPrompt
                   ? "Prompt ready"
                   : "Start describing your idea"}
@@ -255,7 +255,7 @@ export default function PromptBuilder({
 
             <span
               className={`
-                text-[10px]
+                text-xs
                 ${
                   remainingChars < 200
                     ? "text-gold"
@@ -287,7 +287,7 @@ export default function PromptBuilder({
               you have in mind.
             </p>
 
-            <p className="mt-1 text-[10px] text-zinc-400">
+            <p className="mt-1 text-xs text-zinc-400">
               You can refine the generated workspace later.
             </p>
           </div>
@@ -319,7 +319,7 @@ export default function PromptBuilder({
               <>
                 <Sparkles
                   className="h-4 w-4"
-                  strokeWidth={2}
+                  strokeWidth={1.8}
                   aria-hidden="true"
                 />
 
