@@ -31,9 +31,9 @@ export default function AttachChips({
               className="
                 inline-flex max-w-full items-center
                 gap-1.5 rounded-lg border
-                border-white/10 bg-white/[0.05]
+                border-line bg-fill
                 py-1 pl-2 pr-1
-                text-[11px] font-medium text-zinc-300
+                text-xs font-medium text-zinc-300
               "
             >
               <span className="truncate">{attachment.name}</span>
@@ -41,9 +41,9 @@ export default function AttachChips({
                 type="button"
                 onClick={() => onRemove(attachment.name)}
                 aria-label={`Remove ${attachment.name}`}
-                className="shrink-0 text-zinc-400 hover:bg-white/10 hover:text-zinc-200"
+                className="shrink-0 text-zinc-400 hover:bg-fill-strong hover:text-zinc-200"
               >
-                <X className="h-3 w-3" aria-hidden="true" />
+                <X className="h-4 w-4" aria-hidden="true" />
               </Button>
             </span>
           ))}
@@ -51,7 +51,7 @@ export default function AttachChips({
       )}
 
       {error && (
-        <p role="alert" className="mb-2 px-1 text-[11px] text-red-400">
+        <p role="alert" className="mb-2 px-1 text-xs text-red-400">
           {error}
         </p>
       )}
