@@ -37,6 +37,7 @@ import {
   totalMatches,
 } from "@/lib/chat/find-in-chat";
 import { Button } from "@/components/ui/button";
+import { TextInput } from "@/components/ui/text-input";
 
 interface Message {
   id: string;
@@ -1350,7 +1351,7 @@ export default function MessageList({
             className="h-4 w-4 shrink-0 text-zinc-400"
             aria-hidden="true"
           />
-          <input
+          <TextInput
             ref={findInputRef}
             value={findQuery}
             onChange={(event) => handleFindQueryChange(event.target.value)}
@@ -1362,7 +1363,7 @@ export default function MessageList({
             }}
             placeholder="Find in this chat"
             aria-label="Find in this chat"
-            className="h-9 min-w-0 flex-1 rounded-lg border border-line bg-chat-canvas px-2.5 text-sm text-zinc-100 outline-none placeholder:text-zinc-400 focus:border-gold/40"
+            className="h-9 min-w-0 flex-1 px-2.5"
           />
           <span
             className="shrink-0 text-xs tabular-nums text-zinc-400"
