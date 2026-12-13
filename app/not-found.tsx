@@ -15,13 +15,13 @@ export const metadata: Metadata = {
 // gold + black styling here matches the rest of the app.
 export default function NotFound() {
   return (
-    <main className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-background px-4 py-16 text-center text-white">
+    <main id="main-content" className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-background px-4 py-16 text-center text-white">
       {/* Subtle gold atmosphere, same as AppShell */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 overflow-hidden"
       >
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(212,175,55,0.08),transparent_55%)]" />
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(212,175,55,0.1),transparent_55%)]" />
       </div>
 
       <div className="relative">
@@ -37,7 +37,7 @@ export default function NotFound() {
             height={40}
             className="h-10 w-10 object-contain"
           />
-          <span className="text-[17px] font-semibold tracking-tight text-white">
+          <span className="text-lg font-semibold tracking-tight text-white">
             ANVIX <span className="text-gold">AI</span>
           </span>
         </Link>
