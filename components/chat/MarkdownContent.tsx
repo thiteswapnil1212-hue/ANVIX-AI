@@ -113,10 +113,10 @@ export default function MarkdownContent({
         [&_li::marker]:text-gold
         [&_blockquote]:my-3
         [&_blockquote]:border-l-2
-        [&_blockquote]:border-gold/50
+        [&_blockquote]:border-gold/40
         [&_blockquote]:pl-4
         [&_blockquote]:text-zinc-400
-        [&_hr]:my-5 [&_hr]:border-white/10
+        [&_hr]:my-5 [&_hr]:border-line
         [&_input[type=checkbox]]:mr-2
         [&_input[type=checkbox]]:accent-gold
       "
