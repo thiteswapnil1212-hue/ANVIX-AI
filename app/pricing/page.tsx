@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import AppShell from "@/components/layout/AppShell";
+import PanelCard from "@/components/common/PanelCard";
 import { useAuth } from "@/components/auth/AuthProvider";
 import {
   ArrowRight,
@@ -229,7 +230,7 @@ export default function PricingPage() {
             VALUE STRIP
         ========================================================= */}
 
-        <section className="grid gap-3 sm:grid-cols-3">
+        <section className="grid gap-3 md:grid-cols-3">
           <div
             className="
               rounded-card
@@ -364,24 +365,7 @@ export default function PricingPage() {
         ========================================================= */}
 
         <section className="mx-auto max-w-xl">
-          <article
-            className="
-              group
-              relative
-              flex
-              flex-col
-              overflow-hidden
-              rounded-card
-              border
-              border-line
-              bg-surface
-              transition-all
-              duration-300
-              ease-out
-              hover:border-line-strong
-              hover:shadow-popover
-            "
-          >
+<PanelCard as="article" className="group flex flex-col p-0 transition-all duration-300 ease-out hover:border-line-strong hover:shadow-popover sm:p-0 [&>div]:flex [&>div]:flex-1 [&>div]:flex-col">
             {/* =================================================
                 CARD GLOW
             ================================================= */}
@@ -578,7 +562,7 @@ export default function PricingPage() {
                 ))}
               </ul>
             </div>
-          </article>
+          </PanelCard>
         </section>
 
         {/* =========================================================
