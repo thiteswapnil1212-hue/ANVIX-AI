@@ -16,6 +16,7 @@ import {
   Sparkles,
   Tablet,
 } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import {
   useCallback,
   useEffect,
@@ -338,7 +339,7 @@ export default function CodePreview({
   }, [filePath]);
 
   const buttonClass =
-    "inline-flex h-7 items-center justify-center gap-1.5 rounded-lg px-2 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/70 disabled:cursor-not-allowed disabled:opacity-35 motion-reduce:transition-none";
+    "h-7 gap-1.5 rounded-lg px-2 text-xs";
 
   return (
     <div
@@ -417,11 +418,11 @@ export default function CodePreview({
 
         <div className="flex shrink-0 items-center gap-1">
           {isDirty && (
-            <button
+            <Button variant="ghost" size="sm"
               type="button"
               onClick={handleSave}
               disabled={!file || !canEdit}
-              className={`${buttonClass} bg-gold/10 font-medium text-gold hover:bg-gold/20`}
+              className={`${buttonClass} bg-gold/10 font-medium text-gold hover:bg-gold/20 hover:text-gold`}
               title="Save changes (Ctrl/Cmd + S)"
             >
               <CheckCircle2
@@ -431,10 +432,10 @@ export default function CodePreview({
               <span className="hidden sm:inline">
                 Save
               </span>
-            </button>
+            </Button>
           )}
 
-          <button
+          <Button variant="ghost" size="sm"
             type="button"
             onClick={handleCopy}
             disabled={!file || !canEdit}
@@ -463,9 +464,9 @@ export default function CodePreview({
             <span className="hidden sm:inline">
               {copied ? "Copied" : "Copy"}
             </span>
-          </button>
+          </Button>
 
-          <button
+          <Button variant="ghost" size="sm"
             type="button"
             onClick={handleReset}
             disabled={!file || !onReset}
@@ -477,9 +478,9 @@ export default function CodePreview({
               className="h-4 w-4"
               aria-hidden="true"
             />
-          </button>
+          </Button>
 
-          <button
+          <Button variant="ghost" size="sm"
             type="button"
             onClick={handleFullscreen}
             aria-label={
@@ -505,7 +506,7 @@ export default function CodePreview({
                 aria-hidden="true"
               />
             )}
-          </button>
+          </Button>
         </div>
       </header>
 
@@ -626,36 +627,23 @@ export default function CodePreview({
                 ],
               ] as const
             ).map(([value, Icon, label]) => (
-              <button
+              <Button variant="ghost" size="sm"
                 key={value}
                 type="button"
                 onClick={() => setDevice(value)}
                 aria-label={label}
                 aria-pressed={device === value}
-                className={`
-                  flex
-                  h-6
-                  w-7
-                  items-center
-                  justify-center
-                  rounded-lg
-                  transition-colors
-                  focus-visible:outline-none
-                  focus-visible:ring-2
-                  focus-visible:ring-gold/70
-                  motion-reduce:transition-none
-                  ${
+                className={`h-6 w-7 rounded-lg ${
                     device === value
-                      ? "bg-fill-strong text-zinc-100"
-                      : "text-zinc-400 hover:text-zinc-300"
-                  }
-                `}
+                      ? "bg-fill-strong text-zinc-100 hover:bg-fill-strong hover:text-zinc-100"
+                      : "text-zinc-400 hover:bg-transparent hover:text-zinc-300"
+                  }`}
               >
                 <Icon
                   className="h-4 w-4"
                   aria-hidden="true"
                 />
-              </button>
+              </Button>
             ))}
           </div>
         )}
@@ -686,7 +674,7 @@ export default function CodePreview({
             <div
               className="
                 relative
-                min-w-[720px]
+                min-w-0 md:min-w-[720px]
                 py-4
                 font-mono
                 text-xs
