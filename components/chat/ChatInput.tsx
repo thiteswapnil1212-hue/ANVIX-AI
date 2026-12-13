@@ -329,6 +329,15 @@ function ChatInput({
   const [dictationError, setDictationError] = useState<string | null>(
     null
   );
+  // UX item 2: the mic error ("Voice input is not supported in
+  // this browser.") used to stay in the composer forever — even
+  // after sending. It now auto-clears after a few seconds, and
+  // the typing/send paths below clear it immediately.
+  useEffect(() => {
+    if (!dictationError) return;
+    const timer = setTimeout(() => setDictationError(null), 6000);
+    return () => clearTimeout(timer);
+  }, [dictationError]);
   // P5 #8: a template sent with its {{…}} placeholders still in
   // place is blocked, with this error under the composer.
   const [templateError, setTemplateError] = useState<string | null>(null);
@@ -407,7 +416,14 @@ function ChatInput({
       }));
   }, [userTemplates, templateQuery]);
 
+  // UX item 11: set when the composer is filled from a template
+  // or a seeded chip prompt, so the auto-resize effect scrolls
+  // the textarea to its last line — the {{placeholder}} line was
+  // clipped at the bottom when the fill exceeded the max height.
+  const revealEndRef = useRef(false);
+
   const applyTemplate = useCallback((prompt: string) => {
+    revealEndRef.current = true;
     setValue(prompt);
     setTemplateOpen(false);
     textareaRef.current?.focus();
@@ -430,6 +446,13 @@ function ChatInput({
     }
   }, [selectedMode, thinking, webEnabled, researchEnabled]);
 
+  // A seeded chip prompt is also a fill (item 11) — flag it for
+  // the resize effect. Declared before it so the flag is set in
+  // the same commit the seeded value lands.
+  useEffect(() => {
+    if (appliedSeedNonce !== 0) revealEndRef.current = true;
+  }, [appliedSeedNonce]);
+
   // Auto-resize textarea.
   useEffect(() => {
     const textarea = textareaRef.current;
@@ -443,6 +466,15 @@ function ChatInput({
     );
 
     textarea.style.height = `${nextHeight}px`;
+
+    // Item 11: after a template/chip fill, scroll so the last
+    // line (usually the {{placeholder}} line) is visible instead
+    // of clipped below the max-height fold. One-shot: normal
+    // typing never yanks the scroll position.
+    if (revealEndRef.current) {
+      revealEndRef.current = false;
+      textarea.scrollTop = textarea.scrollHeight;
+    }
   }, [value]);
 
   // Close the template picker when clicking outside.
@@ -549,6 +581,7 @@ function ChatInput({
     setValue("");
     setAttachments([]);
     setAttachError(null);
+    setDictationError(null);
 
     try {
       const accepted = await onSend(message, {
@@ -777,7 +810,7 @@ function ChatInput({
                 place as the attach error above (inline red text
                 under the composer). */}
             {templateError && (
-              <p role="alert" className="mb-2 px-1 text-xs text-red-400">
+              <p role="alert" className="mb-2 px-1 text-small text-red-300">
                 {templateError}
               </p>
             )}
@@ -785,12 +818,12 @@ function ChatInput({
             {/* Dictation (Wave 2): live interim line while listening
                 + mic error line. Same inline pattern as above. */}
             {dictationInterim && (
-              <p className="mb-2 px-1 text-xs italic leading-5 text-zinc-400">
+              <p className="mb-2 px-1 text-small italic text-zinc-400">
                 Listening… {dictationInterim}
               </p>
             )}
             {dictationError && (
-              <p role="alert" className="mb-2 px-1 text-xs text-red-400">
+              <p role="alert" className="mb-2 px-1 text-small text-red-300">
                 {dictationError}
               </p>
             )}
@@ -847,8 +880,8 @@ function ChatInput({
                 disabled={controlsDisabled}
                 onClick={() => setWebEnabled((current) => !current)}
                 title="Search the web — ground answers in live results."
-                className={`shrink-0 gap-1.5 rounded-full border px-3 text-xs ${webEnabled
-                      ? "border-gold/40 bg-gold/10 text-gold-hover hover:bg-gold/10 hover:text-gold-hover"
+                className={`shrink-0 gap-1.5 rounded-full border px-3 text-micro ${webEnabled
+                      ? "border-gold bg-gold text-black hover:bg-gold-hover hover:text-black"
                       : "border-line-soft bg-fill-soft text-zinc-400 hover:bg-fill hover:text-zinc-200"
                   }`}
               >
@@ -867,8 +900,8 @@ function ChatInput({
                     ? "Research used today — returns tomorrow"
                     : `Deep research — cited report, ${RESEARCH_DAILY_LIMIT}/day. Turns attachments off.`
                 }
-                className={`shrink-0 gap-1.5 rounded-full border px-3 text-xs ${researchEnabled
-                      ? "border-gold/40 bg-gold/10 text-gold-hover hover:bg-gold/10 hover:text-gold-hover"
+                className={`shrink-0 gap-1.5 rounded-full border px-3 text-micro ${researchEnabled
+                      ? "border-gold bg-gold text-black hover:bg-gold-hover hover:text-black"
                       : "border-line-soft bg-fill-soft text-zinc-400 hover:bg-fill hover:text-zinc-200"
                   }`}
               >
@@ -890,7 +923,7 @@ function ChatInput({
             {/* P5 #9: today's research run is spent — visible before
                 the user types a question, not after a 429. */}
             {researchUsedToday && (
-              <p className="px-1 pb-1 text-xs text-zinc-400">
+              <p className="px-1 pb-1 text-micro text-zinc-400">
                 Research used today — returns tomorrow
               </p>
             )}
@@ -1001,6 +1034,8 @@ function ChatInput({
                 onChange={(event) => {
                   const nextValue = event.target.value;
                   setValue(nextValue);
+                  // UX item 2: typing dismisses the mic error.
+                  setDictationError(null);
 
                   if (nextValue.trim()) {
                     setTemplateOpen(false);
