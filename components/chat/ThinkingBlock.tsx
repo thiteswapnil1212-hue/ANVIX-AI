@@ -11,9 +11,9 @@ import { ChevronDown, Sparkles } from "lucide-react";
 const MarkdownContent = dynamic(() => import("./MarkdownContent"), {
   loading: () => (
     <div className="animate-pulse" aria-hidden="true">
-      <div className="mb-3 h-4 w-3/4 rounded bg-white/[0.06]" />
-      <div className="mb-3 h-4 w-full rounded bg-white/[0.06]" />
-      <div className="h-4 w-2/3 rounded bg-white/[0.06]" />
+      <div className="mb-3 h-4 w-3/4 rounded bg-fill" />
+      <div className="mb-3 h-4 w-full rounded bg-fill" />
+      <div className="h-4 w-2/3 rounded bg-fill" />
     </div>
   ),
 });
@@ -27,7 +27,7 @@ export default function ThinkingBlock({ thinking }: { thinking: string }) {
   const [open, setOpen] = useState(false);
 
   return (
-    <div className="mb-3 overflow-hidden rounded-xl border border-white/[0.07] bg-white/[0.02]">
+    <div className="mb-3 overflow-hidden rounded-xl border border-line-soft bg-fill-soft">
       <button
         type="button"
         onClick={() => setOpen((value) => !value)}
@@ -38,26 +38,26 @@ export default function ThinkingBlock({ thinking }: { thinking: string }) {
           text-left text-xs font-medium text-zinc-400
           transition-colors hover:text-zinc-200
           focus-visible:outline-none
-          focus-visible:ring-2 focus-visible:ring-gold/60
+          focus-visible:ring-2 focus-visible:ring-gold/70
         "
       >
         <ChevronDown
           className={`
-            h-3.5 w-3.5 shrink-0 text-zinc-400
+            h-4 w-4 shrink-0 text-zinc-400
             transition-transform duration-150
             ${open ? "" : "-rotate-90"}
           `}
           aria-hidden="true"
         />
         <Sparkles
-          className="h-3.5 w-3.5 shrink-0 text-gold"
+          className="h-4 w-4 shrink-0 text-gold"
           aria-hidden="true"
         />
         Thinking
       </button>
 
       {open && (
-        <div className="border-t border-white/[0.06] px-3 py-2.5 text-[13px] leading-6 text-zinc-400">
+        <div className="border-t border-line-soft px-3 py-2.5 text-sm leading-6 text-zinc-400">
           {/* The reasoning arrives as markdown ("**Considering the
               Details**" etc.) — render it with the same markdown
               renderer as the answer, not as raw text. No component
