@@ -4,11 +4,12 @@
 import { memo, useCallback } from "react";
 import {
   ArrowRight,
-  BrainCircuit,
-  Layers3,
+  Cake,
+  GraduationCap,
   Sparkles,
+  Store,
   WandSparkles,
-  } from "lucide-react";
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 interface ExamplePrompt {
@@ -28,37 +29,37 @@ interface ExamplePromptsProps {
 
 const examples: ExamplePrompt[] = [
   {
-    id: "recruiting",
-    title: "AI Recruiting",
+    id: "shop-page",
+    title: "A page for my shop",
     description:
-      "Build a hiring platform with candidate scoring, recruiter analytics, search, and AI-assisted evaluation.",
+      "Show what you sell, your prices, opening hours, and how to reach you — easy to read on a phone.",
     prompt:
-      "Build a production-style AI recruiting platform for modern hiring teams. Include recruiter authentication, candidate profiles, candidate search and filtering, job management, an applicant pipeline, AI-powered candidate scoring, recruiter dashboards, hiring analytics, and an AI assistant that helps recruiters evaluate candidates. Use a clean premium interface with responsive layouts, clear navigation, useful empty states, loading states, and realistic sample data.",
-    icon: WandSparkles,
-    tag: "AI + SaaS",
-    accent: "from-amber-400/10",
+      "Make a simple, friendly page for my small shop. Include what we sell with prices, our opening hours, our address, and a clear button to message us on WhatsApp. Use warm colours, big readable text, and a layout that works well on phones.",
+    icon: Store,
+    tag: "Everyday",
+    accent: "from-gold/10",
   },
   {
-    id: "developer-workspace",
-    title: "Developer Workspace",
+    id: "birthday-planner",
+    title: "Birthday party planner",
     description:
-      "A complete workspace for teams to manage projects, deployments, analytics, and collaboration.",
+      "Keep the guest list, food, decorations, and budget for a party in one cheerful place.",
     prompt:
-      "Create a premium developer workspace for shipping and managing internal applications. Include authentication, a dashboard, project management, team members, activity history, deployment status, analytics, billing, notifications, and project settings. Add realistic sample data and useful states for empty projects, active deployments, failed deployments, and completed deployments. Use a professional dark interface with a fixed sidebar and responsive layouts.",
-    icon: Layers3,
-    tag: "SaaS",
-    accent: "from-yellow-400/10",
+      "Make a cheerful birthday party planner where I can keep a guest list and tick off who has confirmed, list the food and decorations I need to buy, note the date and place, and see how much of my budget I have spent so far.",
+    icon: Cake,
+    tag: "Fun",
+    accent: "from-gold/10",
   },
   {
-    id: "research-hub",
-    title: "AI Research Hub",
+    id: "study-quiz",
+    title: "Study quiz",
     description:
-      "Organize research, documents, notes, and AI-powered insights in one workspace.",
+      "Practise questions one at a time, see if you were right, and get your score at the end.",
     prompt:
-      "Design an AI-powered research workspace for researchers and knowledge teams. Include projects, research documents, notes, searchable knowledge, document summaries, AI-generated insights, saved sources, tags, and collaboration features. Create a dashboard showing recent research activity and project progress. Use a premium dark interface with clear information hierarchy, realistic sample content, responsive layouts, and polished loading and empty states.",
-    icon: BrainCircuit,
-    tag: "AI + Research",
-    accent: "from-orange-400/10",
+      "Make a friendly study quiz app where I can pick a topic, answer one question at a time, see right away whether I was correct with a short explanation, and get my score at the end with a button to try again.",
+    icon: GraduationCap,
+    tag: "Learning",
+    accent: "from-gold/10",
   },
 ];
 
@@ -100,26 +101,22 @@ function ExamplePrompts({
             id="example-prompts-title"
             className="text-xl font-semibold tracking-tight text-white sm:text-2xl"
           >
-            What are we building?
+            What would you like to make?
           </h2>
 
           <p className="mt-1.5 max-w-xl text-xs leading-5 text-zinc-400 sm:text-sm">
-            Start with a blueprint. Customize it, then make it yours.
+            Start with an idea below, change the words, and make it yours.
           </p>
         </div>
 
         <div className="inline-flex w-fit items-center gap-2 rounded-full border border-line-soft bg-fill-soft px-3 py-1.5">
-          <span className="relative flex h-1.5 w-1.5">
-            <span className="absolute inline-flex h-full w-full rounded-full bg-emerald-400/40" />
-            <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-400" />
-          </span>
           <span className="text-xs text-zinc-400">
-            {examples.length} starter blueprints
+            {examples.length} starter ideas
           </span>
         </div>
       </div>
 
-      {/* Blueprint cards */}
+      {/* Starter idea cards */}
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
         {examples.map((example, index) => {
           const Icon = example.icon;
@@ -171,7 +168,7 @@ function ExamplePrompts({
                   group-hover/card:border-gold/20
                   group-hover/card:text-gold
                 ">
-                  <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover/card:translate-x-0.5" />
+                  <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover/card:translate-x-0.5" strokeWidth={1.8} />
                 </span>
               </div>
 
@@ -209,11 +206,11 @@ function ExamplePrompts({
                 pt-3
               ">
                 <span className="text-xs font-medium text-zinc-400 transition-colors group-hover/card:text-gold">
-                  Use blueprint
+                  Use this idea
                 </span>
 
                 <span className="flex items-center gap-1 text-xs text-zinc-400">
-                  <Sparkles className="h-4 w-4" />
+                  <Sparkles className="h-4 w-4" strokeWidth={1.8} />
                   Prompt {index + 1}
                 </span>
               </div>
