@@ -60,6 +60,14 @@ interface PersonalisePanelProps {
    * untouched: Clear stays available to purge the stale labels.
    */
   chatCount?: number;
+  /**
+   * UX item 6: the panel is sized to the sidebar that opened it
+   * (desktop w-56 / lg:w-64, mobile drawer w-72) instead of a
+   * fixed 340px that overlapped the main area. In the 68px
+   * collapsed rail there is no sidebar width to fit, so the
+   * panel keeps a readable modal width there.
+   */
+  sidebarCollapsed?: boolean;
 }
 
 export default function PersonalisePanel({
@@ -67,6 +75,7 @@ export default function PersonalisePanel({
   onClose,
   onClear,
   chatCount,
+  sidebarCollapsed = false,
 }: PersonalisePanelProps) {
   const [cleared, setCleared] = useState(false);
   const { user } = useAuth();
@@ -189,13 +198,22 @@ export default function PersonalisePanel({
         className="absolute inset-0 h-full w-full cursor-default bg-black/60"
       />
       <div
-        className="
-          absolute bottom-3 left-3 right-3
+        className={`
+          absolute bottom-3 left-3
+          max-h-[calc(100dvh-1.5rem)] overflow-y-auto
           rounded-xl border border-gold/20
           bg-surface-3 p-4
           shadow-popover
-          sm:left-3 sm:right-auto sm:w-[340px]
-        "
+          ${
+            sidebarCollapsed
+              ? "w-[min(340px,calc(100vw-1.5rem))]"
+              : // Sidebar widths (ChatLayout): drawer w-72,
+                // desktop md:w-56, lg:w-64 — minus the 12px
+                // inset on each side, so the panel never
+                // extends past the sidebar into the main area.
+                "w-[min(264px,calc(100vw-1.5rem))] md:w-[200px] lg:w-[232px]"
+          }
+        `}
       >
         <div className="flex items-start justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2">
@@ -218,7 +236,7 @@ export default function PersonalisePanel({
           </Button>
         </div>
 
-        <p className="mt-2 text-xs leading-5 text-zinc-400">
+        <p className="mt-2 text-small text-zinc-300">
           Suggestions are ranked from what you&apos;ve tapped and talked
           about — never from a form. These are the topics picked up so
           far, in your own words:
@@ -226,7 +244,7 @@ export default function PersonalisePanel({
 
         {shownInferredLabels.length > 0 ? (
           <div className="mt-3">
-            <p className="text-xs font-medium text-zinc-400">
+            <p className="eyebrow text-zinc-400">
               Inferred from your chats
             </p>
             <ul
@@ -239,7 +257,7 @@ export default function PersonalisePanel({
                   className="
                     rounded-full border border-gold/20
                     bg-gold/10 px-2.5 py-1
-                    text-xs font-medium text-gold-hover
+                    text-micro font-medium text-gold-hover
                   "
                 >
                   {label}
@@ -257,7 +275,7 @@ export default function PersonalisePanel({
                 className="
                   rounded-full border border-gold/20
                   bg-gold/10 px-2.5 py-1
-                  text-xs font-medium text-gold-hover
+                  text-micro font-medium text-gold-hover
                 "
               >
                 {label}
@@ -265,12 +283,12 @@ export default function PersonalisePanel({
             ))}
           </ul>
         ) : shownInferredLabels.length === 0 ? (
-          <p className="mt-3 rounded-lg border border-line bg-surface-2 px-3 py-2.5 text-xs leading-5 text-zinc-400">
+          <p className="mt-3 rounded-lg border border-line bg-surface-2 px-3 py-2.5 text-small text-zinc-300">
             Nothing inferred yet — it learns as you chat.
           </p>
         ) : null}
 
-        <p className="mt-3 text-xs leading-4 text-zinc-400">
+        <p className="mt-3 text-micro text-zinc-400">
           Not interested in a suggestion? Tap its × and it sinks to
           the bottom — or out of the home chips entirely.
         </p>
@@ -278,7 +296,7 @@ export default function PersonalisePanel({
         {/* RL P2: honest transparency — whether the learned ranking
             is actually on for this user (same predicate as the home
             slate), not just that taps are recorded. */}
-        <p className="mt-3 text-xs leading-4 text-zinc-400">
+        <p className="mt-3 text-micro text-zinc-400">
           {banditOn
             ? "Learning from your taps: ON — your most-tapped suggestions show first."
             : "Learning from your taps: OFF — ranking still uses the standard order."}
@@ -294,11 +312,11 @@ export default function PersonalisePanel({
             Clear suggestions data
           </Button>
           {cleared ? (
-            <p className="text-xs text-zinc-400">
+            <p className="text-micro text-zinc-400">
               Cleared — suggestions start fresh.
             </p>
           ) : !hasSignals ? (
-            <p className="text-xs text-zinc-400">
+            <p className="text-micro text-zinc-400">
               Nothing to clear yet.
             </p>
           ) : null}
