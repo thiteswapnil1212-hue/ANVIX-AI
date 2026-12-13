@@ -58,13 +58,13 @@ export default function GenerateButton({
             <Loader2
               aria-hidden="true"
               className="h-5 w-5 animate-spin motion-reduce:animate-none"
-              strokeWidth={2}
+              strokeWidth={1.8}
             />
             <span>Generating...</span>
           </>
         ) : (
           <>
-            <span>Generate App</span>
+            <span>Create it</span>
             <ArrowRight
               aria-hidden="true"
               className={`
@@ -73,7 +73,7 @@ export default function GenerateButton({
                 ${isDisabled ? "" : "group-hover/button:translate-x-1"}
                 motion-reduce:transition-none
               `}
-              strokeWidth={2}
+              strokeWidth={1.8}
             />
           </>
         )}
@@ -82,7 +82,7 @@ export default function GenerateButton({
       {/* Announce only the loading state */}
       {loading && (
         <span className="sr-only" role="status" aria-live="polite">
-          App generation is in progress.
+          ANVIX is making your first version.
         </span>
       )}
     </Button>
