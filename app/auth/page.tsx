@@ -30,6 +30,7 @@ import {
 } from "@/lib/supabase/password-reset";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { Button } from "@/components/ui/button";
+import { CHAT_MODELS } from "@/lib/chat-models";
 
 type AuthMode = "signin" | "signup";
 
@@ -393,7 +394,9 @@ export default function AuthPage() {
                     <div className="flex items-center gap-2">
                       <Zap size={16} className="text-gold-hover" />
                       <span className="text-sm font-medium text-white">
-                        Gemini 3.5 Flash-Lite
+                        {/* H-31: rendered from the model catalogue,
+                            not a hardcoded model name. */}
+                        {CHAT_MODELS.find((model) => !model.locked)?.name}
                       </span>
                     </div>
 
