@@ -840,33 +840,23 @@ function ChatInput({
                 onSelect={handleAssistantSelect}
               />
 
-              <button
+              <Button variant="ghost" size="sm"
                 type="button"
                 role="switch"
                 aria-checked={webEnabled}
                 disabled={controlsDisabled}
                 onClick={() => setWebEnabled((current) => !current)}
                 title="Search the web — ground answers in live results."
-                className={`
-                  flex shrink-0 items-center gap-1.5
-                  rounded-full border px-3 py-1.5
-                  text-xs font-medium transition-colors
-                  focus-visible:outline-none
-                  focus-visible:ring-2
-                  focus-visible:ring-gold/70
-                  disabled:cursor-not-allowed disabled:opacity-50
-                  ${
-                    webEnabled
-                      ? "border-gold/40 bg-gold/10 text-gold-hover"
+                className={`shrink-0 gap-1.5 rounded-full border px-3 text-xs ${webEnabled
+                      ? "border-gold/40 bg-gold/10 text-gold-hover hover:bg-gold/10 hover:text-gold-hover"
                       : "border-line-soft bg-fill-soft text-zinc-400 hover:bg-fill hover:text-zinc-200"
-                  }
-                `}
+                  }`}
               >
                 <Globe className="h-4 w-4" aria-hidden="true" />
                 Web
-              </button>
+              </Button>
 
-              <button
+              <Button variant="ghost" size="sm"
                 type="button"
                 role="switch"
                 aria-checked={researchEnabled}
@@ -877,24 +867,14 @@ function ChatInput({
                     ? "Research used today — returns tomorrow"
                     : `Deep research — cited report, ${RESEARCH_DAILY_LIMIT}/day. Turns attachments off.`
                 }
-                className={`
-                  flex shrink-0 items-center gap-1.5
-                  rounded-full border px-3 py-1.5
-                  text-xs font-medium transition-colors
-                  focus-visible:outline-none
-                  focus-visible:ring-2
-                  focus-visible:ring-gold/70
-                  disabled:cursor-not-allowed disabled:opacity-50
-                  ${
-                    researchEnabled
-                      ? "border-gold/40 bg-gold/10 text-gold-hover"
+                className={`shrink-0 gap-1.5 rounded-full border px-3 text-xs ${researchEnabled
+                      ? "border-gold/40 bg-gold/10 text-gold-hover hover:bg-gold/10 hover:text-gold-hover"
                       : "border-line-soft bg-fill-soft text-zinc-400 hover:bg-fill hover:text-zinc-200"
-                  }
-                `}
+                  }`}
               >
                 <Search className="h-4 w-4" aria-hidden="true" />
                 Research
-              </button>
+              </Button>
 
               <Button variant="secondary" size="icon-sm"
                 type="button"
@@ -1043,7 +1023,7 @@ function ChatInput({
                   px-0.5 py-1.5 text-base leading-6
                   text-zinc-100 outline-none
                   placeholder:text-zinc-400
-                  disabled:cursor-wait disabled:opacity-70
+                  disabled:cursor-not-allowed disabled:opacity-50
                 "
               />
 
@@ -1067,7 +1047,7 @@ function ChatInput({
               </div>
 
               {/* Stop / Send */}
-              <button
+              <Button size="icon-lg"
                 type={isGenerating ? "button" : "submit"}
                 onClick={
                   isGenerating ? handleStop : undefined
@@ -1089,24 +1069,13 @@ function ChatInput({
                       ? "Sending..."
                       : "Send message"
                 }
-                className={`
-                  tap-target
-                  mb-0.5 flex h-11 w-11 shrink-0
-                  items-center justify-center rounded-full
-                  transition-all duration-150
-                  focus-visible:outline-none
-                  focus-visible:ring-2
-                  focus-visible:ring-gold
-                  focus-visible:ring-offset-2
-                  focus-visible:ring-offset-surface-2
-                  ${
+                className={`tap-target mb-0.5 shrink-0 rounded-full ${
                     isGenerating
                       ? "bg-zinc-200 text-black hover:bg-white active:scale-95"
                       : canSend
                         ? "bg-gold text-black hover:bg-gold-hover active:scale-95"
-                        : "cursor-not-allowed bg-fill-strong text-zinc-400"
-                  }
-                `}
+                        : "bg-fill-strong text-zinc-400 hover:bg-fill-strong"
+                  }`}
               >
                 {isGenerating ? (
                   <Square
@@ -1122,12 +1091,12 @@ function ChatInput({
                   />
                 ) : (
                   <ArrowUp
-                    className="h-[16px] w-[16px]"
+                    className="h-4 w-4"
                     strokeWidth={1.8}
                     aria-hidden="true"
                   />
                 )}
-              </button>
+              </Button>
             </div>
           </div>
         </form>
