@@ -215,11 +215,11 @@ export default function ScheduledTasksSection() {
           <p className="text-sm text-zinc-400">No scheduled tasks yet.</p>
         </>
       ) : (
-        <ul className="space-y-3">
+        <ul>
           {tasks.map((task) => (
             <li
               key={task.id}
-              className="rounded-xl border border-line bg-chat-canvas p-4"
+              className="border-b border-line-soft px-1 py-3 last:border-b-0"
             >
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
@@ -276,7 +276,7 @@ export default function ScheduledTasksSection() {
       )}
 
       {formOpen ? (
-        <div className="space-y-3 rounded-xl border border-line bg-chat-canvas p-4">
+        <div className="space-y-3 border-t border-line-soft pt-4">
           <label className="block">
             <span className="text-xs font-semibold uppercase tracking-[0.18em] text-zinc-400">
               Name
@@ -299,7 +299,7 @@ export default function ScheduledTasksSection() {
               placeholder="Summarise today's top tech news in 5 bullets."
               maxLength={2000}
               rows={3}
-              className="mt-2 w-full resize-y rounded-lg border border-line bg-surface px-3 py-2 text-sm text-zinc-100 outline-none placeholder:text-zinc-400 focus:border-gold/40"
+              className="mt-2 w-full resize-y rounded-lg border border-line bg-chat-canvas px-3 py-2 text-sm text-zinc-100 outline-none placeholder:text-zinc-400 focus:border-gold/40"
             />
           </label>
           <div className="flex flex-wrap gap-2">
@@ -336,7 +336,7 @@ export default function ScheduledTasksSection() {
             <select
               value={channel}
               onChange={(event) => setChannel(event.target.value)}
-              className="mt-2 h-10 w-full rounded-lg border border-line bg-surface px-3 text-sm text-zinc-100 outline-none focus:border-gold/40"
+              className="mt-2 h-10 w-full rounded-lg border border-line bg-chat-canvas px-3 text-sm text-zinc-100 outline-none focus:border-gold/40"
             >
               <option value="in_app">In-app chat</option>
               <option value="telegram">Telegram (needs linking)</option>
