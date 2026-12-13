@@ -54,6 +54,15 @@ import {
   FileSearch,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import PanelCard from "@/components/common/PanelCard";
+import { TextInput } from "@/components/ui/text-input";
+import {
+  API_KEY_DAILY_CAP,
+  API_KEY_RATE_LIMIT_PER_MIN,
+  MEMORY_EXTRACTION_EVERY_N_USER_TURNS,
+  RAG_MAX_DOCUMENTS_PER_USER,
+  RAG_MAX_FILE_MB,
+} from "@/lib/ui-limits";
 
 const settingsSections = [
   {
@@ -458,7 +467,7 @@ function SettingsPageContent() {
             </p>
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
             {settingsSections.map((section) => {
               const Icon = section.icon;
               const available = section.status !== "Coming soon";
@@ -510,7 +519,7 @@ function SettingsPageContent() {
                     hover:border-gold/20 hover:bg-surface-2
                     focus-visible:outline-none focus-visible:ring-2
                     focus-visible:ring-gold/40
-                    disabled:cursor-default disabled:opacity-75
+                    disabled:cursor-not-allowed disabled:opacity-50
                     sm:p-5
                   "
                 >
@@ -559,7 +568,7 @@ function SettingsPageContent() {
             </h2>
           </div>
 
-          <div className="rounded-card border border-line bg-surface p-5">
+          <PanelCard as="div" className="sm:p-5">
             {loading ? (
               <p className="text-sm leading-6 text-zinc-400">
                 Checking your account…
@@ -616,12 +625,12 @@ function SettingsPageContent() {
                   </label>
 
                   <div className="mt-2 flex flex-wrap gap-3">
-                    <input
+                    <TextInput
                       id="display-name"
                       value={displayName}
                       onChange={(event) => setDisplayName(event.target.value)}
                       placeholder="Your name"
-                      className="h-10 min-w-56 flex-1 rounded-lg border border-line bg-chat-canvas px-3 text-sm text-zinc-100 outline-none transition placeholder:text-zinc-400 focus:border-gold/40"
+                      className="flex-1"
                     />
 
                     <Button
@@ -655,7 +664,7 @@ function SettingsPageContent() {
             <div className="mt-4">
               <DeleteAccountSection />
             </div>
-          </div>
+          </PanelCard>
         </section>
 
         {/* USAGE TODAY */}
@@ -672,14 +681,14 @@ function SettingsPageContent() {
             <p className="mt-1 text-sm text-zinc-400">
               Your usage today, against the shared daily guide. The guide
               is not a hard limit — sending still works past it; requests
-              are limited to 30 per minute.
+              are limited to {API_KEY_RATE_LIMIT_PER_MIN} per minute.
               {usage?.byokActive
                 ? " You are running on your own key, so the shared guide doesn't bind you — these are still your counts for today."
                 : " Bring your own key below to run on your own quota instead of the shared key."}
             </p>
           </div>
 
-          <div className="rounded-card border border-line bg-surface p-5">
+          <PanelCard as="div" className="sm:p-5">
             {!usageLoaded ? (
               <p className="text-sm leading-6 text-zinc-400">
                 Loading your usage…
@@ -724,7 +733,7 @@ function SettingsPageContent() {
                 </p>
               </div>
             )}
-          </div>
+          </PanelCard>
         </section>
 
         {/* YOUR API KEY (BYOK) */}
@@ -750,7 +759,7 @@ function SettingsPageContent() {
             </p>
           </div>
 
-          <div className="rounded-card border border-line bg-surface p-5">
+          <PanelCard as="div" className="sm:p-5">
             {loading ? (
               <p className="text-sm leading-6 text-zinc-400">
                 Checking your account…
@@ -829,14 +838,14 @@ function SettingsPageContent() {
                       : "Gemini API key"}
                   </label>
                   <div className="mt-2 flex flex-wrap gap-3">
-                    <input
+                    <TextInput
                       id="byok-key"
                       type="password"
                       autoComplete="off"
                       value={byokKeyInput}
                       onChange={(event) => setByokKeyInput(event.target.value)}
                       placeholder="AIza…"
-                      className="h-10 min-w-56 flex-1 rounded-lg border border-line bg-chat-canvas px-3 text-sm text-zinc-100 outline-none transition placeholder:text-zinc-400 focus:border-gold/40"
+                      className="flex-1"
                     />
                     <Button
                       type="button"
@@ -873,7 +882,7 @@ function SettingsPageContent() {
                 )}
               </div>
             )}
-          </div>
+          </PanelCard>
         </section>
 
         {/* PUBLIC API KEYS */}
@@ -890,14 +899,14 @@ function SettingsPageContent() {
             <p className="mt-1 text-sm text-zinc-400">
               Keys for calling ANVIX from your own code (
               <code className="text-zinc-300">/api/v1/chat</code>). Each key
-              is limited to 30 requests per minute and 100 per day on the
-              shared quota.
+              is limited to {API_KEY_RATE_LIMIT_PER_MIN} requests per minute
+              and {API_KEY_DAILY_CAP} per day on the shared quota.
             </p>
           </div>
 
-          <div className="rounded-card border border-line bg-surface p-5">
+          <PanelCard as="div" className="sm:p-5">
             <ApiKeysPanel />
-          </div>
+          </PanelCard>
         </section>
 
         {/* PAST DEEP RESEARCH RUNS */}
@@ -917,9 +926,9 @@ function SettingsPageContent() {
             </p>
           </div>
 
-          <div className="rounded-card border border-line bg-surface p-5">
+          <PanelCard as="div" className="sm:p-5">
             <PastResearchRuns />
-          </div>
+          </PanelCard>
         </section>
 
         {/* SCHEDULED TASKS (Wave 2) */}
@@ -940,9 +949,9 @@ function SettingsPageContent() {
             </p>
           </div>
 
-          <div className="rounded-card border border-line bg-surface p-5">
+          <PanelCard as="div" className="sm:p-5">
             <ScheduledTasksSection />
-          </div>
+          </PanelCard>
         </section>
 
         {/* DOCUMENTS FOR CHAT / RAG (Wave 2) */}
@@ -957,14 +966,15 @@ function SettingsPageContent() {
             </h2>
 
             <p className="mt-1 text-sm text-zinc-400">
-              Upload .txt or .md files and ANVIX answers from them. Max 10
-              documents, 1 MB each.
+              Upload .txt or .md files and ANVIX answers from them. Max{" "}
+              {RAG_MAX_DOCUMENTS_PER_USER} documents, {RAG_MAX_FILE_MB} MB
+              each.
             </p>
           </div>
 
-          <div className="rounded-card border border-line bg-surface p-5">
+          <PanelCard as="div" className="sm:p-5">
             <RagDocumentsSection />
-          </div>
+          </PanelCard>
         </section>
 
         {/* CUSTOM INSTRUCTIONS (v1 base layer) */}
@@ -984,7 +994,7 @@ function SettingsPageContent() {
             </p>
           </div>
 
-          <div className="rounded-card border border-line bg-surface p-5">
+          <PanelCard as="div" className="sm:p-5">
             <div className="space-y-3">
               <label htmlFor="custom-instructions-input" className="sr-only">
                 Custom instructions
@@ -999,7 +1009,7 @@ function SettingsPageContent() {
                 rows={4}
                 maxLength={4000}
                 disabled={customInstructionsLoading}
-                className="w-full rounded-lg border border-line bg-chat-canvas px-3 py-2 text-sm leading-6 text-zinc-100 outline-none placeholder:text-zinc-400 focus:border-gold/40 disabled:opacity-60"
+                className="w-full rounded-lg border border-line bg-chat-canvas px-3 py-2 text-sm leading-6 text-zinc-100 outline-none placeholder:text-zinc-400 focus:border-gold/40 disabled:cursor-not-allowed disabled:opacity-50"
               />
               <div className="flex flex-wrap items-center gap-3">
                 <Button
@@ -1020,7 +1030,7 @@ function SettingsPageContent() {
                 <p className="text-xs text-zinc-400">{customStatus}</p>
               )}
             </div>
-          </div>
+          </PanelCard>
         </section>
 
         {/* MEMORY v2 */}
@@ -1041,7 +1051,7 @@ function SettingsPageContent() {
             </p>
           </div>
 
-          <div className="rounded-card border border-line bg-surface p-5">
+          <PanelCard as="div" className="sm:p-5">
             <p className="text-xs leading-5 text-zinc-400">
               Memories are stored per user, only you can see them, and
               every one can be edited or deleted here. Deleting is
@@ -1062,16 +1072,17 @@ function SettingsPageContent() {
               <>
                 <EmptyStateArt kind="memories" />
                 <p className="mt-2 text-sm leading-6 text-zinc-400">
-                  No memories yet. Chat a little — after every 6th message
-                  in a chat, ANVIX may save a fact worth remembering.
+                  No memories yet. Chat a little — after every{" "}
+                  {MEMORY_EXTRACTION_EVERY_N_USER_TURNS}th message in a chat,
+                  ANVIX may save a fact worth remembering.
                 </p>
               </>
             ) : (
-              <ul className="mt-4 space-y-2">
+              <ul className="mt-2">
                 {memories.map((memory) => (
                   <li
                     key={memory.id}
-                    className="rounded-lg border border-line-soft bg-black/20 px-3 py-2.5"
+                    className="border-b border-line-soft px-1 py-3 last:border-b-0"
                   >
                     {editingMemoryId === memory.id ? (
                       <div className="flex flex-wrap items-center gap-2">
@@ -1081,14 +1092,14 @@ function SettingsPageContent() {
                         >
                           Edit memory
                         </label>
-                        <input
+                        <TextInput
                           id="memory-edit-input"
                           value={editingMemoryText}
                           onChange={(event) =>
                             setEditingMemoryText(event.target.value)
                           }
                           maxLength={280}
-                          className="h-9 min-w-56 flex-1 rounded-lg border border-line bg-chat-canvas px-3 text-sm text-zinc-100 outline-none focus:border-gold/40"
+                          className="h-9 flex-1"
                         />
                         <Button
                           type="button"
@@ -1144,7 +1155,7 @@ function SettingsPageContent() {
             {memoriesStatus && (
               <p className="mt-3 text-xs text-zinc-400">{memoriesStatus}</p>
             )}
-          </div>
+          </PanelCard>
         </section>
 
         {/* NOTIFICATIONS + INSTALL */}
@@ -1163,8 +1174,8 @@ function SettingsPageContent() {
             </p>
           </div>
 
-          <div className="grid gap-3">
-            <div className="rounded-card border border-line bg-surface p-5 sm:p-6">
+          <div className="grid gap-3 md:grid-cols-2">
+            <PanelCard as="div">
               <h3 className="text-sm font-semibold text-white">
                 Install ANVIX
               </h3>
@@ -1174,7 +1185,7 @@ function SettingsPageContent() {
               <div className="mt-4">
                 <InstallPrompt />
               </div>
-            </div>
+            </PanelCard>
 
             <PushSettings />
 
@@ -1190,7 +1201,7 @@ function SettingsPageContent() {
         </section>
 
         {/* KEYBOARD SHORTCUTS */}
-        <section className="rounded-card border border-line bg-surface p-5 sm:p-6">
+        <PanelCard>
           <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
             <div className="flex items-start gap-3">
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-line bg-black/20">
@@ -1211,7 +1222,7 @@ function SettingsPageContent() {
               {shortcuts.map((shortcut) => (
                 <div
                   key={shortcut.label}
-                  className="flex items-center justify-between gap-3 rounded-lg border border-line-soft bg-black/20 px-3 py-2"
+                  className="flex items-center justify-between gap-3 border-b border-line-soft px-1 py-2 last:border-b-0"
                 >
                   <span className="text-xs text-zinc-400">
                     {shortcut.label}
@@ -1231,7 +1242,7 @@ function SettingsPageContent() {
               ))}
             </div>
           </div>
-        </section>
+        </PanelCard>
       </div>
     </AppShell>
   );
