@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { FolderKanban, MoreHorizontal, Plus } from "lucide-react";
 import type { Space } from "@/lib/chat/spaces-api";
 import { Button } from "@/components/ui/button";
@@ -88,6 +88,33 @@ export default function SpacesSection({
   const [confirmingDeleteId, setConfirmingDeleteId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  // UX item 4: the ⋯ buttons, so Escape can return focus to the
+  // button that opened the menu (same pattern as other menus).
+  const optionsButtonRefs = useRef(new Map<string, HTMLButtonElement>());
+
+  // UX item 4: Escape closes the Space options menu (it was the
+  // one menu Escape did not close), cancels an inline edit, or
+  // closes the New space form — innermost first, focus back on
+  // the ⋯ button that opened it.
+  useEffect(() => {
+    if (!menuOpenId && !editingId && !formOpen) return;
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key !== "Escape") return;
+      if (editingId) {
+        setEditingId(null);
+        setEditingMode(null);
+        optionsButtonRefs.current.get(editingId)?.focus();
+      } else if (menuOpenId) {
+        setMenuOpenId(null);
+        setConfirmingDeleteId(null);
+        optionsButtonRefs.current.get(menuOpenId)?.focus();
+      } else if (formOpen) {
+        setFormOpen(false);
+      }
+    }
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [menuOpenId, editingId, formOpen]);
 
   // A6 item 35 (c): the Space the filter is on, if any — its
   // instructions render in the card below the rows.
@@ -131,7 +158,7 @@ export default function SpacesSection({
   return (
     <div className="mt-3">
       <div className="mb-2 flex items-center justify-between px-2">
-        <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-zinc-400">
+        <p className="flex items-center gap-2 eyebrow text-zinc-400">
           <FolderKanban className="h-4 w-4 text-gold/70" />
           Spaces
         </p>
@@ -146,7 +173,7 @@ export default function SpacesSection({
         </Button>
       </div>
 
-      <p className="mb-2 truncate px-2 text-xs leading-4 text-zinc-400">
+      <p className="mb-2 px-2 text-micro leading-4 text-zinc-400">
         Shared instructions &amp; docs across chats — folders just label
         them.
       </p>
@@ -183,17 +210,23 @@ export default function SpacesSection({
                 className="h-auto min-w-0 flex-1 justify-start gap-2 whitespace-normal rounded-none px-0 py-0 text-left hover:bg-transparent"
               >
                 <span className="min-w-0 flex-1 truncate">{space.name}</span>
-                <span className="shrink-0 text-xs tabular-nums text-zinc-400">
+                <span className="shrink-0 text-micro tabular-nums text-zinc-400">
                   {space.conversationCount}
                 </span>
               </Button>
               <Button variant="ghost" size="icon-xs"
                 type="button"
+                ref={(node: HTMLButtonElement | null) => {
+                  if (node) optionsButtonRefs.current.set(space.id, node);
+                  else optionsButtonRefs.current.delete(space.id);
+                }}
                 disabled={busy}
                 onClick={() =>
                   setMenuOpenId(menuOpenId === space.id ? null : space.id)
                 }
                 aria-label={`Space options for ${space.name}`}
+                aria-haspopup="menu"
+                aria-expanded={menuOpenId === space.id}
                 className="shrink-0 text-zinc-400 hover:bg-fill hover:text-white"
               >
                 <MoreHorizontal className="h-4 w-4" />
@@ -201,7 +234,7 @@ export default function SpacesSection({
             </div>
 
             {menuOpenId === space.id && !isEditing && (
-              <div className="mb-1 ml-2 space-y-0.5 rounded-lg border border-line bg-surface-2 p-1.5">
+              <div role="menu" aria-label={`Options for ${space.name}`} className="mb-1 ml-2 space-y-0.5 rounded-lg border border-line bg-surface-2 p-1.5">
                 <Button variant="ghost"
                   type="button"
                   disabled={busy}
@@ -211,7 +244,7 @@ export default function SpacesSection({
                     setEditValue(space.name);
                     setConfirmingDeleteId(null);
                   }}
-                  className="h-auto w-full justify-start whitespace-normal rounded-lg px-2 py-1.5 text-left text-xs text-zinc-300 hover:bg-fill hover:text-zinc-300"
+                  className="h-auto w-full justify-start whitespace-normal rounded-lg px-2 py-1.5 text-left text-small text-zinc-200 hover:bg-fill hover:text-zinc-300"
                 >
                   Rename
                 </Button>
@@ -224,7 +257,7 @@ export default function SpacesSection({
                     setEditValue(space.instructions);
                     setConfirmingDeleteId(null);
                   }}
-                  className="h-auto w-full justify-start whitespace-normal rounded-lg px-2 py-1.5 text-left text-xs text-zinc-300 hover:bg-fill hover:text-zinc-300"
+                  className="h-auto w-full justify-start whitespace-normal rounded-lg px-2 py-1.5 text-left text-small text-zinc-200 hover:bg-fill hover:text-zinc-300"
                 >
                   Instructions…
                 </Button>
@@ -242,7 +275,7 @@ export default function SpacesSection({
                       setMenuOpenId(null);
                     })
                   }
-                  className="h-auto w-full justify-start whitespace-normal rounded-lg px-2 py-1.5 text-left text-xs text-zinc-300 hover:bg-fill hover:text-zinc-300"
+                  className="h-auto w-full justify-start whitespace-normal rounded-lg px-2 py-1.5 text-left text-small text-zinc-200 hover:bg-fill hover:text-zinc-300"
                 >
                   Move current chat here
                 </Button>
@@ -256,7 +289,7 @@ export default function SpacesSection({
                         setMenuOpenId(null);
                       })
                     }
-                    className="h-auto w-full justify-start whitespace-normal rounded-lg px-2 py-1.5 text-left text-xs text-zinc-300 hover:bg-fill hover:text-zinc-300"
+                    className="h-auto w-full justify-start whitespace-normal rounded-lg px-2 py-1.5 text-left text-small text-zinc-200 hover:bg-fill hover:text-zinc-300"
                   >
                     Remove current chat from this Space
                   </Button>
@@ -275,7 +308,7 @@ export default function SpacesSection({
                       setConfirmingDeleteId(space.id);
                     }
                   }}
-                  className="h-auto w-full justify-start whitespace-normal rounded-lg px-2 py-1.5 text-left text-xs text-red-300 hover:bg-red-500/10 hover:text-red-300"
+                  className="h-auto w-full justify-start whitespace-normal rounded-lg px-2 py-1.5 text-left text-small text-red-300 hover:bg-red-500/10 hover:text-red-300"
                 >
                   {confirmingDeleteId === space.id
                     ? "Delete this Space? Tap again to confirm"
@@ -286,7 +319,7 @@ export default function SpacesSection({
 
             {isEditing && (
               <div className="mb-1 ml-2 space-y-2 rounded-lg border border-line bg-surface-2 p-2">
-                <p className="text-xs font-medium text-zinc-400">
+                <p className="text-small font-medium text-zinc-300">
                   {editingMode === "rename"
                     ? "Rename Space"
                     : "Instructions for every chat in this Space"}
@@ -349,7 +382,7 @@ export default function SpacesSection({
           aria-label={`Active Space ${activeSpace.name}`}
           className="mb-1 ml-2 mt-2 space-y-1.5 rounded-lg border border-gold/20 bg-gold/10 p-2.5"
         >
-          <p className="text-xs font-semibold text-zinc-200">
+          <p className="text-small font-semibold text-zinc-100">
             In Space: {activeSpace.name}
             <span className="ml-1.5 font-normal text-zinc-400">
               {activeSpace.conversationCount}{" "}
@@ -359,12 +392,12 @@ export default function SpacesSection({
           {activeSpace.instructions ? (
             <p
               title={activeSpace.instructions}
-              className="line-clamp-4 whitespace-pre-wrap break-words text-xs leading-4 text-zinc-400"
+              className="line-clamp-4 whitespace-pre-wrap break-words text-micro leading-4 text-zinc-400"
             >
               {activeSpace.instructions}
             </p>
           ) : (
-            <p className="text-xs leading-4 text-zinc-400">
+            <p className="text-micro leading-4 text-zinc-400">
               No shared instructions yet.
             </p>
           )}
@@ -388,13 +421,13 @@ export default function SpacesSection({
             <Button variant="ghost"
               type="button"
               onClick={() => onSelectSpace(null)}
-              className="text-xs text-zinc-400 hover:text-zinc-200"
+              className="text-micro text-zinc-400 hover:text-zinc-200"
             >
               Show all chats
             </Button>
           </div>
           <div className="pt-0.5">
-            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-zinc-400">
+            <p className="eyebrow text-zinc-400">
               Documents
             </p>
             {spaceDocuments.length > 0 ? (
@@ -402,7 +435,7 @@ export default function SpacesSection({
                 {spaceDocuments.map((doc) => (
                   <li
                     key={doc.id}
-                    className="flex items-center gap-2 text-xs leading-4 text-zinc-400"
+                    className="flex items-center gap-2 text-micro leading-4 text-zinc-400"
                   >
                     <span
                       className="min-w-0 flex-1 truncate"
@@ -419,11 +452,11 @@ export default function SpacesSection({
                 ))}
               </ul>
             ) : (
-              <p className="mt-1 text-xs leading-4 text-zinc-400">
+              <p className="mt-1 text-micro leading-4 text-zinc-400">
                 No documents in this Space yet.
               </p>
             )}
-            <p className="mt-1.5 text-xs leading-4 text-zinc-400">
+            <p className="mt-1.5 text-micro leading-4 text-zinc-400">
               Add or remove documents in Settings → Chat with your
               documents.
             </p>
@@ -435,7 +468,7 @@ export default function SpacesSection({
         <div className="mb-1 ml-2 mt-1 space-y-2 rounded-lg border border-line bg-surface-2 p-2">
           <label
             htmlFor="new-space-name"
-            className="block text-xs font-medium text-zinc-400"
+            className="block text-small font-medium text-zinc-300"
           >
             Space name
           </label>
@@ -450,7 +483,7 @@ export default function SpacesSection({
           />
           <label
             htmlFor="new-space-instructions"
-            className="block text-xs font-medium text-zinc-400"
+            className="block text-small font-medium text-zinc-300"
           >
             Shared instructions (optional)
           </label>
@@ -484,7 +517,7 @@ export default function SpacesSection({
         </div>
       )}
 
-      {error && <p className="px-2 pt-1 text-xs text-red-300">{error}</p>}
+      {error && <p role="alert" className="px-2 pt-1 text-small text-red-300">{error}</p>}
     </div>
   );
 }
