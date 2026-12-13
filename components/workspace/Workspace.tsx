@@ -55,7 +55,7 @@ import { Button } from "@/components/ui/button";
 // tab, but it shares this component with the default code view.
 const CodePreview = dynamic(() => import("./CodePreview"), {
   loading: () => (
-    <div className="h-full min-h-[60vh] animate-pulse rounded-2xl bg-white/5" />
+    <div className="h-full min-h-[60vh] animate-pulse rounded-card bg-fill" />
   ),
 });
 
@@ -616,8 +616,8 @@ export default function Workspace({
   if (!project || !project.files.length) {
     return (
       <div className="flex h-dvh min-h-0 w-full items-center justify-center overflow-hidden bg-chat-canvas px-6 text-white">
-        <div className="max-w-md rounded-2xl border border-zinc-800 bg-chat-canvas p-8 text-center shadow-2xl">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl border border-gold/15 bg-gold/[0.06]">
+        <div className="max-w-md rounded-card border border-line bg-chat-canvas p-8 text-center shadow-popover">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl border border-gold/20 bg-gold/10">
             <Sparkles className="h-5 w-5 text-gold" strokeWidth={1.8} />
           </div>
 
@@ -655,10 +655,10 @@ export default function Workspace({
       "
     >
       {/* TOP BAR */}
-      <header className="flex h-14 shrink-0 items-center justify-between border-b border-zinc-800/80 bg-surface px-4">
+      <header className="flex h-14 shrink-0 items-center justify-between border-b border-line-soft bg-surface px-4">
         <div className="flex min-w-0 items-center gap-3">
           <div className="flex min-w-0 items-center gap-2">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-gold/15 bg-gold/[0.06]">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-gold/20 bg-gold/10">
               <Sparkles
                 className="h-4 w-4 text-gold"
                 strokeWidth={1.8}
@@ -667,24 +667,24 @@ export default function Workspace({
 
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
-                <h1 className="max-w-[260px] truncate text-xs font-semibold text-zinc-200">
+                <h1 className="max-w-[260px] truncate text-sm font-semibold text-zinc-200">
                   {projectName}
                 </h1>
 
-                <ChevronDown className="h-3 w-3 shrink-0 text-zinc-400" />
+                <ChevronDown className="h-4 w-4 shrink-0 text-zinc-400" />
               </div>
 
-              <p className="text-[9px] text-zinc-400">
+              <p className="text-xs text-zinc-400">
                 ANVIX Workspace
               </p>
             </div>
           </div>
 
-          <div className="hidden h-5 w-px bg-zinc-800 sm:block" />
+          <div className="hidden h-5 w-px bg-fill-strong sm:block" />
 
-          <div className="hidden items-center gap-2 rounded-full border border-zinc-800 bg-chat-canvas px-2.5 py-1 sm:flex">
+          <div className="hidden items-center gap-2 rounded-full border border-line bg-chat-canvas px-2.5 py-1 sm:flex">
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-            <span className="text-[9px] font-medium text-zinc-400">
+            <span className="text-xs font-medium text-zinc-400">
               {isDirty ? "Unsaved" : "Ready"}
             </span>
           </div>
@@ -692,8 +692,8 @@ export default function Workspace({
 
         <div className="flex items-center gap-1.5">
           {/* Branch — a static label; there is no branch picker yet. */}
-          <span className="hidden items-center gap-1.5 rounded-lg border border-zinc-800 bg-chat-canvas px-3 py-2 text-[10px] font-medium text-zinc-400 sm:flex">
-            <GitBranch className="h-3 w-3" />
+          <span className="hidden items-center gap-1.5 rounded-lg border border-line bg-chat-canvas px-3 py-2 text-xs font-medium text-zinc-400 sm:flex">
+            <GitBranch className="h-4 w-4" />
             main
           </span>
 
@@ -703,7 +703,7 @@ export default function Workspace({
            
             disabled={!isDirty}
           >
-            <CheckCircle2 className="h-3 w-3" />
+            <CheckCircle2 className="h-4 w-4" />
 
             <span className="hidden sm:inline">
               Save
@@ -717,7 +717,7 @@ export default function Workspace({
             disabled={!isDirty || !selectedFilePath}
             title="Discard unsaved edits to this file"
           >
-            <RotateCcw className="h-3 w-3" />
+            <RotateCcw className="h-4 w-4" />
 
             <span className="hidden sm:inline">Reset</span>
           </Button>
@@ -729,7 +729,7 @@ export default function Workspace({
             title="Undo the last agent edit"
            
           >
-            <Undo2 className="h-3 w-3" />
+            <Undo2 className="h-4 w-4" />
 
             <span className="hidden sm:inline">Undo</span>
           </Button>
@@ -741,7 +741,7 @@ export default function Workspace({
             title="Redo the undone agent edit"
            
           >
-            <Redo2 className="h-3 w-3" />
+            <Redo2 className="h-4 w-4" />
 
             <span className="hidden sm:inline">Redo</span>
           </Button>
@@ -762,7 +762,7 @@ export default function Workspace({
             title="Download the project as a ZIP file"
            
           >
-            <Download className="h-3 w-3" />
+            <Download className="h-4 w-4" />
 
             <span className="hidden sm:inline">Export</span>
           </Button>
@@ -775,7 +775,7 @@ export default function Workspace({
             title="Deployments coming soon"
            
           >
-            <Rocket className="h-3 w-3" />
+            <Rocket className="h-4 w-4" />
 
             <span className="hidden sm:inline">
               Deploy
@@ -787,12 +787,12 @@ export default function Workspace({
       {/* BODY */}
       <div className="flex min-h-0 flex-1 overflow-hidden">
         {/* SIDEBAR */}
-        <aside className="hidden min-h-0 w-[220px] shrink-0 flex-col overflow-hidden border-r border-zinc-800/80 bg-chat-canvas lg:flex">
-          <div className="flex h-11 shrink-0 items-center justify-between border-b border-zinc-800/60 px-3">
+        <aside className="hidden min-h-0 w-[220px] shrink-0 flex-col overflow-hidden border-r border-line-soft bg-chat-canvas lg:flex">
+          <div className="flex h-11 shrink-0 items-center justify-between border-b border-line-soft px-3">
             <div className="flex items-center gap-2">
-              <Folder className="h-3.5 w-3.5 text-zinc-400" />
+              <Folder className="h-4 w-4 text-zinc-400" />
 
-              <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-400">
+              <span className="text-xs font-semibold uppercase tracking-[0.14em] text-zinc-400">
                 Explorer
               </span>
             </div>
@@ -807,16 +807,16 @@ export default function Workspace({
             />
           </div>
 
-          <div className="shrink-0 border-t border-zinc-800/60 p-3">
-            <div className="flex items-center gap-2 rounded-lg border border-zinc-800/70 bg-chat-canvas px-2.5 py-2">
-              <Code2 className="h-3.5 w-3.5 text-gold" />
+          <div className="shrink-0 border-t border-line-soft p-3">
+            <div className="flex items-center gap-2 rounded-lg border border-line bg-chat-canvas px-2.5 py-2">
+              <Code2 className="h-4 w-4 text-gold" />
 
               <div className="min-w-0">
-                <p className="truncate text-[9px] font-medium text-zinc-400">
+                <p className="truncate text-xs font-medium text-zinc-400">
                   {project.framework === "nextjs" ? "Next.js" : project.framework}
                 </p>
 
-                <p className="text-[8px] text-zinc-400">
+                <p className="text-xs text-zinc-400">
                   Application
                 </p>
               </div>
@@ -825,47 +825,47 @@ export default function Workspace({
         </aside>
 
         {/* MAIN */}
-        <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+        <main id="main-content" className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
           {/* TOOLBAR */}
-          <div className="flex h-11 shrink-0 items-center justify-between border-b border-zinc-800/70 bg-surface px-3">
+          <div className="flex h-11 shrink-0 items-center justify-between border-b border-line-soft bg-surface px-3">
             <div className="flex items-center gap-1">
               <button
                 type="button"
                 onClick={() => setActiveView("code")}
-                className={`flex items-center gap-2 rounded-lg px-3 py-1.5 text-[10px] font-medium transition ${
+                className={`flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
                   activeView === "code"
-                    ? "bg-gold/[0.08] text-gold"
+                    ? "bg-gold/10 text-gold"
                     : "text-zinc-400 hover:text-zinc-300"
                 }`}
               >
-                <Code2 className="h-3 w-3" />
+                <Code2 className="h-4 w-4" />
                 Code
               </button>
 
               <button
                 type="button"
                 onClick={() => setActiveView("preview")}
-                className={`flex items-center gap-2 rounded-lg px-3 py-1.5 text-[10px] font-medium transition ${
+                className={`flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
                   activeView === "preview"
-                    ? "bg-gold/[0.08] text-gold"
+                    ? "bg-gold/10 text-gold"
                     : "text-zinc-400 hover:text-zinc-300"
                 }`}
               >
-                <Eye className="h-3 w-3" />
+                <Eye className="h-4 w-4" />
                 Preview
               </button>
             </div>
 
             <div className="hidden items-center gap-3 sm:flex">
-              <div className="flex items-center gap-1.5 text-[9px] text-zinc-400">
-                <Terminal className="h-3 w-3" />
+              <div className="flex items-center gap-1.5 text-xs text-zinc-400">
+                <Terminal className="h-4 w-4" />
                 Console
               </div>
 
-              <div className="h-3 w-px bg-zinc-800" />
+              <div className="h-3 w-px bg-fill-strong" />
 
-              <div className="flex items-center gap-1.5 text-[9px] text-zinc-400">
-                <CheckCircle2 className="h-3 w-3 text-emerald-400/70" />
+              <div className="flex items-center gap-1.5 text-xs text-zinc-400">
+                <CheckCircle2 className="h-4 w-4 text-emerald-400/70" />
                 {isDirty ? "Unsaved" : "Ready"}
               </div>
             </div>
@@ -884,18 +884,18 @@ export default function Workspace({
           </div>
 
           {/* AI BAR */}
-          <div className="shrink-0 border-t border-zinc-800/80 bg-chat-canvas p-3">
+          <div className="shrink-0 border-t border-line-soft bg-chat-canvas p-3">
             {agentActivities.length > 0 && (
-              <div className="mb-3 rounded-xl border border-zinc-800 bg-chat-canvas px-3 py-2.5">
+              <div className="mb-3 rounded-xl border border-line bg-chat-canvas px-3 py-2.5">
                 <div className="mb-2 flex items-center justify-between">
                   <div className="flex items-center gap-1.5">
-                    <Bot className="h-3 w-3 text-gold" />
-                    <span className="text-[9px] font-semibold uppercase tracking-[0.14em] text-zinc-400">
+                    <Bot className="h-4 w-4 text-gold" />
+                    <span className="text-xs font-semibold uppercase tracking-[0.14em] text-zinc-400">
                       ANVIX Agent
                     </span>
                   </div>
 
-                  <span className="text-[8px] text-zinc-400">
+                  <span className="text-xs text-zinc-400">
                     {isAgentStreaming ? "Working" : "Idle"}
                   </span>
                 </div>
@@ -904,7 +904,7 @@ export default function Workspace({
                   {agentActivities.map((activity) => (
                     <div
                       key={activity.id}
-                      className="flex items-start gap-1.5 text-[9px] leading-4"
+                      className="flex items-start gap-1.5 text-xs leading-4"
                     >
                       <span
                         className={
@@ -936,11 +936,11 @@ export default function Workspace({
               </div>
             )}
 
-            <div className="rounded-xl border border-zinc-800 bg-chat-canvas transition focus-within:border-gold/25">
+            <div className="rounded-xl border border-line bg-chat-canvas transition focus-within:border-gold/20">
               <div className="flex items-end gap-2 px-3 py-2.5">
-                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-gold/15 bg-gold/[0.06]">
+                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-gold/20 bg-gold/10">
                   <Bot
-                    className="h-3.5 w-3.5 text-gold"
+                    className="h-4 w-4 text-gold"
                     strokeWidth={1.8}
                   />
                 </div>
@@ -957,7 +957,7 @@ export default function Workspace({
                   onKeyDown={handleAiKeyDown}
                   rows={1}
                   placeholder="Ask ANVIX to change or improve your app..."
-                  className="max-h-28 min-h-7 flex-1 resize-none bg-transparent py-1 text-[11px] leading-5 text-zinc-200 outline-none placeholder:text-zinc-400"
+                  className="max-h-28 min-h-7 flex-1 resize-none bg-transparent py-1 text-xs leading-5 text-zinc-200 outline-none placeholder:text-zinc-400"
                 />
 
                 <Button size="icon-sm"
@@ -967,29 +967,29 @@ export default function Workspace({
                   aria-label="Send AI request"
                   className="shrink-0"
                 >
-                  <Sparkles className="h-3.5 w-3.5" />
+                  <Sparkles className="h-4 w-4" />
                 </Button>
               </div>
 
-              <div className="flex items-center justify-between border-t border-zinc-800/60 px-3 py-1.5">
-                <span className="text-[8px] text-zinc-400">
+              <div className="flex items-center justify-between border-t border-line-soft px-3 py-1.5">
+                <span className="text-xs text-zinc-400">
                   Describe a change in natural language
                 </span>
 
                 <div className="hidden items-center gap-1.5 sm:flex">
-                  <kbd className="rounded border border-zinc-800 px-1.5 py-0.5 text-[8px] text-zinc-400">
+                  <kbd className="rounded border border-line-soft px-1.5 py-0.5 text-xs text-zinc-400">
                     Ctrl
                   </kbd>
 
-                  <span className="text-[8px] text-zinc-800">
+                  <span className="text-xs text-zinc-800">
                     +
                   </span>
 
-                  <kbd className="rounded border border-zinc-800 px-1.5 py-0.5 text-[8px] text-zinc-400">
+                  <kbd className="rounded border border-line-soft px-1.5 py-0.5 text-xs text-zinc-400">
                     Enter
                   </kbd>
 
-                  <span className="text-[8px] text-zinc-800">
+                  <span className="text-xs text-zinc-800">
                     to send
                   </span>
                 </div>
