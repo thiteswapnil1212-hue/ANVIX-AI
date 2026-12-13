@@ -528,13 +528,13 @@ function ChatSidebar({
         onClick={onLoadMoreThreads}
         disabled={loadingMoreThreads}
         className="
-h-auto w-full rounded-xl border-line bg-surface-2 px-3 py-2.5 text-xs font-medium text-zinc-400 hover:border-gold/20 hover:bg-surface-2 hover:text-zinc-200
+h-auto w-full rounded-xl border-line bg-surface-2 px-3 py-2.5 text-small font-medium text-zinc-400 hover:border-gold/20 hover:bg-surface-2 hover:text-zinc-200
         "
       >
         {loadingMoreThreads ? "Loading more chats…" : "Show more chats"}
       </Button>
       {loadMoreStuck && (
-        <p className="mt-2 px-1 text-xs leading-4 text-zinc-400">
+        <p className="mt-2 px-1 text-micro leading-4 text-zinc-400">
           Still loading — this is taking longer than usual. Check your
           connection; the button enables again once the load finishes.
         </p>
@@ -626,7 +626,7 @@ h-auto w-full rounded-xl border-line bg-surface-2 px-3 py-2.5 text-xs font-mediu
                 </p>
                 <div className="mt-0.5 flex items-center gap-1.5">
                   <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-                  <p className="text-xs text-zinc-400">
+                  <p className="text-micro text-zinc-400">
                     AI workspace
                   </p>
                 </div>
@@ -676,7 +676,7 @@ group/new h-auto w-full justify-start gap-3 whitespace-normal rounded-xl border-
               <span className="flex-1 text-sm font-medium text-zinc-200">
                 New chat
               </span>
-              <kbd className="hidden rounded-lg border border-line bg-surface-2 px-1.5 py-0.5 text-xs text-zinc-400 sm:block">
+              <kbd className="hidden rounded-lg border border-line bg-surface-2 px-1.5 py-0.5 text-micro text-zinc-400 sm:block">
                 {isMac ? "⌘K" : "Ctrl K"}
               </kbd>
             </>
@@ -692,56 +692,59 @@ group/new h-auto w-full justify-start gap-3 whitespace-normal rounded-xl border-
             />
           </div>
         )}
-
-        {!collapsed && (
-          <>
-            <FolderChips
-              organizationUnlocked={organizationUnlocked}
-              threadCount={threads.length}
-              folders={folders}
-              allTags={allTags}
-              folderFilter={folderFilter}
-              tagFilter={tagFilter}
-              onFolderFilter={setFolderFilter}
-              onTagFilter={setTagFilter}
-              onClearFilters={() => {
-                setFolderFilter(null);
-                setTagFilter(null);
-              }}
-            />
-
-            <SpacesSection
-              spaces={spaces}
-              activeSpaceId={activeSpaceId}
-              activeConversationId={activeThread || null}
-              activeConversationSpaceId={activeConversationSpaceId}
-              spaceDocuments={spaceDocuments}
-              onSelectSpace={onSelectSpace}
-              onCreateSpace={onCreateSpace}
-              onRenameSpace={onRenameSpace}
-              onUpdateInstructions={onUpdateSpaceInstructions}
-              onDeleteSpace={onDeleteSpace}
-              onMoveCurrentChat={onMoveCurrentChatToSpace}
-              onRemoveCurrentChat={onRemoveCurrentChatFromSpace}
-            />
-          </>
-        )}
       </div>
 
       {!collapsed && (
         <div
           className="
             min-h-0 flex-1 overflow-y-auto
-            overscroll-contain px-3 pb-4 pt-5
+            overscroll-contain px-3 pb-4 pt-1
             [scrollbar-color:#3f3f46_transparent]
             [scrollbar-width:thin]
           "
         >
+          {/* UX item 1: FolderChips + Spaces live INSIDE the
+              scrollable middle, not the pinned header — the New
+              space form / Space options / active-Space card can
+              grow tall, and in the shrink-0 header they pushed
+              the Personalise card and footer (usage meter) off
+              the bottom at short viewport heights. Here they
+              scroll; the footer stays pinned and reachable. */}
+          <FolderChips
+            organizationUnlocked={organizationUnlocked}
+            threadCount={threads.length}
+            folders={folders}
+            allTags={allTags}
+            folderFilter={folderFilter}
+            tagFilter={tagFilter}
+            onFolderFilter={setFolderFilter}
+            onTagFilter={setTagFilter}
+            onClearFilters={() => {
+              setFolderFilter(null);
+              setTagFilter(null);
+            }}
+          />
+
+          <SpacesSection
+            spaces={spaces}
+            activeSpaceId={activeSpaceId}
+            activeConversationId={activeThread || null}
+            activeConversationSpaceId={activeConversationSpaceId}
+            spaceDocuments={spaceDocuments}
+            onSelectSpace={onSelectSpace}
+            onCreateSpace={onCreateSpace}
+            onRenameSpace={onRenameSpace}
+            onUpdateInstructions={onUpdateSpaceInstructions}
+            onDeleteSpace={onDeleteSpace}
+            onMoveCurrentChat={onMoveCurrentChatToSpace}
+            onRemoveCurrentChat={onRemoveCurrentChatFromSpace}
+          />
+
           {hasThreads && hasResults ? (
-            <div className="space-y-5">
+            <div className="mt-5 space-y-5">
               {pinned.length > 0 && (
                 <section aria-label="Pinned conversations">
-                  <p className="mb-2 flex items-center gap-2 px-2 text-xs font-semibold uppercase tracking-[0.14em] text-zinc-400">
+                  <p className="mb-2 flex items-center gap-2 px-2 eyebrow text-zinc-400">
                     <Pin className="h-4 w-4 text-gold/70" />
                     Pinned
                   </p>
@@ -753,7 +756,7 @@ group/new h-auto w-full justify-start gap-3 whitespace-normal rounded-xl border-
 
               {grouped.map(({ label, items }) => (
                 <section key={label} aria-label={label}>
-                  <p className="mb-2 px-2 text-xs font-semibold uppercase tracking-[0.14em] text-zinc-400">
+                  <p className="mb-2 px-2 eyebrow text-zinc-400">
                     {label}
                   </p>
                   <div className="space-y-1">
@@ -764,22 +767,24 @@ group/new h-auto w-full justify-start gap-3 whitespace-normal rounded-xl border-
 
               {loadMoreSection}
             </div>
-          ) : hasThreads ? (
+          ) : hasThreads || (normalizedQuery && !conversationsLoading) ? (
             <div className="px-2 py-12 text-center">
               <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-xl border border-line bg-surface-2">
                 <Search className="h-4 w-4 text-zinc-400" />
               </div>
-              <p className="mt-3 text-xs font-medium text-zinc-400">
-                {activeSpace
-                  ? `No chats in “${activeSpace.name}” yet`
-                  : "No matching chats"}
+              <p className="mt-3 text-small font-medium text-zinc-200">
+                {normalizedQuery
+                  ? `No results for ‘${query.trim()}’`
+                  : activeSpace
+                    ? `No chats in “${activeSpace.name}” yet`
+                    : "No matching chats"}
               </p>
-              <p className="mt-1 text-xs leading-4 text-zinc-400">
-                {activeSpace
+              <p className="mt-1 text-micro leading-4 text-zinc-400">
+                {activeSpace && !normalizedQuery
                   ? "This Space has no chats yet — open a chat and move it here, or clear the filter to see all chats."
                   : `Search covers titles and message text in loaded chats
                 — open a chat once to include its messages.
-                Try another term or clear the filters.`}
+                Clear the search to see all chats.`}
               </p>
               <Button variant="link"
                 type="button"
@@ -873,7 +878,7 @@ group/new h-auto w-full justify-start gap-3 whitespace-normal rounded-xl border-
               <p className="mt-3 text-sm font-medium text-zinc-300">
                 No chats yet
               </p>
-              <p className="mx-auto mt-1 max-w-[190px] text-xs leading-4 text-zinc-400">
+              <p className="mx-auto mt-1 max-w-[210px] text-small text-zinc-400">
                 Start a new chat to see it here.
               </p>
               <Button variant="outline" size="sm"
@@ -941,10 +946,10 @@ h-auto w-full justify-start gap-2.5 whitespace-normal rounded-xl border border-l
           />
           {!collapsed && (
             <span className="flex min-w-0 flex-1 flex-col">
-              <span className="text-xs font-medium text-zinc-300">
+              <span className="text-small font-medium text-zinc-200">
                 Personalise
               </span>
-              <span className="truncate text-xs text-zinc-400">
+              <span className="truncate text-micro text-zinc-400">
                 Why am I seeing this?
               </span>
             </span>
@@ -967,6 +972,7 @@ h-auto w-full justify-start gap-2.5 whitespace-normal rounded-xl border border-l
       />
       <PersonalisePanel
         open={personaliseOpen}
+        sidebarCollapsed={collapsed}
         onClose={() => setPersonaliseOpen(false)}
         onClear={onPersonalisationCleared}
         chatCount={personalisationChatCount}
