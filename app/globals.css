@@ -53,6 +53,37 @@
   --font-mono: var(--font-geist-mono, ui-monospace, monospace);
   --font-heading: var(--font-geist-sans, ui-sans-serif, system-ui, sans-serif);
 
+  /* UX/typography lane (2026-12-13): the ONE type scale.
+     display/h1 are fluid so pages stop hand-rolling
+     text-4xl sm:text-5xl ladders; body is 15px (paragraph copy,
+     not dense UI); small 13px is dense-UI text; micro 12px is
+     the readable floor — no label may go below it. Dense chat
+     UI keeps text-sm/text-micro; it is NOT blanket-inflated.
+     Eyebrow labels use the .eyebrow utility below (12px,
+     0.14em tracking, uppercase, semibold) instead of ad-hoc
+     tracking-[...] + uppercase combos. */
+  --text-display: clamp(2.25rem, 5vw, 3.5rem);
+  --text-display--line-height: 1.05;
+  --text-display--letter-spacing: -0.02em;
+  --text-display--font-weight: 650;
+  --text-h1: clamp(1.875rem, 3.5vw, 2.5rem);
+  --text-h1--line-height: 1.1;
+  --text-h1--letter-spacing: -0.015em;
+  --text-h1--font-weight: 650;
+  --text-h2: 1.5rem;
+  --text-h2--line-height: 1.2;
+  --text-h2--letter-spacing: -0.01em;
+  --text-h2--font-weight: 600;
+  --text-h3: 1.125rem;
+  --text-h3--line-height: 1.35;
+  --text-h3--font-weight: 600;
+  --text-body: 0.9375rem;
+  --text-body--line-height: 1.6;
+  --text-small: 0.8125rem;
+  --text-small--line-height: 1.5;
+  --text-micro: 0.75rem;
+  --text-micro--line-height: 1.45;
+
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -565,6 +596,19 @@ pre code {
 .tap-target {
   min-height: 44px;
   min-width: 44px;
+}
+
+/* UX/typography lane: the ONE eyebrow treatment — section
+   kickers above headings. Replaces ad-hoc
+   text-xs + tracking-[0.2em] + uppercase combos so every
+   eyebrow in the app matches. Colour stays with the caller
+   (text-gold / text-zinc-400). */
+@utility eyebrow {
+  font-size: 0.75rem;
+  line-height: 1.4;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
 }
 
 /* =========================================================
