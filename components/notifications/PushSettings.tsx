@@ -120,9 +120,9 @@ export default function PushSettings() {
   };
 
   return (
-    <div className="rounded-2xl border border-white/[0.07] bg-surface p-5 sm:p-6">
+    <div className="rounded-card border border-line bg-surface p-5 sm:p-6">
       <div className="flex items-start gap-3">
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/[0.08] bg-black/20">
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-line bg-black/20">
           <Bell className="h-4 w-4 text-gold" />
         </div>
         <div>
