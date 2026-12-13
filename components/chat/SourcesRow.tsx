@@ -24,15 +24,15 @@ export default function SourcesRow({
     source.uri.startsWith("http")
   );
   const chipClass =
-    "inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[11px] text-zinc-400";
+    "inline-flex shrink-0 items-center gap-1.5 rounded-full border border-line bg-fill px-2.5 py-1 text-xs text-zinc-400";
   return (
-    <div className="mt-4 border-t border-white/[0.06] pt-3">
+    <div className="mt-4 border-t border-line-soft pt-3">
       <div className="mb-2 flex items-center gap-2">
-        <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/30 bg-emerald-400/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.12em] text-emerald-300">
-          <Globe className="h-3 w-3" aria-hidden="true" />
+        <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/30 bg-emerald-400/10 px-2 py-0.5 text-xs font-bold uppercase tracking-[0.12em] text-emerald-300">
+          <Globe className="h-4 w-4" aria-hidden="true" />
           {hasWebSource ? "Grounded" : "Your documents"}
         </span>
-        <p className="text-[10px] font-bold uppercase tracking-[0.17em] text-zinc-400">
+        <p className="text-xs font-bold uppercase tracking-[0.17em] text-zinc-400">
           Sources
         </p>
       </div>
@@ -48,7 +48,7 @@ export default function SourcesRow({
               </span>
               {source.uri.startsWith("http") ? (
                 <ExternalLink
-                  className="h-3 w-3 shrink-0 text-zinc-400"
+                  className="h-4 w-4 shrink-0 text-zinc-400"
                   aria-hidden="true"
                 />
               ) : null}
@@ -61,7 +61,7 @@ export default function SourcesRow({
               target="_blank"
               rel="noopener noreferrer"
               title={source.title}
-              className={`${chipClass} transition-colors hover:border-gold/30 hover:bg-gold/[0.08] hover:text-gold-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60`}
+              className={`${chipClass} transition-colors hover:border-gold/20 hover:bg-gold/10 hover:text-gold-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/70`}
             >
               {inner}
             </a>
