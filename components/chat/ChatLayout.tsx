@@ -89,6 +89,8 @@ import {
 import ChatSidebar from "./ChatSidebar";
 import type { SpaceDocument } from "./SpacesSection";
 import SectionsMenu from "./SectionsMenu";
+import { useFocusTrap } from "@/hooks/use-focus-trap";
+import { NAV_LINKS } from "@/lib/nav-links";
 import ChatExportButton from "./ChatExportButton";
 import MessageList from "./MessageList";
 import ChatInput, { type ChatSendOptions } from "./ChatInput";
@@ -4028,6 +4030,26 @@ export default function ChatLayout() {
     </Button>
   );
 
+  // H-29: the mobile artifact/research sheets are aria-modal —
+  // trap Tab inside them (shared hook), Escape closes, focus
+  // returns to the opener. Desktop side panels are non-modal and
+  // deliberately not trapped.
+  const artifactSheetRef = useRef<HTMLDivElement | null>(null);
+  const researchSheetRef = useRef<HTMLDivElement | null>(null);
+  useFocusTrap({
+    containerRef: artifactSheetRef,
+    active: sidePanel === "artifact" && Boolean(openArtifact),
+    onEscape: () => {
+      setOpenArtifact(null);
+      setSidePanel(null);
+    },
+  });
+  useFocusTrap({
+    containerRef: researchSheetRef,
+    active: sidePanel === "research" && Boolean(researchRun),
+    onEscape: () => void handleCloseResearchPanel(),
+  });
+
   return (
     <AppShell>
       {/* Full viewport height at every size — the global Navbar is
@@ -4048,7 +4070,7 @@ export default function ChatLayout() {
             bg-surface-3
             md:flex
             md:flex-col
-            ${sidebarCollapsed ? "w-[68px]" : "w-64"}
+            ${sidebarCollapsed ? "w-[68px]" : "w-56 lg:w-64"}
           `}
         >
           <div
@@ -4420,6 +4442,27 @@ export default function ChatLayout() {
                     ANVIX <span className="text-gold">AI</span>
                   </span>
                 </Link>
+
+                {/* H-12: collapsed wayfinding bar on /chat — the
+                    main sections inline on wide screens (the
+                    SectionsMenu covers narrower widths), from the
+                    same NAV_LINKS source as the Navbar. */}
+                <nav
+                  aria-label="Main navigation"
+                  className="hidden items-center gap-1 lg:flex"
+                >
+                  {NAV_LINKS.filter((link) => link.href !== "/chat").map(
+                    (link) => (
+                      <Link
+                        key={link.href}
+                        href={link.href}
+                        className="rounded-lg px-2.5 py-1.5 text-xs font-medium text-zinc-400 transition-colors hover:bg-fill hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/70 xl:px-3 xl:text-sm"
+                      >
+                        {link.label}
+                      </Link>
+                    )
+                  )}
+                </nav>
 
                 <SectionsMenu />
               </header>
@@ -4909,6 +4952,7 @@ export default function ChatLayout() {
                 ever proves fiddly.) */}
             {sidePanel === "artifact" && openArtifact && (
               <div
+                ref={artifactSheetRef}
                 className="fixed inset-0 z-[60] md:hidden"
                 role="dialog"
                 aria-modal="true"
@@ -4944,6 +4988,7 @@ export default function ChatLayout() {
             {/* RESEARCH PANEL (mobile bottom sheet, 85dvh) */}
             {sidePanel === "research" && researchRun && (
               <div
+                ref={researchSheetRef}
                 className="fixed inset-0 z-[60] md:hidden"
                 role="dialog"
                 aria-modal="true"
