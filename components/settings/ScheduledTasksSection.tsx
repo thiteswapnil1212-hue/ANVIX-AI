@@ -304,18 +304,18 @@ export default function ScheduledTasksSection() {
           </label>
           <div className="flex flex-wrap gap-2">
             {CRON_PRESETS.map((preset) => (
-              <button
+              <Button variant="ghost" size="xs"
                 key={preset.label}
                 type="button"
                 onClick={() => setCron(preset.cron)}
-                className={`rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${
+                className={`rounded-full border px-2.5 text-xs font-medium ${
                   cron === preset.cron
-                    ? "border-gold/40 text-gold-hover"
-                    : "border-line text-zinc-400 hover:text-zinc-200"
+                    ? "border-gold/40 text-gold-hover hover:bg-transparent hover:text-gold-hover"
+                    : "border-line text-zinc-400 hover:bg-transparent hover:text-zinc-200"
                 }`}
               >
                 {preset.label}
-              </button>
+              </Button>
             ))}
           </div>
           <label className="block">
