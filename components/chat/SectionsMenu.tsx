@@ -10,11 +10,13 @@ import {
   Home,
   LayoutDashboard,
   MessageSquare,
+  Settings,
   Sparkles,
   Tag,
   type LucideIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { NAV_LINKS, isNavLinkActive } from "@/lib/nav-links";
 
 /**
  * F6 (sections arrow, 2026-12-03): the global Navbar hides on /chat
@@ -30,11 +32,9 @@ import { Button } from "@/components/ui/button";
  * closes it on an outside tap, Escape closes it, and selecting a
  * section navigates (next/link) and closes the menu.
  *
- * The section list + routes mirror Navbar's `links` (the canonical
- * source), with Home (`/`) first. Order matches the Navbar's
- * relative order: Home, Generate, Chat, Assistants, Dashboard,
- * Pricing. A4 item 14: Calendar stays out until the /calendar
- * build lands — the page is a dead end today.
+ * H-11/H-12/H-18: the section list derives from the one NAV_LINKS
+ * source (lib/nav-links, incl. Settings; Calendar decision-gated
+ * there as a dead-end route), with Home (`/`) first.
  */
 export type SectionsNavItem = {
   href: string;
@@ -42,20 +42,26 @@ export type SectionsNavItem = {
   icon: LucideIcon;
 };
 
+const SECTION_ICONS: Record<string, LucideIcon> = {
+  "/generate": Sparkles,
+  "/chat": MessageSquare,
+  "/assistants": Bot,
+  "/dashboard": LayoutDashboard,
+  "/pricing": Tag,
+  "/settings": Settings,
+};
+
 export const SECTIONS_NAV_ITEMS: SectionsNavItem[] = [
   { href: "/", label: "Home", icon: Home },
-  { href: "/generate", label: "Generate", icon: Sparkles },
-  { href: "/chat", label: "Chat", icon: MessageSquare },
-  { href: "/assistants", label: "Assistants", icon: Bot },
-  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/pricing", label: "Pricing", icon: Tag },
+  ...NAV_LINKS.map((link) => ({
+    href: link.href,
+    label: link.label,
+    icon: SECTION_ICONS[link.href] ?? Sparkles,
+  })),
 ];
 
 function isCurrentSection(href: string, pathname: string): boolean {
-  if (href === "/dashboard") {
-    return pathname === "/dashboard" || pathname.startsWith("/dashboard/");
-  }
-  return pathname === href;
+  return href === "/" ? pathname === "/" : isNavLinkActive(href, pathname);
 }
 
 // The menu opens right-aligned under its button by default (the
