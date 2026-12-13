@@ -64,10 +64,7 @@ export default function PricingPage() {
   const [openFaq, setOpenFaq] = useState<number | null>(null);
 
   return (
-    <AppShell
-      title="Plans & Possibilities"
-      description="Choose the power that matches your ambition."
-    >
+    <AppShell description="Choose the power that matches your ambition.">
       <div className="mx-auto w-full max-w-7xl space-y-8 pb-10">
         {/* =========================================================
             HERO
@@ -77,14 +74,14 @@ export default function PricingPage() {
           className="
             relative
             overflow-hidden
-            rounded-[32px]
+            rounded-card
             border
-            border-zinc-800/80
-            bg-[#0F0F11]
+            border-line
+            bg-surface
             px-6
             py-12
             text-center
-            shadow-[0_20px_70px_rgba(0,0,0,0.25)]
+            shadow-modal
             sm:px-10
             sm:py-16
           "
@@ -102,7 +99,7 @@ export default function PricingPage() {
               w-[420px]
               -translate-x-1/2
               rounded-full
-              bg-primary/[0.09]
+              bg-primary/10
               blur-[120px]
             "
           />
@@ -118,7 +115,7 @@ export default function PricingPage() {
               w-[280px]
               -translate-x-1/2
               rounded-full
-              bg-primary/[0.035]
+              bg-primary/10
               blur-[100px]
             "
           />
@@ -135,20 +132,20 @@ export default function PricingPage() {
                 rounded-full
                 border
                 border-primary/20
-                bg-primary/[0.06]
+                bg-primary/10
                 px-3.5
                 py-1.5
-                shadow-[0_0_30px_rgba(212,175,55,0.04)]
+                shadow-card
               "
             >
               <Sparkles
-                className="h-3.5 w-3.5 text-primary"
+                className="h-4 w-4 text-primary"
                 strokeWidth={1.8}
               />
 
               <span
                 className="
-                  text-[10px]
+                  text-xs
                   font-semibold
                   uppercase
                   tracking-[0.18em]
@@ -159,10 +156,9 @@ export default function PricingPage() {
               </span>
             </div>
 
-            {/* Heading — h2, not h1: AppShell already renders the
-                page's single h1 ("Plans & Possibilities", sr-only). */}
+            {/* H-05: the page's single, visible H1. */}
 
-            <h2
+            <h1
               className="
                 mt-6
                 text-4xl
@@ -178,7 +174,7 @@ export default function PricingPage() {
               <span className="text-primary">
                 Think bigger.
               </span>
-            </h2>
+            </h1>
 
             <p
               className="
@@ -200,24 +196,24 @@ export default function PricingPage() {
             <div className="mt-7 flex flex-wrap justify-center gap-x-6 gap-y-3">
               <div className="flex items-center gap-2 text-xs text-zinc-400">
                 <Check
-                  className="h-3.5 w-3.5 text-primary"
-                  strokeWidth={2.2}
+                  className="h-4 w-4 text-primary"
+                  strokeWidth={1.8}
                 />
                 No long-term commitment
               </div>
 
               <div className="flex items-center gap-2 text-xs text-zinc-400">
                 <Check
-                  className="h-3.5 w-3.5 text-primary"
-                  strokeWidth={2.2}
+                  className="h-4 w-4 text-primary"
+                  strokeWidth={1.8}
                 />
                 Free during early access
               </div>
 
               <div className="flex items-center gap-2 text-xs text-zinc-400">
                 <Check
-                  className="h-3.5 w-3.5 text-primary"
-                  strokeWidth={2.2}
+                  className="h-4 w-4 text-primary"
+                  strokeWidth={1.8}
                 />
                 Built around your workflow
               </div>
@@ -236,10 +232,10 @@ export default function PricingPage() {
         <section className="grid gap-3 sm:grid-cols-3">
           <div
             className="
-              rounded-2xl
+              rounded-card
               border
-              border-zinc-800
-              bg-[#111111]
+              border-line
+              bg-surface
               px-4
               py-4
             "
@@ -253,7 +249,7 @@ export default function PricingPage() {
                   items-center
                   justify-center
                   rounded-xl
-                  bg-primary/[0.07]
+                  bg-primary/10
                   text-primary
                 "
               >
@@ -265,7 +261,7 @@ export default function PricingPage() {
                   AI-first workflow
                 </p>
 
-                <p className="mt-0.5 text-[10px] text-zinc-400">
+                <p className="mt-0.5 text-xs text-zinc-400">
                   From idea to execution
                 </p>
               </div>
@@ -274,10 +270,10 @@ export default function PricingPage() {
 
           <div
             className="
-              rounded-2xl
+              rounded-card
               border
-              border-zinc-800
-              bg-[#111111]
+              border-line
+              bg-surface
               px-4
               py-4
             "
@@ -291,7 +287,7 @@ export default function PricingPage() {
                   items-center
                   justify-center
                   rounded-xl
-                  bg-primary/[0.07]
+                  bg-primary/10
                   text-primary
                 "
               >
@@ -311,7 +307,7 @@ export default function PricingPage() {
                     product capability ("Projects sync to your
                     account") rather than either personal state, so
                     first paint never claims the wrong one. */}
-                <p className="mt-0.5 text-[10px] text-zinc-400">
+                <p className="mt-0.5 text-xs text-zinc-400">
                   {user
                     ? "Your projects sync to your account"
                     : authLoading
@@ -324,10 +320,10 @@ export default function PricingPage() {
 
           <div
             className="
-              rounded-2xl
+              rounded-card
               border
-              border-zinc-800
-              bg-[#111111]
+              border-line
+              bg-surface
               px-4
               py-4
             "
@@ -341,7 +337,7 @@ export default function PricingPage() {
                   items-center
                   justify-center
                   rounded-xl
-                  bg-primary/[0.07]
+                  bg-primary/10
                   text-primary
                 "
               >
@@ -353,7 +349,7 @@ export default function PricingPage() {
                   Export anytime
                 </p>
 
-                <p className="mt-0.5 text-[10px] text-zinc-400">
+                <p className="mt-0.5 text-xs text-zinc-400">
                   Download any project as a ZIP
                 </p>
               </div>
@@ -375,15 +371,15 @@ export default function PricingPage() {
               flex
               flex-col
               overflow-hidden
-              rounded-[28px]
+              rounded-card
               border
-              border-zinc-800
-              bg-[#111113]
+              border-line
+              bg-surface
               transition-all
               duration-300
               ease-out
-              hover:border-zinc-700
-              hover:shadow-[0_18px_45px_rgba(0,0,0,0.25)]
+              hover:border-line-strong
+              hover:shadow-popover
             "
           >
             {/* =================================================
@@ -401,7 +397,7 @@ export default function PricingPage() {
                 w-56
                 -translate-x-1/2
                 rounded-full
-                bg-primary/[0.04]
+                bg-primary/10
                 opacity-0
                 blur-[90px]
                 transition-opacity
@@ -426,8 +422,8 @@ export default function PricingPage() {
                   justify-center
                   rounded-xl
                   border
-                  border-zinc-800
-                  bg-[#0D0D0F]
+                  border-line-soft
+                  bg-chat-canvas
                   text-zinc-400
                   transition-all
                   duration-300
@@ -436,7 +432,7 @@ export default function PricingPage() {
               >
                 <Zap
                   className="h-5 w-5"
-                  strokeWidth={1.7}
+                  strokeWidth={1.8}
                 />
               </div>
 
@@ -445,7 +441,7 @@ export default function PricingPage() {
               <p
                 className="
                   mt-6
-                  text-[10px]
+                  text-xs
                   font-semibold
                   uppercase
                   tracking-[0.15em]
@@ -476,7 +472,7 @@ export default function PricingPage() {
                   </span>
                 </div>
 
-                <p className="mt-2 text-[10px] text-zinc-400">
+                <p className="mt-2 text-xs text-zinc-400">
                   {plan.usage}
                 </p>
               </div>
@@ -503,7 +499,7 @@ export default function PricingPage() {
                   transition-all
                   duration-200
                   hover:bg-gold-hover
-                  hover:shadow-[0_10px_30px_rgba(212,175,55,0.18)]
+                  hover:shadow-card
                   active:scale-[0.99]
                 "
               >
@@ -522,14 +518,14 @@ export default function PricingPage() {
 
               {/* Divider */}
 
-              <div className="my-7 h-px bg-zinc-800/80" />
+              <div className="my-7 h-px bg-fill-strong" />
 
               {/* Feature heading */}
 
               <div className="flex items-center justify-between">
                 <p
                   className="
-                    text-[10px]
+                    text-xs
                     font-semibold
                     uppercase
                     tracking-[0.15em]
@@ -539,7 +535,7 @@ export default function PricingPage() {
                   Everything included
                 </p>
 
-                <span className="text-[10px] text-zinc-400">
+                <span className="text-xs text-zinc-400">
                   {plan.features.length} features
                 </span>
               </div>
@@ -568,12 +564,12 @@ export default function PricingPage() {
                         items-center
                         justify-center
                         rounded-full
-                        bg-zinc-800
+                        bg-fill-strong
                       "
                     >
                       <Check
                         className="h-2.5 w-2.5 text-zinc-400"
-                        strokeWidth={2.2}
+                        strokeWidth={1.8}
                       />
                     </span>
 
@@ -593,10 +589,10 @@ export default function PricingPage() {
           className="
             relative
             overflow-hidden
-            rounded-3xl
+            rounded-card
             border
-            border-zinc-800
-            bg-[#111113]
+            border-line
+            bg-surface
             px-5
             py-6
             sm:px-7
@@ -660,10 +656,10 @@ export default function PricingPage() {
 
         <section
           className="
-            rounded-3xl
+            rounded-card
             border
-            border-zinc-800
-            bg-[#111113]
+            border-line
+            bg-surface
             p-6
             sm:p-8
           "
@@ -671,7 +667,7 @@ export default function PricingPage() {
           <div className="max-w-2xl">
             <p
               className="
-                text-[10px]
+                text-xs
                 font-semibold
                 uppercase
                 tracking-[0.16em]
@@ -761,14 +757,14 @@ export default function PricingPage() {
           className="
             relative
             overflow-hidden
-            rounded-[32px]
+            rounded-card
             border
-            border-primary/15
-            bg-[#111113]
+            border-primary/20
+            bg-surface
             px-6
             py-10
             text-center
-            shadow-[0_20px_70px_rgba(0,0,0,0.20)]
+            shadow-modal
             sm:px-10
             sm:py-12
           "
@@ -785,7 +781,7 @@ export default function PricingPage() {
               -translate-x-1/2
               -translate-y-1/2
               rounded-full
-              bg-primary/[0.06]
+              bg-primary/10
               blur-[80px]
             "
           />
@@ -801,17 +797,17 @@ export default function PricingPage() {
                 justify-center
                 rounded-xl
                 border
-                border-primary/15
-                bg-primary/[0.07]
+                border-primary/20
+                bg-primary/10
               "
             >
               <Sparkles
                 className="h-5 w-5 text-primary"
-                strokeWidth={1.7}
+                strokeWidth={1.8}
               />
             </div>
 
-            <h2 className="mt-5 text-2xl font-semibold text-white sm:text-3xl">
+            <h2 className="mt-5 text-2xl font-semibold tracking-tight text-white">
               Your next build starts here.
             </h2>
 
@@ -841,7 +837,7 @@ export default function PricingPage() {
 
                 hover:scale-[1.02]
                 hover:bg-gold-hover
-                hover:shadow-[0_10px_30px_rgba(212,175,55,0.16)]
+                hover:shadow-card
 
                 active:scale-[0.99]
               "
