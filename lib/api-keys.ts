@@ -2,6 +2,10 @@ import { createHash, randomBytes } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 import { serviceSupabase } from "./supabase/server.ts";
+import {
+  API_KEY_DAILY_CAP,
+  API_KEY_RATE_LIMIT_PER_MIN,
+} from "./ui-limits.ts";
 
 /**
  * Public API keys (`anvix_live_...`).
@@ -27,8 +31,10 @@ import { serviceSupabase } from "./supabase/server.ts";
 export const API_KEY_PREFIX = "anvix_live_";
 const KEY_BYTES = 32;
 const DEFAULT_SCOPES = ["chat"];
-export const DEFAULT_RATE_LIMIT_PER_MIN = 30;
-export const DEFAULT_DAILY_CAP = 100;
+// H-31: values live in lib/ui-limits.ts (client-safe) so UI copy
+// renders the same numbers the backend enforces.
+export const DEFAULT_RATE_LIMIT_PER_MIN = API_KEY_RATE_LIMIT_PER_MIN;
+export const DEFAULT_DAILY_CAP = API_KEY_DAILY_CAP;
 /** Hard ceiling for the whole public API per day (shared Gemini key). */
 export const PUBLIC_API_GLOBAL_DAILY_CAP = 500;
 
