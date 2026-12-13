@@ -1,191 +1,142 @@
-
-import { Brain, Hammer, MessageSquareText } from "lucide-react";
+import Link from "next/link";
+import { ArrowRight, FolderOpen, MessagesSquare, WandSparkles } from "lucide-react";
 import Navbar from "@/components/layout/Navbar";
 import Hero from "@/features/landing/Hero";
 import PromptEditor from "@/components/ai/PromptEditor";
 import BackgroundGlow from "@/components/background/BackgroundGlow";
 import Footer from "@/components/layout/Footer";
 
-const capabilities = [
+// H-21/H-22 (UI/UX audit): the landing used to run the stock SaaS
+// scaffold beat for beat (badge pill → headline → CTAs → 3-icon strip
+// → "01/02/03" grid → footer) in software-engineering language. It is
+// now organised around what ANVIX actually does for anyone — ask,
+// create, organise — each section linking to the real place in the
+// product where that happens. No fake screenshots or mockups.
+const waysToUse = [
   {
-    number: "01",
-    title: "Understand",
-    icon: MessageSquareText,
+    title: "Ask and learn",
+    icon: MessagesSquare,
+    href: "/chat",
+    linkLabel: "Open the chat",
     description:
-      "Describe your idea naturally. ANVIX helps turn your intent into a clear starting point.",
+      "Ask questions in your own words and get clear answers — homework help, a tricky topic explained simply, ideas for a gift, or a second opinion before you decide. ANVIX can also look things up and help you research a topic.",
   },
   {
-    number: "02",
-    title: "Reason",
-    icon: Brain,
+    title: "Create things",
+    icon: WandSparkles,
+    href: "/generate",
+    linkLabel: "Start creating",
     description:
-      "Work through your request with an AI-powered workflow designed around your task.",
+      "Describe what you want and ANVIX helps you make it: a letter or message, a plan for your week, an image, or even a small app or web page of your own — no technical knowledge needed.",
   },
   {
-    number: "03",
-    title: "Build",
-    icon: Hammer,
+    title: "Keep it organised",
+    icon: FolderOpen,
+    href: "/assistants",
+    linkLabel: "Meet your assistants",
     description:
-      "Move from an initial idea toward useful outputs, workflows, and software experiences.",
+      "Save your conversations, documents, and projects in one place, and use ready-made assistants for everyday tasks — so the helpful things you made are easy to find again.",
   },
 ];
 
 export default function Home() {
   return (
-    <main className="relative isolate min-h-screen overflow-x-clip bg-background text-white selection:bg-gold/25 selection:text-white">
-      {/* Background */}
+    <main className="relative isolate min-h-screen overflow-x-clip bg-background text-white selection:bg-gold/20 selection:text-white">
       <BackgroundGlow />
-
-      {/* Navigation */}
       <Navbar />
 
       <div className="relative z-10">
-        {/* Hero */}
         <Hero />
 
-        {/* AI workspace */}
+        {/* What ANVIX does — real capability sections, not template
+            filler. */}
+        <section
+          aria-labelledby="ways-heading"
+          className="mx-auto w-full max-w-6xl px-5 pb-20 sm:px-6 lg:pb-24"
+        >
+          <h2
+            id="ways-heading"
+            className="max-w-2xl text-2xl font-semibold tracking-[-0.035em] text-white sm:text-3xl"
+          >
+            One helper for everyday things
+          </h2>
+          <p className="mt-3 max-w-2xl text-sm leading-6 text-zinc-400 sm:text-base sm:leading-7">
+            You do not need to be technical, and there is nothing to
+            install or set up. Start with whichever of these sounds
+            useful today.
+          </p>
+
+          <div className="mt-10 grid gap-4 lg:grid-cols-3">
+            {waysToUse.map((way) => (
+              <article
+                key={way.title}
+                className="flex flex-col rounded-card border border-line bg-surface/80 p-6 shadow-card transition-colors duration-300 hover:border-line-strong"
+              >
+                <span
+                  aria-hidden="true"
+                  className="flex h-10 w-10 items-center justify-center rounded-chip border border-gold/20 bg-gold/10 text-gold"
+                >
+                  <way.icon className="h-5 w-5" strokeWidth={1.8} />
+                </span>
+
+                <h3 className="mt-5 text-base font-semibold tracking-tight text-zinc-100">
+                  {way.title}
+                </h3>
+                <p className="mt-2 flex-1 text-sm leading-6 text-zinc-400">
+                  {way.description}
+                </p>
+
+                <Link
+                  href={way.href}
+                  className="group mt-5 inline-flex items-center gap-2 text-sm font-medium text-gold transition-colors hover:text-gold-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-gold"
+                >
+                  {way.linkLabel}
+                  <ArrowRight
+                    aria-hidden="true"
+                    className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1"
+                    strokeWidth={1.8}
+                  />
+                </Link>
+              </article>
+            ))}
+          </div>
+        </section>
+
+        {/* Try making something right here. */}
         <section
           id="ai-workspace"
           aria-labelledby="workspace-heading"
-          className="mx-auto w-full max-w-6xl scroll-mt-24 px-4 pb-20 pt-12 sm:px-6 sm:pt-16 lg:pb-28"
+          className="mx-auto w-full max-w-6xl scroll-mt-24 px-5 pb-24 sm:px-6 lg:pb-32"
         >
-          {/* Section introduction */}
-          <div className="mx-auto mb-8 max-w-2xl text-center sm:mb-10">
-            <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-gold/20 bg-gold/[0.06] px-3.5 py-1.5">
-              <span
-                aria-hidden="true"
-                className="h-1.5 w-1.5 rounded-full bg-gold"
-              />
-
-              <span className="text-[10px] font-semibold uppercase tracking-[0.2em] text-gold sm:text-[11px]">
-                Your creative workspace
-              </span>
-            </div>
-
+          <div className="mb-8 max-w-2xl sm:mb-10">
             <h2
               id="workspace-heading"
               className="text-balance text-2xl font-semibold tracking-[-0.04em] text-white sm:text-3xl md:text-4xl"
             >
-              What are you building today?
+              What would you like to make?
             </h2>
-
-            <p className="mx-auto mt-4 max-w-xl text-sm leading-6 text-zinc-400 sm:text-base sm:leading-7">
-              Bring your idea to ANVIX. Describe what you need and choose
-              how you want to work.
+            <p className="mt-4 max-w-xl text-sm leading-6 text-zinc-400 sm:text-base sm:leading-7">
+              Describe it in plain words — a page for your shop, a
+              tracker for your household expenses, a quiz for your
+              class — and ANVIX will build a first version you can
+              change.
             </p>
           </div>
 
-          {/* Prompt workspace */}
           <div className="relative mx-auto max-w-5xl">
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute -inset-3 -z-10 rounded-[2rem] bg-gold/[0.035] blur-2xl sm:-inset-5 sm:blur-3xl"
+              className="pointer-events-none absolute -inset-3 -z-10 rounded-card bg-gold/10 blur-2xl sm:-inset-5 sm:blur-3xl"
             />
-
-            <div className="relative overflow-hidden rounded-2xl border border-white/[0.09] bg-surface/95 shadow-[0_24px_80px_-32px_rgba(0,0,0,0.85)] sm:rounded-3xl">
-              {/* Top highlight */}
+            <div className="relative overflow-hidden rounded-card border border-line bg-surface/95 shadow-modal">
               <div
                 aria-hidden="true"
-                className="h-px bg-gradient-to-r from-transparent via-gold/50 to-transparent"
+                className="h-px bg-gradient-to-r from-transparent via-gold/40 to-transparent"
               />
-
               <div className="p-3 sm:p-5">
                 <PromptEditor />
               </div>
             </div>
-          </div>
-        </section>
-
-        {/* Capabilities */}
-        <section
-          aria-labelledby="capabilities-heading"
-          className="mx-auto max-w-6xl px-4 pb-24 sm:px-6 lg:pb-32"
-        >
-          <div className="mb-8 max-w-xl sm:mb-10">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-gold">
-              The workflow
-            </p>
-
-            <h2
-              id="capabilities-heading"
-              className="mt-3 text-2xl font-semibold tracking-[-0.035em] text-white sm:text-3xl"
-            >
-              From idea to execution.
-            </h2>
-
-            <p className="mt-3 text-sm leading-6 text-zinc-400 sm:text-base">
-              A simple way to start exploring, thinking, and building
-              with AI.
-            </p>
-          </div>
-
-          <div className="grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
-            {capabilities.map((item) => (
-              <article
-                key={item.number}
-                className="
-                  group relative overflow-hidden rounded-2xl
-                  border border-white/[0.07]
-                  bg-surface/75 p-5 sm:p-6
-                  transition-all duration-300
-                  hover:-translate-y-1
-                  hover:border-gold/20
-                  hover:bg-surface
-                  motion-reduce:transform-none
-                  motion-reduce:transition-none
-                "
-              >
-                {/* Hover glow */}
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute -right-12 -top-12 h-32 w-32 rounded-full bg-gold/[0.06] opacity-0 blur-3xl transition-opacity duration-300 group-hover:opacity-100"
-                />
-
-                <div className="relative flex items-center justify-between">
-                  <span className="font-mono text-xs tracking-wider text-gold/80">
-                    {item.number}
-                  </span>
-
-                  <span
-                    aria-hidden="true"
-                    className="h-px w-8 bg-zinc-700 transition-all duration-300 group-hover:w-12 group-hover:bg-gold/50"
-                  />
-                </div>
-
-                {/* Step icon */}
-                <div
-                  aria-hidden="true"
-                  className="
-                    relative
-                    mt-6
-                    flex
-                    h-10
-                    w-10
-                    items-center
-                    justify-center
-                    rounded-xl
-                    border
-                    border-gold/20
-                    bg-gold/[0.08]
-                    text-gold
-                    transition-all
-                    duration-300
-                    group-hover:border-gold/40
-                    group-hover:bg-gold/[0.12]
-                  "
-                >
-                  <item.icon className="h-5 w-5" />
-                </div>
-
-                <h3 className="relative mt-4 text-base font-semibold tracking-tight text-zinc-100">
-                  {item.title}
-                </h3>
-
-                <p className="relative mt-2 text-sm leading-6 text-zinc-400 transition-colors duration-300 group-hover:text-zinc-400">
-                  {item.description}
-                </p>
-              </article>
-            ))}
           </div>
         </section>
 
