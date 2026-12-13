@@ -6,6 +6,7 @@ import { Loader2 } from "lucide-react";
 import { GitHubMark } from "@/components/settings/SettingsArt";
 import { getAuthHeaders } from "@/lib/api/auth-headers";
 import { Button } from "@/components/ui/button";
+import { TextInput } from "@/components/ui/text-input";
 
 interface GitHubStatus {
   configured: boolean;
@@ -283,13 +284,13 @@ export default function GitHubPanel() {
           <label htmlFor="github-repo-url" className="sr-only">
             Repository URL
           </label>
-          <input
+          <TextInput
             id="github-repo-url"
             type="text"
             value={repoUrl}
             onChange={(event) => setRepoUrl(event.target.value)}
             placeholder="github.com/owner/repo or owner/repo"
-            className="min-w-0 flex-1 rounded-lg border border-line bg-chat-canvas px-3 py-2 text-xs text-zinc-200 outline-none placeholder:text-zinc-400"
+            className="min-w-0 flex-1 py-2 text-xs text-zinc-200"
           />
           <Button size="sm"
             type="button"
