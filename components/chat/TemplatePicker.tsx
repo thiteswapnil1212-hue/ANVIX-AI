@@ -49,6 +49,7 @@ import {
   topTopicLabels,
 } from "@/lib/personalisation-signals";
 import { Button } from "@/components/ui/button";
+import { TextInput } from "@/components/ui/text-input";
 
 /**
  * Dismiss (P2): a dismissed template sinks to the bottom of its
@@ -240,19 +241,13 @@ export default function TemplatePicker({
         <p className="text-xs font-medium uppercase tracking-[0.1em] text-zinc-400">
           Start from a template
         </p>
-        <input
+        <TextInput
           type="search"
           value={query}
           onChange={(event) => onQueryChange(event.target.value)}
           placeholder="Search templates…"
           aria-label="Search prompt templates"
-          className="
-            mt-2 w-full rounded-lg border
-            border-line bg-surface-2
-            px-2.5 py-2 text-xs text-zinc-200
-            outline-none placeholder:text-zinc-400
-            focus:border-gold/40
-          "
+          className="mt-2 bg-surface-2 px-2.5 py-2 text-xs text-zinc-200"
         />
         <div
           className="mt-2 flex flex-wrap gap-1"
