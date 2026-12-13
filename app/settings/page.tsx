@@ -44,7 +44,6 @@ import type { MemoryRecord } from "@/lib/memory";
 import {
   User,
   KeyRound,
-  ShieldCheck,
   Keyboard,
   ChevronRight,
   SlidersHorizontal,
@@ -52,6 +51,11 @@ import {
   Brain,
   Calendar,
   FileSearch,
+  Activity,
+  Bell,
+  CalendarClock,
+  Code2,
+  FileText,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import PanelCard from "@/components/common/PanelCard";
@@ -64,12 +68,60 @@ import {
   RAG_MAX_FILE_MB,
 } from "@/lib/ui-limits";
 
+// Item 14: tiles must exactly match the sections on this page
+// (plus the two routes, Assistants and Calendar). Usage was
+// missing and Privacy & Security pointed at no section — both
+// fixed here; `target` is the section id to scroll to, or a
+// route to open.
 const settingsSections = [
   {
     title: "Profile",
     description: "Manage your identity and workspace preferences.",
     icon: User,
     status: "Quick settings",
+    target: "account-settings",
+  },
+  {
+    title: "Usage",
+    description: "Your usage today, against the shared daily guide.",
+    icon: Activity,
+    status: "Quick settings",
+    target: "usage-settings",
+  },
+  {
+    title: "API Keys",
+    description: "Use your own free Gemini key (optional) — the shared key stays the default.",
+    icon: KeyRound,
+    status: "Optional",
+    target: "byok-settings",
+  },
+  {
+    title: "Public API keys",
+    description: "Keys for the public API (/api/v1/chat) — create, list, revoke.",
+    icon: KeyRound,
+    status: "Optional",
+    target: "public-api-settings",
+  },
+  {
+    title: "Deep research",
+    description: "Your past deep research runs — reopen a finished report.",
+    icon: FileSearch,
+    status: "Quick settings",
+    target: "research-settings",
+  },
+  {
+    title: "Scheduled tasks",
+    description: "Prompts that run themselves on a schedule.",
+    icon: CalendarClock,
+    status: "Quick settings",
+    target: "scheduled-tasks",
+  },
+  {
+    title: "Your documents",
+    description: "Upload documents and chat with them.",
+    icon: FileText,
+    status: "Quick settings",
+    target: "rag-documents",
   },
   {
     title: "Custom instructions",
@@ -77,13 +129,7 @@ const settingsSections = [
       "Tell ANVIX how to answer you in every chat — tone, language, defaults.",
     icon: SlidersHorizontal,
     status: "Quick settings",
-  },
-  {
-    title: "Assistants",
-    description:
-      "Reusable assistants with their own instructions — the skills pattern.",
-    icon: Bot,
-    status: "Quick settings",
+    target: "custom-instructions",
   },
   {
     title: "Memory",
@@ -91,37 +137,45 @@ const settingsSections = [
       "Facts ANVIX remembers about you from chats. View, edit or delete any of them.",
     icon: Brain,
     status: "Quick settings",
+    target: "memory-settings",
+  },
+  {
+    title: "Notifications",
+    description:
+      "Install ANVIX and choose how it reaches you. Some options are coming soon.",
+    icon: Bell,
+    status: "Quick settings",
+    target: "notifications-settings",
+  },
+  {
+    title: "GitHub",
+    description: "Connect GitHub to work with your repositories.",
+    icon: Code2,
+    status: "Optional",
+    target: "github-settings",
+  },
+  {
+    title: "Keyboard shortcuts",
+    description: "Handy shortcuts for your workflow.",
+    icon: Keyboard,
+    status: "Quick settings",
+    target: "keyboard-shortcuts",
+  },
+  {
+    title: "Assistants",
+    description:
+      "Reusable assistants with their own instructions — the skills pattern.",
+    icon: Bot,
+    status: "Open",
+    target: "/assistants",
   },
   {
     title: "Google Calendar",
     description:
-      "Connect your Google Calendar to ask about your day and add events.",
+      "See your day and add events from ANVIX — connect on the Calendar page.",
     icon: Calendar,
     status: "Open",
-  },
-  {
-    title: "Privacy & Security",
-    description: "Review privacy controls and security options.",
-    icon: ShieldCheck,
-    status: "Coming soon",
-  },
-  {
-    title: "API Keys",
-    description: "Use your own free Gemini key (optional) — the shared key stays the default.",
-    icon: KeyRound,
-    status: "Optional",
-  },
-  {
-    title: "Public API keys",
-    description: "Keys for the public API (/api/v1/chat) — create, list, revoke.",
-    icon: KeyRound,
-    status: "Optional",
-  },
-  {
-    title: "Deep research",
-    description: "Your past deep research runs — reopen a finished report.",
-    icon: FileSearch,
-    status: "Quick settings",
+    target: "/calendar",
   },
 ];
 
@@ -142,10 +196,21 @@ function formatProvider(provider: string | null | undefined): string {
   return "Email";
 }
 
-/** Stored created_at (ISO) → "12 Nov 2026". Never throws. */
-function formatMemberSince(createdAt: string): string {
+/**
+ * Member-since (ISO) → "12 Nov 2026", or null when unknown.
+ * Item 7 root cause: this used to read the profiles row's
+ * created_at — when that row was first written, which can be
+ * days after signup (e.g. first profile save) — so it showed
+ * "Dec 13" for a 1 Dec signup. The auth user's created_at is
+ * the real signup date and is preferred at the call site;
+ * never fall back to today.
+ */
+function formatMemberSince(
+  createdAt: string | null | undefined
+): string | null {
+  if (!createdAt) return null;
   const date = new Date(createdAt);
-  if (Number.isNaN(date.getTime())) return createdAt;
+  if (Number.isNaN(date.getTime())) return null;
   return date.toLocaleDateString("en-IN", {
     day: "numeric",
     month: "short",
@@ -410,7 +475,7 @@ function SettingsPageContent() {
       title="Settings"
       description="Customize your ANVIX workspace and AI experience."
     >
-      <div className="mx-auto w-full max-w-6xl space-y-8 pb-10">
+      <div className="mx-auto w-full max-w-6xl space-y-8 px-4 pb-10 sm:px-6">
         {/* HERO */}
         <section className="relative isolate overflow-hidden rounded-card border border-line bg-surface">
           <div
@@ -426,16 +491,16 @@ function SettingsPageContent() {
                     <SlidersHorizontal className="h-4 w-4 text-gold" />
                   </div>
 
-                  <span className="text-xs font-semibold uppercase tracking-[0.2em] text-gold">
+                  <span className="eyebrow text-gold">
                     ANVIX / Control center
                   </span>
                 </div>
 
-                <h2 className="text-3xl font-semibold tracking-[-0.04em] text-white sm:text-4xl">
+                <h2 className="text-h1 text-white">
                   Make it yours.
                 </h2>
 
-                <p className="mt-3 max-w-xl text-sm leading-6 text-zinc-400">
+                <p className="mt-3 max-w-xl text-body text-zinc-400">
                   Manage your account and see what is available in
                   your workspace.
                 </p>
@@ -443,7 +508,7 @@ function SettingsPageContent() {
 
               <div className="flex w-fit items-center gap-2 rounded-full border border-line-soft bg-fill-soft px-3 py-2">
                 <span className="h-1.5 w-1.5 rounded-full bg-gold" />
-                <span className="text-xs text-zinc-400">
+                <span className="text-micro text-zinc-400">
                   Workspace preferences
                 </span>
               </div>
@@ -454,15 +519,15 @@ function SettingsPageContent() {
         {/* SETTINGS CATEGORIES */}
         <section>
           <div className="mb-5">
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-gold">
+            <p className="eyebrow text-gold">
               Configuration
             </p>
 
-            <h2 className="mt-2 text-xl font-semibold tracking-tight text-white">
+            <h2 className="mt-2 text-h2 text-white">
               Workspace settings
             </h2>
 
-            <p className="mt-1 text-sm text-zinc-400">
+            <p className="mt-1 text-body text-zinc-400">
               Explore the settings available for your workspace.
             </p>
           </div>
@@ -478,38 +543,12 @@ function SettingsPageContent() {
                   type="button"
                   disabled={!available}
                   onClick={() => {
-                    if (section.title === "Profile") {
+                    if (section.target.startsWith("/")) {
+                      router.push(section.target);
+                    } else {
                       document
-                        .getElementById("account-settings")
+                        .getElementById(section.target)
                         ?.scrollIntoView({ behavior: "smooth" });
-                    } else if (section.title === "Custom instructions") {
-                      document
-                        .getElementById("custom-instructions")
-                        ?.scrollIntoView({ behavior: "smooth" });
-                    } else if (section.title === "Assistants") {
-                      router.push("/assistants");
-                    } else if (section.title === "Memory") {
-                      document
-                        .getElementById("memory-settings")
-                        ?.scrollIntoView({ behavior: "smooth" });
-                    }
-                    if (section.title === "API Keys") {
-                      document
-                        .getElementById("byok-settings")
-                        ?.scrollIntoView({ behavior: "smooth" });
-                    }
-                    if (section.title === "Public API keys") {
-                      document
-                        .getElementById("public-api-settings")
-                        ?.scrollIntoView({ behavior: "smooth" });
-                    }
-                    if (section.title === "Deep research") {
-                      document
-                        .getElementById("research-settings")
-                        ?.scrollIntoView({ behavior: "smooth" });
-                    }
-                    if (section.title === "Google Calendar") {
-                      router.push("/calendar");
                     }
                   }}
                   className="
@@ -540,13 +579,13 @@ function SettingsPageContent() {
                       {available ? (
                         <ChevronRight className="h-4 w-4 shrink-0 text-zinc-400 transition-transform group-hover:translate-x-0.5 group-hover:text-zinc-300" />
                       ) : (
-                        <span className="shrink-0 rounded-full border border-line-soft px-2 py-1 text-xs text-zinc-400">
+                        <span className="shrink-0 rounded-full border border-line-soft px-2 py-1 text-micro text-zinc-400">
                           Coming soon
                         </span>
                       )}
                     </div>
 
-                    <p className="mt-1.5 text-xs leading-5 text-zinc-400">
+                    <p className="mt-1.5 text-small text-zinc-400">
                       {section.description}
                     </p>
                   </div>
@@ -559,22 +598,22 @@ function SettingsPageContent() {
         {/* ACCOUNT */}
         <section id="account-settings" className="mb-10 scroll-mt-24">
           <div className="mb-5">
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-gold">
+            <p className="eyebrow text-gold">
               Profile
             </p>
 
-            <h2 className="mt-2 text-xl font-semibold tracking-tight text-white">
+            <h2 className="mt-2 text-h2 text-white">
               Your account
             </h2>
           </div>
 
           <PanelCard as="div" className="sm:p-5">
             {loading ? (
-              <p className="text-sm leading-6 text-zinc-400">
+              <p className="text-body text-zinc-400">
                 Checking your account…
               </p>
             ) : !configured ? (
-              <p className="text-sm leading-6 text-zinc-400">
+              <p className="text-body text-zinc-400">
                 Accounts are not connected on this deployment yet — the
                 Supabase environment variables are missing. Sign-in is
                 unavailable here.
@@ -588,14 +627,14 @@ function SettingsPageContent() {
                   />
                   <div className="min-w-0 flex-1 space-y-4">
                 <div>
-                  <p className="text-xs font-semibold uppercase tracking-[0.18em] text-zinc-400">
+                  <p className="eyebrow text-zinc-400">
                     Email
                   </p>
                   <p className="mt-1 text-sm text-zinc-200">{user?.email}</p>
                 </div>
 
                 <div>
-                  <p className="text-xs font-semibold uppercase tracking-[0.18em] text-zinc-400">
+                  <p className="eyebrow text-zinc-400">
                     Sign-in method
                   </p>
                   <p className="mt-1 text-sm text-zinc-200">
@@ -603,13 +642,17 @@ function SettingsPageContent() {
                   </p>
                 </div>
 
-                {storedProfile?.createdAt && (
+                {formatMemberSince(
+                  user?.created_at ?? storedProfile?.createdAt
+                ) && (
                   <div>
-                    <p className="text-xs font-semibold uppercase tracking-[0.18em] text-zinc-400">
+                    <p className="eyebrow text-zinc-400">
                       Member since
                     </p>
-                    <p className="mt-1 text-sm text-zinc-200">
-                      {formatMemberSince(storedProfile.createdAt)}
+                    <p className="mt-1 text-small text-zinc-200">
+                      {formatMemberSince(
+                        user?.created_at ?? storedProfile?.createdAt
+                      )}
                     </p>
                   </div>
                 )}
@@ -619,7 +662,7 @@ function SettingsPageContent() {
                 <div>
                   <label
                     htmlFor="display-name"
-                    className="text-xs font-semibold uppercase tracking-[0.18em] text-zinc-400"
+                    className="eyebrow text-zinc-400"
                   >
                     Display name
                   </label>
@@ -651,7 +694,7 @@ function SettingsPageContent() {
                   </div>
 
                   {profileStatus && (
-                    <p className="mt-2 text-xs text-zinc-400">{profileStatus}</p>
+                    <p className="mt-2 text-micro text-zinc-400">{profileStatus}</p>
                   )}
                 </div>
               </div>
@@ -670,15 +713,15 @@ function SettingsPageContent() {
         {/* USAGE TODAY */}
         <section id="usage-settings" className="scroll-mt-24">
           <div className="mb-5">
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-gold">
+            <p className="eyebrow text-gold">
               Usage
             </p>
 
-            <h2 className="mt-2 text-xl font-semibold tracking-tight text-white">
+            <h2 className="mt-2 text-h2 text-white">
               Today&apos;s usage
             </h2>
 
-            <p className="mt-1 text-sm text-zinc-400">
+            <p className="mt-1 text-body text-zinc-400">
               Your usage today, against the shared daily guide. The guide
               is not a hard limit — sending still works past it; requests
               are limited to {API_KEY_RATE_LIMIT_PER_MIN} per minute.
@@ -690,11 +733,11 @@ function SettingsPageContent() {
 
           <PanelCard as="div" className="sm:p-5">
             {!usageLoaded ? (
-              <p className="text-sm leading-6 text-zinc-400">
+              <p className="text-body text-zinc-400">
                 Loading your usage…
               </p>
             ) : !usage ? (
-              <p className="text-sm leading-6 text-zinc-400">
+              <p className="text-body text-zinc-400">
                 Usage is not available right now. Your chats still work —
                 this meter is best-effort.
               </p>
@@ -703,10 +746,10 @@ function SettingsPageContent() {
                 {usage.meters.map((meter) => (
                   <div key={meter.scope}>
                     <div className="flex items-baseline justify-between gap-3">
-                      <span className="text-xs font-medium text-zinc-200">
+                      <span className="text-micro font-medium text-zinc-200">
                         {scopeLabels[meter.scope] ?? meter.scope}
                       </span>
-                      <span className="text-xs text-zinc-400">
+                      <span className="text-micro text-zinc-400">
                         {meter.used} of {meter.limit} (daily guide)
                         {meter.overLimit ? " — past the guide" : ""}
                       </span>
@@ -726,7 +769,7 @@ function SettingsPageContent() {
                     </div>
                   </div>
                 ))}
-                <p className="text-xs leading-5 text-zinc-400">
+                <p className="text-small text-zinc-400">
                   Counts from today&apos;s hourly totals (UTC day). The
                   daily numbers are a guide, not a hard cap — requests are
                   limited to 30 per minute.
@@ -739,15 +782,15 @@ function SettingsPageContent() {
         {/* YOUR API KEY (BYOK) */}
         <section id="byok-settings" className="scroll-mt-24">
           <div className="mb-5">
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-gold">
+            <p className="eyebrow text-gold">
               API Keys
             </p>
 
-            <h2 className="mt-2 text-xl font-semibold tracking-tight text-white">
+            <h2 className="mt-2 text-h2 text-white">
               Your own Gemini key
             </h2>
 
-            <p className="mt-1 text-sm text-zinc-400">
+            <p className="mt-1 text-body text-zinc-400">
               Optional. Get a free key from{" "}
               <span className="inline-flex items-center gap-1 align-middle">
                 <GoogleMark className="h-4 w-4" />
@@ -761,21 +804,21 @@ function SettingsPageContent() {
 
           <PanelCard as="div" className="sm:p-5">
             {loading ? (
-              <p className="text-sm leading-6 text-zinc-400">
+              <p className="text-body text-zinc-400">
                 Checking your account…
               </p>
             ) : !byokLoaded ? (
-              <p className="text-sm leading-6 text-zinc-400">
+              <p className="text-body text-zinc-400">
                 Loading your key status…
               </p>
             ) : !byokStatus ? (
-              <p className="text-sm leading-6 text-zinc-400">
+              <p className="text-body text-zinc-400">
                 Key status is not available right now — the status
                 check didn&apos;t answer. Your chats still use the
                 shared key; try reloading the page.
               </p>
             ) : byokStatus && !byokStatus.encryptionConfigured ? (
-              <p className="text-sm leading-6 text-zinc-400">
+              <p className="text-body text-zinc-400">
                 Your own key can&apos;t be stored on this deployment yet —
                 the server&apos;s key encryption is not configured. The
                 shared key stays the default, and nothing you paste here
@@ -790,7 +833,7 @@ function SettingsPageContent() {
             ) : (
               <div className="space-y-4">
                 {byokStatus?.keyStatus === "undecryptable" && (
-                  <p className="rounded-lg border border-amber-900/60 bg-amber-950/40 px-3 py-2 text-xs leading-5 text-amber-300">
+                  <p className="rounded-lg border border-amber-900/60 bg-amber-950/40 px-3 py-2 text-small text-amber-300">
                     Your saved key can&apos;t be decrypted on this
                     deployment — the server&apos;s encryption key may
                     have changed — so your chats are using the shared
@@ -800,7 +843,7 @@ function SettingsPageContent() {
                 )}
                 {byokStatus?.hasKey ? (
                   <div className="flex flex-wrap items-center justify-between gap-3">
-                    <p className="text-sm leading-6 text-zinc-300">
+                    <p className="text-body text-zinc-300">
                       Key saved{" "}
                       <span className="text-zinc-400">
                         (…{byokStatus.keyLast4})
@@ -821,7 +864,7 @@ function SettingsPageContent() {
                     </Button>
                   </div>
                 ) : (
-                  <p className="text-sm leading-6 text-zinc-400">
+                  <p className="text-body text-zinc-400">
                     No key saved. Your key is verified with Google before
                     it is stored, and stored encrypted — never in plain
                     text.
@@ -831,7 +874,7 @@ function SettingsPageContent() {
                 <div>
                   <label
                     htmlFor="byok-key"
-                    className="text-xs font-semibold uppercase tracking-[0.18em] text-zinc-400"
+                    className="eyebrow text-zinc-400"
                   >
                     {byokStatus?.hasKey
                       ? "Replace key (paste a new one to rotate)"
@@ -870,7 +913,7 @@ function SettingsPageContent() {
                     />
                     <span>
                       Use my key for chats and agent edits
-                      <span className="block text-xs text-zinc-400">
+                      <span className="block text-micro text-zinc-400">
                         Off means the shared key, even with a key saved.
                       </span>
                     </span>
@@ -878,7 +921,7 @@ function SettingsPageContent() {
                 )}
 
                 {byokMessage && (
-                  <p className="text-xs leading-5 text-zinc-400">{byokMessage}</p>
+                  <p className="text-small text-zinc-400">{byokMessage}</p>
                 )}
               </div>
             )}
@@ -888,15 +931,15 @@ function SettingsPageContent() {
         {/* PUBLIC API KEYS */}
         <section id="public-api-settings" className="scroll-mt-24">
           <div className="mb-5">
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-gold">
+            <p className="eyebrow text-gold">
               Public API
             </p>
 
-            <h2 className="mt-2 text-xl font-semibold tracking-tight text-white">
+            <h2 className="mt-2 text-h2 text-white">
               Public API keys
             </h2>
 
-            <p className="mt-1 text-sm text-zinc-400">
+            <p className="mt-1 text-body text-zinc-400">
               Keys for calling ANVIX from your own code (
               <code className="text-zinc-300">/api/v1/chat</code>). Each key
               is limited to {API_KEY_RATE_LIMIT_PER_MIN} requests per minute
@@ -912,15 +955,15 @@ function SettingsPageContent() {
         {/* PAST DEEP RESEARCH RUNS */}
         <section id="research-settings" className="scroll-mt-24">
           <div className="mb-5">
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-gold">
+            <p className="eyebrow text-gold">
               Deep research
             </p>
 
-            <h2 className="mt-2 text-xl font-semibold tracking-tight text-white">
+            <h2 className="mt-2 text-h2 text-white">
               Past research runs
             </h2>
 
-            <p className="mt-1 text-sm text-zinc-400">
+            <p className="mt-1 text-body text-zinc-400">
               Your recent deep research runs, newest first. Open one to
               read its finished report again.
             </p>
@@ -934,15 +977,15 @@ function SettingsPageContent() {
         {/* SCHEDULED TASKS (Wave 2) */}
         <section id="scheduled-tasks" className="scroll-mt-24">
           <div className="mb-5">
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-gold">
+            <p className="eyebrow text-gold">
               Scheduled tasks
             </p>
 
-            <h2 className="mt-2 text-xl font-semibold tracking-tight text-white">
+            <h2 className="mt-2 text-h2 text-white">
               Run prompts on a schedule
             </h2>
 
-            <p className="mt-1 text-sm text-zinc-400">
+            <p className="mt-1 text-body text-zinc-400">
               A prompt that runs itself — daily, weekly, or hourly — and
               delivers the answer as a chat, on Telegram, or as a push
               notification. Max 3 active tasks.
@@ -957,15 +1000,15 @@ function SettingsPageContent() {
         {/* DOCUMENTS FOR CHAT / RAG (Wave 2) */}
         <section id="rag-documents" className="scroll-mt-24">
           <div className="mb-5">
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-gold">
+            <p className="eyebrow text-gold">
               Your documents
             </p>
 
-            <h2 className="mt-2 text-xl font-semibold tracking-tight text-white">
+            <h2 className="mt-2 text-h2 text-white">
               Chat with your documents
             </h2>
 
-            <p className="mt-1 text-sm text-zinc-400">
+            <p className="mt-1 text-body text-zinc-400">
               Upload .txt or .md files and ANVIX answers from them. Max{" "}
               {RAG_MAX_DOCUMENTS_PER_USER} documents, {RAG_MAX_FILE_MB} MB
               each.
@@ -980,15 +1023,15 @@ function SettingsPageContent() {
         {/* CUSTOM INSTRUCTIONS (v1 base layer) */}
         <section id="custom-instructions" className="mb-10 scroll-mt-24">
           <div className="mb-5">
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-gold">
+            <p className="eyebrow text-gold">
               Personalization
             </p>
 
-            <h2 className="mt-2 text-xl font-semibold tracking-tight text-white">
+            <h2 className="mt-2 text-h2 text-white">
               Custom instructions
             </h2>
 
-            <p className="mt-1 text-sm text-zinc-400">
+            <p className="mt-1 text-body text-zinc-400">
               Applied to every chat, underneath any assistant you pick.
               Keep it short — these words are sent with every message.
             </p>
@@ -1009,7 +1052,7 @@ function SettingsPageContent() {
                 rows={4}
                 maxLength={4000}
                 disabled={customInstructionsLoading}
-                className="w-full rounded-lg border border-line bg-chat-canvas px-3 py-2 text-sm leading-6 text-zinc-100 outline-none placeholder:text-zinc-400 focus:border-gold/40 disabled:cursor-not-allowed disabled:opacity-50"
+                className="w-full rounded-lg border border-line bg-chat-canvas px-3 py-2 text-body text-zinc-100 outline-none placeholder:text-zinc-400 focus:border-gold/40 disabled:cursor-not-allowed disabled:opacity-50"
               />
               <div className="flex flex-wrap items-center gap-3">
                 <Button
@@ -1020,14 +1063,14 @@ function SettingsPageContent() {
                 >
                   Save instructions
                 </Button>
-                <span className="text-xs text-zinc-400">
+                <span className="text-micro text-zinc-400">
                   {customInstructionsLoading
                     ? "Loading your instructions…"
                     : `${customInstructions.length}/4000 characters`}
                 </span>
               </div>
               {customStatus && (
-                <p className="text-xs text-zinc-400">{customStatus}</p>
+                <p className="text-micro text-zinc-400">{customStatus}</p>
               )}
             </div>
           </PanelCard>
@@ -1036,15 +1079,15 @@ function SettingsPageContent() {
         {/* MEMORY v2 */}
         <section id="memory-settings" className="mb-10 scroll-mt-24">
           <div className="mb-5">
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-gold">
+            <p className="eyebrow text-gold">
               Memory
             </p>
 
-            <h2 className="mt-2 text-xl font-semibold tracking-tight text-white">
+            <h2 className="mt-2 text-h2 text-white">
               What ANVIX remembers about you
             </h2>
 
-            <p className="mt-1 text-sm text-zinc-400">
+            <p className="mt-1 text-body text-zinc-400">
               After every few turns, ANVIX quietly notes durable facts
               from your chats — preferences, goals, projects — and uses
               the relevant ones in later chats.
@@ -1052,7 +1095,7 @@ function SettingsPageContent() {
           </div>
 
           <PanelCard as="div" className="sm:p-5">
-            <p className="text-xs leading-5 text-zinc-400">
+            <p className="text-small text-zinc-400">
               Memories are stored per user, only you can see them, and
               every one can be edited or deleted here. Deleting is
               permanent. Facts are only ever extracted from your own
@@ -1060,18 +1103,18 @@ function SettingsPageContent() {
             </p>
 
             {memoriesLoading ? (
-              <p className="mt-4 text-sm leading-6 text-zinc-400">
+              <p className="mt-4 text-body text-zinc-400">
                 Loading memories…
               </p>
             ) : memories === null ? (
-              <p className="mt-4 text-sm leading-6 text-zinc-400">
+              <p className="mt-4 text-body text-zinc-400">
                 Could not load memories. The memories table may not be
                 applied on this deployment yet.
               </p>
             ) : memories.length === 0 ? (
               <>
                 <EmptyStateArt kind="memories" />
-                <p className="mt-2 text-sm leading-6 text-zinc-400">
+                <p className="mt-2 text-body text-zinc-400">
                   No memories yet. Chat a little — after every{" "}
                   {MEMORY_EXTRACTION_EVERY_N_USER_TURNS}th message in a chat,
                   ANVIX may save a fact worth remembering.
@@ -1088,7 +1131,7 @@ function SettingsPageContent() {
                       <div className="flex flex-wrap items-center gap-2">
                         <label
                           htmlFor="memory-edit-input"
-                          className="text-xs text-zinc-400"
+                          className="text-micro text-zinc-400"
                         >
                           Edit memory
                         </label>
@@ -1119,10 +1162,10 @@ function SettingsPageContent() {
                     ) : (
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
-                          <p className="text-sm leading-6 text-zinc-200">
+                          <p className="text-body text-zinc-200">
                             {memory.fact}
                           </p>
-                          <p className="mt-0.5 text-xs text-zinc-400">
+                          <p className="mt-0.5 text-micro text-zinc-400">
                             Saved{" "}
                             {new Date(memory.createdAt).toLocaleDateString()}
                           </p>
@@ -1153,33 +1196,36 @@ function SettingsPageContent() {
               </ul>
             )}
             {memoriesStatus && (
-              <p className="mt-3 text-xs text-zinc-400">{memoriesStatus}</p>
+              <p className="mt-3 text-micro text-zinc-400">{memoriesStatus}</p>
             )}
           </PanelCard>
         </section>
 
         {/* NOTIFICATIONS + INSTALL */}
-        <section>
+        <section id="notifications-settings" className="scroll-mt-24">
           <div className="mb-5">
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-gold">
+            <p className="eyebrow text-gold">
               Notifications
             </p>
 
-            <h2 className="mt-2 text-xl font-semibold tracking-tight text-white">
+            <h2 className="mt-2 text-h2 text-white">
               Stay in the loop
             </h2>
 
-            <p className="mt-1 text-sm text-zinc-400">
-              Install ANVIX on this device and choose how it reaches you.
+            <p className="mt-1 text-body text-zinc-400">
+              Install ANVIX on this device and choose how it reaches
+              you. A card that says it is not set up yet is coming
+              soon — there is nothing you need to do for it, and the
+              rest of ANVIX works without it.
             </p>
           </div>
 
           <div className="grid gap-3 md:grid-cols-2">
             <PanelCard as="div">
-              <h3 className="text-sm font-semibold text-white">
+              <h3 className="text-h3 text-white">
                 Install ANVIX
               </h3>
-              <p className="mt-1 text-xs leading-5 text-zinc-400">
+              <p className="mt-1 text-small text-zinc-400">
                 Add ANVIX to your home screen for full-screen, app-like use.
               </p>
               <div className="mt-4">
@@ -1196,11 +1242,12 @@ function SettingsPageContent() {
         </section>
 
         {/* GITHUB */}
-        <section>
+        <section id="github-settings" className="scroll-mt-24">
           <GitHubPanel />
         </section>
 
         {/* KEYBOARD SHORTCUTS */}
+        <div id="keyboard-shortcuts" className="scroll-mt-24">
         <PanelCard>
           <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
             <div className="flex items-start gap-3">
@@ -1209,10 +1256,10 @@ function SettingsPageContent() {
               </div>
 
               <div>
-                <h3 className="text-sm font-semibold text-white">
+                <h3 className="text-h3 text-white">
                   Keyboard shortcuts
                 </h3>
-                <p className="mt-1 text-xs text-zinc-400">
+                <p className="mt-1 text-micro text-zinc-400">
                   Handy shortcuts for your workflow.
                 </p>
               </div>
@@ -1224,7 +1271,7 @@ function SettingsPageContent() {
                   key={shortcut.label}
                   className="flex items-center justify-between gap-3 border-b border-line-soft px-1 py-2 last:border-b-0"
                 >
-                  <span className="text-xs text-zinc-400">
+                  <span className="text-micro text-zinc-400">
                     {shortcut.label}
                   </span>
 
@@ -1232,7 +1279,7 @@ function SettingsPageContent() {
                     {shortcut.keys.map((key) => (
                       <kbd
                         key={key}
-                        className="rounded-lg border border-line bg-fill px-1.5 py-0.5 text-xs font-medium text-zinc-400"
+                        className="rounded-lg border border-line bg-fill px-1.5 py-0.5 text-micro font-medium text-zinc-400"
                       >
                         {key}
                       </kbd>
@@ -1243,6 +1290,7 @@ function SettingsPageContent() {
             </div>
           </div>
         </PanelCard>
+        </div>
       </div>
     </AppShell>
   );
