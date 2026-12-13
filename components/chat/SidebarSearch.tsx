@@ -3,6 +3,7 @@
 import type { RefObject } from "react";
 import { Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { TextInput } from "@/components/ui/text-input";
 
 /**
  * Sidebar history search — extracted render-only from ChatSidebar
@@ -32,23 +33,14 @@ export default function SidebarSearch({
         aria-hidden="true"
       />
 
-      <input
+      <TextInput
         ref={inputRef}
         type="search"
         value={query}
         onChange={(event) => onQueryChange(event.target.value)}
         placeholder="Search conversations  /"
         aria-label="Search conversations"
-        className="
-          w-full rounded-xl border
-          border-[#2A2A2E] bg-surface-2
-          py-2.5 pl-9 pr-9 text-xs
-          text-zinc-300 placeholder:text-zinc-400
-          outline-none transition
-          focus:border-gold/40
-          focus:bg-surface-3
-          focus:ring-2 focus:ring-gold/10
-        "
+        className="rounded-xl bg-surface-2 py-2.5 pl-9 pr-9 text-xs text-zinc-300 focus:bg-surface-3"
       />
 
       {query && (
