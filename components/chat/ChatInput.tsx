@@ -756,13 +756,13 @@ function ChatInput({
           <div
             className="
               relative flex w-full flex-col
-              rounded-2xl border border-zinc-800/90
+              rounded-card border border-line
               bg-surface-2 p-2
-              shadow-[0_8px_30px_rgba(0,0,0,0.22)]
+              shadow-card
               transition-[border-color,box-shadow]
               duration-200
-              focus-within:border-zinc-700
-              focus-within:shadow-[0_10px_34px_rgba(0,0,0,0.28)]
+              focus-within:border-line-strong
+              focus-within:shadow-card
               sm:p-2
             "
           >
@@ -777,7 +777,7 @@ function ChatInput({
                 place as the attach error above (inline red text
                 under the composer). */}
             {templateError && (
-              <p role="alert" className="mb-2 px-1 text-[11px] text-red-400">
+              <p role="alert" className="mb-2 px-1 text-xs text-red-400">
                 {templateError}
               </p>
             )}
@@ -785,12 +785,12 @@ function ChatInput({
             {/* Dictation (Wave 2): live interim line while listening
                 + mic error line. Same inline pattern as above. */}
             {dictationInterim && (
-              <p className="mb-2 px-1 text-[11px] italic leading-5 text-zinc-400">
+              <p className="mb-2 px-1 text-xs italic leading-5 text-zinc-400">
                 Listening… {dictationInterim}
               </p>
             )}
             {dictationError && (
-              <p role="alert" className="mb-2 px-1 text-[11px] text-red-400">
+              <p role="alert" className="mb-2 px-1 text-xs text-red-400">
                 {dictationError}
               </p>
             )}
@@ -853,16 +853,16 @@ function ChatInput({
                   text-xs font-medium transition-colors
                   focus-visible:outline-none
                   focus-visible:ring-2
-                  focus-visible:ring-gold/60
+                  focus-visible:ring-gold/70
                   disabled:cursor-not-allowed disabled:opacity-50
                   ${
                     webEnabled
-                      ? "border-gold/50 bg-gold/10 text-gold-hover"
-                      : "border-white/[0.08] bg-white/[0.03] text-zinc-400 hover:bg-white/[0.06] hover:text-zinc-200"
+                      ? "border-gold/40 bg-gold/10 text-gold-hover"
+                      : "border-line-soft bg-fill-soft text-zinc-400 hover:bg-fill hover:text-zinc-200"
                   }
                 `}
               >
-                <Globe className="h-3.5 w-3.5" aria-hidden="true" />
+                <Globe className="h-4 w-4" aria-hidden="true" />
                 Web
               </button>
 
@@ -883,16 +883,16 @@ function ChatInput({
                   text-xs font-medium transition-colors
                   focus-visible:outline-none
                   focus-visible:ring-2
-                  focus-visible:ring-gold/60
+                  focus-visible:ring-gold/70
                   disabled:cursor-not-allowed disabled:opacity-50
                   ${
                     researchEnabled
-                      ? "border-gold/50 bg-gold/10 text-gold-hover"
-                      : "border-white/[0.08] bg-white/[0.03] text-zinc-400 hover:bg-white/[0.06] hover:text-zinc-200"
+                      ? "border-gold/40 bg-gold/10 text-gold-hover"
+                      : "border-line-soft bg-fill-soft text-zinc-400 hover:bg-fill hover:text-zinc-200"
                   }
                 `}
               >
-                <Search className="h-3.5 w-3.5" aria-hidden="true" />
+                <Search className="h-4 w-4" aria-hidden="true" />
                 Research
               </button>
 
@@ -903,14 +903,14 @@ function ChatInput({
                 aria-label="Open model guide"
                 className="tap-target shrink-0 rounded-full"
               >
-                <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
+                <BookOpen className="h-4 w-4" aria-hidden="true" />
               </Button>
             </div>
 
             {/* P5 #9: today's research run is spent — visible before
                 the user types a question, not after a 429. */}
             {researchUsedToday && (
-              <p className="px-1 pb-1 text-[11px] text-zinc-400">
+              <p className="px-1 pb-1 text-xs text-zinc-400">
                 Research used today — returns tomorrow
               </p>
             )}
@@ -938,12 +938,12 @@ function ChatInput({
                   attachments.length >= MAX_ATTACHMENTS
                 }
                 onClick={() => fileInputRef.current?.click()}
-                className="tap-target mb-0.5 shrink-0 text-zinc-400 hover:bg-zinc-800/70 hover:text-zinc-200"
+                className="tap-target mb-0.5 shrink-0 text-zinc-400 hover:bg-fill-strong hover:text-zinc-200"
                 aria-label="Attach image or PDF"
                 title="Attach image or PDF (max 3, images downscaled to 768px, PDFs up to 3 MB)"
               >
                 <Paperclip
-                  className="h-[18px] w-[18px]"
+                  className="h-5 w-5"
                   strokeWidth={1.8}
                   aria-hidden="true"
                 />
@@ -957,13 +957,13 @@ function ChatInput({
                   onClick={() =>
                     setTemplateOpen((open) => !open)
                   }
-                  className="tap-target mb-0.5 shrink-0 text-zinc-400 hover:bg-zinc-800/70 hover:text-zinc-200"
+                  className="tap-target mb-0.5 shrink-0 text-zinc-400 hover:bg-fill-strong hover:text-zinc-200"
                   aria-label="Browse prompt templates"
                   aria-expanded={templateOpen}
                   title="Prompt templates — start from a ready prompt"
                 >
                   <LayoutTemplate
-                    className="h-[18px] w-[18px]"
+                    className="h-5 w-5"
                     strokeWidth={1.8}
                     aria-hidden="true"
                   />
@@ -999,13 +999,13 @@ function ChatInput({
                   onClick={() =>
                     setImagePromptOpen((open) => !open)
                   }
-                  className="tap-target mb-0.5 shrink-0 text-zinc-400 hover:bg-zinc-800/70 hover:text-zinc-200"
+                  className="tap-target mb-0.5 shrink-0 text-zinc-400 hover:bg-fill-strong hover:text-zinc-200"
                   aria-label="Generate an image"
                   aria-expanded={imagePromptOpen}
                   title="Generate an image (free community model)"
                 >
                   <ImagePlus
-                    className="h-[18px] w-[18px]"
+                    className="h-5 w-5"
                     strokeWidth={1.8}
                     aria-hidden="true"
                   />
@@ -1040,7 +1040,7 @@ function ChatInput({
                 className="
                   min-h-[36px] max-h-[120px] min-w-0 flex-1
                   resize-none overflow-y-auto bg-transparent
-                  px-0.5 py-1.5 text-[15px] leading-6
+                  px-0.5 py-1.5 text-base leading-6
                   text-zinc-100 outline-none
                   placeholder:text-zinc-400
                   disabled:cursor-wait disabled:opacity-70
@@ -1104,15 +1104,15 @@ function ChatInput({
                       ? "bg-zinc-200 text-black hover:bg-white active:scale-95"
                       : canSend
                         ? "bg-gold text-black hover:bg-gold-hover active:scale-95"
-                        : "cursor-not-allowed bg-zinc-800 text-zinc-400"
+                        : "cursor-not-allowed bg-fill-strong text-zinc-400"
                   }
                 `}
               >
                 {isGenerating ? (
                   <Square
-                    className="h-3.5 w-3.5"
+                    className="h-4 w-4"
                     fill="currentColor"
-                    strokeWidth={2}
+                    strokeWidth={1.8}
                     aria-hidden="true"
                   />
                 ) : isSubmitting ? (
@@ -1123,7 +1123,7 @@ function ChatInput({
                 ) : (
                   <ArrowUp
                     className="h-[16px] w-[16px]"
-                    strokeWidth={2.2}
+                    strokeWidth={1.8}
                     aria-hidden="true"
                   />
                 )}
