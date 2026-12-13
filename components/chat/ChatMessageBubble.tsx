@@ -36,9 +36,9 @@ import { Button } from "@/components/ui/button";
 const MarkdownContent = dynamic(() => import("./MarkdownContent"), {
   loading: () => (
     <div className="animate-pulse" aria-hidden="true">
-      <div className="mb-3 h-4 w-3/4 rounded bg-white/[0.06]" />
-      <div className="mb-3 h-4 w-full rounded bg-white/[0.06]" />
-      <div className="h-4 w-2/3 rounded bg-white/[0.06]" />
+      <div className="mb-3 h-4 w-3/4 rounded bg-fill" />
+      <div className="mb-3 h-4 w-full rounded bg-fill" />
+      <div className="h-4 w-2/3 rounded bg-fill" />
     </div>
   ),
 });
@@ -140,19 +140,19 @@ function AttachmentChips({
           className="
             inline-flex max-w-full items-center
             gap-1.5 rounded-lg border
-            border-white/10 bg-white/[0.05]
+            border-line bg-fill
             px-2 py-1
-            text-[11px] font-medium text-zinc-300
+            text-xs font-medium text-zinc-300
           "
         >
           {attachment.mimeType === "application/pdf" ? (
             <FileText
-              className="h-3 w-3 shrink-0 text-zinc-400"
+              className="h-4 w-4 shrink-0 text-zinc-400"
               aria-hidden="true"
             />
           ) : (
             <ImageIcon
-              className="h-3 w-3 shrink-0 text-zinc-400"
+              className="h-4 w-4 shrink-0 text-zinc-400"
               aria-hidden="true"
             />
           )}
@@ -180,7 +180,7 @@ function highlightFindMatches(text: string, query: string): ReactNode {
     if (at === -1) break;
     if (at > from) parts.push(text.slice(from, at));
     parts.push(
-      <mark key={key++} className="rounded bg-gold/45 text-inherit">
+      <mark key={key++} className="rounded bg-gold/40 text-inherit">
         {text.slice(at, at + needle.length)}
       </mark>
     );
@@ -250,13 +250,13 @@ const markdownComponents: Components = {
       codeProps?.className?.match(/language-([\w+-]+)/)?.[1];
 
     return (
-      <div className="my-4 min-w-0 overflow-hidden rounded-xl border border-white/10 bg-background">
+      <div className="my-4 min-w-0 overflow-hidden rounded-xl border border-line bg-background">
         <div className="
           flex min-h-10 items-center justify-between gap-3
-          border-b border-white/[0.07] bg-white/[0.025]
+          border-b border-line-soft bg-fill-soft
           px-3 py-2
         ">
-          <span className="truncate text-[11px] font-medium uppercase tracking-wider text-zinc-400">
+          <span className="truncate text-xs font-medium uppercase tracking-wider text-zinc-400">
             {language || "Code"}
           </span>
           <CopyButton
@@ -270,7 +270,7 @@ const markdownComponents: Components = {
           {...props}
           className="
             m-0 max-w-full overflow-x-auto p-4
-            text-[13px] leading-6 text-zinc-200
+            text-sm leading-6 text-zinc-200
             [tab-size:2]
           "
         >
@@ -290,8 +290,8 @@ const markdownComponents: Components = {
           isBlock
             ? `font-mono ${className || ""}`
             : `
-              rounded-md border border-white/[0.06]
-              bg-white/[0.07] px-1.5 py-0.5
+              rounded-lg border border-line-soft
+              bg-fill-strong px-1.5 py-0.5
               font-mono text-[0.9em] text-gold-hover
               ${className || ""}
             `
@@ -303,7 +303,7 @@ const markdownComponents: Components = {
   },
 
   table: ({ children, ...props }) => (
-    <div className="my-4 max-w-full overflow-x-auto rounded-xl border border-white/10">
+    <div className="my-4 max-w-full overflow-x-auto rounded-xl border border-line">
       <table
         {...props}
         className="w-full min-w-max border-collapse text-left text-sm"
@@ -317,7 +317,7 @@ const markdownComponents: Components = {
     <th
       {...props}
       className="
-        border-b border-white/10 bg-white/[0.04]
+        border-b border-line-soft bg-fill
         px-3 py-2.5 text-left font-semibold text-zinc-100
       "
     >
@@ -328,7 +328,7 @@ const markdownComponents: Components = {
   td: ({ children, ...props }) => (
     <td
       {...props}
-      className="border-b border-white/[0.06] px-3 py-2.5 text-zinc-300"
+      className="border-b border-line-soft px-3 py-2.5 text-zinc-300"
     >
       {children}
     </td>
@@ -455,10 +455,10 @@ function ChatMessageBubble({
           className="
             mt-1 flex h-8 w-8 shrink-0 items-center
             justify-center rounded-xl border
-            border-gold/25
-            bg-gradient-to-br from-gold/[0.13]
-            to-gold/[0.03]
-            shadow-[0_0_18px_rgba(212,175,55,0.06)]
+            border-gold/20
+            bg-gradient-to-br from-gold/20
+            to-gold/10
+            shadow-card
           "
           title="ANVIX AI"
         >
@@ -482,14 +482,14 @@ function ChatMessageBubble({
       >
         {isAssistant && (
           <div className="mb-2 flex min-h-4 items-center gap-2 px-1">
-            <span className="text-[10px] font-bold uppercase tracking-[0.17em] text-gold">
+            <span className="text-xs font-bold uppercase tracking-[0.17em] text-gold">
               ANVIX AI
             </span>
             <span
               className="h-1 w-1 rounded-full bg-zinc-700"
               aria-hidden="true"
             />
-            <span className="text-[10px] font-medium text-zinc-400">
+            <span className="text-xs font-medium text-zinc-400">
               Assistant
             </span>
           </div>
@@ -497,7 +497,7 @@ function ChatMessageBubble({
 
         <div
           className={`
-            relative min-w-0 rounded-2xl border
+            relative min-w-0 rounded-card border
             px-4 py-3 transition-colors duration-200
             sm:px-5 sm:py-4
             ${
@@ -511,17 +511,17 @@ function ChatMessageBubble({
             ${
               isAssistant
                 ? `
-                  rounded-tl-md border-white/[0.07]
+                  rounded-tl-md border-line
                   bg-surface-2/95 text-zinc-200
-                  shadow-[0_8px_30px_rgba(0,0,0,0.12)]
-                  hover:border-white/[0.12]
+                  shadow-card
+                  hover:border-line-strong
                 `
                 : `
                   rounded-tr-md border-gold/20
                   bg-gradient-to-br from-[#302E25]
                   to-[#24231F] text-zinc-100
-                  shadow-[0_8px_30px_rgba(0,0,0,0.10)]
-                  hover:border-gold/35
+                  shadow-card
+                  hover:border-gold/40
                 `
             }
           `}
@@ -529,8 +529,8 @@ function ChatMessageBubble({
           {/* Pinned chip (Wave 1 feature 3): visible without
               opening the action row, for both roles. */}
           {pinned ? (
-            <p className="mb-2 flex items-center gap-1.5 text-[11px] font-medium text-gold-hover">
-              <Pin className="h-3 w-3" aria-hidden="true" />
+            <p className="mb-2 flex items-center gap-1.5 text-xs font-medium text-gold-hover">
+              <Pin className="h-4 w-4" aria-hidden="true" />
               Pinned
             </p>
           ) : null}
@@ -538,10 +538,10 @@ function ChatMessageBubble({
           <div
             className={`
               min-w-0 break-words [overflow-wrap:anywhere]
-              text-[14px] leading-[1.8] sm:text-[15px]
+              text-sm leading-[1.8] sm:text-base
               ${
                 isAssistant
-                  ? "selection:bg-gold/25"
+                  ? "selection:bg-gold/20"
                   : "whitespace-pre-wrap selection:bg-zinc-500/30"
               }
             `}
@@ -633,9 +633,9 @@ function ChatMessageBubble({
                   className="
                     w-full resize-y rounded-lg border
                     border-gold/40 bg-black/30 px-3 py-2
-                    text-[14px] leading-[1.8] text-zinc-100
+                    text-sm leading-[1.8] text-zinc-100
                     outline-none focus:ring-2
-                    focus:ring-gold/60
+                    focus:ring-gold/70
                   "
                 />
                 <div className="mt-2 flex gap-2">
@@ -810,7 +810,7 @@ function ChatMessageBubble({
           className="
             mt-1 flex h-8 w-8 shrink-0 items-center
             justify-center rounded-xl border
-            border-white/[0.10] bg-[#202023] text-zinc-400
+            border-line-soft bg-[#202023] text-zinc-400
           "
           title="You"
         >
