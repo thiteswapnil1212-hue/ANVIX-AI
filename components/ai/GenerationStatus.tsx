@@ -16,7 +16,7 @@ interface GenerationStatusProps {
 
 const statusStyles = {
   loading: {
-    container: "border-zinc-800 bg-surface",
+    container: "border-line bg-surface",
     icon: "text-gold",
     title: "text-zinc-100",
     detail: "text-zinc-400",
@@ -60,12 +60,12 @@ export default function GenerationStatus({
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -6 }}
           transition={{ duration: 0.2, ease: "easeOut" }}
-          className={`mt-5 rounded-2xl border px-4 py-3.5 ${styles.container}`}
+          className={`mt-5 rounded-card border px-4 py-3.5 ${styles.container}`}
         >
           <div className="flex items-start gap-3">
             <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-black/20">
               <Icon
-                size={17}
+                size={16}
                 className={`${styles.icon} ${
                   status === "loading" ? "animate-spin" : ""
                 }`}
