@@ -158,7 +158,7 @@ function DashboardPageContent() {
           <div>
             <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-line-soft bg-surface-3/70 px-3 py-1.5 text-xs font-medium text-zinc-400">
               <Sparkles className="h-4 w-4 text-gold" />
-              AI Software Engineering Workspace
+              Your ANVIX home
             </div>
 
             <h1 className="text-3xl font-semibold tracking-tight text-white sm:text-4xl">
@@ -166,7 +166,7 @@ function DashboardPageContent() {
             </h1>
 
             <p className="mt-2 max-w-2xl text-sm leading-6 text-zinc-400">
-              Build, iterate, and ship software with ANVIX AI.
+              Ask questions, create things, and pick up where you left off.
             </p>
           </div>
 
