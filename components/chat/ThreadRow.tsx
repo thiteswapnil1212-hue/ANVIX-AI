@@ -112,7 +112,7 @@ export default function ThreadRow({
 
   return (
     <div className="group/thread relative">
-      <button
+      <Button variant="ghost"
         type="button"
         onClick={() => {
           if (renaming) return;
@@ -122,18 +122,11 @@ export default function ThreadRow({
         aria-current={active ? "page" : undefined}
         title={collapsed ? title : undefined}
         className={`
-          relative flex w-full items-start gap-2.5
-          rounded-xl py-2.5 pl-3 pr-9 text-left
-          transition-colors duration-150
-          focus-visible:outline-none
-          focus-visible:ring-1
-          focus-visible:ring-gold/70
-          ${
+relative h-auto w-full items-start justify-start gap-2.5 whitespace-normal rounded-xl py-2.5 pl-3 pr-9 text-left ${
             active
-              ? "bg-[#292821] text-white shadow-[inset_0_0_0_1px_rgba(212,175,55,0.10)]"
-              : "text-zinc-400 hover:bg-[#222225] hover:text-zinc-200"
-          }
-        `}
+              ? "bg-[#292821] text-white shadow-[inset_0_0_0_1px_rgba(212,175,55,0.10)] hover:bg-[#292821] hover:text-white"
+              : "text-zinc-400 hover:bg-fill hover:text-zinc-200"
+          }`}
       >
         {active && (
           <span
@@ -212,10 +205,10 @@ export default function ThreadRow({
             )}
           </div>
         )}
-      </button>
+      </Button>
 
       {!collapsed && !renaming && (
-        <button
+        <Button variant="ghost"
           type="button"
           aria-label={`Options for ${title}`}
           aria-expanded={menuOpen}
@@ -225,24 +218,14 @@ export default function ThreadRow({
             onToggleMenu(thread.id);
           }}
           className={`
-            absolute right-1.5 top-2
-            flex h-7 w-7 items-center justify-center
-            rounded-lg text-zinc-400
-            transition-colors
-            hover:bg-[#343438] hover:text-zinc-100
-            focus-visible:opacity-100
-            focus-visible:outline-none
-            focus-visible:ring-1
-            focus-visible:ring-gold/70
-            ${
+absolute right-1.5 top-2 h-7 w-7 rounded-lg text-zinc-400 hover:bg-fill-strong hover:text-zinc-100 focus-visible:opacity-100 ${
               menuOpen
-                ? "bg-[#343438] text-zinc-100 opacity-100"
+                ? "bg-fill-strong text-zinc-100 opacity-100"
                 : "opacity-0 group-hover/thread:opacity-100 max-md:opacity-100"
-            }
-          `}
+            }`}
         >
           <MoreHorizontal className="h-4 w-4" />
-        </button>
+        </Button>
       )}
 
       {menuOpen && !collapsed && (
@@ -374,24 +357,23 @@ export default function ThreadRow({
             Folder
           </p>
           <div className="mt-2 flex flex-wrap gap-1">
-            <button
+            <Button variant="ghost" size="xs"
               type="button"
               onClick={() => onCommitFolder(thread, null)}
               aria-pressed={!thread.folder}
               className={`
-                rounded-full border px-2.5 py-1 text-xs
-                font-medium transition-colors
+rounded-full border px-2.5 text-xs font-medium
                 ${
                   !thread.folder
-                    ? "border-gold/40 bg-gold/10 text-gold-hover"
+                    ? "border-gold/40 bg-gold/10 text-gold-hover hover:bg-gold/10 hover:text-gold-hover"
                     : "border-line text-zinc-400 hover:bg-fill-strong hover:text-zinc-200"
                 }
               `}
             >
               No folder
-            </button>
+            </Button>
             {folders.map((folder) => (
-              <button
+              <Button variant="ghost" size="xs"
                 key={folder.name}
                 type="button"
                 onClick={() => onCommitFolder(thread, folder.name)}
@@ -407,7 +389,7 @@ export default function ThreadRow({
                 `}
               >
                 {folder.name}
-              </button>
+              </Button>
             ))}
           </div>
           <div className="mt-2 flex gap-1.5">
@@ -468,17 +450,13 @@ export default function ThreadRow({
             </p>
           )}
 
-          <button
+          <Button variant="outline"
             type="button"
             onClick={onCloseOrganize}
-            className="h-auto 
-              mt-3 w-full rounded-lg border border-line
-              px-2.5 py-1.5 text-xs font-medium
-              text-zinc-300 transition hover:bg-fill-strong
-            "
+className="mt-3 h-auto w-full rounded-lg border-line px-2.5 py-1.5 text-xs font-medium text-zinc-300 hover:bg-fill-strong hover:text-zinc-300"
           >
             Done
-          </button>
+          </Button>
         </div>
       )}
     </div>
