@@ -43,15 +43,15 @@ export default function GenerationResultCard({
       initial={{ opacity: 0, y: 16, scale: 0.99 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
       transition={{ duration: 0.35, ease: "easeOut" }}
-      className="mt-6 overflow-hidden rounded-3xl border border-white/[0.08] bg-chat-canvas shadow-[0_20px_70px_rgba(0,0,0,0.35)]"
+      className="mt-6 overflow-hidden rounded-card border border-line bg-chat-canvas shadow-modal"
       aria-live="polite"
     >
       {/* Header */}
-      <div className="border-b border-white/[0.06] p-5 sm:p-6">
+      <div className="border-b border-line-soft p-5 sm:p-6">
         <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0">
-            <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-gold/20 bg-gold/[0.08] px-3 py-1.5 text-xs font-medium text-gold">
-              <Sparkles className="h-3.5 w-3.5" />
+            <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-gold/20 bg-gold/10 px-3 py-1.5 text-xs font-medium text-gold">
+              <Sparkles className="h-4 w-4" />
               Blueprint ready
             </div>
 
@@ -66,10 +66,10 @@ export default function GenerationResultCard({
 
           {/* Confidence — only when the source actually scored it. */}
           {result.confidence && (
-            <div className="shrink-0 rounded-2xl border border-white/[0.07] bg-white/[0.025] px-4 py-3 sm:min-w-[130px]">
+            <div className="shrink-0 rounded-card border border-line bg-fill-soft px-4 py-3 sm:min-w-[130px]">
               <div className="flex items-center justify-between gap-4">
                 <span className="text-xs text-zinc-400">Confidence</span>
-                <Cpu className="h-3.5 w-3.5 text-gold" />
+                <Cpu className="h-4 w-4 text-gold" />
               </div>
 
               <p className="mt-1 text-lg font-semibold text-gold">
@@ -81,12 +81,12 @@ export default function GenerationResultCard({
       </div>
 
       {/* Main Content */}
-      <div className="grid gap-px bg-white/[0.05] lg:grid-cols-[1.25fr_0.75fr]">
+      <div className="grid gap-px bg-fill lg:grid-cols-[1.25fr_0.75fr]">
         {/* Response */}
         <div className="bg-chat-canvas p-5 sm:p-6">
           <div className="flex items-center gap-2">
-            <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/[0.05]">
-              <Sparkles className="h-3.5 w-3.5 text-gold" />
+            <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-fill">
+              <Sparkles className="h-4 w-4 text-gold" />
             </div>
 
             <p className="text-xs font-medium uppercase tracking-[0.18em] text-zinc-400">
@@ -94,14 +94,14 @@ export default function GenerationResultCard({
             </p>
           </div>
 
-          <p className="mt-5 max-w-2xl text-[15px] leading-7 text-zinc-300">
+          <p className="mt-5 max-w-2xl text-base leading-7 text-zinc-300">
             {result.response}
           </p>
         </div>
 
         {/* Details — the stack only when the source listed one; the
             model row is always there. */}
-        <div className="space-y-px bg-white/[0.05]">
+        <div className="space-y-px bg-fill">
           {/* Stack */}
           {hasStack && (
             <div className="bg-chat-canvas p-5 sm:p-6">
@@ -113,7 +113,7 @@ export default function GenerationResultCard({
                 {result.stack!.map((item) => (
                   <span
                     key={item}
-                    className="rounded-lg border border-white/[0.07] bg-white/[0.035] px-2.5 py-1.5 text-xs font-medium text-zinc-300 transition-colors hover:border-gold/25 hover:text-gold"
+                    className="rounded-lg border border-line-soft bg-fill px-2.5 py-1.5 text-xs font-medium text-zinc-300 transition-colors hover:border-gold/20 hover:text-gold"
                   >
                     {item}
                   </span>
@@ -161,7 +161,7 @@ export default function GenerationResultCard({
 
       {/* Modules + CTA — the module list only when the source listed it;
           the Continue button always shows. */}
-      <div className="border-t border-white/[0.06] p-5 sm:p-6">
+      <div className="border-t border-line-soft p-5 sm:p-6">
         <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
           {hasModules ? (
             <div className="min-w-0">
@@ -177,9 +177,9 @@ export default function GenerationResultCard({
                 {result.modules!.map((module, index) => (
                   <div
                     key={module}
-                    className="flex items-center gap-2 rounded-xl border border-white/[0.07] bg-white/[0.025] px-3 py-2"
+                    className="flex items-center gap-2 rounded-xl border border-line-soft bg-fill-soft px-3 py-2"
                   >
-                    <span className="text-[10px] font-semibold text-gold">
+                    <span className="text-xs font-semibold text-gold">
                       {String(index + 1).padStart(2, "0")}
                     </span>
 
