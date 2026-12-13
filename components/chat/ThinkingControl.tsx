@@ -1,6 +1,7 @@
 "use client";
 
 import { Brain } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import type { ThinkingChoice } from "@/lib/chat-modes";
 
 /**
@@ -49,29 +50,20 @@ export default function ThinkingControl({
     ];
 
   return (
-    <button
+    <Button variant="ghost" size="sm"
       type="button"
       disabled={disabled}
       onClick={() => onThinkingSelect(next)}
       title={`Thinking: ${THINKING_LABELS[thinking]} — ${THINKING_HINTS[thinking]} Tap for ${THINKING_LABELS[next]} thinking.`}
       aria-label={`Thinking effort: ${THINKING_LABELS[thinking]}. Tap for ${THINKING_LABELS[next]} thinking.`}
-      className={`
-        flex shrink-0 items-center gap-1.5
-        rounded-full border px-3 py-1.5
-        text-xs font-medium transition-colors
-        focus-visible:outline-none
-        focus-visible:ring-2
-        focus-visible:ring-gold/70
-        disabled:cursor-not-allowed disabled:opacity-50
-        ${
+      className={`shrink-0 gap-1.5 rounded-full border px-3 text-xs ${
           thinking === "off"
             ? "border-line-soft bg-fill-soft text-zinc-400 hover:bg-fill hover:text-zinc-200"
-            : "border-gold/40 bg-gold/10 text-gold-hover"
-        }
-      `}
+            : "border-gold/40 bg-gold/10 text-gold-hover hover:bg-gold/10 hover:text-gold-hover"
+        }`}
     >
       <Brain className="h-4 w-4" aria-hidden="true" />
       Thinking: {THINKING_LABELS[thinking]}
-    </button>
+    </Button>
   );
 }
