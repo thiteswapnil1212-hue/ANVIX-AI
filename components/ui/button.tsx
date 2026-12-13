@@ -18,7 +18,7 @@ const buttonVariants = cva(
     "focus-visible:ring-2 focus-visible:ring-gold/70",
     "focus-visible:ring-offset-2 focus-visible:ring-offset-background",
     "active:translate-y-px",
-    "disabled:pointer-events-none disabled:opacity-50",
+    "disabled:cursor-not-allowed disabled:opacity-50",
     "aria-invalid:border-destructive",
     "motion-reduce:transition-none motion-reduce:transform-none",
     "[&_svg]:pointer-events-none [&_svg]:shrink-0",
