@@ -48,7 +48,7 @@ export default function AuthGate({ children }: { children: ReactNode }) {
 
   if (loading || !user) {
     return (
-      <main className="flex min-h-screen flex-col items-center justify-center bg-background px-4 text-center">
+      <main id="main-content" className="flex min-h-screen flex-col items-center justify-center bg-background px-4 text-center">
         <p className="text-sm font-semibold uppercase tracking-[0.4em] text-gold">
           ANVIX AI
         </p>
