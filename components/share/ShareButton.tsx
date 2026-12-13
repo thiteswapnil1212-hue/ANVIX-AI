@@ -220,7 +220,7 @@ export default function ShareButton({
         title={`Share ${resourceLabel}`}
        
       >
-        <Share2 className="h-3 w-3" />
+        <Share2 className="h-4 w-4" />
         <span className="hidden sm:inline">
           {ensuring ? "Saving…" : "Share"}
         </span>
@@ -233,14 +233,14 @@ export default function ShareButton({
           // but on a ≤352px viewport it would overflow — the cap
           // keeps it inside, same pattern as the AssistantPicker
           // menu's calc(100vw - 32px).
-          className="absolute right-0 z-50 mt-2 w-80 max-w-[calc(100vw-32px)] rounded-xl border border-zinc-800 bg-chat-canvas p-4 text-left shadow-2xl"
+          className="absolute right-0 z-50 mt-2 w-80 max-w-[calc(100vw-32px)] rounded-xl border border-line bg-chat-canvas p-4 text-left shadow-popover"
         >
           <div className="flex items-start justify-between gap-2">
             <div>
               <p className="text-xs font-semibold text-zinc-100">
                 Share {resourceLabel}
               </p>
-              <p className="mt-1 text-[10px] leading-4 text-zinc-400">
+              <p className="mt-1 text-xs leading-4 text-zinc-400">
                 Anyone with the link can open it read-only. Revoke the
                 link any time to close it.
               </p>
@@ -251,16 +251,16 @@ export default function ShareButton({
               aria-label="Close share panel"
               className="text-zinc-400 hover:text-zinc-300"
             >
-              <X className="h-3.5 w-3.5" />
+              <X className="h-4 w-4" />
             </Button>
           </div>
 
           {authLoading ? (
-            <p className="mt-4 text-[11px] text-zinc-400">
+            <p className="mt-4 text-xs text-zinc-400">
               Checking your account…
             </p>
           ) : !user ? (
-            <p className="mt-4 text-[11px] leading-5 text-zinc-400">
+            <p className="mt-4 text-xs leading-5 text-zinc-400">
               Sign in to share this {resourceType === "chat" ? "chat" : "project"} —{" "}
               <a href="/auth" className="text-gold underline">
                 sign in
@@ -271,7 +271,7 @@ export default function ShareButton({
             <>
               <div className="mt-4 flex gap-2">
                 <label className="flex-1">
-                  <span className="text-[9px] uppercase tracking-[0.14em] text-zinc-400">
+                  <span className="text-xs uppercase tracking-[0.14em] text-zinc-400">
                     Link expires
                   </span>
                   <select
@@ -279,7 +279,7 @@ export default function ShareButton({
                     onChange={(event) =>
                       setExpiry(event.target.value as ShareExpiryOption["id"])
                     }
-                    className="mt-1 w-full rounded-lg border border-zinc-800 bg-chat-canvas px-2 py-1.5 text-[11px] text-zinc-200 outline-none"
+                    className="mt-1 w-full rounded-lg border border-line bg-chat-canvas px-2 py-1.5 text-xs text-zinc-200 outline-none"
                   >
                     {SHARE_EXPIRY_OPTIONS.map((option) => (
                       <option key={option.id} value={option.id}>
@@ -290,7 +290,7 @@ export default function ShareButton({
                 </label>
 
                 <label className="flex-1">
-                  <span className="text-[9px] uppercase tracking-[0.14em] text-zinc-400">
+                  <span className="text-xs uppercase tracking-[0.14em] text-zinc-400">
                     Visitors can
                   </span>
                   <select
@@ -298,7 +298,7 @@ export default function ShareButton({
                     onChange={(event) =>
                       setPermission(event.target.value as SharePermission)
                     }
-                    className="mt-1 w-full rounded-lg border border-zinc-800 bg-chat-canvas px-2 py-1.5 text-[11px] text-zinc-200 outline-none"
+                    className="mt-1 w-full rounded-lg border border-line bg-chat-canvas px-2 py-1.5 text-xs text-zinc-200 outline-none"
                   >
                     <option value="view">View only</option>
                     <option value="comment">View + comment</option>
@@ -312,24 +312,24 @@ export default function ShareButton({
                 disabled={creating}
                 className="mt-3 w-full"
               >
-                <Link2 className="h-3 w-3" />
+                <Link2 className="h-4 w-4" />
                 {creating ? "Creating link…" : "Create share link"}
               </Button>
 
               {error && (
-                <p className="mt-3 text-[11px] leading-4 text-red-300">
+                <p className="mt-3 text-xs leading-4 text-red-300">
                   {error}
                 </p>
               )}
 
               <div className="mt-4 space-y-2">
                 {loadingShares && (
-                  <p className="text-[11px] text-zinc-400">
+                  <p className="text-xs text-zinc-400">
                     Loading your links…
                   </p>
                 )}
                 {!loadingShares && shares !== null && shares.length === 0 && (
-                  <p className="text-[11px] text-zinc-400">
+                  <p className="text-xs text-zinc-400">
                     No links yet for this {resourceType}.
                   </p>
                 )}
@@ -339,14 +339,14 @@ export default function ShareButton({
                   return (
                     <div
                       key={share.id}
-                      className="rounded-lg border border-zinc-800 bg-chat-canvas px-3 py-2"
+                      className="rounded-lg border border-line bg-chat-canvas px-3 py-2"
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <p className="min-w-0 truncate font-mono text-[10px] text-zinc-400">
+                        <p className="min-w-0 truncate font-mono text-xs text-zinc-400">
                           /share/{share.token.slice(0, 12)}…
                         </p>
                         <span
-                          className={`shrink-0 text-[9px] font-medium ${
+                          className={`shrink-0 text-xs font-medium ${
                             live ? "text-emerald-400" : "text-zinc-400"
                           }`}
                         >
@@ -358,7 +358,7 @@ export default function ShareButton({
                               : "Live"}
                         </span>
                       </div>
-                      <p className="mt-1 text-[9px] text-zinc-400">
+                      <p className="mt-1 text-xs text-zinc-400">
                         {share.permission === "comment"
                           ? "View + comment"
                           : "View only"}
@@ -382,12 +382,12 @@ export default function ShareButton({
                         >
                           {copiedToken === share.token ? (
                             <>
-                              <Check className="h-3 w-3 text-emerald-400" />
+                              <Check className="h-4 w-4 text-emerald-400" />
                               Copied
                             </>
                           ) : (
                             <>
-                              <Link2 className="h-3 w-3" />
+                              <Link2 className="h-4 w-4" />
                               Copy link
                             </>
                           )}
@@ -409,7 +409,7 @@ export default function ShareButton({
               </div>
 
               {liveShares.length > 0 && (
-                <p className="mt-3 text-[9px] leading-4 text-zinc-400">
+                <p className="mt-3 text-xs leading-4 text-zinc-400">
                   Shared links are public: anyone with the link can read
                   this {resourceType}. Don&apos;t share chats with private
                   information.
