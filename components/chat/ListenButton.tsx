@@ -19,7 +19,14 @@ import { Button } from "@/components/ui/button";
  * stays tappable (P5 #8) — tapping retries the read-aloud instead
  * of staying disabled for that message.
  */
-export default function ListenButton({ text }: { text: string }) {
+export default function ListenButton({
+  text,
+  compact = false,
+}: {
+  text: string;
+  /** UX item 12: ghost/sm style matching the message action row. */
+  compact?: boolean;
+}) {
   const [state, setState] = useState<
     "idle" | "loading" | "playing" | "error"
   >("idle");
@@ -75,7 +82,9 @@ export default function ListenButton({ text }: { text: string }) {
 
   return (
     <span className="inline-flex items-center gap-1.5">
-      <Button variant="secondary" size="lg"
+      <Button
+        variant={compact ? "ghost" : "secondary"}
+        size={compact ? "sm" : "lg"}
         type="button"
         onClick={() => void handleClick()}
         aria-label={label}
@@ -84,7 +93,11 @@ export default function ListenButton({ text }: { text: string }) {
             ? "Stop reading aloud"
             : "Listen to this reply"
         }
-        className="tap-target"
+        className={
+          compact
+            ? "gap-1 rounded-lg px-2 text-micro text-zinc-400 hover:bg-gold/10 hover:text-gold-hover"
+            : "tap-target"
+        }
       >
         {state === "playing" ? (
           <Square
@@ -98,7 +111,7 @@ export default function ListenButton({ text }: { text: string }) {
         <span>{label}</span>
       </Button>
       {state === "playing" && source === "browser" ? (
-        <span className="text-xs text-zinc-400">
+        <span className="text-micro text-zinc-400">
           Browser voice — Gemini voice unavailable
         </span>
       ) : null}
