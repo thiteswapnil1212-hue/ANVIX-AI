@@ -465,9 +465,9 @@ function GeneratePageContent() {
                 aria-busy="true"
                 className="
                   overflow-hidden
-                  rounded-2xl
+                  rounded-card
                   border
-                  border-gold/15
+                  border-gold/20
                   bg-chat-canvas
                 "
               >
@@ -476,7 +476,7 @@ function GeneratePageContent() {
                 />
 
                 {(streamNote || streamedFiles.length > 0 || streamAutoFix) && (
-                  <div className="border-t border-white/[0.06] px-5 py-4">
+                  <div className="border-t border-line-soft px-5 py-4">
                     {streamNote && (
                       <p className="text-xs text-zinc-400">{streamNote}</p>
                     )}
@@ -486,7 +486,7 @@ function GeneratePageContent() {
                         {streamedFiles.map((path) => (
                           <li
                             key={path}
-                            className="truncate font-mono text-[11px] text-zinc-400"
+                            className="truncate font-mono text-xs text-zinc-400"
                           >
                             {path}
                           </li>
@@ -542,7 +542,7 @@ function GeneratePageContent() {
                     className="mt-3 text-xs text-red-200 hover:text-white"
                   >
                     Try again
-                    <ArrowRight className="h-3.5 w-3.5" />
+                    <ArrowRight className="h-4 w-4" />
                   </Button>
                   {showClassicBuildOption && (
                     <Button variant="outline"
@@ -552,7 +552,7 @@ function GeneratePageContent() {
                       className="mt-2 rounded-full"
                     >
                       Try the classic build instead
-                      <ArrowRight className="h-3.5 w-3.5" />
+                      <ArrowRight className="h-4 w-4" />
                     </Button>
                   )}
                 </div>
@@ -563,7 +563,7 @@ function GeneratePageContent() {
 
             {!isSubmitting && !errorMessage && (
               <div className="flex justify-center">
-                <p className="text-[11px] text-zinc-400">
+                <p className="text-xs text-zinc-400">
                   <span className="text-zinc-400">
                     Ctrl
                   </span>
