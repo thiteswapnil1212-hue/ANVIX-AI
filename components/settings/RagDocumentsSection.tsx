@@ -7,6 +7,11 @@ import { getAuthHeaders } from "@/lib/api/auth-headers";
 import { fetchSpaces, type Space } from "@/lib/chat/spaces-api";
 import { EmptyStateArt } from "@/components/settings/SettingsArt";
 import { Button } from "@/components/ui/button";
+import {
+  RAG_ALLOWED_EXTENSIONS,
+  RAG_MAX_DOCUMENTS_PER_USER,
+  RAG_MAX_FILE_MB,
+} from "@/lib/ui-limits";
 
 interface RagDocument {
   id: string;
@@ -172,14 +177,15 @@ export default function RagDocumentsSection() {
       <p className="text-sm leading-6 text-zinc-400">
         Upload documents chat can answer from — notes, guides, reference
         material. Chats use your documents automatically; chats inside a
-        Space use that Space&apos;s documents. .txt and .md only for now
-        (no PDF yet), 1 MB per file, max 10 documents.
+        Space use that Space&apos;s documents. {RAG_ALLOWED_EXTENSIONS.join(" and ")}{" "}
+        only for now (no PDF yet), {RAG_MAX_FILE_MB} MB per file, max{" "}
+        {RAG_MAX_DOCUMENTS_PER_USER} documents.
       </p>
 
       <input
         ref={fileInputRef}
         type="file"
-        accept=".txt,.md,text/plain,text/markdown"
+        accept={`${RAG_ALLOWED_EXTENSIONS.join(",")},text/plain,text/markdown`}
         className="hidden"
         aria-label="Choose a document to upload"
         onChange={(event) => {
@@ -197,7 +203,7 @@ export default function RagDocumentsSection() {
           value={uploadSpaceId}
           disabled={busy}
           onChange={(event) => setUploadSpaceId(event.target.value)}
-          className="h-10 rounded-lg border border-line bg-chat-canvas px-3 text-xs font-medium text-zinc-200 outline-none transition hover:border-gold/40 focus:border-gold/40 disabled:opacity-50"
+          className="h-10 rounded-lg border border-line bg-chat-canvas px-3 text-xs font-medium text-zinc-200 outline-none transition hover:border-gold/40 focus:border-gold/40 disabled:cursor-not-allowed disabled:opacity-50"
         >
           <option value="">My documents</option>
           {spaces.map((space) => (
@@ -223,11 +229,11 @@ export default function RagDocumentsSection() {
           <p className="text-sm text-zinc-400">No documents yet.</p>
         </>
       ) : (
-        <ul className="space-y-3">
+        <ul>
           {documents.map((document) => (
             <li
               key={document.id}
-              className="flex items-start justify-between gap-3 rounded-xl border border-line bg-chat-canvas p-4"
+              className="flex items-start justify-between gap-3 border-b border-line-soft px-1 py-3 last:border-b-0"
             >
               <div className="min-w-0">
                 <p className="flex items-center gap-2 text-sm font-medium text-zinc-100">
