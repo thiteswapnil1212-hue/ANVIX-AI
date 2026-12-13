@@ -11,9 +11,9 @@ import {
   Lightbulb,
   RotateCcw,
   WandSparkles,
-  LayoutDashboard,
-  FileText,
-  HeartPulse,
+  Store,
+  Wallet,
+  GraduationCap,
 } from "lucide-react";
 
 import GenerateButton from "@/features/landing/GenerateButton";
@@ -52,25 +52,25 @@ type Status = "idle" | "loading" | "success" | "error";
 
 const examples = [
   {
-    title: "SaaS CRM",
-    icon: LayoutDashboard,
-    description: "Manage customers and sales",
+    title: "Page for my shop",
+    icon: Store,
+    description: "Show what you sell, with prices",
     prompt:
-      "Build a SaaS CRM using Next.js and Supabase with authentication, customer management, sales pipelines, analytics dashboard, and a responsive UI.",
+      "Make a simple page for my small shop: what we sell, prices, opening hours, our address, and a button to message us on WhatsApp. Keep it friendly and easy to read on a phone.",
   },
   {
-    title: "AI Resume Builder",
-    icon: FileText,
-    description: "Create smarter resumes",
+    title: "Household expense tracker",
+    icon: Wallet,
+    description: "Keep track of monthly spending",
     prompt:
-      "Create an AI Resume Builder with Next.js, user authentication, AI-powered resume suggestions, editable templates, PDF export, and Stripe subscriptions.",
+      "Make a simple household expense tracker where I can add what I spent, pick a category like groceries, travel, or bills, and see my total for the month at a glance.",
   },
   {
-    title: "Hospital Dashboard",
-    icon: HeartPulse,
-    description: "Organize hospital operations",
+    title: "Study quiz",
+    icon: GraduationCap,
+    description: "Practise questions and check answers",
     prompt:
-      "Design a Hospital Management Dashboard with patient records, doctor schedules, appointment booking, billing, analytics, and role-based access.",
+      "Make a friendly study quiz app where I can pick a topic, answer one question at a time, see right away if I was correct, and get my score at the end.",
   },
 ];
 
@@ -166,7 +166,7 @@ export default function PromptEditor() {
 
     setLoading(true);
     setStatus("loading");
-    setStatusMessage("Building your product blueprint...");
+    setStatusMessage("Making your first version...");
     setStatusDetail(
       "Organizing your idea, features, and technical direction."
     );
@@ -178,13 +178,13 @@ export default function PromptEditor() {
       setSubmittedPrompt(trimmedPrompt);
       setResult(data.result);
       setStatus("success");
-      setStatusMessage("Your blueprint is ready.");
+      setStatusMessage("Your first version is ready.");
       setStatusDetail(
         "Review your product plan and refine your idea whenever you like."
       );
     } catch (error) {
       setStatus("error");
-      setStatusMessage("We couldn't generate your blueprint.");
+      setStatusMessage("We could not make that just now. Please try again.");
       setStatusDetail(
         error instanceof Error
           ? error.message
@@ -230,7 +230,7 @@ export default function PromptEditor() {
         className="
           pointer-events-none absolute
           -bottom-40 -left-32 h-72 w-72
-          rounded-full bg-amber-500/[0.04]
+          rounded-full bg-gold/10
           blur-[90px]
         "
       />
@@ -250,7 +250,7 @@ export default function PromptEditor() {
                 shadow-card
               "
             >
-              <WandSparkles className="h-5 w-5" />
+              <WandSparkles className="h-5 w-5" strokeWidth={1.8} />
             </div>
 
             <div className="min-w-0">
@@ -270,14 +270,14 @@ export default function PromptEditor() {
                     text-gold
                   "
                 >
-                  <Sparkles className="h-4 w-4" />
+                  <Sparkles className="h-4 w-4" strokeWidth={1.8} />
                   AI powered
                 </span>
               </div>
 
               <p className="mt-1.5 max-w-lg text-sm leading-6 text-zinc-400">
-                Turn your rough idea into a structured product
-                blueprint with features and a technical direction.
+                Tell ANVIX what you would like, in plain words.
+                It will make a first version you can change.
               </p>
             </div>
           </div>
@@ -290,7 +290,7 @@ export default function PromptEditor() {
               text-xs text-zinc-400 sm:flex
             "
           >
-            <Sparkles className="h-4 w-4 text-gold" />
+            <Sparkles className="h-4 w-4 text-gold" strokeWidth={1.8} />
             Gemini 3.5 Flash-Lite
           </div>
         </div>
@@ -310,7 +310,7 @@ export default function PromptEditor() {
             <div className="flex items-center gap-2">
               <span className="h-2 w-2 rounded-full bg-gold" />
               <span className="text-xs font-medium text-zinc-400">
-                Your product idea
+                Your idea
               </span>
             </div>
 
@@ -320,7 +320,7 @@ export default function PromptEditor() {
               disabled={loading || !prompt}
               className="text-xs text-zinc-400 hover:bg-fill hover:text-zinc-200"
             >
-              <RotateCcw className="h-4 w-4" />
+              <RotateCcw className="h-4 w-4" strokeWidth={1.8} />
               Clear
             </Button>
           </div>
@@ -345,9 +345,9 @@ export default function PromptEditor() {
             rows={7}
             maxLength={MAX_CHARS}
             disabled={loading}
-            placeholder={`What do you want to build?
+            placeholder={`What would you like to make?
 
-Describe your product, who it's for, the features you need, and any preferred technologies...`}
+For example: a page for my shop, a tracker for my expenses, or a quiz for my class...`}
             className="
               min-h-[210px] w-full resize-y
               bg-transparent px-4 py-5
@@ -359,7 +359,7 @@ Describe your product, who it's for, the features you need, and any preferred te
               sm:min-h-[230px] sm:px-5
               sm:text-base
             "
-            aria-label="Describe your product idea"
+            aria-label="Describe what you would like to make"
           />
 
           {/* Editor footer */}
@@ -379,7 +379,7 @@ Describe your product, who it's for, the features you need, and any preferred te
             <div className="flex flex-wrap items-center justify-between gap-3">
               <span className="inline-flex items-center gap-2 text-xs text-zinc-400">
                 <span className="flex items-center gap-1 rounded-lg border border-line-soft bg-fill px-1.5 py-1">
-                  <Command className="h-4 w-4" />
+                  <Command className="h-4 w-4" strokeWidth={1.8} />
                   <span>Ctrl</span>
                 </span>
                 <span>+</span>
@@ -411,7 +411,7 @@ Describe your product, who it's for, the features you need, and any preferred te
         {/* Example prompts */}
         <div className="mt-6">
           <div className="mb-3 flex items-center gap-2">
-            <Lightbulb className="h-4 w-4 text-gold" />
+            <Lightbulb className="h-4 w-4 text-gold" strokeWidth={1.8} />
 
             <p className="text-xs font-semibold uppercase tracking-[0.13em] text-zinc-400">
               Need inspiration?
@@ -447,9 +447,9 @@ Describe your product, who it's for, the features you need, and any preferred te
                     "
                   >
                     {active ? (
-                      <Check className="h-4 w-4 text-gold" />
+                      <Check className="h-4 w-4 text-gold" strokeWidth={1.8} />
                     ) : (
-                      <example.icon className="h-4 w-4" />
+                      <example.icon className="h-4 w-4" strokeWidth={1.8} />
                     )}
                   </div>
 
@@ -498,9 +498,9 @@ Describe your product, who it's for, the features you need, and any preferred te
 
         {/* Bottom note */}
         <p className="mt-4 text-center text-xs leading-5 text-zinc-400">
-          <Sparkles className="mr-1 inline h-4 w-4 text-gold/70" />
-          Your idea is the starting point. Review and refine
-          the generated blueprint before building.
+          <Sparkles className="mr-1 inline h-4 w-4 text-gold/70" strokeWidth={1.8} />
+          Your words are the starting point. You can ask ANVIX
+          to change anything after the first version.
         </p>
       </div>
     </section>
