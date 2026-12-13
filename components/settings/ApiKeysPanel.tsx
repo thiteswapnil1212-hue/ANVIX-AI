@@ -5,6 +5,11 @@ import { useAuth } from "@/components/auth/AuthProvider";
 import { getAuthHeaders } from "@/lib/api/auth-headers";
 import { EmptyStateArt } from "@/components/settings/SettingsArt";
 import { Button } from "@/components/ui/button";
+import { TextInput } from "@/components/ui/text-input";
+import {
+  API_KEY_DAILY_CAP,
+  API_KEY_RATE_LIMIT_PER_MIN,
+} from "@/lib/ui-limits";
 
 /**
  * Public API keys (anvix_live_...) — list, create, revoke.
@@ -206,14 +211,14 @@ export default function ApiKeysPanel() {
           New key name
         </label>
         <div className="mt-2 flex flex-wrap gap-3">
-          <input
+          <TextInput
             id="public-api-key-name"
             type="text"
             autoComplete="off"
             value={name}
             onChange={(event) => setName(event.target.value)}
             placeholder="Default key"
-            className="h-10 min-w-56 flex-1 rounded-lg border border-line bg-chat-canvas px-3 text-sm text-zinc-100 outline-none transition placeholder:text-zinc-400 focus:border-gold/40"
+            className="flex-1"
           />
           <Button
             type="button"
@@ -238,16 +243,17 @@ export default function ApiKeysPanel() {
         <>
           <EmptyStateArt kind="api-keys" />
           <p className="text-sm leading-6 text-zinc-400">
-            No API keys yet. Each key is limited to 30 requests per minute
-            and 100 per day on the shared quota.
+            No API keys yet. Each key is limited to{" "}
+            {API_KEY_RATE_LIMIT_PER_MIN} requests per minute and{" "}
+            {API_KEY_DAILY_CAP} per day on the shared quota.
           </p>
         </>
       ) : (
-        <ul className="space-y-3">
+        <ul>
           {keys.map((key) => (
             <li
               key={key.id}
-              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line-soft bg-black/20 px-4 py-3"
+              className="flex flex-wrap items-center justify-between gap-3 border-b border-line-soft px-1 py-3 last:border-b-0"
             >
               <div className="min-w-0">
                 <p className="truncate text-sm font-medium text-zinc-100">
