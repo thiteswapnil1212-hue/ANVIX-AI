@@ -17,14 +17,11 @@ import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { accountInitials } from "@/lib/account-initials";
 import { Button } from "@/components/ui/button";
+import { NAV_LINKS, isNavLinkActive } from "@/lib/nav-links";
 
-const links = [
-  { href: "/generate", label: "Generate" },
-  { href: "/chat", label: "Chat" },
-  { href: "/assistants", label: "Assistants" },
-  { href: "/dashboard", label: "Dashboard" },
-  { href: "/pricing", label: "Pricing" },
-];
+// H-11/H-18: links come from the one NAV_LINKS source (lib/nav-links)
+// mapped to desktop + mobile below; Settings is included, Calendar is
+// decision-gated there (dead-end route).
 
 export default function Navbar() {
   const pathname = usePathname();
@@ -50,16 +47,11 @@ export default function Navbar() {
 
   const isAuthPage = pathname === "/auth";
 
-  // Chat is a full-screen app (rebuild, Option A — extended to
-  // desktop 2026-12-01): the global Navbar hides on /chat at every
-  // viewport, so the 68px bar no longer eats message space — the
-  // chat's own sidebar is the only chrome. The Generate /
-  // Assistants / Dashboard / Pricing links stay reachable
-  // from every other page, and the sidebar footer still shows the
-  // account on /chat.
-  // A4 item 14: Calendar is out of the nav until the /calendar
-  // build lands — the page is a dead end today ("not available on
-  // this deployment yet"), so no nav item may lead to it.
+  // H-12: chat keeps its own collapsed top bar (ChatLayout header:
+  // logo home + inline section links on desktop + SectionsMenu,
+  // which maps the same NAV_LINKS incl. Settings), so the global
+  // Navbar stays hidden on /chat instead of stacking a second bar
+  // over the message space. Wayfinding out of chat is never lost.
   const isChatPage = pathname === "/chat" || pathname.startsWith("/chat/");
 
   const closeMenu = useCallback(() => {
@@ -91,16 +83,7 @@ export default function Navbar() {
   }, [signOut, signingOut]);
 
   const isActive = useCallback(
-    (href: string) => {
-      if (href === "/dashboard") {
-        return (
-          pathname === "/dashboard" ||
-          pathname.startsWith("/dashboard/")
-        );
-      }
-
-      return pathname === href;
-    },
+    (href: string) => isNavLinkActive(href, pathname),
     [pathname]
   );
 
@@ -162,7 +145,7 @@ export default function Navbar() {
 
   return (
     <header
-      className={`sticky top-0 z-50 w-full border-b border-white/[0.08] bg-black backdrop-blur-md shadow-[0_8px_30px_rgba(0,0,0,0.18)] ${
+      className={`sticky top-0 z-50 w-full border-b border-line-soft bg-black backdrop-blur-md shadow-card ${
         isChatPage ? "hidden" : ""
       }`}
     >
@@ -183,7 +166,7 @@ export default function Navbar() {
             className="h-9 w-9 object-contain transition-transform duration-200 group-hover:scale-105 sm:h-10 sm:w-10"
           />
 
-          <span className="text-[16px] font-semibold tracking-tight text-white sm:text-[17px]">
+          <span className="text-base font-semibold tracking-tight text-white sm:text-lg">
             ANVIX <span className="text-gold">AI</span>
           </span>
         </Link>
@@ -193,8 +176,8 @@ export default function Navbar() {
           aria-label="Main navigation"
           className="absolute left-1/2 hidden -translate-x-1/2 md:block"
         >
-          <div className="flex items-center gap-1 rounded-xl border border-white/[0.08] bg-white/[0.025] p-1">
-            {links.map((link) => {
+          <div className="flex items-center gap-1 rounded-xl border border-line-soft bg-fill-soft p-1">
+            {NAV_LINKS.map((link) => {
               const active = isActive(link.href);
 
               return (
@@ -202,10 +185,10 @@ export default function Navbar() {
                   key={link.href}
                   href={link.href}
                   aria-current={active ? "page" : undefined}
-                  className={`relative rounded-lg px-4 py-2 text-[13px] font-medium transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gold/70 ${
+                  className={`relative rounded-lg px-2.5 py-2 text-xs font-medium lg:px-4 lg:text-sm transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gold/70 ${
                     active
-                      ? "bg-white/[0.09] text-white"
-                      : "text-zinc-400 hover:bg-white/[0.045] hover:text-white"
+                      ? "bg-fill-strong text-white"
+                      : "text-zinc-400 hover:bg-fill hover:text-white"
                   }`}
                 >
                   {link.label}
@@ -245,7 +228,7 @@ export default function Navbar() {
                   generic person glyph. */}
               <span
                 aria-hidden="true"
-                className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-gold text-[10px] font-bold text-black"
+                className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-gold text-xs font-bold text-black"
               >
                 {initials}
               </span>
@@ -269,16 +252,16 @@ export default function Navbar() {
                 <div
                   role="menu"
                   aria-label="Account menu"
-                  className="absolute right-0 top-full z-50 mt-2 w-64 rounded-xl border border-white/[0.09] bg-surface p-2 shadow-[0_15px_40px_rgba(0,0,0,0.45)]"
+                  className="absolute right-0 top-full z-50 mt-2 w-64 rounded-xl border border-line-soft bg-surface p-2 shadow-popover"
                 >
-                  <p className="truncate px-3 pb-1 pt-2 text-[13px] text-zinc-400">
+                  <p className="truncate px-3 pb-1 pt-2 text-sm text-zinc-400">
                     {user.email ?? "Signed in"}
                   </p>
                   <Link
                     href="/settings"
                     role="menuitem"
                     onClick={closeAccountMenu}
-                    className="flex min-h-10 items-center gap-2.5 rounded-lg px-3 text-sm font-medium text-zinc-200 transition-colors hover:bg-white/[0.06] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gold/70"
+                    className="flex min-h-10 items-center gap-2.5 rounded-lg px-3 text-sm font-medium text-zinc-200 transition-colors hover:bg-fill hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gold/70"
                   >
                     <Settings className="h-4 w-4 text-zinc-400" aria-hidden="true" strokeWidth={1.8} />
                     Settings
@@ -288,13 +271,13 @@ export default function Navbar() {
                     role="menuitem"
                     onClick={handleSignOut}
                     disabled={signingOut}
-                    className="flex min-h-10 w-full items-center gap-2.5 rounded-lg px-3 text-sm font-medium text-zinc-200 transition-colors hover:bg-white/[0.06] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gold/70 disabled:opacity-60"
+                    className="flex min-h-10 w-full items-center gap-2.5 rounded-lg px-3 text-sm font-medium text-zinc-200 transition-colors hover:bg-fill hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gold/70 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <LogOut className="h-4 w-4 text-zinc-400" aria-hidden="true" strokeWidth={1.8} />
                     {signingOut ? "Signing out…" : "Sign out"}
                   </button>
                   {signOutFailed && (
-                    <p role="alert" className="px-3 pb-1 pt-1 text-[12px] leading-5 text-red-400">
+                    <p role="alert" className="px-3 pb-1 pt-1 text-xs leading-5 text-red-400">
                       Couldn&apos;t sign out. Check your connection and
                       try again.
                     </p>
@@ -307,7 +290,7 @@ export default function Navbar() {
           <Link
             href="/auth"
             aria-current={isAuthPage ? "page" : undefined}
-            className="hidden items-center gap-2 rounded-lg border border-gold/40 bg-gold px-4 py-2 text-[13px] font-semibold text-black transition-colors hover:bg-gold-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/70 focus-visible:ring-offset-2 focus-visible:ring-offset-black md:flex"
+            className="hidden items-center gap-2 rounded-lg border border-gold/40 bg-gold px-4 py-2 text-sm font-semibold text-black transition-colors hover:bg-gold-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/70 focus-visible:ring-offset-2 focus-visible:ring-offset-black md:flex"
           >
             <LogIn className="h-4 w-4" aria-hidden="true" strokeWidth={1.8} />
             <span>Sign In</span>
@@ -335,7 +318,7 @@ export default function Navbar() {
       <div
         id="mobile-navigation"
         aria-hidden={!mobileOpen}
-        className={`grid overflow-hidden border-t border-white/[0.07] bg-black/95 transition-[grid-template-rows,opacity] duration-200 motion-reduce:transition-none md:hidden ${
+        className={`grid overflow-hidden border-t border-line-soft bg-black/95 transition-[grid-template-rows,opacity] duration-200 motion-reduce:transition-none md:hidden ${
           mobileOpen
             ? "grid-rows-[1fr] opacity-100"
             : "pointer-events-none grid-rows-[0fr] opacity-0"
@@ -343,9 +326,9 @@ export default function Navbar() {
       >
         <div className="min-h-0">
           <nav aria-label="Mobile navigation" className="px-4 py-3 sm:px-6">
-            <div className="rounded-2xl border border-white/[0.09] bg-white/[0.02] p-2 shadow-[0_15px_40px_rgba(0,0,0,0.25)]">
+            <div className="rounded-2xl border border-line-soft bg-fill-soft p-2 shadow-popover">
               <div className="space-y-1">
-                {links.map((link) => {
+                {NAV_LINKS.map((link) => {
                   const active = isActive(link.href);
 
                   return (
@@ -357,8 +340,8 @@ export default function Navbar() {
                       onClick={closeMenu}
                       className={`flex min-h-12 items-center justify-between rounded-xl px-4 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gold/70 ${
                         active
-                          ? "bg-white/[0.08] text-white"
-                          : "text-zinc-400 hover:bg-white/[0.045] hover:text-white"
+                          ? "bg-fill-strong text-white"
+                          : "text-zinc-400 hover:bg-fill hover:text-white"
                       }`}
                     >
                       <span>{link.label}</span>
@@ -387,11 +370,11 @@ export default function Navbar() {
               </div>
 
               {/* Mobile account action */}
-              <div className="mt-2 border-t border-white/[0.07] pt-2">
+              <div className="mt-2 border-t border-line-soft pt-2">
                 {authLoading ? (
                   <span
                     aria-hidden="true"
-                    className="flex min-h-12 items-center rounded-xl bg-white/[0.03] px-4"
+                    className="flex min-h-12 items-center rounded-xl bg-fill-soft px-4"
                   />
                 ) : user ? (
                   <>
@@ -407,7 +390,7 @@ export default function Navbar() {
                             desktop Account button. */}
                         <span
                           aria-hidden="true"
-                          className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-gold text-[10px] font-bold text-black"
+                          className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-gold text-xs font-bold text-black"
                         >
                           {initials}
                         </span>
@@ -425,7 +408,7 @@ export default function Navbar() {
                       tabIndex={mobileOpen ? 0 : -1}
                       onClick={handleSignOut}
                       disabled={signingOut}
-                      className="mt-1 flex min-h-12 w-full items-center gap-2.5 rounded-xl px-4 text-sm font-medium text-zinc-300 transition-colors hover:bg-white/[0.05] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gold/70 disabled:opacity-60"
+                      className="mt-1 flex min-h-12 w-full items-center gap-2.5 rounded-xl px-4 text-sm font-medium text-zinc-300 transition-colors hover:bg-fill hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gold/70 disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       <LogOut
                         aria-hidden="true"
@@ -435,7 +418,7 @@ export default function Navbar() {
                       {signingOut ? "Signing out…" : "Sign out"}
                     </button>
                     {signOutFailed && (
-                      <p role="alert" className="px-4 pb-1 pt-1 text-[12px] leading-5 text-red-400">
+                      <p role="alert" className="px-4 pb-1 pt-1 text-xs leading-5 text-red-400">
                         Couldn&apos;t sign out. Check your connection and
                         try again.
                       </p>
