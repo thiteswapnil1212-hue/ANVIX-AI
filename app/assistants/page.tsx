@@ -28,6 +28,8 @@ import {
   type DismissedGeneratedAssistant,
 } from "@/lib/supabase/assistants-memory";
 import { Button } from "@/components/ui/button";
+import PanelCard from "@/components/common/PanelCard";
+import { TextInput } from "@/components/ui/text-input";
 
 /**
  * /assistants — custom assistants ("skills" pattern, report §8).
@@ -432,7 +434,7 @@ function AssistantsPageContent() {
 
         {/* SHARED ASSISTANT PREVIEW */}
         {shareToken && (
-          <section className="rounded-card border border-gold/20 bg-gold/10 p-5">
+          <PanelCard className="border-gold/20 bg-gold/10 sm:p-5">
             {shared === null ? (
               <p className="text-sm text-zinc-400">
                 Loading the shared assistant…
@@ -457,7 +459,7 @@ function AssistantsPageContent() {
                 )}
               </div>
             )}
-          </section>
+          </PanelCard>
         )}
 
         {/* STARTERS */}
@@ -469,12 +471,9 @@ function AssistantsPageContent() {
             Try one now in chat — or save a copy to your account and
             edit it.
           </p>
-          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
             {STARTER_ASSISTANTS.map((starter) => (
-              <div
-                key={starter.name}
-                className="rounded-card border border-line bg-surface p-5"
-              >
+<PanelCard as="div" key={starter.name} className="sm:p-5">
                 <div className="flex items-start gap-3">
                   <AssistantAvatar name={starter.name} size={36} />
                   <div className="min-w-0">
@@ -497,7 +496,7 @@ function AssistantsPageContent() {
                         mode: starter.mode,
                       })
                     }
-                    className="inline-flex h-9 items-center rounded-lg bg-gold px-3.5 text-xs font-semibold text-black transition hover:bg-gold-hover"
+                    className="inline-flex h-9 items-center rounded-xl bg-gold px-3.5 text-sm font-medium text-black transition hover:bg-gold-hover"
                   >
                     Use in chat
                   </Link>
@@ -511,7 +510,7 @@ function AssistantsPageContent() {
                     </Button>
                   )}
                 </div>
-              </div>
+              </PanelCard>
             ))}
           </div>
         </section>
@@ -564,20 +563,17 @@ function AssistantsPageContent() {
               {loadError}
             </p>
           ) : assistants && assistants.length === 0 ? (
-            <div className="mt-4 flex flex-col items-center rounded-card border border-line bg-surface p-8 text-center">
+            <PanelCard as="div" className="mt-4 p-8 text-center sm:p-8 [&>div]:flex [&>div]:flex-col [&>div]:items-center">
               <EmptyAssistantsArt />
               <p className="mt-4 text-sm leading-6 text-zinc-400">
                 You have no assistants yet. Create one, or save a copy
                 of a starter.
               </p>
-            </div>
+            </PanelCard>
           ) : (
-            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
               {(assistants ?? []).map((assistant) => (
-                <div
-                  key={assistant.id}
-                  className="rounded-card border border-line bg-surface p-5"
-                >
+<PanelCard as="div" key={assistant.id} className="sm:p-5">
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex min-w-0 items-start gap-3">
                       <AssistantAvatar name={assistant.name} size={36} />
@@ -604,7 +600,7 @@ function AssistantsPageContent() {
                           mode: assistant.mode,
                         })
                       }
-                      className="inline-flex h-9 items-center rounded-lg bg-gold px-3.5 text-xs font-semibold text-black transition hover:bg-gold-hover"
+                      className="inline-flex h-9 items-center rounded-xl bg-gold px-3.5 text-sm font-medium text-black transition hover:bg-gold-hover"
                     >
                       Use in chat
                     </Link>
@@ -643,7 +639,7 @@ function AssistantsPageContent() {
                       Delete
                     </Button>
                   </div>
-                </div>
+                </PanelCard>
               ))}
             </div>
           )}
@@ -669,12 +665,9 @@ function AssistantsPageContent() {
               won’t be suggested again for 90 days — allow one again
               to let it come back.
             </p>
-            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
               {dismissed.map((row) => (
-                <div
-                  key={`${row.assistantId ?? ""}:${row.name}`}
-                  className="flex items-center justify-between gap-3 rounded-card border border-line bg-surface p-5"
-                >
+<PanelCard as="div" key={`${row.assistantId ?? ""}:${row.name}`} className="sm:p-5 [&>div]:flex [&>div]:items-center [&>div]:justify-between [&>div]:gap-3">
                   <h3 className="min-w-0 truncate text-sm font-semibold text-zinc-100">
                     {row.name}
                   </h3>
@@ -685,7 +678,7 @@ function AssistantsPageContent() {
                   >
                     Allow again
                   </Button>
-                </div>
+                </PanelCard>
               ))}
             </div>
             {dismissedStatus && (
@@ -696,7 +689,7 @@ function AssistantsPageContent() {
 
         {/* EDITOR */}
         {editorOpen && user && (
-          <section className="rounded-card border border-line bg-surface p-5">
+          <PanelCard className="sm:p-5">
             <h2 className="text-xl font-semibold tracking-tight text-white">
               {editor.id ? "Edit assistant" : "New assistant"}
             </h2>
@@ -708,7 +701,7 @@ function AssistantsPageContent() {
                 >
                   Name
                 </label>
-                <input
+                <TextInput
                   id="assistant-name"
                   value={editor.name}
                   onChange={(event) =>
@@ -716,7 +709,7 @@ function AssistantsPageContent() {
                   }
                   placeholder="e.g. DSA Interview Coach"
                   maxLength={80}
-                  className="mt-2 h-10 w-full rounded-lg border border-line bg-chat-canvas px-3 text-sm text-zinc-100 outline-none placeholder:text-zinc-400 focus:border-gold/40"
+                  className="mt-2"
                 />
               </div>
               <div>
@@ -726,7 +719,7 @@ function AssistantsPageContent() {
                 >
                   Description
                 </label>
-                <input
+                <TextInput
                   id="assistant-description"
                   value={editor.description}
                   onChange={(event) =>
@@ -734,7 +727,7 @@ function AssistantsPageContent() {
                   }
                   placeholder="What is this assistant for?"
                   maxLength={500}
-                  className="mt-2 h-10 w-full rounded-lg border border-line bg-chat-canvas px-3 text-sm text-zinc-100 outline-none placeholder:text-zinc-400 focus:border-gold/40"
+                  className="mt-2"
                 />
               </div>
               <div>
@@ -826,7 +819,7 @@ function AssistantsPageContent() {
                 <p className="text-xs text-zinc-400">{editorStatus}</p>
               )}
             </div>
-          </section>
+          </PanelCard>
         )}
 
         <p className="text-xs leading-5 text-zinc-400">
