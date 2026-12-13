@@ -24,7 +24,7 @@ interface FolderChipsProps {
 }
 
 function chipClass(active: boolean) {
-  return `rounded-full border px-2.5 text-xs ${
+  return `rounded-full border px-2.5 text-micro ${
     active
       ? "border-gold/40 bg-gold/10 text-gold-hover hover:bg-gold/10 hover:text-gold-hover"
       : "border-line text-zinc-400 hover:bg-fill-strong hover:text-zinc-200"
@@ -46,7 +46,7 @@ export default function FolderChips({
     if (threadCount === 0) return null;
 
     return (
-      <p className="mt-3 rounded-lg border border-line-soft bg-fill-soft px-3 py-2 text-xs leading-5 text-zinc-400">
+      <p className="mt-3 rounded-lg border border-line-soft bg-fill-soft px-3 py-2 text-small text-zinc-400">
         Folders &amp; tags unlock once you have{" "}
         {ORGANIZATION_MIN_CHATS}+ chats — you have {threadCount}.
       </p>
@@ -55,7 +55,7 @@ export default function FolderChips({
 
   return (
     <div className="mt-3">
-      <p className="px-1 text-xs font-semibold uppercase tracking-[0.14em] text-zinc-400">
+      <p className="eyebrow px-1 text-zinc-400">
         Folders
       </p>
       <div className="mt-1.5 flex flex-wrap gap-1">
@@ -90,7 +90,7 @@ export default function FolderChips({
 
       {allTags.length > 0 && (
         <>
-          <p className="mt-2.5 px-1 text-xs font-semibold uppercase tracking-[0.14em] text-zinc-400">
+          <p className="eyebrow mt-2.5 px-1 text-zinc-400">
             Tags
           </p>
           <div className="mt-1.5 flex flex-wrap gap-1">
