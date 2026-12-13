@@ -2,6 +2,7 @@
 
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { TextInput } from "@/components/ui/text-input";
 
 /**
  * Image generation row (P2 split) — Pollinations free community
@@ -32,7 +33,7 @@ export default function ImagePanel({
   return (
     <div className="mb-2 px-1">
       <div className="flex items-center gap-2">
-        <input
+        <TextInput
           type="text"
           value={prompt}
           onChange={(event) => onPromptChange(event.target.value)}
@@ -45,14 +46,7 @@ export default function ImagePanel({
           disabled={isGenerating || disabled}
           placeholder="Describe an image… (free model)"
           aria-label="Image description"
-          className="
-            min-w-0 flex-1 rounded-lg border border-line
-            bg-fill px-2.5 py-2
-            text-sm text-zinc-100 outline-none
-            placeholder:text-zinc-400
-            focus-visible:ring-2 focus-visible:ring-gold/70
-            disabled:opacity-60
-          "
+          className="min-w-0 flex-1 bg-fill px-2.5 py-2 disabled:cursor-not-allowed disabled:opacity-50"
         />
         <Button size="sm"
           type="button"
