@@ -195,9 +195,9 @@ export default function PersonalisePanel({
       <div
         className="
           absolute bottom-3 left-3 right-3
-          rounded-xl border border-gold/25
+          rounded-xl border border-gold/20
           bg-surface-3 p-4
-          shadow-[0_16px_45px_rgba(0,0,0,0.55)]
+          shadow-popover
           sm:left-3 sm:right-auto sm:w-[340px]
         "
       >
@@ -216,7 +216,7 @@ export default function PersonalisePanel({
             onClick={handleClose}
             aria-label="Close"
             title="Close"
-            className="shrink-0 text-zinc-400 hover:bg-white/[0.06] hover:text-zinc-200"
+            className="shrink-0 text-zinc-400 hover:bg-fill hover:text-zinc-200"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </Button>
@@ -230,7 +230,7 @@ export default function PersonalisePanel({
 
         {shownInferredLabels.length > 0 ? (
           <div className="mt-3">
-            <p className="text-[11px] font-medium text-zinc-400">
+            <p className="text-xs font-medium text-zinc-400">
               Inferred from your chats
             </p>
             <ul
@@ -241,9 +241,9 @@ export default function PersonalisePanel({
                 <li
                   key={label}
                   className="
-                    rounded-full border border-gold/30
-                    bg-gold/[0.08] px-2.5 py-1
-                    text-[11px] font-medium text-gold-hover
+                    rounded-full border border-gold/20
+                    bg-gold/10 px-2.5 py-1
+                    text-xs font-medium text-gold-hover
                   "
                 >
                   {label}
@@ -259,9 +259,9 @@ export default function PersonalisePanel({
               <li
                 key={label}
                 className="
-                  rounded-full border border-gold/30
-                  bg-gold/[0.08] px-2.5 py-1
-                  text-[11px] font-medium text-gold-hover
+                  rounded-full border border-gold/20
+                  bg-gold/10 px-2.5 py-1
+                  text-xs font-medium text-gold-hover
                 "
               >
                 {label}
@@ -269,12 +269,12 @@ export default function PersonalisePanel({
             ))}
           </ul>
         ) : shownInferredLabels.length === 0 ? (
-          <p className="mt-3 rounded-lg border border-zinc-800 bg-surface-2 px-3 py-2.5 text-xs leading-5 text-zinc-400">
+          <p className="mt-3 rounded-lg border border-line bg-surface-2 px-3 py-2.5 text-xs leading-5 text-zinc-400">
             Nothing inferred yet — it learns as you chat.
           </p>
         ) : null}
 
-        <p className="mt-3 text-[11px] leading-4 text-zinc-400">
+        <p className="mt-3 text-xs leading-4 text-zinc-400">
           Not interested in a suggestion? Tap its × and it sinks to
           the bottom — or out of the home chips entirely.
         </p>
@@ -282,7 +282,7 @@ export default function PersonalisePanel({
         {/* RL P2: honest transparency — whether the learned ranking
             is actually on for this user (same predicate as the home
             slate), not just that taps are recorded. */}
-        <p className="mt-3 text-[11px] leading-4 text-zinc-400">
+        <p className="mt-3 text-xs leading-4 text-zinc-400">
           {banditOn
             ? "Learning from your taps: ON — your most-tapped suggestions show first."
             : "Learning from your taps: OFF — ranking still uses the standard order."}
@@ -298,11 +298,11 @@ export default function PersonalisePanel({
             Clear suggestions data
           </Button>
           {cleared ? (
-            <p className="text-[11px] text-zinc-400">
+            <p className="text-xs text-zinc-400">
               Cleared — suggestions start fresh.
             </p>
           ) : !hasSignals ? (
-            <p className="text-[11px] text-zinc-400">
+            <p className="text-xs text-zinc-400">
               Nothing to clear yet.
             </p>
           ) : null}
