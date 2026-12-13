@@ -182,7 +182,7 @@ function FileIcon({
   type: FileType;
   isOpen?: boolean;
 }) {
-  const baseClass = "h-3.5 w-3.5 shrink-0";
+  const baseClass = "h-4 w-4 shrink-0";
 
   const iconProps = {
     strokeWidth: 1.7,
@@ -309,7 +309,7 @@ function FileTreeItem({
           w-full
           items-center
           gap-1.5
-          rounded-md
+          rounded-lg
           py-1.5
           pr-2
           text-left
@@ -317,11 +317,11 @@ function FileTreeItem({
           focus-visible:outline-none
           focus-visible:ring-1
           focus-visible:ring-inset
-          focus-visible:ring-gold/60
+          focus-visible:ring-gold/70
           ${
             isSelected
               ? "bg-gold/10 text-zinc-100"
-              : "text-zinc-400 hover:bg-zinc-800/50 hover:text-zinc-300"
+              : "text-zinc-400 hover:bg-fill-strong hover:text-zinc-300"
           }
         `}
         style={{
@@ -331,13 +331,13 @@ function FileTreeItem({
         {isFolder ? (
           isOpen ? (
             <ChevronDown
-              className="h-3 w-3 shrink-0 text-zinc-400"
+              className="h-4 w-4 shrink-0 text-zinc-400"
               strokeWidth={1.8}
               aria-hidden="true"
             />
           ) : (
             <ChevronRight
-              className="h-3 w-3 shrink-0 text-zinc-400"
+              className="h-4 w-4 shrink-0 text-zinc-400"
               strokeWidth={1.8}
               aria-hidden="true"
             />
@@ -351,7 +351,7 @@ function FileTreeItem({
           isOpen={isOpen}
         />
 
-        <span className="min-w-0 flex-1 truncate text-[10px] font-medium">
+        <span className="min-w-0 flex-1 truncate text-xs font-medium">
           {item.name}
         </span>
 
@@ -520,20 +520,20 @@ export default function FileExplorer({
   return (
     <div className="flex h-full min-h-0 flex-col bg-chat-canvas">
       {/* Project header */}
-      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-zinc-800/60 px-3 py-3">
+      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-line-soft px-3 py-3">
         <div className="flex min-w-0 items-center gap-2">
           <Package
-            className="h-3.5 w-3.5 shrink-0 text-gold/80"
-            strokeWidth={1.7}
+            className="h-4 w-4 shrink-0 text-gold/70"
+            strokeWidth={1.8}
             aria-hidden="true"
           />
 
-          <span className="text-[9px] font-semibold uppercase tracking-[0.12em] text-zinc-400">
+          <span className="text-xs font-semibold uppercase tracking-[0.12em] text-zinc-400">
             Project files
           </span>
         </div>
 
-        <span className="max-w-[110px] truncate text-[9px] text-zinc-400">
+        <span className="max-w-[110px] truncate text-xs text-zinc-400">
           {projectName}
         </span>
       </div>
@@ -557,7 +557,7 @@ export default function FileExplorer({
           <div className="flex h-full min-h-[160px] flex-col items-center justify-center px-4 text-center">
             <Folder
               className="h-7 w-7 text-zinc-400"
-              strokeWidth={1.4}
+              strokeWidth={1.8}
               aria-hidden="true"
             />
 
@@ -565,7 +565,7 @@ export default function FileExplorer({
               No project files
             </p>
 
-            <p className="mt-1 text-[10px] leading-5 text-zinc-400">
+            <p className="mt-1 text-xs leading-5 text-zinc-400">
               Generated files will appear here.
             </p>
           </div>
@@ -586,16 +586,16 @@ export default function FileExplorer({
       </div>
 
       {/* Bottom status */}
-      <div className="shrink-0 border-t border-zinc-800/60 px-3 py-2.5">
+      <div className="shrink-0 border-t border-line-soft px-3 py-2.5">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-[8px] text-zinc-400">
+          <span className="text-xs text-zinc-400">
             {fileCount} {fileCount === 1 ? "file" : "files"}
             <span className="mx-1.5 text-zinc-800">·</span>
             {folderCount}{" "}
             {folderCount === 1 ? "folder" : "folders"}
           </span>
 
-          <span className="flex items-center gap-1.5 text-[8px] text-zinc-400">
+          <span className="flex items-center gap-1.5 text-xs text-zinc-400">
             <span
               className="h-1.5 w-1.5 rounded-full bg-emerald-400/70"
               aria-hidden="true"
