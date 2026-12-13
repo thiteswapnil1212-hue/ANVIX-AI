@@ -769,16 +769,15 @@ export default function Workspace({
 
           {/* Deploy does not exist yet — disabled and labelled, not a
               gold button that silently does nothing. */}
-          <Button size="sm"
+          <Button variant="outline" size="sm"
             type="button"
             disabled
             title="Deployments coming soon"
-           
           >
             <Rocket className="h-4 w-4" />
 
             <span className="hidden sm:inline">
-              Deploy
+              Deploy — soon
             </span>
           </Button>
         </div>
@@ -787,7 +786,7 @@ export default function Workspace({
       {/* BODY */}
       <div className="flex min-h-0 flex-1 overflow-hidden">
         {/* SIDEBAR */}
-        <aside className="hidden min-h-0 w-[220px] shrink-0 flex-col overflow-hidden border-r border-line-soft bg-chat-canvas lg:flex">
+        <aside className="hidden min-h-0 w-[200px] shrink-0 flex-col overflow-hidden border-r border-line-soft bg-chat-canvas md:flex lg:w-[220px]">
           <div className="flex h-11 shrink-0 items-center justify-between border-b border-line-soft px-3">
             <div className="flex items-center gap-2">
               <Folder className="h-4 w-4 text-zinc-400" />
@@ -829,31 +828,31 @@ export default function Workspace({
           {/* TOOLBAR */}
           <div className="flex h-11 shrink-0 items-center justify-between border-b border-line-soft bg-surface px-3">
             <div className="flex items-center gap-1">
-              <button
+              <Button variant="ghost" size="sm"
                 type="button"
                 onClick={() => setActiveView("code")}
-                className={`flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+                className={`gap-2 rounded-lg px-3 text-xs font-medium ${
                   activeView === "code"
-                    ? "bg-gold/10 text-gold"
-                    : "text-zinc-400 hover:text-zinc-300"
+                    ? "bg-gold/10 text-gold hover:bg-gold/10 hover:text-gold"
+                    : "text-zinc-400 hover:bg-transparent hover:text-zinc-300"
                 }`}
               >
                 <Code2 className="h-4 w-4" />
                 Code
-              </button>
+              </Button>
 
-              <button
+              <Button variant="ghost" size="sm"
                 type="button"
                 onClick={() => setActiveView("preview")}
-                className={`flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+                className={`gap-2 rounded-lg px-3 text-xs font-medium ${
                   activeView === "preview"
-                    ? "bg-gold/10 text-gold"
-                    : "text-zinc-400 hover:text-zinc-300"
+                    ? "bg-gold/10 text-gold hover:bg-gold/10 hover:text-gold"
+                    : "text-zinc-400 hover:bg-transparent hover:text-zinc-300"
                 }`}
               >
                 <Eye className="h-4 w-4" />
                 Preview
-              </button>
+              </Button>
             </div>
 
             <div className="hidden items-center gap-3 sm:flex">
