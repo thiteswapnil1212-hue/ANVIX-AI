@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
 import { Check, Copy } from "lucide-react";
 
 /**
@@ -56,7 +57,7 @@ export default function CopyButton({
   }, [text, clearTimeoutRef]);
 
   return (
-    <button
+    <Button variant="outline" size="lg"
       type="button"
       onClick={handleCopy}
       aria-label={
@@ -73,17 +74,7 @@ export default function CopyButton({
             ? "Copy failed"
             : label
       }
-      className={`
-        tap-target
-        inline-flex min-h-11 items-center justify-center gap-1.5
-        rounded-lg border border-line bg-fill
-        px-2.5 text-xs font-medium text-zinc-400
-        transition-colors hover:border-gold/20
-        hover:bg-gold/10 hover:text-gold-hover
-        focus-visible:outline-none focus-visible:ring-2
-        focus-visible:ring-gold/70
-        ${className}
-      `}
+      className={`tap-target gap-1.5 rounded-lg border-line bg-fill px-2.5 text-xs text-zinc-400 hover:border-gold/20 hover:bg-gold/10 hover:text-gold-hover ${className}`}
     >
       {status === "copied" ? (
         <Check className="h-4 w-4 text-emerald-400" />
@@ -101,6 +92,6 @@ export default function CopyButton({
             ? "Failed"
             : label}
       </span>
-    </button>
+    </Button>
   );
 }
