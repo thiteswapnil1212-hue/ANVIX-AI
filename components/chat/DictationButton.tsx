@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
 import { Mic } from "lucide-react";
 import { mapSpeechError } from "@/lib/chat/dictation";
 
@@ -252,7 +253,7 @@ export default function DictationButton({
   const supported = getRecognitionConstructor() !== null;
 
   return (
-    <button
+    <Button variant="ghost" size="icon-lg"
       type="button"
       disabled={disabled}
       onClick={toggle}
@@ -271,30 +272,19 @@ export default function DictationButton({
             ? "Dictate — speak and your words appear in the composer"
             : "Dictation isn't supported in this browser — try Chrome on desktop or Android"
       }
-      className={`
-        tap-target
-        mb-0.5 flex h-11 w-11 shrink-0
-        items-center justify-center rounded-xl
-        transition-colors
-        focus-visible:outline-none
-        focus-visible:ring-2
-        focus-visible:ring-gold/70
-        disabled:cursor-not-allowed
-        disabled:opacity-40
-        ${
+      className={`tap-target mb-0.5 shrink-0 rounded-xl ${
           listening
-            ? "bg-red-500/15 text-red-300 hover:bg-red-500/25"
+            ? "bg-red-500/15 text-red-300 hover:bg-red-500/25 hover:text-red-300"
             : supported
               ? "text-zinc-400 hover:bg-fill-strong hover:text-zinc-200"
               : "text-zinc-400 opacity-60 hover:bg-fill-strong hover:text-zinc-400"
-        }
-      `}
+        }`}
     >
       <Mic
         className={`h-5 w-5 ${listening ? "animate-pulse" : ""}`}
         strokeWidth={1.8}
         aria-hidden="true"
       />
-    </button>
+    </Button>
   );
 }
