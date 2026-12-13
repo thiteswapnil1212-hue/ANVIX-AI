@@ -1,6 +1,7 @@
 "use client";
 
 import { BookmarkPlus, GitFork, Pencil, Pin, RotateCcw, Scale } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import CopyButton from "./CopyButton";
 import ListenButton from "./ListenButton";
 
@@ -16,16 +17,8 @@ import ListenButton from "./ListenButton";
  * actions anymore.
  */
 
-const ACTION_BUTTON_CLASS = `
-  tap-target
-  inline-flex min-h-11 items-center justify-center gap-1.5
-  rounded-lg border border-line bg-fill
-  px-2.5 text-xs font-medium text-zinc-400
-  transition-colors hover:border-gold/20
-  hover:bg-gold/10 hover:text-gold-hover
-  focus-visible:outline-none focus-visible:ring-2
-  focus-visible:ring-gold/70
-`;
+const ACTION_BUTTON_CLASS =
+  "tap-target gap-1.5 rounded-lg border-line bg-fill px-2.5 text-xs text-zinc-400 hover:border-gold/20 hover:bg-gold/10 hover:text-gold-hover";
 
 interface MessageActionsProps {
   isAssistant: boolean;
@@ -78,7 +71,7 @@ export default function MessageActions({
       `}
     >
       {onFork && (
-        <button
+        <Button variant="outline" size="lg"
           type="button"
           onClick={onFork}
           aria-label="Branch chat from this message"
@@ -87,10 +80,10 @@ export default function MessageActions({
         >
           <GitFork className="h-4 w-4" aria-hidden="true" />
           <span>Branch</span>
-        </button>
+        </Button>
       )}
       {!isAssistant && onEdit ? (
-        <button
+        <Button variant="outline" size="lg"
           type="button"
           onClick={onEdit}
           aria-label="Edit message"
@@ -99,10 +92,10 @@ export default function MessageActions({
         >
           <Pencil className="h-4 w-4" aria-hidden="true" />
           <span>Edit</span>
-        </button>
+        </Button>
       ) : null}
       {isAssistant && onRegenerate ? (
-        <button
+        <Button variant="outline" size="lg"
           type="button"
           onClick={onRegenerate}
           disabled={regenerateDisabled}
@@ -116,10 +109,10 @@ export default function MessageActions({
         >
           <RotateCcw className="h-4 w-4" aria-hidden="true" />
           <span>Regenerate</span>
-        </button>
+        </Button>
       ) : null}
       {onTogglePin ? (
-        <button
+        <Button variant="outline" size="lg"
           type="button"
           onClick={onTogglePin}
           aria-pressed={pinned === true}
@@ -140,10 +133,10 @@ export default function MessageActions({
         >
           <Pin className="h-4 w-4" aria-hidden="true" />
           <span>{pinned ? "Pinned" : "Pin"}</span>
-        </button>
+        </Button>
       ) : null}
       {!isAssistant && onSaveTemplate ? (
-        <button
+        <Button variant="outline" size="lg"
           type="button"
           onClick={onSaveTemplate}
           disabled={templateSaved}
@@ -164,13 +157,13 @@ export default function MessageActions({
         >
           <BookmarkPlus className="h-4 w-4" aria-hidden="true" />
           <span>{templateSaved ? "Saved ✓" : "Save as template"}</span>
-        </button>
+        </Button>
       ) : null}
       {isAssistant && content.trim() ? (
         <ListenButton text={content} />
       ) : null}
       {isAssistant && comparePrompt?.trim() ? (
-        <button
+        <Button variant="outline" size="lg"
           type="button"
           onClick={onToggleCompare}
           aria-expanded={compareOpen}
@@ -180,7 +173,7 @@ export default function MessageActions({
         >
           <Scale className="h-4 w-4" aria-hidden="true" />
           <span>Compare</span>
-        </button>
+        </Button>
       ) : null}
       <CopyButton text={content} label="Copy message" />
     </div>
