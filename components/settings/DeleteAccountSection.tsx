@@ -7,6 +7,7 @@ import { useAuth } from "@/components/auth/AuthProvider";
 import { getAuthHeaders } from "@/lib/api/auth-headers";
 import { USE_OWN_KEY_STORAGE_KEY } from "@/lib/byok/client";
 import { Button } from "@/components/ui/button";
+import { TextInput } from "@/components/ui/text-input";
 
 /**
  * Account deletion danger zone (Wave 2).
@@ -114,13 +115,13 @@ export default function DeleteAccountSection() {
           Type <span className="font-mono font-semibold text-red-200">DELETE</span> to
           confirm
         </label>
-        <input
+        <TextInput
           id="delete-account-confirm"
           value={confirmation}
           onChange={(event) => setConfirmation(event.target.value)}
           placeholder="DELETE"
           autoComplete="off"
-          className="mt-2 h-10 w-full max-w-xs rounded-lg border border-red-500/30 bg-chat-canvas px-3 text-sm text-zinc-100 outline-none placeholder:text-zinc-400 focus:border-red-400/60"
+          className="mt-2 max-w-xs border-red-500/30 focus:border-red-400/60"
         />
       </div>
 
