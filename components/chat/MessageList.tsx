@@ -260,7 +260,7 @@ const MessageRow = memo(function MessageRow({
 function TypingIndicator() {
   return (
     <div className="flex items-start gap-3 sm:gap-3.5">
-      <div className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-gold/20 bg-gold/[0.07] shadow-[0_0_20px_rgba(212,175,55,0.04)]">
+      <div className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-gold/20 bg-gold/10 shadow-card">
         <Sparkles
           className="h-4 w-4 text-gold"
           strokeWidth={1.8}
@@ -276,7 +276,7 @@ function TypingIndicator() {
         </p>
 
         <div
-          className="inline-flex min-h-11 items-center gap-1.5 rounded-2xl rounded-tl-md border border-white/[0.07] bg-surface-2 px-4 py-3"
+          className="inline-flex min-h-11 items-center gap-1.5 rounded-card rounded-tl-md border border-line bg-surface-2 px-4 py-3"
           role="status"
           aria-label="ANVIX AI is thinking"
         >
@@ -1251,7 +1251,7 @@ export default function MessageList({
           wrapper below this strip, never anchored to the outer
           column, so they cannot overlap it. */}
       {pinnedEntries.length > 0 ? (
-        <div className="z-20 shrink-0 border-b border-white/[0.06] bg-chat-canvas">
+        <div className="z-20 shrink-0 border-b border-line-soft bg-chat-canvas">
           <button
             type="button"
             onClick={() => setPinnedOpen((open) => !open)}
@@ -1261,17 +1261,17 @@ export default function MessageList({
               text-left text-xs font-medium text-zinc-300
               transition-colors hover:text-zinc-100
               focus-visible:outline-none focus-visible:ring-2
-              focus-visible:ring-inset focus-visible:ring-gold/60
+              focus-visible:ring-inset focus-visible:ring-gold/70
             "
           >
-            <Pin className="h-3.5 w-3.5 shrink-0 text-gold" aria-hidden="true" />
+            <Pin className="h-4 w-4 shrink-0 text-gold" aria-hidden="true" />
             <span>
               Pinned ({pinnedEntries.length})
             </span>
             {pinsSaving && (
               <span
                 role="status"
-                className="shrink-0 text-[11px] font-normal text-zinc-400"
+                className="shrink-0 text-xs font-normal text-zinc-400"
               >
                 Saving…
               </span>
@@ -1310,19 +1310,19 @@ export default function MessageList({
                       className="
                         flex min-h-11 w-full items-center gap-2.5
                         rounded-lg px-2 py-2 text-left
-                        transition-colors hover:bg-white/[0.06]
+                        transition-colors hover:bg-fill
                         focus-visible:outline-none focus-visible:ring-2
-                        focus-visible:ring-gold/60
+                        focus-visible:ring-gold/70
                       "
                     >
-                      <span className="shrink-0 text-[11px] font-semibold text-gold">
+                      <span className="shrink-0 text-xs font-semibold text-gold">
                         {message.role === "user" ? "You" : "ANVIX AI"}
                       </span>
-                      <span className="min-w-0 flex-1 truncate text-[13px] text-zinc-300">
+                      <span className="min-w-0 flex-1 truncate text-sm text-zinc-300">
                         {preview || "(empty message)"}
                       </span>
                       {when ? (
-                        <span className="shrink-0 text-[11px] text-zinc-400">
+                        <span className="shrink-0 text-xs text-zinc-400">
                           {when}
                         </span>
                       ) : null}
@@ -1342,7 +1342,7 @@ export default function MessageList({
           off. */}
       {findOpen ? (
         <div
-          className="z-20 flex shrink-0 items-center gap-1.5 border-b border-white/[0.06] bg-chat-canvas px-3 py-2"
+          className="z-20 flex shrink-0 items-center gap-1.5 border-b border-line-soft bg-chat-canvas px-3 py-2"
           role="search"
           aria-label="Find in chat"
         >
@@ -1362,7 +1362,7 @@ export default function MessageList({
             }}
             placeholder="Find in this chat"
             aria-label="Find in this chat"
-            className="h-9 min-w-0 flex-1 rounded-lg border border-white/[0.08] bg-chat-canvas px-2.5 text-sm text-zinc-100 outline-none placeholder:text-zinc-400 focus:border-gold/40"
+            className="h-9 min-w-0 flex-1 rounded-lg border border-line bg-chat-canvas px-2.5 text-sm text-zinc-100 outline-none placeholder:text-zinc-400 focus:border-gold/40"
           />
           <span
             className="shrink-0 text-xs tabular-nums text-zinc-400"
@@ -1428,7 +1428,7 @@ export default function MessageList({
             disabled={loadingEarlierMessages}
             className="absolute left-1/2 top-3 z-30 md:top-14 -translate-x-1/2 rounded-full"
           >
-            <ChevronUp className="h-3.5 w-3.5" strokeWidth={2} />
+            <ChevronUp className="h-4 w-4" strokeWidth={1.8} />
             {loadingEarlierMessages
               ? "Loading earlier messages…"
               : "Load earlier messages"}
@@ -1452,7 +1452,7 @@ export default function MessageList({
             [&::-webkit-scrollbar]:w-1.5
             [&::-webkit-scrollbar-track]:bg-transparent
             [&::-webkit-scrollbar-thumb]:rounded-full
-            [&::-webkit-scrollbar-thumb]:bg-zinc-800
+            [&::-webkit-scrollbar-thumb]:bg-fill-strong
             hover:[&::-webkit-scrollbar-thumb]:bg-zinc-700
           "
         >
@@ -1564,9 +1564,9 @@ export default function MessageList({
           onClick={() => scrollToBottom("smooth")}
           aria-label={newMessagesLabel(unreadCount)}
           title="Jump to latest"
-          className="absolute bottom-5 left-1/2 z-30 -translate-x-1/2 rounded-full border-white/[0.12] bg-surface-3/95 text-zinc-300 hover:border-gold/40 hover:bg-[#222225] hover:text-gold"
+          className="absolute bottom-5 left-1/2 z-30 -translate-x-1/2 rounded-full border-line bg-surface-3/95 text-zinc-300 hover:border-gold/40 hover:bg-[#222225] hover:text-gold"
         >
-          <ArrowDown className="h-4 w-4" strokeWidth={2} />
+          <ArrowDown className="h-4 w-4" strokeWidth={1.8} />
 
           {unreadCount > 0 && (
             <span className="text-xs font-medium tabular-nums">
