@@ -72,8 +72,8 @@ test("F-P1-2 (a): the cloud fetch is tracked — loading starts true and settles
 test("F-P1-2 (a): while loading, the section shows a skeleton, not 'No projects yet'", () => {
   assert.ok(loadingBranch.length > 0, "the loading branch must exist");
   assert.ok(
-    loadingBranch.includes("animate-pulse"),
-    "the loading branch must render skeleton rows"
+    loadingBranch.includes("<Skeleton"),
+    "the loading branch must render skeleton rows (shared kit, H-10)"
   );
   assert.ok(
     loadingBranch.includes('aria-label="Loading your projects"'),
