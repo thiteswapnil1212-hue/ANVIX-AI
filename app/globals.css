@@ -25,6 +25,29 @@
   --color-surface-3: var(--surface-3);
   --color-chat-canvas: var(--chat-canvas);
 
+  /* H-01/H-25 line + fill tokens: 3 border steps, 3 fill steps.
+     line-soft is decorative dividers only; line is the functional
+     boundary (input/card edge) at >=3:1 on the app surfaces;
+     line-strong is hover/active. */
+  --color-line-soft: var(--line-soft);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-fill-soft: var(--fill-soft);
+  --color-fill: var(--fill);
+  --color-fill-strong: var(--fill-strong);
+
+  /* H-02 shadow tokens: one elevation per role. */
+  --shadow-card: var(--shadow-card);
+  --shadow-popover: var(--shadow-popover);
+  --shadow-modal: var(--shadow-modal);
+
+  /* H-03 radius roles (values match the dominant pre-token radii:
+     card = rounded-2xl, modal = rounded-3xl, input = rounded-lg). */
+  --radius-card: var(--radius-card);
+  --radius-modal: var(--radius-modal);
+  --radius-input: var(--radius-input);
+  --radius-chip: var(--radius-chip);
+
   /* Safe font fallbacks; custom fonts can be mapped in layout.tsx */
   --font-sans: var(--font-geist-sans, ui-sans-serif, system-ui, sans-serif);
   --font-mono: var(--font-geist-mono, ui-monospace, monospace);
@@ -90,9 +113,10 @@
   --gold-light: #f3d46b;
   --gold-dark: #9c7b17;
 
-  --gold-soft: rgba(212, 175, 55, 0.12);
-  --gold-border: rgba(212, 175, 55, 0.28);
-  --gold-glow: rgba(212, 175, 55, 0.16);
+  /* Gold opacity steps are 10/20/40/70 only (H-01). */
+  --gold-soft: rgba(212, 175, 55, 0.1);
+  --gold-border: rgba(212, 175, 55, 0.2);
+  --gold-glow: rgba(212, 175, 55, 0.2);
 
   /* Background */
   --background: #080808;
@@ -108,7 +132,33 @@
   --surface-2: #151518;
   --surface-3: #18181b;
   --border-soft: rgba(255, 255, 255, 0.08);
-  --border-strong: #2a2a2e;
+  --border-strong: #a1a1aa;
+
+  /* H-01/H-25 lines: --line is #71717a (the zinc-500 value) =
+     3.91:1 on --surface (#111111) and 4.14:1 on --background,
+     meeting the 3:1 non-text bar for input/card boundaries.
+     --line-soft (white 8%) is for decorative dividers only and
+     must not be the sole boundary of a field or card.
+     --line-strong (#a1a1aa, 7.37:1 on surface) is hover/active. */
+  --line-soft: rgba(255, 255, 255, 0.08);
+  --line: #71717a;
+  --line-strong: #a1a1aa;
+
+  /* H-01 fills: the only three white-overlay steps. */
+  --fill-soft: rgba(255, 255, 255, 0.03);
+  --fill: rgba(255, 255, 255, 0.06);
+  --fill-strong: rgba(255, 255, 255, 0.1);
+
+  /* H-02 elevations: card < popover < modal. */
+  --shadow-card: 0 8px 30px rgba(0, 0, 0, 0.25);
+  --shadow-popover: 0 16px 45px rgba(0, 0, 0, 0.55);
+  --shadow-modal: 0 24px 80px rgba(0, 0, 0, 0.65);
+
+  /* H-03 radius roles. */
+  --radius-card: calc(var(--radius) * 1.8);
+  --radius-modal: calc(var(--radius) * 2.2);
+  --radius-input: var(--radius);
+  --radius-chip: 999px;
   /* Tertiary text floor: zinc-400 (#a1a1aa). zinc-500 (#71717a) and
      zinc-600 (#52525b) are RETIRED for text — they fail contrast at
      11–12px. */
@@ -143,9 +193,10 @@
   --success: #22c55e;
   --warning: #f59e0b;
 
-  /* UI */
-  --border: #2a2a2a;
-  --input: #262626;
+  /* UI — default border/input boundary is the functional --line
+     token (>=3:1, H-25), not the old near-invisible #2a2a2a. */
+  --border: #71717a;
+  --input: #71717a;
   --ring: var(--gold);
 
   /* Radius */
@@ -158,7 +209,7 @@
   --sidebar-primary-foreground: #090909;
   --sidebar-accent: #181818;
   --sidebar-accent-foreground: #fafafa;
-  --sidebar-border: #262626;
+  --sidebar-border: rgba(255, 255, 255, 0.08);
   --sidebar-ring: var(--gold);
 
   /* Motion */
@@ -279,19 +330,25 @@
    FOCUS ACCESSIBILITY
    ========================================================= */
 
-:where(
-  a,
-  button,
-  input,
-  textarea,
-  select,
-  [tabindex]:not([tabindex="-1"])
-):focus-visible {
+/* H-28: no :where() here — zero specificity let Tailwind's
+   .outline-none (class specificity) silently kill this indicator
+   on 54 of 61 form fields. Element+pseudo-class specificity
+   (0,1,1) beats .outline-none (0,1,0), so every field, button
+   and link now shows the gold outline on keyboard focus even
+   when its class list carries outline-none. */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible,
+[tabindex]:not([tabindex="-1"]):focus-visible {
   outline: 2px solid var(--gold);
   outline-offset: 3px;
 }
 
-:where(input, textarea, select):focus-visible {
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
   outline-offset: 1px;
 }
 
