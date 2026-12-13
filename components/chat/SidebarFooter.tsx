@@ -415,7 +415,7 @@ export default function SidebarFooter({
           covers the listed chats only — the list pages at 20, so a
           full-account export does not exist yet. */}
       {onExportAllChats ? (
-        <button
+        <Button variant="ghost"
           type="button"
           title={
             collapsed
@@ -426,45 +426,30 @@ export default function SidebarFooter({
           onClick={onExportAllChats}
           disabled={exportingAllChats}
           className={`
-            group/export mb-2 flex w-full items-center gap-3
-            rounded-xl px-2.5 py-2.5 text-xs
-            text-zinc-400 transition
-            hover:bg-[#222225] hover:text-zinc-200
-            disabled:opacity-40
-            focus-visible:outline-none
-            focus-visible:ring-1
-            focus-visible:ring-gold/70
-            ${collapsed ? "justify-center" : ""}
+group/export mb-2 h-auto w-full justify-start gap-3 whitespace-normal rounded-xl px-2.5 py-2.5 text-xs text-zinc-400 hover:bg-fill hover:text-zinc-200 ${collapsed ? "justify-center" : ""}
           `}
         >
           <Download className="h-4 w-4 shrink-0 text-zinc-400 transition group-hover/export:text-zinc-400" />
           {!collapsed &&
             (exportingAllChats ? "Exporting…" : "Export all chats")}
-        </button>
+        </Button>
       ) : null}
 
-      <button
+      <Button variant="ghost"
         type="button"
         title={collapsed ? "Settings" : undefined}
         aria-label="Settings"
         onClick={onOpenSettings}
         className={`
-          group/settings flex w-full items-center gap-3
-          rounded-xl px-2.5 py-2.5 text-xs
-          text-zinc-400 transition
-          hover:bg-[#222225] hover:text-zinc-200
-          focus-visible:outline-none
-          focus-visible:ring-1
-          focus-visible:ring-gold/70
-          ${collapsed ? "justify-center" : ""}
+group/settings h-auto w-full justify-start gap-3 whitespace-normal rounded-xl px-2.5 py-2.5 text-xs text-zinc-400 hover:bg-fill hover:text-zinc-200 ${collapsed ? "justify-center" : ""}
         `}
       >
         <Settings className="h-4 w-4 shrink-0 text-zinc-400 transition group-hover/settings:text-zinc-400" />
         {!collapsed && "Settings"}
-      </button>
+      </Button>
 
       <div ref={menuRef} className="relative mt-1">
-        <button
+        <Button variant="ghost"
           type="button"
           title={collapsed ? userName : undefined}
           aria-label="Account"
@@ -472,14 +457,7 @@ export default function SidebarFooter({
           aria-expanded={menuOpen}
           onClick={() => setMenuOpen((open) => !open)}
           className={`
-            group/account flex w-full
-            items-center gap-2.5 rounded-xl
-            px-2.5 py-2.5 text-left transition
-            hover:bg-[#222225]
-            focus-visible:outline-none
-            focus-visible:ring-1
-            focus-visible:ring-gold/70
-            ${collapsed ? "justify-center" : ""}
+group/account h-auto w-full justify-start gap-2.5 whitespace-normal rounded-xl px-2.5 py-2.5 text-left hover:bg-fill ${collapsed ? "justify-center" : ""}
           `}
         >
           {/* P8 (pictorial): initials monogram in place of the generic
@@ -533,7 +511,7 @@ export default function SidebarFooter({
               />
             </>
           )}
-        </button>
+        </Button>
 
         {menuOpen && (
           <div
