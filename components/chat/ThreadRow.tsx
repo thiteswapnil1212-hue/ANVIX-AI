@@ -176,13 +176,13 @@ relative h-auto w-full items-start justify-start gap-2.5 whitespace-normal round
                   }
                 }}
                 onBlur={() => onCommitRename(thread.id)}
-                className="h-auto border-gold/40 bg-surface-2 px-2 py-1 text-xs"
+                className="h-auto border-gold/40 bg-surface-2 px-2 py-1 text-small"
               />
             ) : (
               <>
                 <p
                   className={`
-                    truncate text-xs font-medium
+                    truncate text-small font-medium
                     ${active ? "text-zinc-100" : "text-zinc-300"}
                   `}
                 >
@@ -190,13 +190,13 @@ relative h-auto w-full items-start justify-start gap-2.5 whitespace-normal round
                 </p>
 
                 {thread.preview && (
-                  <p className="mt-1 line-clamp-2 break-words text-xs leading-4 text-zinc-400">
+                  <p className="mt-1 line-clamp-2 break-words text-micro leading-4 text-zinc-400">
                     {thread.preview}
                   </p>
                 )}
 
                 {thread.folder && (
-                  <p className="mt-1 flex items-center gap-1 truncate text-xs font-medium text-gold/70">
+                  <p className="mt-1 flex items-center gap-1 truncate text-micro font-medium text-gold/70">
                     <Folder className="h-4 w-4 shrink-0" aria-hidden="true" />
                     <span className="truncate">{thread.folder}</span>
                   </p>
@@ -237,11 +237,16 @@ absolute right-1.5 top-2 h-7 w-7 rounded-lg text-zinc-400 hover:bg-fill-strong h
             className="fixed inset-0 z-20 cursor-default"
           />
 
+          {/* UX item 1: in-flow, not absolute — an absolute menu
+              at the bottom of the scroll region slid under the
+              pinned Personalise card and clipped the
+              delete-confirm Cancel. In-flow it pushes the list
+              down and scrolls into reach like the Spaces menu. */}
           <div
             role="menu"
             aria-label="Conversation options"
             className="
-              absolute right-1 top-9 z-30 w-40
+              relative z-30 ml-auto mt-1 w-48 max-w-full
               overflow-hidden rounded-xl
               border border-[#353539]
               bg-[#202023] p-1
@@ -258,7 +263,7 @@ absolute right-1.5 top-2 h-7 w-7 rounded-lg text-zinc-400 hover:bg-fill-strong h
               className="
                 flex w-full items-center gap-2.5
                 rounded-lg px-3 py-2 text-left
-                text-xs text-zinc-300 transition
+                text-small text-zinc-200 transition
                 hover:bg-[#303034] hover:text-white
               "
             >
@@ -273,7 +278,7 @@ absolute right-1.5 top-2 h-7 w-7 rounded-lg text-zinc-400 hover:bg-fill-strong h
               className="
                 flex w-full items-center gap-2.5
                 rounded-lg px-3 py-2 text-left
-                text-xs text-zinc-300 transition
+                text-small text-zinc-200 transition
                 hover:bg-[#303034] hover:text-white
               "
             >
@@ -289,7 +294,7 @@ absolute right-1.5 top-2 h-7 w-7 rounded-lg text-zinc-400 hover:bg-fill-strong h
                 className="
                   flex w-full items-center gap-2.5
                   rounded-lg px-3 py-2 text-left
-                  text-xs text-zinc-300 transition
+                  text-small text-zinc-200 transition
                   hover:bg-[#303034] hover:text-white
                 "
               >
@@ -302,7 +307,7 @@ absolute right-1.5 top-2 h-7 w-7 rounded-lg text-zinc-400 hover:bg-fill-strong h
 
             {confirmingDelete ? (
               <div className="px-3 py-2" role="group" aria-label="Confirm delete">
-                <p className="text-xs font-medium text-zinc-200">
+                <p className="text-small font-medium text-zinc-100">
                   Delete this chat?
                 </p>
                 <div className="mt-2 flex gap-1.5">
@@ -312,7 +317,7 @@ absolute right-1.5 top-2 h-7 w-7 rounded-lg text-zinc-400 hover:bg-fill-strong h
                       onDelete(thread.id);
                       onCloseMenu();
                     }}
-                    className="flex-1 bg-red-500/90 text-xs text-white hover:bg-red-500"
+                    className="flex-1 bg-red-500/90 text-small text-white hover:bg-red-500"
                   >
                     Yes, delete
                   </Button>
@@ -333,7 +338,7 @@ absolute right-1.5 top-2 h-7 w-7 rounded-lg text-zinc-400 hover:bg-fill-strong h
                 className="
                   flex w-full items-center gap-2.5
                   rounded-lg px-3 py-2 text-left
-                  text-xs text-red-400 transition
+                  text-small text-red-300 transition
                   hover:bg-red-500/10 hover:text-red-300
                 "
               >
@@ -353,7 +358,7 @@ absolute right-1.5 top-2 h-7 w-7 rounded-lg text-zinc-400 hover:bg-fill-strong h
           "
           aria-label={`Organize ${title}`}
         >
-          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-zinc-400">
+          <p className="eyebrow text-zinc-400">
             Folder
           </p>
           <div className="mt-2 flex flex-wrap gap-1">
@@ -362,7 +367,7 @@ absolute right-1.5 top-2 h-7 w-7 rounded-lg text-zinc-400 hover:bg-fill-strong h
               onClick={() => onCommitFolder(thread, null)}
               aria-pressed={!thread.folder}
               className={`
-rounded-full border px-2.5 text-xs font-medium
+rounded-full border px-2.5 text-micro font-medium
                 ${
                   !thread.folder
                     ? "border-gold/40 bg-gold/10 text-gold-hover hover:bg-gold/10 hover:text-gold-hover"
@@ -379,7 +384,7 @@ rounded-full border px-2.5 text-xs font-medium
                 onClick={() => onCommitFolder(thread, folder.name)}
                 aria-pressed={thread.folder === folder.name}
                 className={`
-                  rounded-full border px-2.5 py-1 text-xs
+                  rounded-full border px-2.5 py-1 text-micro
                   font-medium transition-colors
                   ${
                     thread.folder === folder.name
@@ -407,7 +412,7 @@ rounded-full border px-2.5 text-xs font-medium
               placeholder="New folder name…"
               maxLength={40}
               aria-label="New folder name"
-              className="h-auto min-w-0 flex-1 bg-surface-2 px-2.5 py-1.5 text-xs text-zinc-200"
+              className="h-auto min-w-0 flex-1 bg-surface-2 px-2.5 py-1.5 text-small text-zinc-100"
             />
             <Button variant="outline" size="sm"
               type="button"
@@ -418,7 +423,7 @@ rounded-full border px-2.5 text-xs font-medium
             </Button>
           </div>
 
-          <p className="mt-3 text-xs font-semibold uppercase tracking-[0.14em] text-zinc-400">
+          <p className="mt-3 eyebrow text-zinc-400">
             Tags
           </p>
           <div className="mt-2 flex gap-1.5">
@@ -433,7 +438,7 @@ rounded-full border px-2.5 text-xs font-medium
               }}
               placeholder="e.g. dsa, resume"
               aria-label="Tags, comma separated"
-              className="h-auto min-w-0 flex-1 bg-surface-2 px-2.5 py-1.5 text-xs text-zinc-200"
+              className="h-auto min-w-0 flex-1 bg-surface-2 px-2.5 py-1.5 text-small text-zinc-100"
             />
             <Button variant="outline" size="sm"
               type="button"
@@ -444,7 +449,7 @@ rounded-full border px-2.5 text-xs font-medium
             </Button>
           </div>
           {thread.tags && thread.tags.length > 0 && (
-            <p className="mt-2 flex flex-wrap items-center gap-1 text-xs text-zinc-400">
+            <p className="mt-2 flex flex-wrap items-center gap-1 text-micro text-zinc-400">
               <Tag className="h-4 w-4" aria-hidden="true" />
               {thread.tags.join(", ")}
             </p>
@@ -453,7 +458,7 @@ rounded-full border px-2.5 text-xs font-medium
           <Button variant="outline"
             type="button"
             onClick={onCloseOrganize}
-className="mt-3 h-auto w-full rounded-lg border-line px-2.5 py-1.5 text-xs font-medium text-zinc-300 hover:bg-fill-strong hover:text-zinc-300"
+className="mt-3 h-auto w-full rounded-lg border-line px-2.5 py-1.5 text-small font-medium text-zinc-200 hover:bg-fill-strong hover:text-zinc-300"
           >
             Done
           </Button>
