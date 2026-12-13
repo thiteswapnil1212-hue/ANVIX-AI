@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Button } from "@/components/ui/button";
 import dynamic from "next/dynamic";
 import { ChevronDown, Sparkles } from "lucide-react";
 
@@ -28,18 +29,11 @@ export default function ThinkingBlock({ thinking }: { thinking: string }) {
 
   return (
     <div className="mb-3 overflow-hidden rounded-xl border border-line-soft bg-fill-soft">
-      <button
+      <Button variant="ghost"
         type="button"
         onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
-        className="
-          tap-target
-          flex w-full items-center gap-2 px-3 py-2
-          text-left text-xs font-medium text-zinc-400
-          transition-colors hover:text-zinc-200
-          focus-visible:outline-none
-          focus-visible:ring-2 focus-visible:ring-gold/70
-        "
+        className="tap-target h-auto w-full justify-start gap-2 rounded-none px-3 py-2 text-left text-xs text-zinc-400 hover:bg-transparent hover:text-zinc-200"
       >
         <ChevronDown
           className={`
@@ -54,7 +48,7 @@ export default function ThinkingBlock({ thinking }: { thinking: string }) {
           aria-hidden="true"
         />
         Thinking
-      </button>
+      </Button>
 
       {open && (
         <div className="border-t border-line-soft px-3 py-2.5 text-sm leading-6 text-zinc-400">
