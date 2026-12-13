@@ -30,6 +30,7 @@ import {
 } from "@/lib/supabase/password-reset";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { Button } from "@/components/ui/button";
+import { TextInput } from "@/components/ui/text-input";
 import { CHAT_MODELS } from "@/lib/chat-models";
 
 type AuthMode = "signin" | "signup";
@@ -546,7 +547,7 @@ export default function AuthPage() {
                         className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-zinc-400"
                       />
 
-                      <input
+                      <TextInput
                         id="newPassword"
                         type={showNewPassword ? "text" : "password"}
                         autoComplete="new-password"
@@ -555,7 +556,7 @@ export default function AuthPage() {
                         onChange={(e) => setNewPassword(e.target.value)}
                         required
                         minLength={8}
-                        className="h-12 w-full rounded-input border border-line bg-fill pl-11 pr-12 text-sm text-white outline-none transition placeholder:text-zinc-400 focus:border-gold/70 focus:bg-fill focus:ring-2 focus:ring-gold/10"
+                        className="h-12 bg-fill pl-11 pr-12 text-white"
                       />
 
                       <Button variant="ghost" size="icon-sm"
@@ -597,7 +598,7 @@ export default function AuthPage() {
                         className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-zinc-400"
                       />
 
-                      <input
+                      <TextInput
                         id="confirmPassword"
                         type={showNewPassword ? "text" : "password"}
                         autoComplete="new-password"
@@ -606,7 +607,7 @@ export default function AuthPage() {
                         onChange={(e) => setConfirmPassword(e.target.value)}
                         required
                         minLength={8}
-                        className="h-12 w-full rounded-input border border-line bg-fill pl-11 pr-4 text-sm text-white outline-none transition placeholder:text-zinc-400 focus:border-gold/70 focus:bg-fill focus:ring-2 focus:ring-gold/10"
+                        className="h-12 bg-fill pl-11 pr-4 text-white"
                       />
                     </div>
                   </div>
@@ -685,7 +686,7 @@ export default function AuthPage() {
                         className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-zinc-400"
                       />
 
-                      <input
+                      <TextInput
                         id="fullName"
                         type="text"
                         autoComplete="name"
@@ -694,7 +695,7 @@ export default function AuthPage() {
                         onChange={(e) => setName(e.target.value)}
                         required
                         minLength={2}
-                        className="h-12 w-full rounded-input border border-line bg-fill pl-11 pr-4 text-sm text-white outline-none transition placeholder:text-zinc-400 focus:border-gold/70 focus:bg-fill focus:ring-2 focus:ring-gold/10"
+                        className="h-12 bg-fill pl-11 pr-4 text-white"
                       />
                     </div>
                   </div>
@@ -714,7 +715,7 @@ export default function AuthPage() {
                       className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-zinc-400"
                     />
 
-                    <input
+                    <TextInput
                       id="email"
                       type="email"
                       autoComplete="email"
@@ -722,7 +723,7 @@ export default function AuthPage() {
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       required
-                      className="h-12 w-full rounded-input border border-line bg-fill pl-11 pr-4 text-sm text-white outline-none transition placeholder:text-zinc-400 focus:border-gold/70 focus:bg-fill focus:ring-2 focus:ring-gold/10"
+                      className="h-12 bg-fill pl-11 pr-4 text-white"
                     />
                   </div>
                 </div>
@@ -754,7 +755,7 @@ export default function AuthPage() {
                       className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-zinc-400"
                     />
 
-                    <input
+                    <TextInput
                       id="password"
                       type={showPassword ? "text" : "password"}
                       autoComplete={
@@ -765,7 +766,7 @@ export default function AuthPage() {
                       onChange={(e) => setPassword(e.target.value)}
                       required
                       minLength={8}
-                      className="h-12 w-full rounded-input border border-line bg-fill pl-11 pr-12 text-sm text-white outline-none transition placeholder:text-zinc-400 focus:border-gold/70 focus:bg-fill focus:ring-2 focus:ring-gold/10"
+                      className="h-12 bg-fill pl-11 pr-12 text-white"
                     />
 
                     <Button variant="ghost" size="icon-sm"
