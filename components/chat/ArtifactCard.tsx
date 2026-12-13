@@ -1,6 +1,7 @@
 "use client";
 
 import { PanelTop } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import type { ChatArtifact } from "@/lib/artifacts";
 
 /**
@@ -16,18 +17,10 @@ export default function ArtifactCard({
   onOpen: (artifact: ChatArtifact) => void;
 }) {
   return (
-    <button
+    <Button variant="outline"
       type="button"
       onClick={() => onOpen(artifact)}
-      className="
-        mt-4 flex w-full items-center gap-3
-        rounded-xl border border-gold/20
-        bg-gold/10 px-3 py-2.5 text-left
-        transition-colors hover:border-gold/40
-        hover:bg-gold/[0.10]
-        focus-visible:outline-none
-        focus-visible:ring-2 focus-visible:ring-gold/70
-      "
+      className="mt-4 h-auto w-full items-center justify-start gap-3 whitespace-normal rounded-xl border-gold/20 bg-gold/10 px-3 py-2.5 text-left hover:border-gold/40 hover:bg-gold/10"
     >
       <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-gold/20 bg-gold/10">
         <PanelTop
@@ -48,6 +41,6 @@ export default function ArtifactCard({
       <span className="shrink-0 rounded-lg bg-gold px-2 py-1 text-xs font-semibold text-black">
         Open
       </span>
-    </button>
+    </Button>
   );
 }
