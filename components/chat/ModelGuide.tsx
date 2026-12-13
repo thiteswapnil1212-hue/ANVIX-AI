@@ -517,14 +517,14 @@ export default function ModelGuide({ onClose }: ModelGuideProps) {
                 const count = providerCounts[provider] ?? 0;
 
                 return (
-                  <button
+                  <Button variant="ghost" size="lg"
                     key={provider}
                     type="button"
                     onClick={() => setSelectedProvider(provider)}
                     aria-pressed={active}
-                    className={`flex w-full items-center justify-between rounded-xl border px-3.5 py-3 text-left text-sm transition ${
+                    className={`h-auto w-full justify-between rounded-xl border px-3.5 py-3 text-left text-sm ${
                       active
-                        ? "border-gold/20 bg-gold/10 font-medium text-gold-hover"
+                        ? "border-gold/20 bg-gold/10 font-medium text-gold-hover hover:bg-gold/10 hover:text-gold-hover"
                         : "border-transparent text-zinc-400 hover:border-line-strong hover:bg-fill hover:text-white"
                     }`}
                   >
@@ -545,7 +545,7 @@ export default function ModelGuide({ onClose }: ModelGuideProps) {
                     >
                       {count}
                     </span>
-                  </button>
+                  </Button>
                 );
               })}
             </div>
@@ -652,15 +652,15 @@ export default function ModelGuide({ onClose }: ModelGuideProps) {
                   const active = selectedProvider === provider;
 
                   return (
-                    <button
+                    <Button variant="ghost" size="sm"
                       key={provider}
                       type="button"
                       onClick={() => setSelectedProvider(provider)}
                       aria-pressed={active}
-                      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-medium transition ${
+                      className={`shrink-0 gap-1.5 rounded-full border px-3.5 text-xs font-medium ${
                         active
-                          ? "border-gold/40 bg-gold/10 text-gold"
-                          : "border-line-soft bg-fill-soft text-zinc-400 hover:text-white"
+                          ? "border-gold/40 bg-gold/10 text-gold hover:bg-gold/10 hover:text-gold"
+                          : "border-line-soft bg-fill-soft text-zinc-400 hover:bg-fill-soft hover:text-white"
                       }`}
                     >
                       <ProviderMark
@@ -671,7 +671,7 @@ export default function ModelGuide({ onClose }: ModelGuideProps) {
                       <span className="text-xs opacity-60">
                         {providerCounts[provider] ?? 0}
                       </span>
-                    </button>
+                    </Button>
                   );
                 })}
               </div>
