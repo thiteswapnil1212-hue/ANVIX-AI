@@ -201,9 +201,9 @@ export default function GitHubPanel() {
   }
 
   return (
-    <div className="rounded-2xl border border-white/[0.07] bg-surface p-5 sm:p-6">
+    <div className="rounded-card border border-line bg-surface p-5 sm:p-6">
       <div className="flex items-start gap-3">
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-gold/15 bg-gold/[0.07] text-white">
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-gold/20 bg-gold/10 text-white">
           <GitHubMark className="h-5 w-5" />
         </div>
         <div className="min-w-0">
@@ -260,21 +260,21 @@ export default function GitHubPanel() {
               disabled={connecting}
              
             >
-              <GitHubMark className="h-3.5 w-3.5" />
+              <GitHubMark className="h-4 w-4" />
               {connecting ? "Starting…" : "Connect GitHub"}
             </Button>
             {connectError && (
-              <p className="mt-2 text-[11px] text-red-300">{connectError}</p>
+              <p className="mt-2 text-xs text-red-300">{connectError}</p>
             )}
           </div>
         )}
       </div>
 
-      <div className="mt-6 border-t border-white/[0.06] pt-5">
+      <div className="mt-6 border-t border-line-soft pt-5">
         <h4 className="text-xs font-semibold text-zinc-200">
           Import a repo into the workspace
         </h4>
-        <p className="mt-1 text-[11px] leading-5 text-zinc-400">
+        <p className="mt-1 text-xs leading-5 text-zinc-400">
           Public repos import without connecting. Private repos need the connection
           above. Limited to 100 text files / 1 MB total — binaries are skipped.
         </p>
@@ -289,7 +289,7 @@ export default function GitHubPanel() {
             value={repoUrl}
             onChange={(event) => setRepoUrl(event.target.value)}
             placeholder="github.com/owner/repo or owner/repo"
-            className="min-w-0 flex-1 rounded-lg border border-zinc-800 bg-chat-canvas px-3 py-2 text-xs text-zinc-200 outline-none placeholder:text-zinc-400"
+            className="min-w-0 flex-1 rounded-lg border border-line bg-chat-canvas px-3 py-2 text-xs text-zinc-200 outline-none placeholder:text-zinc-400"
           />
           <Button size="sm"
             type="button"
@@ -302,22 +302,22 @@ export default function GitHubPanel() {
         </div>
 
         {importError && (
-          <p className="mt-2 text-[11px] text-red-300">{importError}</p>
+          <p className="mt-2 text-xs text-red-300">{importError}</p>
         )}
         {imported && (
-          <p className="mt-2 text-[11px] text-emerald-400">
+          <p className="mt-2 text-xs text-emerald-400">
             Imported {imported} — opening in the workspace…
           </p>
         )}
 
         {status?.connected && (
           <div className="mt-4">
-            <p className="text-[10px] uppercase tracking-[0.14em] text-zinc-400">
+            <p className="text-xs uppercase tracking-[0.14em] text-zinc-400">
               Your repos
             </p>
             {loadingRepos ? (
               <p className="mt-2 flex items-center gap-2 text-xs text-zinc-400">
-                <Loader2 className="h-3 w-3 animate-spin" />
+                <Loader2 className="h-4 w-4 animate-spin" />
                 Loading repos…
               </p>
             ) : repos && repos.length > 0 ? (
@@ -325,12 +325,12 @@ export default function GitHubPanel() {
                 {repos.map((repo) => (
                   <li
                     key={repo.fullName}
-                    className="flex items-center justify-between gap-2 rounded-lg border border-zinc-800 bg-chat-canvas px-3 py-2"
+                    className="flex items-center justify-between gap-2 rounded-lg border border-line bg-chat-canvas px-3 py-2"
                   >
                     <span className="min-w-0 truncate text-xs text-zinc-300">
                       {repo.fullName}
                       {repo.isPrivate && (
-                        <span className="ml-2 text-[10px] text-zinc-400">private</span>
+                        <span className="ml-2 text-xs text-zinc-400">private</span>
                       )}
                     </span>
                     <Button variant="outline" size="xs"
@@ -357,7 +357,7 @@ export default function GitHubPanel() {
         )}
       </div>
 
-      <p className="mt-5 text-[10px] leading-4 text-zinc-400">
+      <p className="mt-5 text-xs leading-4 text-zinc-400">
         ANVIX never stores your GitHub token — it lives in a browser cookie that
         only this app&apos;s GitHub routes can read, and you can disconnect any time.
         Pushed repos are created under your account, so the code is yours.
