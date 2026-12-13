@@ -12,6 +12,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { TextInput } from "@/components/ui/text-input";
 
 /**
  * One sidebar thread row — extracted render-only from ChatSidebar
@@ -159,7 +160,7 @@ export default function ThreadRow({
         {!collapsed && (
           <div className="min-w-0 flex-1">
             {renaming ? (
-              <input
+              <TextInput
                 ref={renameInputRef}
                 value={renameValue}
                 maxLength={120}
@@ -182,12 +183,7 @@ export default function ThreadRow({
                   }
                 }}
                 onBlur={() => onCommitRename(thread.id)}
-                className="
-                  w-full rounded-lg border
-                  border-gold/40 bg-surface-2
-                  px-2 py-1 text-xs text-zinc-100
-                  outline-none focus:border-gold/70
-                "
+                className="h-auto border-gold/40 bg-surface-2 px-2 py-1 text-xs"
               />
             ) : (
               <>
@@ -415,7 +411,7 @@ export default function ThreadRow({
             ))}
           </div>
           <div className="mt-2 flex gap-1.5">
-            <input
+            <TextInput
               value={newFolderValue}
               onChange={(event) =>
                 onNewFolderChange(event.target.value)
@@ -429,13 +425,7 @@ export default function ThreadRow({
               placeholder="New folder name…"
               maxLength={40}
               aria-label="New folder name"
-              className="
-                min-w-0 flex-1 rounded-lg border
-                border-line bg-surface-2
-                px-2.5 py-1.5 text-xs text-zinc-200
-                outline-none placeholder:text-zinc-400
-                focus:border-gold/40
-              "
+              className="h-auto min-w-0 flex-1 bg-surface-2 px-2.5 py-1.5 text-xs text-zinc-200"
             />
             <Button variant="outline" size="sm"
               type="button"
@@ -450,7 +440,7 @@ export default function ThreadRow({
             Tags
           </p>
           <div className="mt-2 flex gap-1.5">
-            <input
+            <TextInput
               value={tagValue}
               onChange={(event) => onTagChange(event.target.value)}
               onKeyDown={(event) => {
@@ -461,13 +451,7 @@ export default function ThreadRow({
               }}
               placeholder="e.g. dsa, resume"
               aria-label="Tags, comma separated"
-              className="
-                min-w-0 flex-1 rounded-lg border
-                border-line bg-surface-2
-                px-2.5 py-1.5 text-xs text-zinc-200
-                outline-none placeholder:text-zinc-400
-                focus:border-gold/40
-              "
+              className="h-auto min-w-0 flex-1 bg-surface-2 px-2.5 py-1.5 text-xs text-zinc-200"
             />
             <Button variant="outline" size="sm"
               type="button"
@@ -487,7 +471,7 @@ export default function ThreadRow({
           <button
             type="button"
             onClick={onCloseOrganize}
-            className="
+            className="h-auto 
               mt-3 w-full rounded-lg border border-line
               px-2.5 py-1.5 text-xs font-medium
               text-zinc-300 transition hover:bg-fill-strong
