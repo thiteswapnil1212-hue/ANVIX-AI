@@ -411,9 +411,9 @@ function AssistantsPageContent() {
       description="Reusable AI assistants with their own instructions — the skills pattern."
     >
       <div className="mx-auto w-full max-w-6xl space-y-8 pb-10">
-        <section className="relative isolate overflow-hidden rounded-3xl border border-white/[0.08] bg-surface">
+        <section className="relative isolate overflow-hidden rounded-card border border-line bg-surface">
           <div className="relative p-5 sm:p-8 lg:p-9">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-gold">
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-gold">
               ANVIX / Assistants
             </p>
             <h2 className="mt-3 text-3xl font-semibold tracking-[-0.04em] text-white sm:text-4xl">
@@ -432,7 +432,7 @@ function AssistantsPageContent() {
 
         {/* SHARED ASSISTANT PREVIEW */}
         {shareToken && (
-          <section className="rounded-2xl border border-gold/25 bg-gold/[0.05] p-5">
+          <section className="rounded-card border border-gold/20 bg-gold/10 p-5">
             {shared === null ? (
               <p className="text-sm text-zinc-400">
                 Loading the shared assistant…
@@ -473,7 +473,7 @@ function AssistantsPageContent() {
             {STARTER_ASSISTANTS.map((starter) => (
               <div
                 key={starter.name}
-                className="rounded-2xl border border-white/[0.07] bg-surface p-5"
+                className="rounded-card border border-line bg-surface p-5"
               >
                 <div className="flex items-start gap-3">
                   <AssistantAvatar name={starter.name} size={36} />
@@ -555,16 +555,16 @@ function AssistantsPageContent() {
               {loading ? "Checking your account…" : "Loading your assistants…"}
             </p>
           ) : !configured ? (
-            <p className="mt-4 rounded-2xl border border-white/[0.07] bg-surface p-5 text-sm leading-6 text-zinc-400">
+            <p className="mt-4 rounded-card border border-line bg-surface p-5 text-sm leading-6 text-zinc-400">
               Accounts are not connected on this deployment yet — the
               Supabase environment variables are missing.
             </p>
           ) : loadError ? (
-            <p className="mt-4 rounded-2xl border border-white/[0.07] bg-surface p-5 text-sm leading-6 text-zinc-400">
+            <p className="mt-4 rounded-card border border-line bg-surface p-5 text-sm leading-6 text-zinc-400">
               {loadError}
             </p>
           ) : assistants && assistants.length === 0 ? (
-            <div className="mt-4 flex flex-col items-center rounded-2xl border border-white/[0.07] bg-surface p-8 text-center">
+            <div className="mt-4 flex flex-col items-center rounded-card border border-line bg-surface p-8 text-center">
               <EmptyAssistantsArt />
               <p className="mt-4 text-sm leading-6 text-zinc-400">
                 You have no assistants yet. Create one, or save a copy
@@ -576,7 +576,7 @@ function AssistantsPageContent() {
               {(assistants ?? []).map((assistant) => (
                 <div
                   key={assistant.id}
-                  className="rounded-2xl border border-white/[0.07] bg-surface p-5"
+                  className="rounded-card border border-line bg-surface p-5"
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex min-w-0 items-start gap-3">
@@ -585,7 +585,7 @@ function AssistantsPageContent() {
                         {assistant.name}
                       </h3>
                     </div>
-                    <span className="shrink-0 rounded-full border border-white/[0.07] px-2 py-1 text-[9px] text-zinc-400">
+                    <span className="shrink-0 rounded-full border border-line-soft px-2 py-1 text-xs text-zinc-400">
                       {assistant.isPublic ? "Public" : "Private"}
                       {assistant.mode ? ` · ${assistant.mode}` : ""}
                     </span>
@@ -673,7 +673,7 @@ function AssistantsPageContent() {
               {dismissed.map((row) => (
                 <div
                   key={`${row.assistantId ?? ""}:${row.name}`}
-                  className="flex items-center justify-between gap-3 rounded-2xl border border-white/[0.07] bg-surface p-5"
+                  className="flex items-center justify-between gap-3 rounded-card border border-line bg-surface p-5"
                 >
                   <h3 className="min-w-0 truncate text-sm font-semibold text-zinc-100">
                     {row.name}
@@ -696,15 +696,15 @@ function AssistantsPageContent() {
 
         {/* EDITOR */}
         {editorOpen && user && (
-          <section className="rounded-2xl border border-white/[0.07] bg-surface p-5">
-            <h2 className="text-lg font-semibold text-white">
+          <section className="rounded-card border border-line bg-surface p-5">
+            <h2 className="text-xl font-semibold tracking-tight text-white">
               {editor.id ? "Edit assistant" : "New assistant"}
             </h2>
             <div className="mt-4 space-y-4">
               <div>
                 <label
                   htmlFor="assistant-name"
-                  className="text-[10px] font-semibold uppercase tracking-[0.18em] text-zinc-400"
+                  className="text-xs font-semibold uppercase tracking-[0.18em] text-zinc-400"
                 >
                   Name
                 </label>
@@ -716,13 +716,13 @@ function AssistantsPageContent() {
                   }
                   placeholder="e.g. DSA Interview Coach"
                   maxLength={80}
-                  className="mt-2 h-10 w-full rounded-lg border border-white/[0.08] bg-chat-canvas px-3 text-sm text-zinc-100 outline-none placeholder:text-zinc-400 focus:border-gold/40"
+                  className="mt-2 h-10 w-full rounded-lg border border-line bg-chat-canvas px-3 text-sm text-zinc-100 outline-none placeholder:text-zinc-400 focus:border-gold/40"
                 />
               </div>
               <div>
                 <label
                   htmlFor="assistant-description"
-                  className="text-[10px] font-semibold uppercase tracking-[0.18em] text-zinc-400"
+                  className="text-xs font-semibold uppercase tracking-[0.18em] text-zinc-400"
                 >
                   Description
                 </label>
@@ -734,13 +734,13 @@ function AssistantsPageContent() {
                   }
                   placeholder="What is this assistant for?"
                   maxLength={500}
-                  className="mt-2 h-10 w-full rounded-lg border border-white/[0.08] bg-chat-canvas px-3 text-sm text-zinc-100 outline-none placeholder:text-zinc-400 focus:border-gold/40"
+                  className="mt-2 h-10 w-full rounded-lg border border-line bg-chat-canvas px-3 text-sm text-zinc-100 outline-none placeholder:text-zinc-400 focus:border-gold/40"
                 />
               </div>
               <div>
                 <label
                   htmlFor="assistant-instructions"
-                  className="text-[10px] font-semibold uppercase tracking-[0.18em] text-zinc-400"
+                  className="text-xs font-semibold uppercase tracking-[0.18em] text-zinc-400"
                 >
                   Instructions — how this assistant behaves
                 </label>
@@ -753,9 +753,9 @@ function AssistantsPageContent() {
                   placeholder="You are a … Ask one question at a time …"
                   rows={8}
                   maxLength={8000}
-                  className="mt-2 w-full rounded-lg border border-white/[0.08] bg-chat-canvas px-3 py-2 text-sm leading-6 text-zinc-100 outline-none placeholder:text-zinc-400 focus:border-gold/40"
+                  className="mt-2 w-full rounded-lg border border-line bg-chat-canvas px-3 py-2 text-sm leading-6 text-zinc-100 outline-none placeholder:text-zinc-400 focus:border-gold/40"
                 />
-                <p className="mt-1 text-[11px] text-zinc-400">
+                <p className="mt-1 text-xs text-zinc-400">
                   {editor.instructions.length}/8000 characters. Long
                   instructions are added to every chat with this assistant,
                   so keep them tight.
@@ -765,7 +765,7 @@ function AssistantsPageContent() {
                 <div>
                   <label
                     htmlFor="assistant-mode"
-                    className="text-[10px] font-semibold uppercase tracking-[0.18em] text-zinc-400"
+                    className="text-xs font-semibold uppercase tracking-[0.18em] text-zinc-400"
                   >
                     Preferred mode
                   </label>
@@ -778,7 +778,7 @@ function AssistantsPageContent() {
                         mode: event.target.value as EditorState["mode"],
                       })
                     }
-                    className="mt-2 h-10 rounded-lg border border-white/[0.08] bg-chat-canvas px-3 text-sm text-zinc-100 outline-none focus:border-gold/40"
+                    className="mt-2 h-10 rounded-lg border border-line bg-chat-canvas px-3 text-sm text-zinc-100 outline-none focus:border-gold/40"
                   >
                     <option value="">Chat&apos;s own mode</option>
                     <option value="fast">Fast</option>
@@ -798,7 +798,7 @@ function AssistantsPageContent() {
                   Public — anyone with the link can read and copy it
                 </label>
               </div>
-              <p className="text-[11px] leading-5 text-zinc-400">
+              <p className="text-xs leading-5 text-zinc-400">
                 Tools: web search only, for now. Reference files are not
                 supported yet — the assistant&apos;s instructions are what
                 shapes its answers.
