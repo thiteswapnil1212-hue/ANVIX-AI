@@ -13,6 +13,7 @@ import {
   type CompareResult,
 } from "@/lib/compare-client";
 import { Button } from "@/components/ui/button";
+import { TextInput } from "@/components/ui/text-input";
 
 /**
  * Side-by-side second answer, opt-in per message.
@@ -109,7 +110,7 @@ export default function ComparePanel({ prompt }: { prompt: string }) {
               Your OpenRouter key
               {needsKey ? " — required" : ""}
             </span>
-            <input
+            <TextInput
               type="password"
               value={key}
               onChange={(event) => {
@@ -118,12 +119,7 @@ export default function ComparePanel({ prompt }: { prompt: string }) {
               }}
               placeholder="sk-or-v1-… (free key from openrouter.ai/keys)"
               autoComplete="off"
-              className="
-                w-full rounded-lg border border-line bg-fill
-                px-2.5 py-2 text-sm text-zinc-100 outline-none
-                placeholder:text-zinc-400
-                focus-visible:ring-2 focus-visible:ring-gold/70
-              "
+              className="bg-fill px-2.5 py-2"
             />
           </label>
 
