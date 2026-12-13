@@ -75,11 +75,11 @@ export default function GenerateProgress({
         relative
         isolate
         overflow-hidden
-        rounded-3xl
+        rounded-card
         border
-        border-gold/15
-        bg-surface/95
-        shadow-[0_24px_80px_-40px_rgba(0,0,0,0.8)]
+        border-gold/20
+        bg-surface
+        shadow-popover
       "
     >
       {/* Ambient glow */}
@@ -94,7 +94,7 @@ export default function GenerateProgress({
           h-64
           w-64
           rounded-full
-          bg-gold/[0.06]
+          bg-gold/10
           blur-[90px]
         "
       />
@@ -110,7 +110,7 @@ export default function GenerateProgress({
           h-px
           bg-gradient-to-r
           from-transparent
-          via-gold/35
+          via-gold/40
           to-transparent
         "
       />
@@ -130,18 +130,18 @@ export default function GenerateProgress({
                 justify-center
                 rounded-xl
                 border
-                shadow-[0_0_24px_rgba(212,175,55,0.06)]
+                shadow-card
                 ${
                   completed
                     ? "border-emerald-500/20 bg-emerald-500/[0.07]"
-                    : "border-gold/20 bg-gold/[0.08]"
+                    : "border-gold/20 bg-gold/10"
                 }
               `}
             >
               {completed ? (
                 <Check
                   className="h-5 w-5 text-emerald-400"
-                  strokeWidth={2.2}
+                  strokeWidth={1.8}
                 />
               ) : (
                 <Sparkles
@@ -185,13 +185,13 @@ export default function GenerateProgress({
               ${
                 completed
                   ? "border-emerald-500/20 bg-emerald-500/[0.06]"
-                  : "border-gold/20 bg-gold/[0.04]"
+                  : "border-gold/20 bg-gold/10"
               }
             `}
           >
             {completed ? (
               <Check
-                className="h-3.5 w-3.5 text-emerald-400"
+                className="h-4 w-4 text-emerald-400"
                 aria-hidden="true"
               />
             ) : (
@@ -209,7 +209,7 @@ export default function GenerateProgress({
 
             <span
               className={`
-                text-[11px]
+                text-xs
                 font-semibold
                 tabular-nums
                 ${
@@ -237,7 +237,7 @@ export default function GenerateProgress({
               h-1.5
               overflow-hidden
               rounded-full
-              bg-zinc-800
+              bg-fill-strong
             "
           >
             <div
@@ -260,11 +260,11 @@ export default function GenerateProgress({
           </div>
 
           <div className="mt-2 flex items-center justify-between gap-3">
-            <span className="min-w-0 truncate text-[10px] text-zinc-400">
+            <span className="min-w-0 truncate text-xs text-zinc-400">
               {activeStep}
             </span>
 
-            <span className="shrink-0 text-[10px] tabular-nums text-zinc-400">
+            <span className="shrink-0 text-xs tabular-nums text-zinc-400">
               {statusLabel}
             </span>
           </div>
@@ -309,8 +309,8 @@ export default function GenerateProgress({
                     isComplete
                       ? "border-emerald-500/15 bg-emerald-500/[0.035]"
                       : isCurrent
-                        ? "border-gold/25 bg-gold/[0.055]"
-                        : "border-white/[0.05] bg-chat-canvas/70"
+                        ? "border-gold/20 bg-gold/10"
+                        : "border-line bg-chat-canvas/70"
                   }
                 `}
               >
@@ -330,15 +330,15 @@ export default function GenerateProgress({
                       isComplete
                         ? "border-emerald-500/20 bg-emerald-500/[0.08]"
                         : isCurrent
-                          ? "border-gold/25 bg-gold/[0.08]"
-                          : "border-zinc-800 bg-zinc-900/70"
+                          ? "border-gold/20 bg-gold/10"
+                          : "border-line-soft bg-surface-3/70"
                     }
                   `}
                 >
                   {isComplete ? (
                     <Check
                       className="h-4 w-4 text-emerald-400"
-                      strokeWidth={2.5}
+                      strokeWidth={1.8}
                     />
                   ) : isCurrent ? (
                     <Loader2
@@ -348,10 +348,10 @@ export default function GenerateProgress({
                         text-gold
                         motion-safe:animate-spin
                       "
-                      strokeWidth={2}
+                      strokeWidth={1.8}
                     />
                   ) : (
-                    <span className="text-[10px] font-semibold tabular-nums text-zinc-400">
+                    <span className="text-xs font-semibold tabular-nums text-zinc-400">
                       {stepNumber}
                     </span>
                   )}
@@ -380,7 +380,7 @@ export default function GenerateProgress({
                     <span
                       className={`
                         shrink-0
-                        text-[9px]
+                        text-xs
                         font-medium
                         ${
                           isComplete
@@ -403,7 +403,7 @@ export default function GenerateProgress({
                     className={`
                       mt-1
                       truncate
-                      text-[10px]
+                      text-xs
                       ${
                         isCurrent
                           ? "text-zinc-400"
@@ -428,7 +428,7 @@ export default function GenerateProgress({
             gap-2.5
             rounded-xl
             border
-            border-white/[0.06]
+            border-line-soft
             bg-black/20
             px-3.5
             py-3
@@ -437,17 +437,17 @@ export default function GenerateProgress({
           {completed ? (
             <Check
               aria-hidden="true"
-              className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400/80"
-              strokeWidth={2.2}
+              className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400/80"
+              strokeWidth={1.8}
             />
           ) : (
             <Sparkles
               aria-hidden="true"
-              className="mt-0.5 h-3.5 w-3.5 shrink-0 text-gold/70"
+              className="mt-0.5 h-4 w-4 shrink-0 text-gold/70"
             />
           )}
 
-          <p className="text-[10px] leading-5 text-zinc-400">
+          <p className="text-xs leading-5 text-zinc-400">
             {completed
               ? "Generation is complete. You can now review and refine your workspace."
               : safeStep === 0
