@@ -6,6 +6,7 @@ import { useAuth } from "@/components/auth/AuthProvider";
 import { getAuthHeaders } from "@/lib/api/auth-headers";
 import { EmptyStateArt } from "@/components/settings/SettingsArt";
 import { Button } from "@/components/ui/button";
+import { TextInput } from "@/components/ui/text-input";
 
 interface ScheduledTask {
   id: string;
@@ -280,12 +281,12 @@ export default function ScheduledTasksSection() {
             <span className="text-xs font-semibold uppercase tracking-[0.18em] text-zinc-400">
               Name
             </span>
-            <input
+            <TextInput
               value={name}
               onChange={(event) => setName(event.target.value)}
               placeholder="Morning digest"
               maxLength={80}
-              className="mt-2 h-10 w-full rounded-lg border border-line bg-surface px-3 text-sm text-zinc-100 outline-none placeholder:text-zinc-400 focus:border-gold/40"
+              className="mt-2"
             />
           </label>
           <label className="block">
@@ -321,11 +322,11 @@ export default function ScheduledTasksSection() {
             <span className="text-xs font-semibold uppercase tracking-[0.18em] text-zinc-400">
               Schedule (cron: minute hour day month weekday)
             </span>
-            <input
+            <TextInput
               value={cron}
               onChange={(event) => setCron(event.target.value)}
               placeholder="0 9 * * *"
-              className="mt-2 h-10 w-full rounded-lg border border-line bg-surface px-3 font-mono text-sm text-zinc-100 outline-none placeholder:text-zinc-400 focus:border-gold/40"
+              className="mt-2 font-mono"
             />
           </label>
           <label className="block">
