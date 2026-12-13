@@ -25,6 +25,7 @@ import {
 import { CHAT_MODELS, resolveChatModels } from "@/lib/chat-models";
 import ProviderMark from "./ProviderMark";
 import { Button } from "@/components/ui/button";
+import { useFocusTrap } from "@/hooks/use-focus-trap";
 
 type ModelGuideProps = {
   onClose: () => void;
@@ -221,21 +222,20 @@ export default function ModelGuide({ onClose }: ModelGuideProps) {
     onClose();
   }, [onClose]);
 
+  // H-29: focus trap + Escape + focus restore via the shared hook
+  // (extracted from this dialog); "/" still jumps to search.
+  useFocusTrap({
+    containerRef: dialogRef,
+    active: true,
+    onEscape: handleClose,
+    initialFocusRef: closeButtonRef,
+  });
+
   useEffect(() => {
-    const previousFocus = document.activeElement as HTMLElement | null;
-
-    closeButtonRef.current?.focus();
-
     function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        handleClose();
-      }
-
       if (event.key === "/" && !event.ctrlKey && !event.metaKey) {
         const target = event.target as HTMLElement | null;
         const tag = target?.tagName.toLowerCase();
-
         if (
           tag !== "input" &&
           tag !== "textarea" &&
@@ -245,37 +245,10 @@ export default function ModelGuide({ onClose }: ModelGuideProps) {
           searchRef.current?.focus();
         }
       }
-
-      if (event.key === "Tab" && dialogRef.current) {
-        const focusable = dialogRef.current.querySelectorAll<HTMLElement>(
-          'button:not([disabled]), input:not([disabled]), select:not([disabled]), [href], [tabindex]:not([tabindex="-1"])'
-        );
-
-        if (!focusable.length) return;
-
-        const first = focusable[0];
-        const last = focusable[focusable.length - 1];
-
-        if (event.shiftKey && document.activeElement === first) {
-          event.preventDefault();
-          last.focus();
-        } else if (
-          !event.shiftKey &&
-          document.activeElement === last
-        ) {
-          event.preventDefault();
-          first.focus();
-        }
-      }
     }
-
     document.addEventListener("keydown", handleKeyDown);
-
-    return () => {
-      document.removeEventListener("keydown", handleKeyDown);
-      previousFocus?.focus();
-    };
-  }, [handleClose]);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, []);
 
   const availableCount = useMemo(
     () => resolvedModels.filter(isModelAvailable).length,
