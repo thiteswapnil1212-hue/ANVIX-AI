@@ -61,16 +61,16 @@ export default function ThinkingControl({
         text-xs font-medium transition-colors
         focus-visible:outline-none
         focus-visible:ring-2
-        focus-visible:ring-gold/60
+        focus-visible:ring-gold/70
         disabled:cursor-not-allowed disabled:opacity-50
         ${
           thinking === "off"
-            ? "border-white/[0.08] bg-white/[0.03] text-zinc-400 hover:bg-white/[0.06] hover:text-zinc-200"
-            : "border-gold/50 bg-gold/10 text-gold-hover"
+            ? "border-line-soft bg-fill-soft text-zinc-400 hover:bg-fill hover:text-zinc-200"
+            : "border-gold/40 bg-gold/10 text-gold-hover"
         }
       `}
     >
-      <Brain className="h-3.5 w-3.5" aria-hidden="true" />
+      <Brain className="h-4 w-4" aria-hidden="true" />
       Thinking: {THINKING_LABELS[thinking]}
     </button>
   );
