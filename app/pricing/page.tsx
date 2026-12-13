@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import AppShell from "@/components/layout/AppShell";
 import PanelCard from "@/components/common/PanelCard";
+import { Button } from "@/components/ui/button";
 import { useAuth } from "@/components/auth/AuthProvider";
 import {
   ArrowRight,
@@ -463,29 +464,10 @@ export default function PricingPage() {
 
               {/* CTA */}
 
-              <button
+              <Button size="lg"
                 type="button"
                 onClick={handlePlanClick}
-                className="
-                  mt-7
-                  flex
-                  w-full
-                  items-center
-                  justify-center
-                  gap-2
-                  rounded-xl
-                  bg-primary
-                  px-4
-                  py-3.5
-                  text-sm
-                  font-semibold
-                  text-black
-                  transition-all
-                  duration-200
-                  hover:bg-gold-hover
-                  hover:shadow-card
-                  active:scale-[0.99]
-                "
+                className="mt-7 w-full gap-2 rounded-xl px-4 font-semibold hover:shadow-card active:scale-[0.99]"
               >
                 {plan.button}
 
@@ -495,10 +477,10 @@ export default function PricingPage() {
                     w-4
                     transition-transform
                     duration-200
-                    group-hover:translate-x-0.5
+                    group-hover/button:translate-x-0.5
                   "
                 />
-              </button>
+              </Button>
 
               {/* Divider */}
 
@@ -676,20 +658,12 @@ export default function PricingPage() {
 
               return (
                 <div key={faq.question}>
-                  <button
+                  <Button variant="ghost"
                     type="button"
                     onClick={() =>
                       setOpenFaq(open ? null : index)
                     }
-                    className="
-                      flex
-                      w-full
-                      items-center
-                      justify-between
-                      gap-4
-                      py-4
-                      text-left
-                    "
+                    className="h-auto w-full justify-between gap-4 whitespace-normal rounded-none px-0 py-4 text-left hover:bg-transparent"
                   >
                     <span className="text-sm font-medium text-zinc-300">
                       {faq.question}
@@ -707,7 +681,7 @@ export default function PricingPage() {
                         ${open ? "rotate-180" : ""}
                       `}
                     />
-                  </button>
+                  </Button>
 
                   <div
                     className={`
@@ -800,35 +774,14 @@ export default function PricingPage() {
               next idea into something real.
             </p>
 
-            <button
+            <Button size="lg"
               type="button"
               onClick={() => router.push("/generate")}
-              className="
-                mt-6
-                inline-flex
-                items-center
-                gap-2
-                rounded-xl
-                bg-primary
-                px-5
-                py-3
-                text-sm
-                font-semibold
-                text-black
-
-                transition-all
-                duration-200
-
-                hover:scale-[1.02]
-                hover:bg-gold-hover
-                hover:shadow-card
-
-                active:scale-[0.99]
-              "
+              className="mt-6 gap-2 rounded-xl px-5 font-semibold hover:scale-[1.02] hover:shadow-card active:scale-[0.99]"
             >
               Start Building
               <ArrowRight className="h-4 w-4" />
-            </button>
+            </Button>
           </div>
         </section>
       </div>
