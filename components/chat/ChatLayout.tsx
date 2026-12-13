@@ -4488,26 +4488,20 @@ export default function ChatLayout() {
                   {activeConversation?.title ?? "Chat"}
                 </p>
                 <div className="flex shrink-0 items-center gap-1">
-                  <button
+                  <Button variant="ghost" size="icon-sm"
                     type="button"
                     onClick={() => setFindOpen((open) => !open)}
                     aria-label="Find in this chat"
                     aria-pressed={findOpen}
                     title="Find in this chat (Ctrl+F)"
-                    className={`
-                      inline-flex h-8 w-8 items-center justify-center
-                      rounded-lg transition-colors
-                      focus-visible:outline-none focus-visible:ring-2
-                      focus-visible:ring-gold/70
-                      ${
+                    className={`rounded-lg ${
                         findOpen
-                          ? "bg-gold/20 text-gold-hover"
+                          ? "bg-gold/20 text-gold-hover hover:bg-gold/20 hover:text-gold-hover"
                           : "text-zinc-400 hover:bg-fill hover:text-white"
-                      }
-                    `}
+                      }`}
                   >
                     <Search className="h-4 w-4" aria-hidden="true" />
-                  </button>
+                  </Button>
                   <ChatExportButton conversation={activeConversation} />
                   <ShareButton
                     resourceType="chat"
@@ -4655,7 +4649,7 @@ export default function ChatLayout() {
                               />
                               {template.title}
                             </Button>
-                            <button
+                            <Button variant="ghost" size="icon-xs"
                               type="button"
                               onClick={() =>
                                 handleDismissTemplate(template.id)
@@ -4663,13 +4657,7 @@ export default function ChatLayout() {
                               aria-label={`Not interested in ${template.title}`}
                               title="Not interested"
                               className="
-                              absolute -right-1.5 -top-1.5
-                              inline-flex h-5 w-5 items-center
-                              justify-center rounded-full
-                              border border-line bg-surface-3
-                              text-zinc-400 opacity-0 transition
-                              hover:border-gold/40
-                              hover:text-gold-hover
+absolute -right-1.5 -top-1.5 h-5 w-5 rounded-full border border-line bg-surface-3 text-zinc-400 opacity-0 hover:border-gold/40 hover:bg-surface-3 hover:text-gold-hover
                               focus-visible:opacity-100
                               focus-visible:outline-none
                               focus-visible:ring-2
@@ -4683,7 +4671,7 @@ export default function ChatLayout() {
                                 className="h-4 w-4"
                                 aria-hidden="true"
                               />
-                            </button>
+                            </Button>
                           </span>
                         );
                       })}
@@ -4719,7 +4707,7 @@ export default function ChatLayout() {
                                 />
                                 {chip.label}
                               </Button>
-                              <button
+                              <Button variant="ghost" size="icon-xs"
                                 type="button"
                                 onClick={() =>
                                   handleDismissTemplate(chip.id)
@@ -4727,13 +4715,7 @@ export default function ChatLayout() {
                                 aria-label={`Not interested in ${chip.label}`}
                                 title="Not interested"
                                 className="
-                              absolute -right-1.5 -top-1.5
-                              inline-flex h-5 w-5 items-center
-                              justify-center rounded-full
-                              border border-line bg-surface-3
-                              text-zinc-400 opacity-0 transition
-                              hover:border-gold/40
-                              hover:text-gold-hover
+absolute -right-1.5 -top-1.5 h-5 w-5 rounded-full border border-line bg-surface-3 text-zinc-400 opacity-0 hover:border-gold/40 hover:bg-surface-3 hover:text-gold-hover
                               focus-visible:opacity-100
                               focus-visible:outline-none
                               focus-visible:ring-2
@@ -4747,7 +4729,7 @@ export default function ChatLayout() {
                                   className="h-4 w-4"
                                   aria-hidden="true"
                                 />
-                              </button>
+                              </Button>
                             </span>
                           ))}
                         </div>
