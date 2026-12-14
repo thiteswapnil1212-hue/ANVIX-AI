@@ -54,8 +54,7 @@ export default function ProjectCard({
           <div className="min-w-0">
             <h3
               className="
-                truncate text-base font-semibold
-                tracking-tight text-zinc-100
+                truncate text-h3 text-zinc-100
                 transition-colors duration-200
                 group-hover:text-white
               "
@@ -64,7 +63,7 @@ export default function ProjectCard({
               {title}
             </h3>
 
-            <div className="mt-1.5 flex min-w-0 items-center gap-1.5 text-xs text-zinc-400">
+            <div className="mt-1.5 flex min-w-0 items-center gap-1.5 text-micro text-zinc-400">
               <Clock3
                 className="h-4 w-4 shrink-0"
                 aria-hidden="true"
@@ -81,7 +80,7 @@ export default function ProjectCard({
             max-w-[45%] shrink-0 truncate
             rounded-full border border-line-soft
             bg-fill-soft px-2.5 py-1
-            text-xs font-medium tracking-wide
+            text-micro font-medium tracking-wide
             text-zinc-400
             transition-colors duration-300
             group-hover:border-gold/20
@@ -99,7 +98,7 @@ export default function ProjectCard({
       <p
         className="
           mt-5 line-clamp-3 min-h-[3.75rem]
-          text-sm leading-5
+          text-small
           text-zinc-400
           transition-colors duration-300
           group-hover:text-zinc-300
