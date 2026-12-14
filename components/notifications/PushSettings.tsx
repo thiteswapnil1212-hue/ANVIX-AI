@@ -146,11 +146,14 @@ export default function PushSettings() {
             home-screen app.
           </p>
         ) : !configured ? (
-          <p className="text-xs leading-5 text-zinc-400">
-            Push notifications are not configured on this deployment yet —
-            the server needs VAPID keys (see docs/notifications.md). Nothing
-            to enable until then.
-          </p>
+          <div>
+            <span className="eyebrow text-gold">Coming soon</span>
+            <p className="mt-1.5 text-small text-zinc-400">
+              Push notifications aren&rsquo;t available yet. When they
+              launch, you&rsquo;ll be able to turn them on here — nothing
+              for you to set up.
+            </p>
+          </div>
         ) : (
           <div className="flex flex-wrap items-center gap-3">
             {subscribed ? (
