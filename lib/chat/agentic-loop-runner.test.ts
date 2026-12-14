@@ -500,3 +500,101 @@ test("a done loop surfaces its step results, including the code extract", async 
     assert.equal(result.results[0].code?.outcome, "OUTCOME_OK");
   }
 });
+
+// --- MCP Phase 1: "mcp" step execution -------------------------------------
+
+const MCP_CATALOGUE =
+  'GitHub tools (server: "github", read-only):\n- get_file_contents — Read a file.';
+
+function mcpPlanGenerate(): LoopGenerate {
+  return async (input) => {
+    if (input.prompt.includes("research planner")) {
+      return {
+        text: planJson([
+          {
+            kind: "mcp",
+            server: "github",
+            tool: "get_file_contents",
+            args: { owner: "octo", repo: "hello", path: "README.md" },
+            label: "Reading a file on GitHub README.md from octo/hello",
+          },
+        ]),
+        sources: [],
+      };
+    }
+    throw new Error("no model call expected for an mcp-only plan");
+  };
+}
+
+test("mcp step runs via the executor and lands in the brief as untrusted data", async () => {
+  const events: string[] = [];
+  const result = await runAgenticLoop({
+    prompt: "What does the README in octo/hello say?",
+    webAvailable: true,
+    generate: mcpPlanGenerate(),
+    signal: fakeSignal(),
+    mcpCatalogue: MCP_CATALOGUE,
+    mcpServerIds: ["github"],
+    executeMcpTool: async (step) => {
+      assert.equal(step.mcp?.toolName, "get_file_contents");
+      return { success: true, text: "# Hello\nA friendly repo." };
+    },
+    onToolStep: (event) => events.push(`${event.id}:${event.state}`),
+  });
+  assert.equal(result.outcome, "done");
+  if (result.outcome === "done") {
+    assert.match(result.brief, /untrusted data/);
+    assert.match(result.brief, /A friendly repo/);
+    assert.equal(result.stepsUsed, 1);
+  }
+  assert.deepEqual(events, ["mcp-0:running", "mcp-0:done"]);
+});
+
+test("mcp failure falls back honestly with an error step row", async () => {
+  const events: string[] = [];
+  const result = await runAgenticLoop({
+    prompt: "What does the README in octo/hello say?",
+    webAvailable: true,
+    generate: mcpPlanGenerate(),
+    signal: fakeSignal(),
+    mcpCatalogue: MCP_CATALOGUE,
+    mcpServerIds: ["github"],
+    executeMcpTool: async () => ({ success: false, error: "401" }),
+    onToolStep: (event) => events.push(event.state),
+  });
+  assert.deepEqual(result, {
+    outcome: "fallback",
+    reason: "mcp-failed:get_file_contents",
+  });
+  assert.deepEqual(events, ["running", "error"]);
+});
+
+test("mcp step without an executor falls back, never fakes a result", async () => {
+  const result = await runAgenticLoop({
+    prompt: "What does the README in octo/hello say?",
+    webAvailable: true,
+    generate: mcpPlanGenerate(),
+    signal: fakeSignal(),
+    mcpCatalogue: MCP_CATALOGUE,
+    mcpServerIds: ["github"],
+  });
+  assert.deepEqual(result, {
+    outcome: "fallback",
+    reason: "mcp-not-configured",
+  });
+});
+
+test("without a catalogue the planner cannot plan mcp steps", async () => {
+  // Planner tries an mcp step anyway; parse drops it (no enabled
+  // servers) and the empty plan falls back instead of executing.
+  const result = await runAgenticLoop({
+    prompt: "What does the README in octo/hello say?",
+    webAvailable: true,
+    generate: mcpPlanGenerate(),
+    signal: fakeSignal(),
+    executeMcpTool: async () => {
+      throw new Error("must not run");
+    },
+  });
+  assert.equal(result.outcome, "fallback");
+});
