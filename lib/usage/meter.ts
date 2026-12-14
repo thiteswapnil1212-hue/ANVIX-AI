@@ -41,7 +41,10 @@
  * semantic; do not re-split attempts vs successes per scope.
  */
 
-export const USAGE_SCOPES = ["chat", "build", "agent", "generate"] as const;
+// "mcp" (MCP Phase 1): connected-tool calls in Deep mode. Same
+// display-guide-only semantics as every other scope — the binding
+// limit is the 30 tool calls/min rate limit in the chat route.
+export const USAGE_SCOPES = ["chat", "build", "agent", "generate", "mcp"] as const;
 export type UsageScope = (typeof USAGE_SCOPES)[number];
 
 export function isUsageScope(value: unknown): value is UsageScope {
@@ -58,6 +61,7 @@ export const DAILY_FREE_ALLOWANCE: Record<UsageScope, number> = {
   build: 10,
   agent: 20,
   generate: 20,
+  mcp: 50,
 };
 
 export interface QuotaMeter {
@@ -179,6 +183,7 @@ export function unflushedTodayCounts(
     build: 0,
     agent: 0,
     generate: 0,
+    mcp: 0,
   };
   for (const bucket of staging.values()) {
     if (bucket.callerKey !== callerKey) continue;
@@ -211,6 +216,7 @@ export function aggregateTodayUsage(
     build: 0,
     agent: 0,
     generate: 0,
+    mcp: 0,
   };
 
   for (const row of rows) {
