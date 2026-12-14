@@ -61,6 +61,25 @@ async function readError(
   }
 }
 
+/** Pure fetch (no setState): the effect and the handlers share it. */
+async function fetchStatus(): Promise<
+  { status: McpStatus } | { error: string }
+> {
+  try {
+    const response = await fetch("/api/mcp/connections", {
+      headers: await getAuthHeaders(),
+    });
+    if (!response.ok) {
+      return {
+        error: await readError(response, "Could not load integrations."),
+      };
+    }
+    return { status: (await response.json()) as McpStatus };
+  } catch {
+    return { error: "Could not load integrations." };
+  }
+}
+
 export default function IntegrationsSection() {
   const [status, setStatus] = useState<McpStatus | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -71,26 +90,33 @@ export default function IntegrationsSection() {
   const [actionNote, setActionNote] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    try {
-      const response = await fetch("/api/mcp/connections", {
-        headers: await getAuthHeaders(),
-      });
-      if (!response.ok) {
-        setLoadError(
-          await readError(response, "Could not load integrations.")
-        );
-        return;
-      }
-      setStatus((await response.json()) as McpStatus);
+    const result = await fetchStatus();
+    if ("error" in result) {
+      setLoadError(result.error);
+    } else {
+      setStatus(result.status);
       setLoadError(null);
-    } catch {
-      setLoadError("Could not load integrations.");
     }
   }, []);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    let cancelled = false;
+    // GitHubPanel pattern: fetch in an async callback, setState
+    // after the await (never synchronously in the effect body).
+    void (async () => {
+      const result = await fetchStatus();
+      if (cancelled) return;
+      if ("error" in result) {
+        setLoadError(result.error);
+      } else {
+        setStatus(result.status);
+        setLoadError(null);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const post = useCallback(
     async (body: Record<string, unknown>) => {
