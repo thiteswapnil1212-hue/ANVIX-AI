@@ -115,11 +115,14 @@ export default function EmailSettings() {
         ) : loading ? (
           <p className="text-xs text-zinc-400">Checking email status…</p>
         ) : !configured ? (
-          <p className="text-xs leading-5 text-zinc-400">
-            Email is not configured on this deployment yet — the server
-            needs a Resend API key (see docs/notifications.md). Nothing to
-            send until then.
-          </p>
+          <div>
+            <span className="eyebrow text-gold">Coming soon</span>
+            <p className="mt-1.5 text-small text-zinc-400">
+              Email notifications aren&rsquo;t available yet. When they
+              launch, you&rsquo;ll be able to turn them on here — nothing
+              for you to set up.
+            </p>
+          </div>
         ) : (
           <div className="space-y-3">
             <p className="text-xs leading-5 text-zinc-400">
