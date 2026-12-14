@@ -117,13 +117,13 @@ export default function PromptBuilder({
 
             <h2
               id="prompt-builder-title"
-              className="text-sm font-semibold text-white"
+              className="text-h3 text-white"
             >
               Describe your idea
             </h2>
           </div>
 
-          <p className="mt-2 text-xs text-zinc-400">
+          <p className="mt-2 text-small text-zinc-400">
             Tell ANVIX what you want to build. Be as specific as you
             want.
           </p>
@@ -149,7 +149,7 @@ export default function PromptBuilder({
             aria-hidden="true"
           />
 
-          <span className="text-xs text-zinc-400">
+          <span className="text-micro text-zinc-400">
             Ctrl/Cmd + Enter
           </span>
         </div>
@@ -246,7 +246,7 @@ export default function PromptBuilder({
                 aria-hidden="true"
               />
 
-              <span className="text-xs text-zinc-400">
+              <span className="text-micro text-zinc-400">
                 {hasPrompt
                   ? "Prompt ready"
                   : "Start describing your idea"}
@@ -255,7 +255,7 @@ export default function PromptBuilder({
 
             <span
               className={`
-                text-xs
+                text-micro
                 ${
                   remainingChars < 200
                     ? "text-gold"
@@ -282,12 +282,12 @@ export default function PromptBuilder({
           "
         >
           <div>
-            <p className="text-xs text-zinc-400">
+            <p className="text-micro text-zinc-400">
               Describe the product, users, features and experience
               you have in mind.
             </p>
 
-            <p className="mt-1 text-xs text-zinc-400">
+            <p className="mt-1 text-micro text-zinc-400">
               You can refine the generated workspace later.
             </p>
           </div>
