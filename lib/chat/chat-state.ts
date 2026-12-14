@@ -20,6 +20,13 @@ import {
   normalizeTags,
 } from "../chat-organization.ts";
 
+/** One connected-tool (MCP) call shown as a step row on an answer. */
+export interface ToolStepState {
+  id: string;
+  label: string;
+  state: "running" | "done" | "error";
+}
+
 export interface ChatMessage {
   id: string;
   role: "user" | "assistant";
@@ -46,6 +53,11 @@ export interface ChatMessage {
    *  to the cloud (no column; it describes one request, not the
    *  message). Set from the `grounding-degraded` NDJSON event. */
   groundingDegraded?: boolean;
+  /** Connected-tool (MCP) step rows for this answer (assistant only;
+   *  local display data — never persisted to the cloud, same rule as
+   *  `thinking`). Absent/empty = no tool ran, and the UI must not
+   *  claim tools were used. Set from `tool-step` NDJSON events. */
+  toolSteps?: ToolStepState[];
   /** Files attached to this message (user only; name + type, no data). */
   attachments?: { name: string; mimeType: string }[];
   /** A Pollinations image generated for this message (assistant only). */
@@ -119,6 +131,8 @@ export interface StreamingOverlay {
   /** True once the `grounding-degraded` event arrived this stream.
    *  Absent (undefined) until then — the overlay starts unflagged. */
   groundingDegraded?: boolean;
+  /** Connected-tool step rows arriving this stream (MCP Phase 1). */
+  toolSteps?: ToolStepState[];
   /**
    * Paced visible text (streaming-instant-paced lane): the answer
    * as currently RENDERED — `content` is the arrived truth and only
