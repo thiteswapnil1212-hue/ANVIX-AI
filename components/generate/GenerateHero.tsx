@@ -7,35 +7,15 @@ import {
   WandSparkles,
 } from "lucide-react";
 
-interface GenerateHeroProps {
-  promptLength?: number;
-  maxChars?: number;
-}
-
-const DEFAULT_MAX_CHARS = 2200;
-
 const benefits = [
   "Describe your idea",
   "Define key features",
   "Build with natural language",
 ];
 
-export default function GenerateHero({
-  promptLength = 0,
-  maxChars = DEFAULT_MAX_CHARS,
-}: GenerateHeroProps) {
-  const safePromptLength = Math.max(
-    0,
-    Math.min(promptLength, maxChars)
-  );
-
-  const progress =
-    maxChars > 0
-      ? Math.min((safePromptLength / maxChars) * 100, 100)
-      : 0;
-
-  const hasPrompt = safePromptLength > 0;
-
+// Item 16: no prompt counter here — the count lives once, under
+// the prompt input in PromptBuilder.
+export default function GenerateHero() {
   return (
     <section
       aria-labelledby="generate-hero-title"
@@ -140,11 +120,7 @@ export default function GenerateHero({
 
               <span
                 className="
-                  text-xs
-                  font-semibold
-                  uppercase
-                  tracking-[0.18em]
-                  text-gold
+                  eyebrow text-gold
                 "
               >
                 ANVIX AI Builder
@@ -156,14 +132,7 @@ export default function GenerateHero({
             <h2
               id="generate-hero-title"
               className="
-                mt-5
-                text-3xl
-                font-semibold
-                leading-[1.08]
-                tracking-[-0.04em]
-                text-white
-                sm:text-4xl
-                lg:text-5xl
+                mt-5 text-h1 text-white
               "
             >
               Turn your idea into
@@ -175,12 +144,7 @@ export default function GenerateHero({
 
             <p
               className="
-                mt-4
-                max-w-2xl
-                text-sm
-                leading-7
-                text-zinc-400
-                sm:text-base
+                mt-4 max-w-2xl text-body text-zinc-400
               "
             >
               Describe what you want to build. ANVIX uses your
@@ -231,14 +195,12 @@ export default function GenerateHero({
             </div>
 
             <div>
-              <p className="text-xs font-medium text-zinc-300">
+              <p className="text-micro font-medium text-zinc-300">
                 Builder ready
               </p>
 
-              <p className="mt-0.5 text-xs text-zinc-400">
-                {hasPrompt
-                  ? "Prompt detected"
-                  : "Waiting for your idea"}
+              <p className="mt-0.5 text-micro text-zinc-400">
+                Waiting for your idea
               </p>
             </div>
           </div>
@@ -279,7 +241,7 @@ export default function GenerateHero({
                 />
               </span>
 
-              <span className="text-xs text-zinc-400">
+              <span className="text-micro text-zinc-400">
                 {benefit}
               </span>
             </div>
@@ -325,66 +287,17 @@ export default function GenerateHero({
             </div>
 
             <div>
-              <p className="text-xs font-medium text-zinc-300">
+              <p className="text-micro font-medium text-zinc-300">
                 Your prompt is the blueprint
               </p>
 
-              <p className="mt-0.5 max-w-md text-xs leading-5 text-zinc-400">
+              <p className="mt-0.5 max-w-md text-small text-zinc-400">
                 Mention your users, features, pages, workflows,
                 and preferred experience for a stronger first build.
               </p>
             </div>
           </div>
 
-          {/* Character capacity */}
-          <div className="w-full sm:w-48">
-            <div className="mb-1.5 flex items-center justify-between">
-              <span className="text-xs text-zinc-400">
-                Prompt capacity
-              </span>
-
-              <span
-                className={`
-                  text-xs
-                  ${
-                    progress >= 90
-                      ? "text-gold"
-                      : "text-zinc-400"
-                  }
-                `}
-              >
-                {safePromptLength.toLocaleString()} /{" "}
-                {maxChars.toLocaleString()}
-              </span>
-            </div>
-
-            <div
-              className="
-                h-1
-                overflow-hidden
-                rounded-full
-                bg-fill-strong
-              "
-              role="progressbar"
-              aria-label="Prompt capacity"
-              aria-valuemin={0}
-              aria-valuemax={maxChars}
-              aria-valuenow={safePromptLength}
-            >
-              <div
-                className="
-                  h-full
-                  rounded-full
-                  bg-gold
-                  transition-all
-                  duration-300
-                "
-                style={{
-                  width: `${progress}%`,
-                }}
-              />
-            </div>
-          </div>
         </div>
 
         {/* Mobile hint */}
@@ -394,7 +307,7 @@ export default function GenerateHero({
             flex
             items-center
             gap-2
-            text-xs
+            text-micro
             text-zinc-400
             sm:hidden
           "
