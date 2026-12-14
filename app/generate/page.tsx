@@ -422,10 +422,7 @@ function GeneratePageContent() {
           <div className="space-y-6 lg:space-y-7">
             {/* Hero */}
 
-            <GenerateHero
-              promptLength={prompt.length}
-              maxChars={MAX_CHARS}
-            />
+            <GenerateHero />
 
             {/* Prompt */}
 
@@ -443,7 +440,7 @@ function GeneratePageContent() {
               {isPromptTooLong && (
                 <p
                   role="alert"
-                  className="text-xs text-amber-300"
+                  className="text-micro text-amber-300"
                 >
                   Character limit exceeded ({MAX_CHARS}).
                 </p>
@@ -478,7 +475,7 @@ function GeneratePageContent() {
                 {(streamNote || streamedFiles.length > 0 || streamAutoFix) && (
                   <div className="border-t border-line-soft px-5 py-4">
                     {streamNote && (
-                      <p className="text-xs text-zinc-400">{streamNote}</p>
+                      <p className="text-micro text-zinc-400">{streamNote}</p>
                     )}
 
                     {streamedFiles.length > 0 && (
@@ -486,7 +483,7 @@ function GeneratePageContent() {
                         {streamedFiles.map((path) => (
                           <li
                             key={path}
-                            className="truncate font-mono text-xs text-zinc-400"
+                            className="truncate font-mono text-micro text-zinc-400"
                           >
                             {path}
                           </li>
@@ -495,7 +492,7 @@ function GeneratePageContent() {
                     )}
 
                     {streamAutoFix && (
-                      <p className="mt-3 text-xs text-gold">
+                      <p className="mt-3 text-micro text-gold">
                         {streamAutoFix}
                       </p>
                     )}
@@ -531,7 +528,7 @@ function GeneratePageContent() {
                     Generation failed
                   </p>
 
-                  <p className="mt-1 break-words text-xs leading-5 text-red-200/70">
+                  <p className="mt-1 break-words text-small text-red-200/70">
                     {errorMessage}
                   </p>
 
@@ -539,7 +536,7 @@ function GeneratePageContent() {
                     type="button"
                     onClick={() => void handleGenerate()}
                     disabled={!canGenerate}
-                    className="mt-3 text-xs text-red-200 hover:text-white"
+                    className="mt-3 text-micro text-red-200 hover:text-white"
                   >
                     Try again
                     <ArrowRight className="h-4 w-4" />
@@ -563,7 +560,7 @@ function GeneratePageContent() {
 
             {!isSubmitting && !errorMessage && (
               <div className="flex justify-center">
-                <p className="text-xs text-zinc-400">
+                <p className="text-micro text-zinc-400">
                   <span className="text-zinc-400">
                     Ctrl
                   </span>
