@@ -12,6 +12,7 @@ import { useAuth } from "@/components/auth/AuthProvider";
 import { fetchProfile, upsertProfile } from "@/lib/supabase/cloud";
 import type { CloudProfile } from "@/lib/supabase/cloud";
 import GitHubPanel from "@/components/github/GitHubPanel";
+import IntegrationsSection from "@/components/settings/IntegrationsSection";
 import ApiKeysPanel from "@/components/settings/ApiKeysPanel";
 import DeleteAccountSection from "@/components/settings/DeleteAccountSection";
 import {
@@ -56,6 +57,7 @@ import {
   CalendarClock,
   Code2,
   FileText,
+  Wrench,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import PanelCard from "@/components/common/PanelCard";
@@ -155,6 +157,14 @@ const settingsSections = [
     target: "github-settings",
   },
   {
+    title: "Integrations",
+    description:
+      "Connected tools ANVIX can use in Deep-mode chat — GitHub, read-only.",
+    icon: Wrench,
+    status: "Optional",
+    target: "integrations-settings",
+  },
+  {
     title: "Keyboard shortcuts",
     description: "Handy shortcuts for your workflow.",
     icon: Keyboard,
@@ -184,6 +194,7 @@ const scopeLabels: Record<string, string> = {
   build: "App builds",
   agent: "Agent edits",
   generate: "Generate",
+  mcp: "Connected tools",
 };
 
 /**
@@ -1244,6 +1255,11 @@ function SettingsPageContent() {
         {/* GITHUB */}
         <section id="github-settings" className="scroll-mt-24">
           <GitHubPanel />
+        </section>
+
+        {/* INTEGRATIONS (MCP Phase 1) */}
+        <section id="integrations-settings" className="scroll-mt-24">
+          <IntegrationsSection />
         </section>
 
         {/* KEYBOARD SHORTCUTS */}
