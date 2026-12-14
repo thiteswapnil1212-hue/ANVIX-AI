@@ -27,6 +27,8 @@ import FollowUpChips from "./FollowUpChips";
 import MessageActions from "./MessageActions";
 import SourcesRow from "./SourcesRow";
 import ThinkingBlock from "./ThinkingBlock";
+import ToolStepRows from "./ToolStepRows";
+import type { ToolStepState } from "@/lib/chat/chat-state";
 import { Button } from "@/components/ui/button";
 
 // Lazy (perf): the markdown renderer is loaded without ssr: false,
@@ -58,6 +60,9 @@ interface ChatMessageBubbleProps {
    *  knowledge (assistant only). Shows a muted disclosure line
    *  when set and no sources arrived. */
   groundingDegraded?: boolean;
+  /** Connected-tool (MCP) step rows (assistant only). Empty/absent
+   *  renders nothing — no tool ran, no claim made. */
+  toolSteps?: ToolStepState[];
   /** Files the user attached to this message (user only). */
   attachments?: { name: string; mimeType: string }[];
   /** Branch/fork the chat at this message. Omit to hide the button. */
@@ -348,6 +353,7 @@ function ChatMessageBubble({
   thinking,
   sources,
   groundingDegraded,
+  toolSteps,
   attachments,
   onFork,
   generatedImage,
@@ -562,6 +568,10 @@ function ChatMessageBubble({
 
             {isAssistant && thinking?.trim() ? (
               <ThinkingBlock thinking={thinking} />
+            ) : null}
+
+            {isAssistant && toolSteps && toolSteps.length > 0 ? (
+              <ToolStepRows steps={toolSteps} />
             ) : null}
 
             {isAssistant && generatedImage ? (
