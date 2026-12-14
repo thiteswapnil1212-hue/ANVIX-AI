@@ -102,3 +102,29 @@ test("parseChatEvents skips malformed lines without losing the rest", () => {
   ]);
   assert.equal(parsed.remainder, "");
 });
+
+test("tool-step events round-trip and validate their shape", () => {
+  const line = encodeChatEvent({
+    t: "tool-step",
+    id: "mcp-0",
+    label: "Reading a file on GitHub README.md from octo/hello",
+    state: "running",
+  });
+  assert.deepEqual(parseChatEventLine(line), {
+    t: "tool-step",
+    id: "mcp-0",
+    label: "Reading a file on GitHub README.md from octo/hello",
+    state: "running",
+  });
+  // A malformed state is skipped, never rendered as a step row.
+  assert.equal(
+    parseChatEventLine(
+      '{"t":"tool-step","id":"mcp-0","label":"x","state":"exploded"}'
+    ),
+    null
+  );
+  assert.equal(
+    parseChatEventLine('{"t":"tool-step","label":"x","state":"done"}'),
+    null
+  );
+});
