@@ -39,13 +39,13 @@ export default function Hero() {
 
       <div className="relative z-10 mx-auto grid max-w-6xl gap-12 lg:grid-cols-[1.15fr_0.85fr] lg:items-center lg:gap-16">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-gold">
+          <p className="eyebrow text-gold">
             ANVIX — your AI helper
           </p>
 
           <h1
             id="hero-title"
-            className="mt-5 text-5xl font-semibold leading-tight tracking-[-0.035em] text-white sm:text-6xl lg:text-7xl"
+            className="mt-5 text-display text-white"
           >
             Ask anything.
             <br />
@@ -56,7 +56,7 @@ export default function Hero() {
             <span className="text-primary">Make something real.</span>
           </h1>
 
-          <p className="mt-6 max-w-xl text-base leading-7 text-zinc-300 sm:text-lg sm:leading-8">
+          <p className="mt-6 max-w-xl text-body text-zinc-300 sm:text-lg sm:leading-8">
             ANVIX is for everyone — whatever your age or work. Ask
             questions, learn something new, plan your day, write a
             message, create an image, or build a small app or page of
@@ -84,7 +84,7 @@ export default function Hero() {
             </Link>
           </div>
 
-          <p className="mt-6 text-sm text-zinc-400">
+          <p className="mt-6 text-small text-zinc-400">
             Free during early access — no payment needed to start.
           </p>
         </div>
@@ -92,10 +92,10 @@ export default function Hero() {
         {/* Example asks: plain text rows into the real chat, not a
             staged conversation or product mockup. */}
         <div className="rounded-card border border-line bg-surface/80 p-5 shadow-card sm:p-6">
-          <h2 className="text-sm font-semibold text-zinc-100">
+          <h2 className="text-h3 text-zinc-100">
             Things you could ask today
           </h2>
-          <p className="mt-1 text-sm leading-6 text-zinc-400">
+          <p className="mt-1 text-body text-zinc-400">
             Pick one to open the chat, or bring your own question.
           </p>
 
