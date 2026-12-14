@@ -1,4 +1,4 @@
-import { enforceRateLimit } from "@/lib/rate-limit";
+import { enforceRateLimit, rateLimit } from "@/lib/rate-limit";
 import { resolveCallerApiKey } from "@/lib/byok/key-resolution";
 import { recordUsage } from "@/lib/usage/meter";
 import { flushChatUsageWriteThrough } from "@/lib/usage/server-flush";
@@ -92,6 +92,18 @@ import {
   type GroqDeepModelId,
 } from "@/lib/groq/config";
 import { streamGroqChatCompletion } from "@/lib/groq/client";
+import { getGitHubTokenFromRequest } from "@/lib/github/server";
+import {
+  buildMcpCataloguePrompt,
+  getMcpServer,
+  looksLikeGitHubQuestion,
+} from "@/lib/mcp/registry";
+import {
+  recordMcpToolCall,
+  resolveMcpAccess,
+  type ResolvedMcpAccess,
+} from "@/lib/mcp/connections";
+import { callRemoteMcpTool } from "@/lib/mcp/client";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -438,6 +450,30 @@ export async function POST(request: Request) {
   recordUsage("chat", callerIdentity);
   flushChatUsageWriteThrough(request, callerIdentity, "chat");
 
+  // MCP Phase 1 (GitHub read-only tools, Deep mode only): resolve
+  // the connection once, before the stream. Catalogue is wired into
+  // the agentic loop ONLY when the user has GitHub connected AND
+  // enabled; token order is stored PAT first, else the existing
+  // GitHub OAuth cookie token (read server-side, never logged).
+  // Fast/Smart never see tools. A resolution failure (missing
+  // migration, DB down) means no tools — never a chat error.
+  let mcpAccess: ResolvedMcpAccess | null = null;
+  if (effectiveModeId === "deep" && attachments.length === 0) {
+    try {
+      const resolvedAccess = await resolveMcpAccess(
+        authed.client,
+        authed.userId,
+        "github",
+        getGitHubTokenFromRequest(request)
+      );
+      if (resolvedAccess.enabled && resolvedAccess.token) {
+        mcpAccess = resolvedAccess;
+      }
+    } catch {
+      mcpAccess = null;
+    }
+  }
+
   const client = new GoogleGenerativeAI(resolvedKey.key);
   const tools = groundingTools(webEnabled);
 
@@ -633,6 +669,26 @@ export async function POST(request: Request) {
         try {
           controller.enqueue(
             encoder.encode(encodeChatEvent({ t: "thinking", text }))
+          );
+        } catch {
+          // Client may have disconnected.
+        }
+      };
+
+      // Connected-tool (MCP) step rows. Like loop narration this
+      // does NOT set emittedAnything: a tool that ran and then fell
+      // back must not block the plain chain's normal fallback. The
+      // rows are the disclosure that tools ran — emitted only for a
+      // tool call that actually happened.
+      const emitToolStep = (event: {
+        id: string;
+        label: string;
+        state: "running" | "done" | "error";
+      }) => {
+        if (!eventsEnabled) return;
+        try {
+          controller.enqueue(
+            encoder.encode(encodeChatEvent({ t: "tool-step", ...event }))
           );
         } catch {
           // Client may have disconnected.
@@ -1502,6 +1558,56 @@ export async function POST(request: Request) {
           signal: request.signal,
           onThinking: emitLoopThinking,
           forcedSteps,
+          // MCP Phase 1: catalogue only when connected + enabled
+          // (mcpAccess is null otherwise, and the planner then
+          // cannot plan mcp steps at all).
+          ...(mcpAccess
+            ? {
+                mcpCatalogue: buildMcpCataloguePrompt(["github"]),
+                mcpServerIds: ["github" as const],
+                onToolStep: emitToolStep,
+                executeMcpTool: async (step, signal) => {
+                  const server = getMcpServer("github");
+                  if (!server || !step.mcp || !mcpAccess?.token) {
+                    return {
+                      success: false as const,
+                      error: "GitHub tools are not connected.",
+                    };
+                  }
+                  // Per-user tool-call rate limit: 30/min across
+                  // servers (per-instance, like every limiter here).
+                  const limited = rateLimit(
+                    `mcp-tools:user:${authed.userId}`,
+                    30,
+                    60_000
+                  );
+                  if (!limited.ok) {
+                    return {
+                      success: false as const,
+                      error: "Tool-call rate limit reached.",
+                    };
+                  }
+                  recordUsage("mcp", callerIdentity);
+                  const startedAt = Date.now();
+                  const result = await callRemoteMcpTool(
+                    server.url,
+                    step.mcp.toolName,
+                    step.mcp.args,
+                    { token: mcpAccess.token, signal }
+                  );
+                  // Audit: tool name + outcome + duration ONLY —
+                  // never args, never results. Best-effort.
+                  void recordMcpToolCall(authed.client, authed.userId, {
+                    serverId: "github",
+                    toolName: step.mcp.toolName,
+                    classification: "read",
+                    outcome: result.success ? "success" : "error",
+                    durationMs: Date.now() - startedAt,
+                  }).catch(() => undefined);
+                  return result;
+                },
+              }
+            : {}),
         });
 
         if (loopResult.outcome === "done") {
@@ -1552,6 +1658,14 @@ export async function POST(request: Request) {
             "[ANVIX CHAT] Agentic loop fell back to plain Deep",
             { reason: loopResult.reason }
           );
+          // MCP failure honesty (plan §4.3): the answer continues
+          // without tools, and says so in one line — never a chat
+          // error, never a silent pretend the tools worked.
+          if (loopResult.reason.startsWith("mcp-")) {
+            emitLoopThinking(
+              "Couldn't reach GitHub tools for this answer — answering without them."
+            );
+          }
         }
         // "direct" → nothing to add; the plain chain answers as before.
 
@@ -1778,6 +1892,24 @@ export async function POST(request: Request) {
         deepQuotaRequestsWhileLatched += 1;
       } else {
         deepQuotaRequestsWhileLatched = 0;
+      }
+
+      // MCP Phase 1 loop-first gate: Deep answers normally come
+      // from the Groq phase BEFORE the loop runs, so connected-tool
+      // steps would almost never fire. When GitHub tools are
+      // connected + enabled AND the question looks GitHub-related
+      // (and is not a compute/trap question — those keep their
+      // existing paths untouched), run the loop first; its brief
+      // rides in the system instruction for whichever chain answers.
+      // The planner still decides: a `direct` plan changes nothing.
+      if (
+        mcpAccess &&
+        resolved.mode.id === "deep" &&
+        attachments.length === 0 &&
+        classifyReasoningQuestion(prompt) === "none" &&
+        looksLikeGitHubQuestion(prompt)
+      ) {
+        if (await runLoopPhase()) return;
       }
 
       let skipGroqPhase = false;
