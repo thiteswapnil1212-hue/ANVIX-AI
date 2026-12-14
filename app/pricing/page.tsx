@@ -67,7 +67,7 @@ export default function PricingPage() {
 
   return (
     <AppShell description="One simple plan: free for everyone during early access.">
-      <div className="mx-auto w-full max-w-7xl space-y-8 pb-10">
+      <div className="mx-auto w-full max-w-7xl space-y-8 px-4 pb-10 sm:px-6">
         {/* =========================================================
             HERO
         ========================================================= */}
@@ -147,11 +147,7 @@ export default function PricingPage() {
 
               <span
                 className="
-                  text-xs
-                  font-semibold
-                  uppercase
-                  tracking-[0.18em]
-                  text-primary
+                  eyebrow text-primary
                 "
               >
                 One simple plan
@@ -162,12 +158,7 @@ export default function PricingPage() {
 
             <h1
               className="
-                mt-6
-                text-4xl
-                font-semibold
-                tracking-[-0.03em]
-                text-white
-                sm:text-6xl
+                mt-6 text-h1 text-white
               "
             >
               Free for everyone,
@@ -180,13 +171,7 @@ export default function PricingPage() {
 
             <p
               className="
-                mx-auto
-                mt-5
-                max-w-2xl
-                text-sm
-                leading-7
-                text-zinc-400
-                sm:text-base
+                mx-auto mt-5 max-w-2xl text-body text-zinc-400
               "
             >
               There is only one plan during early access, and it
@@ -197,7 +182,7 @@ export default function PricingPage() {
             {/* Trust */}
 
             <div className="mt-7 flex flex-wrap justify-center gap-x-6 gap-y-3">
-              <div className="flex items-center gap-2 text-xs text-zinc-400">
+              <div className="flex items-center gap-2 text-micro text-zinc-400">
                 <Check
                   className="h-4 w-4 text-primary"
                   strokeWidth={1.8}
@@ -205,7 +190,7 @@ export default function PricingPage() {
                 No long-term commitment
               </div>
 
-              <div className="flex items-center gap-2 text-xs text-zinc-400">
+              <div className="flex items-center gap-2 text-micro text-zinc-400">
                 <Check
                   className="h-4 w-4 text-primary"
                   strokeWidth={1.8}
@@ -213,7 +198,7 @@ export default function PricingPage() {
                 Free during early access
               </div>
 
-              <div className="flex items-center gap-2 text-xs text-zinc-400">
+              <div className="flex items-center gap-2 text-micro text-zinc-400">
                 <Check
                   className="h-4 w-4 text-primary"
                   strokeWidth={1.8}
@@ -222,7 +207,7 @@ export default function PricingPage() {
               </div>
             </div>
 
-            <p className="mt-5 text-xs text-zinc-400">
+            <p className="mt-5 text-micro text-zinc-400">
               Early access — everything is free for now. No payment needed.
             </p>
           </div>
@@ -260,11 +245,11 @@ export default function PricingPage() {
               </div>
 
               <div>
-                <p className="text-xs font-medium text-zinc-300">
+                <p className="text-micro font-medium text-zinc-300">
                   Ask, create, organise
                 </p>
 
-                <p className="mt-0.5 text-xs text-zinc-400">
+                <p className="mt-0.5 text-micro text-zinc-400">
                   Chat, images, small apps and more
                 </p>
               </div>
@@ -298,7 +283,7 @@ export default function PricingPage() {
               </div>
 
               <div>
-                <p className="text-xs font-medium text-zinc-300">
+                <p className="text-micro font-medium text-zinc-300">
                   Your work, anywhere
                 </p>
 
@@ -310,7 +295,7 @@ export default function PricingPage() {
                     product capability ("Projects sync to your
                     account") rather than either personal state, so
                     first paint never claims the wrong one. */}
-                <p className="mt-0.5 text-xs text-zinc-400">
+                <p className="mt-0.5 text-micro text-zinc-400">
                   {user
                     ? "Your projects sync to your account"
                     : authLoading
@@ -348,11 +333,11 @@ export default function PricingPage() {
               </div>
 
               <div>
-                <p className="text-xs font-medium text-zinc-300">
+                <p className="text-micro font-medium text-zinc-300">
                   Export anytime
                 </p>
 
-                <p className="mt-0.5 text-xs text-zinc-400">
+                <p className="mt-0.5 text-micro text-zinc-400">
                   Download any project as a ZIP
                 </p>
               </div>
@@ -427,11 +412,7 @@ export default function PricingPage() {
               <p
                 className="
                   mt-6
-                  text-xs
-                  font-semibold
-                  uppercase
-                  tracking-[0.15em]
-                  text-zinc-400
+                  eyebrow text-zinc-400
                 "
               >
                 {plan.eyebrow}
@@ -440,11 +421,11 @@ export default function PricingPage() {
               {/* Name */}
 
               <div className="mt-1.5">
-                <h2 className="text-2xl font-semibold tracking-tight text-white">
+                <h2 className="text-h2 text-white">
                   {plan.name}
                 </h2>
 
-                <p className="mt-2 text-sm leading-6 text-zinc-400">
+                <p className="mt-2 text-body text-zinc-400">
                   {plan.description}
                 </p>
               </div>
@@ -453,12 +434,12 @@ export default function PricingPage() {
 
               <div className="mt-7">
                 <div className="flex items-end gap-1.5">
-                  <span className="text-4xl font-semibold tracking-tight text-white">
+                  <span className="text-h1 text-white">
                     {plan.price}
                   </span>
                 </div>
 
-                <p className="mt-2 text-xs text-zinc-400">
+                <p className="mt-2 text-micro text-zinc-400">
                   {plan.usage}
                 </p>
               </div>
@@ -492,17 +473,13 @@ export default function PricingPage() {
               <div className="flex items-center justify-between">
                 <p
                   className="
-                    text-xs
-                    font-semibold
-                    uppercase
-                    tracking-[0.15em]
-                    text-zinc-400
+                    eyebrow text-zinc-400
                   "
                 >
                   Everything included
                 </p>
 
-                <span className="text-xs text-zinc-400">
+                <span className="text-micro text-zinc-400">
                   {plan.features.length} features
                 </span>
               </div>
@@ -607,7 +584,7 @@ export default function PricingPage() {
                   Made for everyday use
                 </p>
 
-                <p className="mt-1 max-w-2xl text-xs leading-5 text-zinc-400">
+                <p className="mt-1 max-w-2xl text-small text-zinc-400">
                   Whether you are asking a question, planning your
                   week, learning something new, or making something
                   of your own, ANVIX is free while in early access.
@@ -634,21 +611,17 @@ export default function PricingPage() {
           <div className="max-w-2xl">
             <p
               className="
-                text-xs
-                font-semibold
-                uppercase
-                tracking-[0.16em]
-                text-primary
+                eyebrow text-primary
               "
             >
               Questions
             </p>
 
-            <h2 className="mt-2 text-2xl font-semibold text-white">
+            <h2 className="mt-2 text-h2 text-white">
               Common questions
             </h2>
 
-            <p className="mt-2 text-sm leading-6 text-zinc-400">
+            <p className="mt-2 text-body text-zinc-400">
               A few things worth knowing about the free plan.
             </p>
           </div>
@@ -698,7 +671,7 @@ export default function PricingPage() {
                     `}
                   >
                     <div className="overflow-hidden">
-                      <p className="max-w-2xl text-sm leading-6 text-zinc-400">
+                      <p className="max-w-2xl text-body text-zinc-400">
                         {faq.answer}
                       </p>
                     </div>
@@ -767,11 +740,11 @@ export default function PricingPage() {
               />
             </div>
 
-            <h2 className="mt-5 text-2xl font-semibold tracking-tight text-white">
+            <h2 className="mt-5 text-h2 text-white">
               Start with a question.
             </h2>
 
-            <p className="mx-auto mt-2 max-w-xl text-sm leading-6 text-zinc-400">
+            <p className="mx-auto mt-2 max-w-xl text-body text-zinc-400">
               Open ANVIX and ask for whatever you need today —
               an answer, a plan, or something made just for you.
             </p>
