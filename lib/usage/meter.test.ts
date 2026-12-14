@@ -43,12 +43,14 @@ test("recordUsage buckets per caller, scope and hour", () => {
     build: 1,
     agent: 0,
     generate: 0,
+    mcp: 0,
   });
   assert.deepEqual(unflushedTodayCounts("user:u2", "2026-11-22"), {
     chat: 1,
     build: 0,
     agent: 0,
     generate: 0,
+    mcp: 0,
   });
   // Another day sees nothing.
   assert.deepEqual(unflushedTodayCounts("user:u1", "2026-11-21"), {
@@ -56,6 +58,7 @@ test("recordUsage buckets per caller, scope and hour", () => {
     build: 0,
     agent: 0,
     generate: 0,
+    mcp: 0,
   });
   resetUsageStaging();
 });
@@ -80,6 +83,7 @@ test("aggregateTodayUsage merges DB rows with unflushed staging, ignoring other 
     build: 3,
     agent: 0,
     generate: 0,
+    mcp: 0,
   });
   resetUsageStaging();
 });
@@ -107,7 +111,15 @@ test("buildQuotaMeter computes remaining, percent and over-limit", () => {
   assert.equal(over.remaining, 0);
   assert.equal(over.overLimit, true);
 
-  assert.equal(buildQuotaMeters({ chat: 1, build: 0, agent: 0, generate: 0 }).length, 4);
+  assert.equal(
+    buildQuotaMeters({ chat: 1, build: 0, agent: 0, generate: 0, mcp: 0 })
+      .length,
+    5
+  );
+  // MCP Phase 1: tool calls get their own scope, 50/day guide.
+  const mcpMeter = buildQuotaMeter("mcp", 5);
+  assert.equal(mcpMeter.limit, 50);
+  assert.equal(mcpMeter.remaining, 45);
 });
 
 test("flushUsageBuckets writes each dirty bucket once, then skips (throttled)", async () => {
