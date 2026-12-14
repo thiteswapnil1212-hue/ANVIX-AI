@@ -1757,6 +1757,7 @@ export default function ChatLayout() {
             thinking: streamingSnapshot.thinking,
             sources: streamingSnapshot.sources,
             groundingDegraded: streamingSnapshot.groundingDegraded,
+            toolSteps: streamingSnapshot.toolSteps,
           }
         : message
     );
@@ -3187,6 +3188,7 @@ export default function ChatLayout() {
       thinking: "",
       sources: [],
       groundingDegraded: false,
+      toolSteps: [],
       displayedContent: "",
     };
     setStreamingSnapshot({ ...streamingRef.current });
@@ -3238,6 +3240,12 @@ export default function ChatLayout() {
                   sources: current.sources,
                   ...(current.groundingDegraded
                     ? { groundingDegraded: true as const }
+                    : {}),
+                  // MCP step rows stay on the committed message
+                  // (session-local, like thinking) so the disclosure
+                  // survives the stream ending.
+                  ...(current.toolSteps && current.toolSteps.length > 0
+                    ? { toolSteps: current.toolSteps }
                     : {}),
                   ...(status ? { status } : {}),
                   // Wave 1 feature 1: a regenerated answer joins
@@ -3368,6 +3376,22 @@ export default function ChatLayout() {
           case "sources":
             current.sources = event.sources;
             break;
+          case "tool-step": {
+            // Connected-tool (MCP) step row: upsert by id so
+            // running → done/error updates the same row.
+            const steps = current.toolSteps ?? [];
+            const existing = steps.findIndex((step) => step.id === event.id);
+            const next = {
+              id: event.id,
+              label: event.label,
+              state: event.state,
+            };
+            current.toolSteps =
+              existing >= 0
+                ? steps.map((step, i) => (i === existing ? next : step))
+                : [...steps, next];
+            break;
+          }
           case "grounding-degraded":
             // A grounded attempt failed (or the grounding-quota
             // cooldown was active), so this answer is ungrounded
