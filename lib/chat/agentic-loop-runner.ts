@@ -1,4 +1,5 @@
 import type { GroundingSource } from "../gemini/grounding.ts";
+import type { McpServerId } from "../mcp/registry.ts";
 import {
   formatCodeExecutionFinding,
   isCodeExecutionOk,
@@ -10,6 +11,7 @@ import {
   AGENTIC_LOOP_STEP_TIMEOUT_MS,
   LOOP_FINDING_CAP,
   buildComputeBrief,
+  buildMcpBrief,
   buildComputeStepPrompt,
   buildPlanPrompt,
   buildSearchStepPrompt,
@@ -63,6 +65,27 @@ export type LoopGenerate = (
   input: LoopGenerateInput
 ) => Promise<LoopGenerateResult>;
 
+/**
+ * Executes one curated MCP tool step (MCP Phase 1). Injected by the
+ * chat route, which owns the token, the rate limit, the audit log
+ * and the usage meter — the runner only orchestrates. A failure
+ * result (or a throw) falls the whole loop back to the plain Deep
+ * answer; the route adds the honest one-line note.
+ */
+export type McpToolExecutor = (
+  step: LoopStep,
+  signal: AbortSignal
+) => Promise<
+  { success: true; text: string } | { success: false; error: string }
+>;
+
+/** Chat step-row event for one MCP tool call (running → done/error). */
+export type ToolStepEvent = {
+  id: string;
+  label: string;
+  state: "running" | "done" | "error";
+};
+
 export type LoopRunnerInput = {
   prompt: string;
   /** False when web is OFF or the grounding quota is cooling down. */
@@ -72,6 +95,18 @@ export type LoopRunnerInput = {
   signal: AbortSignal;
   /** Thinking-block narration (the route's loop emitter). */
   onThinking?: (text: string) => void;
+  /**
+   * MCP Phase 1: planner-facing catalogue for the user's enabled
+   * connected tools (lib/mcp/registry.ts buildMcpCataloguePrompt).
+   * Absent/empty = no MCP steps are offered or accepted.
+   */
+  mcpCatalogue?: string;
+  /** Servers the user has enabled — parse-time allow-list. */
+  mcpServerIds?: McpServerId[];
+  /** Executes an "mcp" step; required for MCP steps to run. */
+  executeMcpTool?: McpToolExecutor;
+  /** Step-row narration for MCP calls (chat UI). */
+  onToolStep?: (event: ToolStepEvent) => void;
   /**
    * Pre-made steps (months-verify-v2, trap fallback only): when
    * present and non-empty, the plan call is skipped and these steps
@@ -166,7 +201,11 @@ export async function runAgenticLoop(
     try {
       planText = (
         await callWithTimeout({
-          prompt: buildPlanPrompt(input.prompt, input.webAvailable),
+          prompt: buildPlanPrompt(
+            input.prompt,
+            input.webAvailable,
+            input.mcpCatalogue || undefined
+          ),
           tools: "none",
         })
       ).text;
@@ -174,7 +213,7 @@ export async function runAgenticLoop(
       return { outcome: "fallback", reason: "plan-call-failed" };
     }
 
-    const parsedPlan = parseLoopPlan(planText);
+    const parsedPlan = parseLoopPlan(planText, input.mcpServerIds ?? []);
     if (!parsedPlan) {
       return { outcome: "fallback", reason: "plan-unparseable" };
     }
@@ -197,6 +236,58 @@ export async function runAgenticLoop(
       return { outcome: "fallback", reason: "budget-exceeded" };
     }
     input.onThinking?.(stepThinkingText(step, index, plan.steps.length));
+
+    if (step.kind === "mcp") {
+      // Connected-tool step (MCP Phase 1): no model call — the
+      // injected executor talks to the MCP server. Same step
+      // timeout race as generate calls, same finding cap, counts
+      // against the same 5-step budget. ANY failure falls the
+      // whole loop back (plain Deep answer + honest note from the
+      // route) — partial tool findings never dress up as verified.
+      const stepId = `mcp-${index}`;
+      input.onToolStep?.({ id: stepId, label: step.label, state: "running" });
+      if (!input.executeMcpTool || !step.mcp) {
+        input.onToolStep?.({ id: stepId, label: step.label, state: "error" });
+        return { outcome: "fallback", reason: "mcp-not-configured" };
+      }
+      const timeoutMs = Math.max(0, Math.min(stepTimeoutMs, remaining()));
+      const ac = new AbortController();
+      let timer: ReturnType<typeof setTimeout>;
+      const timeoutPromise = new Promise<never>((_, reject) => {
+        timer = setTimeout(() => {
+          ac.abort();
+          reject(new Error("MCP tool step timed out"));
+        }, timeoutMs);
+      });
+      const onOuterAbort = () => ac.abort();
+      input.signal.addEventListener("abort", onOuterAbort, { once: true });
+      let toolResult: Awaited<ReturnType<McpToolExecutor>>;
+      try {
+        toolResult = await Promise.race([
+          input.executeMcpTool(step, ac.signal),
+          timeoutPromise,
+        ]);
+      } catch {
+        input.onToolStep?.({ id: stepId, label: step.label, state: "error" });
+        return {
+          outcome: "fallback",
+          reason: `mcp-failed:${step.mcp.toolName}`,
+        };
+      } finally {
+        clearTimeout(timer!);
+        input.signal.removeEventListener("abort", onOuterAbort);
+      }
+      if (!toolResult.success || !toolResult.text.trim()) {
+        input.onToolStep?.({ id: stepId, label: step.label, state: "error" });
+        return {
+          outcome: "fallback",
+          reason: `mcp-failed:${step.mcp.toolName}`,
+        };
+      }
+      input.onToolStep?.({ id: stepId, label: step.label, state: "done" });
+      results.push({ step, finding: capFinding(toolResult.text) });
+      continue;
+    }
 
     let generated: LoopGenerateResult;
     try {
@@ -314,7 +405,12 @@ export async function runAgenticLoop(
     searchBrief = verified.brief;
   }
 
-  const brief = [searchBrief, buildComputeBrief(computeResults)]
+  const mcpResults = results.filter((r) => r.step.kind === "mcp");
+  const brief = [
+    searchBrief,
+    buildComputeBrief(computeResults),
+    buildMcpBrief(mcpResults),
+  ]
     .filter(Boolean)
     .join("\n");
 
