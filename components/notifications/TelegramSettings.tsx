@@ -168,11 +168,14 @@ export default function TelegramSettings() {
         ) : loading ? (
           <p className="text-xs text-zinc-400">Checking Telegram status…</p>
         ) : !configured ? (
-          <p className="text-xs leading-5 text-zinc-400">
-            Telegram notifications are not configured on this deployment yet
-            — the server needs a bot token (see docs/notifications.md).
-            Nothing to link until then.
-          </p>
+          <div>
+            <span className="eyebrow text-gold">Coming soon</span>
+            <p className="mt-1.5 text-small text-zinc-400">
+              Telegram notifications aren&rsquo;t available yet. When they
+              launch, you&rsquo;ll be able to link your account here —
+              nothing for you to set up.
+            </p>
+          </div>
         ) : linked ? (
           <div className="space-y-3">
             <p className="text-xs leading-5 text-zinc-400">
