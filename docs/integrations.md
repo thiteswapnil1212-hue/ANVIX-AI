@@ -52,9 +52,35 @@ The agent loop can ask a remote MCP server what tools it offers.
   tokens to arbitrary servers. The GitHub token is forwarded to GitHub
   only, for that one request, and is never stored or logged.
 - Signed-in users only; 10 requests/minute.
-- This lists tools only; calling a remote tool from the agent loop is
-  not wired in yet (deliberate — the first outside tool is worth
-  listing before it is worth executing).
+- This lists tools only (discovery); calling tools from chat is the
+  Phase 1 wiring below.
+
+## Connected tools in Deep mode (MCP Phase 1 — GitHub read-only)
+
+Settings → Integrations connects GitHub's hosted MCP server in
+read-only mode (`https://api.githubcopilot.com/mcp/readonly`). In
+Deep mode, GitHub-looking questions run the agentic loop with a
+curated subset of 10 read tools (repo/file read, code search,
+issues, pull requests, commits — `lib/mcp/registry.ts`); step rows
+in the answer show each tool call that actually ran.
+
+- Auth: a pasted fine-grained PAT (stored encrypted in
+  `mcp_connections`, migration 0038, `lib/byok/crypto.ts` format
+  only) wins; otherwise the existing GitHub OAuth cookie token is
+  reused server-side as the Bearer. Discovery (`tools/list`) at
+  connect/check time verifies server + token; per chat request the
+  curated catalogue from code is used, no discovery call.
+- Any tool failure falls back to the plain Deep answer with a
+  one-line note. Tool output enters the brief framed as untrusted
+  data. Audit log (`mcp_tool_calls`) stores tool name + outcome +
+  duration only — never arguments or results. Rate limit 30 tool
+  calls/minute/user; usage scope `mcp` (50/day display guide).
+- Read-only only: no write tools, no custom server URLs, no local
+  (stdio) servers — ANVIX connects to online tool servers only.
+- Unverified until the signed-in live check: whether GitHub accepts
+  the OAuth-app token as Bearer on the hosted endpoint (the PAT path
+  is the fallback), and the exact tool names/arg shapes against a
+  live `tools/list`.
 
 ## Gemini Live (voice chat, beta)
 
