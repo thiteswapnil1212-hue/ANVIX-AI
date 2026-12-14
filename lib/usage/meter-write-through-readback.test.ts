@@ -69,6 +69,7 @@ test("the count read back right after a send is current, even from a fresh insta
     build: 0,
     agent: 0,
     generate: 0,
+    mcp: 0,
   });
   resetUsageStaging();
 });
