@@ -28,6 +28,12 @@ import type { GroundingSource } from "./gemini/grounding.ts";
  *                                       line, never appended to the
  *                                       Thinking block; cleared by the
  *                                       first thinking/text chunk
+ *   {"t":"tool-step","id","label","state"} — one connected-tool
+ *                                       (MCP) call in Deep mode:
+ *                                       running → done/error. The
+ *                                       step rows are the disclosure
+ *                                       that tools ran; no event, no
+ *                                       "used tools" claim.
  *   {"t":"error","message": "..."}   — stream failed mid-response
  *   {"t":"done"}                     — stream finished cleanly
  */
@@ -39,6 +45,12 @@ export type ChatEvent =
   | { t: "sources"; sources: GroundingSource[] }
   | { t: "grounding-degraded" }
   | { t: "status"; text: string }
+  | {
+      t: "tool-step";
+      id: string;
+      label: string;
+      state: "running" | "done" | "error";
+    }
   | { t: "error"; message: string }
   | { t: "done" };
 
@@ -57,6 +69,14 @@ function isChatEvent(value: unknown): value is ChatEvent {
     case "thinking-clear":
     case "grounding-degraded":
       return true;
+    case "tool-step":
+      return (
+        typeof record.id === "string" &&
+        typeof record.label === "string" &&
+        (record.state === "running" ||
+          record.state === "done" ||
+          record.state === "error")
+      );
     case "sources":
       return Array.isArray(record.sources);
     case "error":
