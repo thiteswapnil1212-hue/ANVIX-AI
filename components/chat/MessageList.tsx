@@ -55,6 +55,8 @@ interface Message {
   /** True when a Web-ON answer degraded to ungrounded model
    *  knowledge (assistant only; local display data). */
   groundingDegraded?: boolean;
+  /** Connected-tool (MCP) step rows (assistant only; local display). */
+  toolSteps?: { id: string; label: string; state: "running" | "done" | "error" }[];
   /** Files attached to this message (user only; local display data). */
   attachments?: { name: string; mimeType: string }[];
   /** A Pollinations image generated for this message (assistant only). */
@@ -205,6 +207,7 @@ const MessageRow = memo(function MessageRow({
         thinking={message.thinking}
         sources={message.sources}
         groundingDegraded={message.groundingDegraded}
+        toolSteps={message.toolSteps}
         attachments={message.attachments}
         onFork={
           onForkMessage
