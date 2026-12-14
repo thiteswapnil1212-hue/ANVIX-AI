@@ -92,25 +92,25 @@ function ExamplePrompts({
               />
             </span>
 
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gold">
+            <p className="eyebrow text-gold">
               Quick start
             </p>
           </div>
 
           <h2
             id="example-prompts-title"
-            className="text-xl font-semibold tracking-tight text-white sm:text-2xl"
+            className="text-h2 text-white"
           >
             What would you like to make?
           </h2>
 
-          <p className="mt-1.5 max-w-xl text-xs leading-5 text-zinc-400 sm:text-sm">
+          <p className="mt-1.5 max-w-xl text-small text-zinc-400">
             Start with an idea below, change the words, and make it yours.
           </p>
         </div>
 
         <div className="inline-flex w-fit items-center gap-2 rounded-full border border-line-soft bg-fill-soft px-3 py-1.5">
-          <span className="text-xs text-zinc-400">
+          <span className="text-micro text-zinc-400">
             {examples.length} starter ideas
           </span>
         </div>
@@ -178,8 +178,7 @@ function ExamplePrompts({
                   inline-flex items-center rounded-full
                   border border-line-soft
                   bg-fill-soft px-2.5 py-1
-                  text-xs font-semibold uppercase
-                  tracking-[0.10em] text-zinc-400
+                  eyebrow text-zinc-400
                   transition-colors
                   group-hover/card:border-gold/20
                   group-hover/card:text-gold
@@ -190,11 +189,11 @@ function ExamplePrompts({
 
               {/* Copy */}
               <div className="relative mt-3 flex-1">
-                <h3 className="text-sm font-semibold text-zinc-100 transition-colors group-hover/card:text-white sm:text-base">
+                <h3 className="text-h3 text-zinc-100 transition-colors group-hover/card:text-white">
                   {example.title}
                 </h3>
 
-                <p className="mt-2 min-h-[60px] text-xs leading-5 text-zinc-400 sm:text-sm">
+                <p className="mt-2 min-h-[60px] text-small text-zinc-400">
                   {example.description}
                 </p>
               </div>
@@ -205,11 +204,11 @@ function ExamplePrompts({
                 justify-between border-t border-line-soft
                 pt-3
               ">
-                <span className="text-xs font-medium text-zinc-400 transition-colors group-hover/card:text-gold">
+                <span className="text-micro font-medium text-zinc-400 transition-colors group-hover/card:text-gold">
                   Use this idea
                 </span>
 
-                <span className="flex items-center gap-1 text-xs text-zinc-400">
+                <span className="flex items-center gap-1 text-micro text-zinc-400">
                   <Sparkles className="h-4 w-4" strokeWidth={1.8} />
                   Prompt {index + 1}
                 </span>
@@ -220,7 +219,7 @@ function ExamplePrompts({
       </div>
 
       {disabled && (
-        <p className="mt-3 text-xs text-zinc-400" role="status">
+        <p className="mt-3 text-micro text-zinc-400" role="status">
           Prompt selection is temporarily unavailable.
         </p>
       )}
