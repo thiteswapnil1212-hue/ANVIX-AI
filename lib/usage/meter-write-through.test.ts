@@ -62,6 +62,7 @@ test("write-through flushes a completed send immediately, inside the bulk thrott
     build: 1,
     agent: 0,
     generate: 0,
+    mcp: 0,
   });
 
   // A second write-through right after finds nothing pending.
