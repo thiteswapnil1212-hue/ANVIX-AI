@@ -598,3 +598,98 @@ test("without a catalogue the planner cannot plan mcp steps", async () => {
   });
   assert.equal(result.outcome, "fallback");
 });
+
+// --- MCP planner guard (live 2026-12-16) ------------------------------------
+// Tools connected + GitHub question + a plan with no mcp step must
+// fall back honestly (mcp-* reason -> route's "Couldn't reach
+// GitHub tools" note), never run calculate/search instead and never
+// answer direct from model knowledge dressed as repo content.
+
+const LIVE_GITHUB_QUESTION =
+  "In my GitHub repo thiteswapnil1212-hue/ANVIX-AI, what does the README say ANVIX is? Use GitHub tools.";
+
+test("guard: compute-only plan for a GitHub question falls back mcp-plan-missing", async () => {
+  const generate: LoopGenerate = async (input) => {
+    if (input.prompt.includes("research planner")) {
+      return {
+        text: planJson([
+          {
+            kind: "compute",
+            query: "Compute the exact answer to the original question.",
+            label: "Compute the answer with Python",
+          },
+        ]),
+        sources: [],
+      };
+    }
+    throw new Error("compute step must not run");
+  };
+  const result = await runAgenticLoop({
+    prompt: LIVE_GITHUB_QUESTION,
+    webAvailable: false,
+    generate,
+    signal: fakeSignal(),
+    mcpCatalogue: MCP_CATALOGUE,
+    mcpServerIds: ["github"],
+    executeMcpTool: async () => ({ success: true, text: "unused" }),
+  });
+  assert.deepEqual(result, {
+    outcome: "fallback",
+    reason: "mcp-plan-missing",
+  });
+});
+
+test("guard: direct plan for a GitHub question falls back mcp-plan-missing", async () => {
+  const generate: LoopGenerate = async () => ({
+    text: '{"direct": true}',
+    sources: [],
+  });
+  const result = await runAgenticLoop({
+    prompt: LIVE_GITHUB_QUESTION,
+    webAvailable: true,
+    generate,
+    signal: fakeSignal(),
+    mcpCatalogue: MCP_CATALOGUE,
+    mcpServerIds: ["github"],
+    executeMcpTool: async () => ({ success: true, text: "unused" }),
+  });
+  assert.deepEqual(result, {
+    outcome: "fallback",
+    reason: "mcp-plan-missing",
+  });
+});
+
+test("guard: non-GitHub compute plan with catalogue present is unaffected", async () => {
+  const generate: LoopGenerate = async (input) => {
+    if (input.prompt.includes("research planner")) {
+      return {
+        text: planJson([
+          { kind: "compute", query: "987654321 x 123456789", label: "multiply" },
+        ]),
+        sources: [],
+      };
+    }
+    return {
+      text: "121932631112635269",
+      sources: [],
+      code: {
+        code: "print(987654321*123456789)",
+        language: "PYTHON",
+        output: "121932631112635269\n",
+        outcome: "OUTCOME_OK",
+      },
+    };
+  };
+  const result = await runAgenticLoop({
+    prompt: "What is 987654321 x 123456789?",
+    webAvailable: true,
+    generate,
+    signal: fakeSignal(),
+    mcpCatalogue: MCP_CATALOGUE,
+    mcpServerIds: ["github"],
+    executeMcpTool: async () => {
+      throw new Error("must not run");
+    },
+  });
+  assert.equal(result.outcome, "done");
+});
