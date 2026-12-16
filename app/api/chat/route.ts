@@ -666,9 +666,15 @@ export async function POST(request: Request) {
       // "interrupted" error.
       const emitLoopThinking = (text: string) => {
         if (!text || !eventsEnabled) return;
+        // Narration lines are whole lines, but the client appends
+        // thinking chunks verbatim (model thinking is a token
+        // stream) — without a separator the plan and step lines
+        // glue together ("…with PythonStep 1/1: …", live
+        // 2026-12-16). Terminate each narration line.
+        const line = /\s$/.test(text) ? text : `${text}\n`;
         try {
           controller.enqueue(
-            encoder.encode(encodeChatEvent({ t: "thinking", text }))
+            encoder.encode(encodeChatEvent({ t: "thinking", text: line }))
           );
         } catch {
           // Client may have disconnected.
@@ -1897,16 +1903,28 @@ export async function POST(request: Request) {
       // MCP Phase 1 loop-first gate: Deep answers normally come
       // from the Groq phase BEFORE the loop runs, so connected-tool
       // steps would almost never fire. When GitHub tools are
-      // connected + enabled AND the question looks GitHub-related
-      // (and is not a compute/trap question — those keep their
-      // existing paths untouched), run the loop first; its brief
-      // rides in the system instruction for whichever chain answers.
-      // The planner still decides: a `direct` plan changes nothing.
+      // connected + enabled AND the question looks GitHub-related,
+      // run the loop first; its brief rides in the system
+      // instruction for whichever chain answers.
+      //
+      // Compute classification does NOT block this gate (live
+      // 2026-12-16): digits inside a username ("thiteswapnil1212")
+      // classified a README question as compute, the old
+      // `=== "none"` gate skipped the tools, and the forced Python
+      // step produced a hallucinated answer. A GitHub question with
+      // tools connected must reach the planner with the catalogue
+      // (which can still plan a compute step for real arithmetic
+      // alongside the mcp step); the runner guard turns a plan
+      // with no mcp step into the honest fallback note. Traps keep
+      // their existing path untouched — a riddle mentioning GitHub
+      // is still a riddle. After this loop runs, the quality
+      // phase's compute branch finds `loopRan` set and returns
+      // "gemini", so the brief answers instead of forced Python.
       if (
         mcpAccess &&
         resolved.mode.id === "deep" &&
         attachments.length === 0 &&
-        classifyReasoningQuestion(prompt) === "none" &&
+        classifyReasoningQuestion(prompt) !== "trap" &&
         looksLikeGitHubQuestion(prompt)
       ) {
         if (await runLoopPhase()) return;
