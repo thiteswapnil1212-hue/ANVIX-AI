@@ -766,3 +766,41 @@ test("rate condition: a count-asking or mismatched question stays uncovered", ()
   );
   assert.equal(parseRateCondition(workRate!.prompt), null);
 });
+
+// --- Identifier digits are not operands (live 2026-12-16) ------------------
+
+test("classifier: the live GitHub README question is none, not compute", () => {
+  // Live failure: "1212" inside the username was read as a 4-digit
+  // operand, so a README question took the forced-Python compute
+  // path and the connected GitHub tools never ran.
+  assert.equal(
+    classifyReasoningQuestion(
+      "In my GitHub repo thiteswapnil1212-hue/ANVIX-AI, what does the README say ANVIX is? Use GitHub tools."
+    ),
+    "none"
+  );
+});
+
+test("classifier: digits glued to names are not operands, standalone numbers still are", () => {
+  assert.equal(
+    classifyReasoningQuestion("What changed in repo user1234/project5678?"),
+    "none"
+  );
+  assert.equal(
+    classifyReasoningQuestion("Explain the gpt12345 model name"),
+    "none"
+  );
+  // Standalone long operands keep the compute path.
+  assert.equal(
+    classifyReasoningQuestion("What is 987654321 x 123456789?"),
+    "compute"
+  );
+  assert.equal(
+    classifyReasoningQuestion("Rs10000 is invested at 10% for 2 years, total?"),
+    "compute"
+  );
+  assert.equal(
+    classifyReasoningQuestion("What is 10000 squared?"),
+    "compute"
+  );
+});
