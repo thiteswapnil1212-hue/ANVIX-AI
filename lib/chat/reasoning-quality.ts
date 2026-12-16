@@ -229,16 +229,37 @@ function isTrapQuestion(prompt: string): boolean {
 /**
  * Digit runs of 4+ digits, years (1900–2099) excluded — a year is
  * not an operand. Separators stripped ("987,654,321" -> 9 digits).
+ *
+ * Identifier-embedded runs are NOT operands (live 2026-12-16): the
+ * GitHub username in "thiteswapnil1212-hue/ANVIX-AI" contains the
+ * 4-digit run "1212", which classified a README question as
+ * "compute" — the forced Python step ran, the connected GitHub
+ * tools never did, and the answer was hallucinated. A run glued to
+ * a word (3+ letters immediately before it, 2+ letters immediately
+ * after it, or an underscore on either side) is part of a name —
+ * username, repo, model, file — not a number to calculate with.
+ * Short glued prefixes stay operands ("Rs10000" is money), and a
+ * single trailing "x" stays a multiply sign ("10000x" / the
+ * big-multiply pattern covers "987654321x123456789").
  */
 function hasLongOperand(prompt: string): boolean {
-  const runs = prompt.match(/[0-9][0-9_.,]*[0-9]|[0-9]/g) ?? [];
-  for (const run of runs) {
+  const runPattern = /[0-9][0-9_.,]*[0-9]|[0-9]/g;
+  for (const match of prompt.matchAll(runPattern)) {
+    const run = match[0];
     const digits = run.replace(/[^0-9]/g, "");
     if (digits.length < 4) continue;
     if (digits.length === 4) {
       const year = Number(digits);
       if (year >= 1900 && year <= 2099) continue;
     }
+    const start = match.index;
+    const end = start + run.length;
+    const lettersBefore =
+      prompt.slice(0, start).match(/[A-Za-z]+$/)?.[0].length ?? 0;
+    const lettersAfter =
+      prompt.slice(end).match(/^[A-Za-z]+/)?.[0].length ?? 0;
+    if (lettersBefore >= 3 || lettersAfter >= 2) continue;
+    if (prompt[start - 1] === "_" || prompt[end] === "_") continue;
     return true;
   }
   return false;
