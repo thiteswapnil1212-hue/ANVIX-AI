@@ -1,5 +1,8 @@
 import type { GroundingSource } from "../gemini/grounding.ts";
-import type { McpServerId } from "../mcp/registry.ts";
+import {
+  looksLikeGitHubQuestion,
+  type McpServerId,
+} from "../mcp/registry.ts";
 import {
   formatCodeExecutionFinding,
   isCodeExecutionOk,
@@ -218,6 +221,24 @@ export async function runAgenticLoop(
       return { outcome: "fallback", reason: "plan-unparseable" };
     }
     plan = parsedPlan;
+
+    // MCP planner guard (live 2026-12-16): tools are connected and
+    // the question is about the user's GitHub, but the planner
+    // returned direct / search-only / compute-only. Running that
+    // plan (or answering direct) presents model knowledge as repo
+    // content — the live failure hallucinated a README summary.
+    // Fall back with an mcp-* reason instead: the route answers
+    // plainly AND emits the honest "Couldn't reach GitHub tools"
+    // note. Forced steps skip this guard (trap/compute paths are
+    // the route's deliberate decision, and the route's MCP gate
+    // already excludes traps).
+    if (
+      input.mcpCatalogue &&
+      looksLikeGitHubQuestion(input.prompt) &&
+      !plan.steps.some((step) => step.kind === "mcp")
+    ) {
+      return { outcome: "fallback", reason: "mcp-plan-missing" };
+    }
   }
   if (plan.direct) {
     return { outcome: "direct" };
