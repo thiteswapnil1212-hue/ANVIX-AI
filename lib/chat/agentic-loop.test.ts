@@ -819,3 +819,24 @@ test("thinking text names mcp steps as connected-tool work", () => {
     /tool: Reading a file/
   );
 });
+
+test("plan prompt puts connected-tool triggers first and forbids compute instead of mcp", () => {
+  // Live 2026-12-16: a GitHub README question must plan an mcp
+  // step — never calculate, never direct — when tools are connected.
+  const catalogue =
+    'GitHub tools (server: "github", read-only):\n- get_file_contents — Read a file.';
+  const prompt = buildPlanPrompt(
+    "In my GitHub repo thiteswapnil1212-hue/ANVIX-AI, what does the README say ANVIX is? Use GitHub tools.",
+    false,
+    catalogue
+  );
+  assert.ok(
+    prompt.indexOf("CONNECTED TOOL triggers") <
+      prompt.indexOf("COMPUTE triggers"),
+    "connected-tool triggers come before compute triggers"
+  );
+  assert.match(prompt, /WINS over the compute and search triggers/);
+  assert.match(prompt, /NEVER plan a "compute" or "search" step INSTEAD/);
+  assert.match(prompt, /Digits inside a username or repository name/);
+  assert.match(prompt, /prefer "mcp" for anything about the user's GitHub/);
+});
