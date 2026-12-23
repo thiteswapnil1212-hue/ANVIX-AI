@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Download } from "lucide-react";
+import { Download, MoreVertical, Share, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 /**
@@ -96,6 +96,113 @@ export default function InstallPrompt({ quiet = false }: { quiet?: boolean }) {
       <p className="text-xs leading-5 text-zinc-400">
         Adds ANVIX to your home screen for full-screen, app-like use.
       </p>
+    </div>
+  );
+}
+
+/**
+ * Install-intent banner for arrivals from the portfolio apps store
+ * (?install=1). Mounted in the root layout. ALWAYS shows on
+ * ?install=1 (dismissible): real Install button when the browser
+ * offers the prompt, visual Chrome-menu / iOS Share steps when it
+ * has not fired yet — so Install never just looks like "open".
+ */
+export function InstallIntentBanner() {
+  const [intent, setIntent] = useState(false);
+  const [isIos, setIsIos] = useState(false);
+  const [dismissed, setDismissed] = useState(false);
+  const [installed, setInstalled] = useState(false);
+  const [deferred, setDeferred] =
+    useState<BeforeInstallPromptEvent | null>(null);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (new URLSearchParams(window.location.search).get("install") !== "1")
+      return;
+    if (
+      window.matchMedia("(display-mode: standalone)").matches ||
+      (window.navigator as Navigator & { standalone?: boolean }).standalone
+    ) {
+      setInstalled(true);
+      return;
+    }
+    setIntent(true);
+    setIsIos(/iphone|ipad|ipod/i.test(window.navigator.userAgent));
+    const onPrompt = (e: Event) => {
+      e.preventDefault();
+      setDeferred(e as BeforeInstallPromptEvent);
+    };
+    const onInstalled = () => {
+      setDeferred(null);
+      setInstalled(true);
+    };
+    window.addEventListener("beforeinstallprompt", onPrompt);
+    window.addEventListener("appinstalled", onInstalled);
+    return () => {
+      window.removeEventListener("beforeinstallprompt", onPrompt);
+      window.removeEventListener("appinstalled", onInstalled);
+    };
+  }, []);
+
+  if (!intent || dismissed || installed) return null;
+
+  return (
+    <div
+      role="region"
+      aria-label="Install ANVIX"
+      className="fixed inset-x-0 bottom-0 z-50 border-t border-white/10 bg-[#09090B]/95 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] pt-3 backdrop-blur"
+    >
+      <div className="mx-auto flex max-w-md items-start gap-3">
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-semibold text-white">Install ANVIX</p>
+          {deferred ? (
+            <p className="mt-0.5 text-xs leading-snug text-zinc-400">
+              Free app, straight to your home screen. Tap Install, then
+              confirm in the popup.
+            </p>
+          ) : isIos ? (
+            <p className="mt-0.5 flex items-start gap-1.5 text-xs leading-snug text-zinc-400">
+              <Share size={14} aria-hidden className="mt-0.5 shrink-0 text-gold" />
+              Tap Share at the bottom of Safari, then
+              &ldquo;Add to Home Screen&rdquo;.
+            </p>
+          ) : (
+            <p className="mt-0.5 flex items-start gap-1.5 text-xs leading-snug text-zinc-400">
+              <MoreVertical size={14} aria-hidden className="mt-0.5 shrink-0 text-gold" />
+              Tap the Chrome menu (top-right), then
+              &ldquo;Install app&rdquo; / &ldquo;Add to Home screen&rdquo;.
+            </p>
+          )}
+        </div>
+        {deferred && (
+          <button
+            type="button"
+            onClick={() => {
+              const evt = deferred;
+              void (async () => {
+                try {
+                  await evt.prompt();
+                  const choice = await evt.userChoice;
+                  if (choice.outcome === "accepted") setInstalled(true);
+                } catch {
+                  // Steps above still guide install.
+                }
+              })();
+            }}
+            className="inline-flex min-h-[48px] shrink-0 items-center gap-2 rounded-full bg-gold px-6 text-sm font-semibold text-black active:scale-[.98]"
+          >
+            <Download size={18} aria-hidden /> Install
+          </button>
+        )}
+        <button
+          type="button"
+          aria-label="Dismiss install banner"
+          onClick={() => setDismissed(true)}
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-zinc-400"
+        >
+          <X size={18} aria-hidden />
+        </button>
+      </div>
     </div>
   );
 }
