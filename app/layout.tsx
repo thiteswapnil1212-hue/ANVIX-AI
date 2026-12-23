@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Plus_Jakarta_Sans, JetBrains_Mono } from "next/font/google";
 import PwaRegister from "@/components/PwaRegister";
+import { InstallIntentBanner } from "@/components/pwa/InstallPrompt";
 import AuthProvider from "@/components/auth/AuthProvider";
 import "./globals.css";
 
@@ -114,6 +115,8 @@ export default function RootLayout({
           Skip to main content
         </a>
         <PwaRegister />
+        {/* ?install=1 arrivals (portfolio /apps): always-show install banner. */}
+        <InstallIntentBanner />
         <AuthProvider>{children}</AuthProvider>
       </body>
     </html>
