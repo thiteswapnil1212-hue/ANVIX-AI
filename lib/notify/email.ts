@@ -142,11 +142,6 @@ function todayKey(now: Date = new Date()): string {
   return now.toISOString().slice(0, 10);
 }
 
-/** Test seam: reset the in-memory counter. */
-export function resetDailyEmailCounter(): void {
-  sentByDay.clear();
-}
-
 export function dailyEmailCount(now: Date = new Date()): number {
   return sentByDay.get(todayKey(now)) ?? 0;
 }
