@@ -25,12 +25,12 @@ test("A2 item 30: flushCloudSync takes a keepalive option", () => {
 });
 
 test("A2 item 30: the keepalive path runs first and the normal sync is the fallback", () => {
-  const start = chatLayout.indexOf("const flushCloudSync = useCallback(");
+  const start = chatLayout.indexOf("const flushCloudSyncOnce = useCallback(");
   assert.ok(start !== -1, "flushCloudSync must exist");
-  const body = chatLayout.slice(start, start + 6000);
+  const body = chatLayout.slice(start, start + 10000);
   const keepaliveAt = body.indexOf("sendConversationKeepalive(");
   assert.ok(keepaliveAt !== -1, "the flush must try the keepalive path");
-  const fallbackAt = body.indexOf("if (!ok) ok = await syncNormal();");
+  const fallbackAt = body.indexOf("const detailed = await syncNormal();");
   assert.ok(fallbackAt !== -1, "a failed keepalive must fall through to the normal sync");
   assert.ok(
     keepaliveAt < fallbackAt,
