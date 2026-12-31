@@ -6,6 +6,10 @@ import { getGoogleOAuthConfig } from "@/lib/google/oauth";
 import { getValidAccessToken } from "@/lib/google/connections";
 import { createAnvixMcpServer } from "@/lib/mcp/server";
 import { rateLimit } from "@/lib/rate-limit";
+import { serviceSupabase } from "@/lib/supabase/server";
+import { recordUsage } from "@/lib/usage/meter";
+import { flushUsageInBackground } from "@/lib/usage/server-flush";
+import { enforceDailyAllowance } from "../_lib/daily-allowance";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -71,6 +75,32 @@ export async function POST(request: Request) {
       },
       { status: 429, headers: { "Retry-After": String(retryAfterSeconds) } }
     );
+  }
+
+  // Daily connected-tool allowance (audit U1, mcp 50/day): only
+  // actual tool calls count — initialize/tools-list handshakes are
+  // free and must not be blocked. Peek at a clone; the transport
+  // still consumes the original body. API-key callers have no
+  // authed client, so the usage read goes through the service
+  // client (filtered to this user); without one it fails open.
+  let isToolCall = false;
+  try {
+    const peek = (await request.clone().json()) as {
+      method?: unknown;
+    } | null;
+    isToolCall = peek?.method === "tools/call";
+  } catch {
+    isToolCall = false;
+  }
+  if (isToolCall) {
+    const overAllowance = await enforceDailyAllowance(
+      bearerCaller?.client ?? serviceSupabase,
+      userId,
+      "mcp"
+    );
+    if (overAllowance) return overAllowance;
+    recordUsage("mcp", `user:${userId}`);
+    flushUsageInBackground(request);
   }
 
   const config = getGoogleOAuthConfig();
