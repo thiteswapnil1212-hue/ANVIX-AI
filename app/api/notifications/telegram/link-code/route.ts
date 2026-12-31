@@ -4,6 +4,7 @@ import {
   getAuthenticatedCaller,
   isMissingTableError,
 } from "@/lib/notify/auth";
+import { mintTelegramLinkCode } from "@/lib/notify/telegram-link-code";
 import {
   generateLinkCode,
   getTelegramBotUsername,
@@ -38,7 +39,7 @@ export async function POST(request: Request) {
       {
         configured: false,
         error:
-          "Telegram notifications are not configured on this deployment — set TELEGRAM_BOT_TOKEN.",
+          "Telegram notifications are not configured on this deployment yet.",
       },
       { status: 503 }
     );
@@ -50,37 +51,46 @@ export async function POST(request: Request) {
   // retry twice rather than surfacing a 500 if one ever happens.
   for (let attempt = 0; attempt < 3; attempt += 1) {
     const code = generateLinkCode();
-    const { error } = await caller.client
-      .from("telegram_link_codes")
-      .insert({
-        code,
-        user_id: caller.userId,
-        expires_at: expiresAt,
-      });
-    if (!error) {
+    // Storage switch lives in lib (mintTelegramLinkCode): migration
+    // 0040 dual-path — mint_telegram_link_code RPC first (it forces
+    // user + 10-minute expiry + unused), legacy insert only while
+    // the function does not exist. Errors pass through unchanged, so
+    // the 23505 collision retry and missing-table branches below
+    // work on both paths.
+    const minted = await mintTelegramLinkCode(caller.client, {
+      userId: caller.userId,
+      code,
+      expiresAt,
+    });
+    if (minted.ok) {
       return NextResponse.json({
         ok: true,
         code,
-        expiresAt,
+        expiresAt: minted.expiresAt,
         botUsername: getTelegramBotUsername(),
       });
     }
-    if (!isMissingTableError(error)) {
-      // Unique-violation on the code itself: retry with a fresh code.
-      if ((error as { code?: string }).code === "23505") continue;
-      // P2-32: any other database failure is the service being
-      // unavailable — 503 with the same honest message (the
-      // missing-table branch below already returns 503).
+    // Unique-violation on the code itself: retry with a fresh code.
+    if ((minted.error as { code?: string } | null)?.code === "23505") {
+      continue;
+    }
+    if (
+      isMissingTableError(
+        minted.error as { code?: string; message?: string } | null
+      )
+    ) {
       return NextResponse.json(
-        { error: "Could not create a link code." },
+        {
+          error:
+            "Telegram notifications are not set up on this deployment yet.",
+        },
         { status: 503 }
       );
     }
+    // P2-32: any other database failure is the service being
+    // unavailable — 503 with the same honest message.
     return NextResponse.json(
-      {
-        error:
-          "Telegram notifications are not set up on this deployment yet — run supabase/migrations/0015_notifications_reconciliation.sql in the Supabase SQL editor.",
-      },
+      { error: "Could not create a link code." },
       { status: 503 }
     );
   }
