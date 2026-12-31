@@ -190,7 +190,7 @@ export default function SharedPage() {
   if (!payload && !loadError) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-chat-canvas px-6 text-zinc-400">
-        <p className="text-sm">Loading shared item…</p>
+        <p role="status" className="text-sm">Loading shared item…</p>
       </div>
     );
   }
