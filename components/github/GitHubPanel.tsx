@@ -223,20 +223,25 @@ export default function GitHubPanel() {
       )}
       {githubParam === "error" && (
         <p className="mt-4 rounded-lg border border-red-900/60 bg-red-950/40 px-3 py-2 text-xs text-red-300">
-          GitHub connection failed. Try again — if it keeps failing, the OAuth App may not be set up on this deployment yet.
+          GitHub connection failed. Please try again.
         </p>
       )}
 
       <div className="mt-4">
-        {!status ? (
-          <p className="text-xs text-zinc-400">
-            {statusError ?? "Checking the GitHub connection…"}
+        {!status && statusError ? (
+          <div>
+            <p role="alert" className="text-xs text-zinc-400">{statusError}</p>
+            <Button type="button" variant="outline" size="sm" className="mt-2" onClick={() => window.location.reload()}>
+              Try again
+            </Button>
+          </div>
+        ) : !status ? (
+          <p role="status" className="text-xs text-zinc-400">
+            Checking the GitHub connection…
           </p>
         ) : !status.configured ? (
           <p className="text-xs leading-5 text-zinc-400">
-            GitHub export is not set up on this deployment yet — the owner needs to
-            register a GitHub OAuth App and set GITHUB_OAUTH_CLIENT_ID and
-            GITHUB_OAUTH_CLIENT_SECRET (see BUILD_LOG.md in the repo).
+            GitHub export is not available yet — nothing you need to do.
           </p>
         ) : status.connected ? (
           <div className="flex flex-wrap items-center gap-3">
