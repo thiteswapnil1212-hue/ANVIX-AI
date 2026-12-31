@@ -118,7 +118,13 @@ test("P1-13: webhook rejects a mismatched secret token and passes a match", () =
     route.includes('request.headers.get("x-telegram-bot-api-secret-token")'),
     "the route must read the Telegram secret-token header"
   );
-  const mismatch = route.indexOf("if (header !== secret)");
+  // Audit 2026-12-31 L1: constant-time compare, not !==.
+  assert.ok(
+    route.includes("timingSafeEqual(headerBuf, secretBuf)"),
+    "the secret comparison must be constant-time"
+  );
+  assert.ok(!route.includes("header !== secret"));
+  const mismatch = route.indexOf("if (!secretMatches)");
   assert.ok(mismatch > -1, "a header/secret mismatch must be rejected");
   const mismatchBlock = route.slice(mismatch, mismatch + 200);
   assert.ok(
