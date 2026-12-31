@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { GoogleGenerativeAI } from "@google/generative-ai";
 import { enforceRateLimit } from "@/lib/rate-limit";
+import { logApiError } from "@/app/api/_lib/structured-log";
 import { getAuthedServerContext } from "@/lib/supabase/server-auth";
 import { FIX_MODEL_ID } from "@/lib/gemini/model-config";
 import {
@@ -20,10 +21,12 @@ export const dynamic = "force-dynamic";
  * (see shouldExtractNow in lib/memory.ts) — NEVER per message.
  * A cheap Flash-Lite pass pulls durable facts from the last turns
  * into the `memories` table (capped per user, deduped against stored
- * facts). Extraction is best-effort: any failure (no key, model
- * error, table missing) returns extracted: 0 instead of failing —
- * the chat already happened, and a missing memory is never an error
- * the user should see.
+ * facts). Extraction is best-effort for the chat, but failures are
+ * reported honestly (audit 2026-12-31 lib M1): unavailable/model
+ * failures return a non-200 status with `{ extracted: 0, skipped,
+ * error }` instead of a silent 200, and are logged server-side, so
+ * "memories = 0" is diagnosable instead of invisible. Legitimate
+ * no-ops (cap reached, no new facts) stay 200.
  *
  * Memories attach to a user id, so this route requires a signed-in
  * caller.
@@ -82,10 +85,35 @@ export async function POST(request: Request) {
     );
   }
 
-  const conversationId =
+  const rawConversationId =
     typeof (body as Record<string, unknown>).conversationId === "string"
-      ? ((body as Record<string, unknown>).conversationId as string)
+      ? ((body as Record<string, unknown>).conversationId as string).trim()
       : null;
+
+  // Audit 2026-12-31 M3: never store an unverified source_chat_id.
+  // The id must name a conversation the caller owns; a foreign,
+  // nonexistent, or not-yet-synced id becomes null instead of being
+  // attached (integrity/provenance) or FK-violating the whole batch
+  // insert (which silently dropped every extracted fact).
+  let conversationId: string | null = null;
+  if (rawConversationId) {
+    const { data: owned, error: ownedError } = await authed.client
+      .from("conversations")
+      .select("id")
+      .eq("id", rawConversationId)
+      .eq("user_id", authed.userId)
+      .maybeSingle();
+    if (ownedError) {
+      logApiError(
+        "memory/extract",
+        authed.userId,
+        "source-chat-ownership-check-failed",
+        ownedError
+      );
+    } else if (owned) {
+      conversationId = rawConversationId;
+    }
+  }
 
   // Existing facts: dedupe + cap check. A missing table means "no
   // memories feature on this deployment" — report, don't crash.
@@ -100,8 +128,15 @@ export async function POST(request: Request) {
       (row) => row.fact
     );
   } catch (error) {
-    console.warn("Memory extraction skipped: cannot read memories.", error);
-    return NextResponse.json({ extracted: 0, skipped: "unavailable" });
+    logApiError("memory/extract", authed.userId, "read-memories-failed", error);
+    return NextResponse.json(
+      {
+        extracted: 0,
+        skipped: "unavailable",
+        error: "Memories are unavailable right now.",
+      },
+      { status: 503 }
+    );
   }
 
   if (existingFacts.length >= MAX_MEMORIES_PER_USER) {
@@ -110,7 +145,15 @@ export async function POST(request: Request) {
 
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
-    return NextResponse.json({ extracted: 0, skipped: "no-key" });
+    logApiError("memory/extract", authed.userId, "no-api-key");
+    return NextResponse.json(
+      {
+        extracted: 0,
+        skipped: "no-key",
+        error: "Memory extraction is not configured on this deployment.",
+      },
+      { status: 503 }
+    );
   }
 
   let rawReply: string;
@@ -122,8 +165,15 @@ export async function POST(request: Request) {
     );
     rawReply = result.response.text();
   } catch (error) {
-    console.warn("Memory extraction model call failed.", error);
-    return NextResponse.json({ extracted: 0, skipped: "model-error" });
+    logApiError("memory/extract", authed.userId, "model-call-failed", error);
+    return NextResponse.json(
+      {
+        extracted: 0,
+        skipped: "model-error",
+        error: "Memory extraction failed. Please try again later.",
+      },
+      { status: 502 }
+    );
   }
 
   const candidates = parseExtractedFacts(rawReply);
@@ -148,8 +198,15 @@ export async function POST(request: Request) {
     );
     if (error) throw error;
   } catch (error) {
-    console.warn("Memory extraction skipped: cannot store memories.", error);
-    return NextResponse.json({ extracted: 0, skipped: "unavailable" });
+    logApiError("memory/extract", authed.userId, "store-memories-failed", error);
+    return NextResponse.json(
+      {
+        extracted: 0,
+        skipped: "unavailable",
+        error: "Memories could not be saved right now.",
+      },
+      { status: 503 }
+    );
   }
 
   return NextResponse.json({
