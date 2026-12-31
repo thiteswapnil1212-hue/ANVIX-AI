@@ -97,6 +97,9 @@ export async function POST(request: Request) {
   });
 
   const result = await runPersonalisationInference({
+    // Concurrent-run guard key (audit P1): inference fails closed
+    // without the verified user id.
+    userId,
     readProfile: () => readInferenceProfile(client, userId),
     readMessages: async (limit) => {
       const { data, error } = await client
