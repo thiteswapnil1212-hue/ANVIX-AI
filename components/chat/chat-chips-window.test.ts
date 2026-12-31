@@ -20,13 +20,13 @@ const chatLayout = readFileSync(
 test("A2 item 31: the widening pages through the rest of history, not just two pages", () => {
   const start = chatLayout.indexOf("const topicsWindowWidenedRef");
   assert.ok(start !== -1, "the widening effect must exist");
-  const body = chatLayout.slice(start, start + 2500);
+  const body = chatLayout.slice(start, start + 4000);
   assert.ok(
     body.includes("for (;;) {"),
     "the chip paging must loop until the history is exhausted"
   );
   assert.ok(
-    body.includes("if (page.length < 20) break;"),
+    body.includes("if (isCompleteMessagePage(page.length, 20)) break;"),
     "a short page must end the loop"
   );
   assert.ok(
