@@ -739,7 +739,7 @@ export default function CodePreview({
                   outline-none
                   selection:bg-gold/20
                   selection:text-white
-                  focus-visible:ring-1
+                  focus-visible:ring-2
                   focus-visible:ring-inset
                   focus-visible:ring-gold/20
                 "
