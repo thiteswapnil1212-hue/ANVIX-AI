@@ -1,9 +1,12 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabase } from "./client.ts";
+import { logSyncFailure } from "./sync-log.ts";
 import { getAuthHeaders } from "../api/auth-headers.ts";
 import { normalizeFolderName, normalizeTags } from "../chat-organization.ts";
 import {
+  dropMissingColumn,
   isMissingColumnError,
+  missingColumnName,
   mapMessageRow,
   mapProfileRow,
   toMessageInsertRow,
@@ -30,12 +33,13 @@ export type { CloudMessage, CloudProfile } from "./cloud-mapping.ts";
  * not configured on the deployment, so an unconfigured deployment
  * never breaks.
  *
- * New `messages` / `profiles` columns (migration 0002: thinking,
- * sources, attachments, mode, custom_instructions, default_chat_mode,
- * default_thinking; migration 0022: inferred_interests,
- * interests_updated_at) are read and written when the deployment has
- * them; on an older schema the same calls retry without those
- * columns, so sync keeps working instead of failing the whole load.
+ * New columns (0002/0019/0020/0022/0036 follow_ups/0037
+ * deleted_at) are read/written when present; on an older schema
+ * only the actually-missing column is dropped and the call
+ * retries (audit S3), so one unapplied migration cannot strip
+ * every newer field. Structured results
+ * (replaceMessagesDetailed) distinguish legacy-only writes so
+ * callers can back off instead of retrying every 10s forever.
  */
 
 export interface CloudConversation {
@@ -118,12 +122,9 @@ export interface CloudConversationMeta {
 // history (messages included) up front.
 export async function fetchConversationList(
   userId: string,
-  options?: { limit?: number; before?: string }
+  options?: { limit?: number; before?: string; beforeId?: string }
 ): Promise<CloudConversationMeta[] | null> {
   if (!supabase) return null;
-
-  // Narrowed once here: `supabase` is a module binding, so a closure
-  // cannot rely on the null check above — capture the narrowed value.
   const db = supabase;
   const limit = options?.limit ?? 20;
 
@@ -132,57 +133,57 @@ export async function fetchConversationList(
       .from("conversations")
       .select(columns)
       .eq("user_id", userId)
-      .order("updated_at", { ascending: false });
-
-    if (options?.before) {
+      // Server-side soft-delete filter (audit S4): filtering after
+      // range() returned short pages and broke "has more".
+      .order("updated_at", { ascending: false })
+      .order("id", { ascending: false });
+    if (columns.includes("deleted_at")) {
+      query = query.is("deleted_at", null);
+    }
+    if (options?.before && options?.beforeId) {
+      // Composite cursor: timestamp ties are not skipped (S6).
+      query = query.or(
+        `updated_at.lt.${options.before},and(updated_at.eq.${options.before},id.lt.${options.beforeId})`
+      );
+    } else if (options?.before) {
       query = query.lt("updated_at", options.before);
     }
-
     return query.range(0, limit - 1);
   };
 
-  // Selects the migration-0012 columns (folder, tags) and the
-  // migration-0019 columns (forked_from, forked_at_message_id) and
-  // the migration-0037 column (deleted_at), and retries without them
-  // on an older schema — the same legacy retry as
-  // fetchConversationMessages, so sign-in still lists chats instead
-  // of failing the whole load when the deployment predates those
-  // columns. Soft-deleted rows are dropped client-side below, so a
-  // missing deleted_at (pre-0037 live apply) simply means "nothing
-  // is soft-deleted yet".
-  let { data, error } = await runQuery(
-    "id, title, preview, pinned, folder, tags, forked_from, forked_at_message_id, deleted_at, created_at, updated_at"
-  );
-
+  let columns =
+    "id, title, preview, pinned, folder, tags, forked_from, forked_at_message_id, deleted_at, created_at, updated_at";
+  let { data, error } = await runQuery(columns);
+  // Drop only the missing column, retry (bounded).
+  for (let i = 0; error && isMissingColumnError(error) && i < 8; i++) {
+    const reduced = dropMissingColumn(columns, error);
+    if (!reduced) break;
+    columns = reduced;
+    ({ data, error } = await runQuery(columns));
+  }
   if (error && isMissingColumnError(error)) {
     ({ data, error } = await runQuery(
       "id, title, preview, pinned, created_at, updated_at"
     ));
   }
-
   if (error || !data) {
-    console.warn("Unable to load cloud conversation list.", error);
+    logSyncFailure("Unable to load cloud conversation list.", error);
     return null;
   }
-
-  // Reliability (2026-12-10) — soft delete (migration 0037): a row
-  // with deleted_at set is in the trash, not the sidebar. The list
-  // query never returns it, so a deleted chat cannot come back on
-  // the next sign-in.
   return (data as unknown as ConversationRow[])
     .filter((row) => !row.deleted_at)
     .map((row) => ({
-    id: row.id,
-    title: row.title,
-    preview: row.preview,
-    pinned: row.pinned,
-    folder: row.folder,
-    tags: row.tags,
-    forkedFrom: row.forked_from ?? undefined,
-    forkedAtMessageId: row.forked_at_message_id ?? undefined,
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
-  }));
+      id: row.id,
+      title: row.title,
+      preview: row.preview,
+      pinned: row.pinned,
+      folder: row.folder,
+      tags: row.tags,
+      forkedFrom: row.forked_from ?? undefined,
+      forkedAtMessageId: row.forked_at_message_id ?? undefined,
+      createdAt: row.created_at,
+      updatedAt: row.updated_at,
+    }));
 }
 
 // Messages for one conversation, latest `limit` first (fetched newest
@@ -209,44 +210,114 @@ const MESSAGE_FULL_INSERT_RETRY_DELAY_MS = 3000;
 export async function fetchConversationMessages(
   userId: string,
   conversationId: string,
-  options?: { limit?: number; before?: string }
+  options?: { limit?: number; before?: string; beforeId?: string }
 ): Promise<CloudMessage[] | null> {
   if (!supabase) return null;
-
-  // Narrowed once here: `supabase` is a module binding, so a closure
-  // cannot rely on the null check above — capture the narrowed value.
   const db = supabase;
   const limit = options?.limit ?? 100;
-
   const runQuery = async (columns: string) => {
     let query = db
       .from("messages")
       .select(columns)
       .eq("user_id", userId)
       .eq("conversation_id", conversationId)
-      .order("created_at", { ascending: false });
-
-    if (options?.before) {
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false });
+    if (options?.before && options?.beforeId) {
+      query = query.or(
+        `created_at.lt.${options.before},and(created_at.eq.${options.before},id.lt.${options.beforeId})`
+      );
+    } else if (options?.before) {
       query = query.lt("created_at", options.before);
     }
-
     return query.range(0, limit - 1);
   };
-
-  let { data, error } = await runQuery(MESSAGE_COLUMNS);
-
+  let columns: string = MESSAGE_COLUMNS;
+  let { data, error } = await runQuery(columns);
+  for (let i = 0; error && isMissingColumnError(error) && i < 10; i++) {
+    const reduced = dropMissingColumn(columns, error);
+    if (!reduced) break;
+    columns = reduced;
+    ({ data, error } = await runQuery(columns));
+  }
   if (error && isMissingColumnError(error)) {
     ({ data, error } = await runQuery(MESSAGE_COLUMNS_LEGACY));
   }
-
   if (error || !data) {
-    console.warn("Unable to load cloud messages.", error);
+    logSyncFailure("Unable to load cloud messages.", error);
     return null;
   }
-
   return ((data as unknown as MessageRow[]) ?? [])
     .map(mapMessageRow)
     .reverse();
+}
+
+/**
+ * Complete-set declaration (audit S6): a page is the complete set
+ * only when it returned FEWER than the limit. Exactly-limit means
+ * there may be more (incl. timestamp ties) — never stale-delete
+ * on that basis.
+ */
+export function isCompleteMessagePage(
+  returnedCount: number,
+  limit: number
+): boolean {
+  return returnedCount < limit;
+}
+
+/**
+ * Fetch specific messages by id (audit S1): follow-up verify must
+ * look up the chipped messages directly, not scan the latest 100
+ * and declare older ones "missing" forever.
+ */
+export async function fetchMessagesByIds(
+  userId: string,
+  conversationId: string,
+  messageIds: string[]
+): Promise<CloudMessage[] | null> {
+  if (!supabase) return null;
+  const ids = [...new Set(messageIds.filter(Boolean))];
+  if (ids.length === 0) return [];
+  const out: CloudMessage[] = [];
+  let columns: string = MESSAGE_COLUMNS;
+  for (let i = 0; i < ids.length; i += 100) {
+    const chunk = ids.slice(i, i + 100);
+    let { data, error } = await supabase
+      .from("messages")
+      .select(columns)
+      .eq("user_id", userId)
+      .eq("conversation_id", conversationId)
+      .in("id", chunk);
+    for (let j = 0; error && isMissingColumnError(error) && j < 10; j++) {
+      const reduced = dropMissingColumn(columns, error);
+      if (!reduced) break;
+      columns = reduced;
+      ({ data, error } = await supabase
+        .from("messages")
+        .select(columns)
+        .eq("user_id", userId)
+        .eq("conversation_id", conversationId)
+        .in("id", chunk));
+    }
+    if (error || !data) {
+      logSyncFailure("Unable to load cloud messages by id.", error);
+      return null;
+    }
+    out.push(...(data as unknown as MessageRow[]).map(mapMessageRow));
+  }
+  return out;
+}
+
+/**
+ * Serialise cloud syncs (audit S5): debounced, pagehide, pin and
+ * retry flushes must not race upserts/stale-deletes. Callers wrap
+ * each flush in this; tasks run one at a time in arrival order.
+ */
+let cloudSyncChain: Promise<unknown> = Promise.resolve();
+export function runExclusiveCloudSync<T>(task: () => Promise<T>): Promise<T> {
+  const run = cloudSyncChain.then(task, task);
+  cloudSyncChain = run.catch(() => undefined);
+  return run;
 }
 
 // Upsert the conversation row only (no message rewrite). Use for
@@ -304,7 +375,7 @@ export async function syncConversationMeta(
       );
 
     if (legacyError) {
-      console.warn("Unable to sync conversation metadata.", legacyError);
+      logSyncFailure("Unable to sync conversation metadata.", legacyError);
       return false;
     }
 
@@ -312,7 +383,7 @@ export async function syncConversationMeta(
   }
 
   if (error) {
-    console.warn("Unable to sync conversation metadata.", error);
+    logSyncFailure("Unable to sync conversation metadata.", error);
     return false;
   }
 
@@ -324,8 +395,7 @@ export async function upsertConversation(
   conversation: CloudConversation
 ): Promise<boolean> {
   if (!supabase) return false;
-
-  const baseRow = {
+  const baseRow: Record<string, unknown> = {
     id: conversation.id,
     user_id: userId,
     title: conversation.title,
@@ -333,52 +403,63 @@ export async function upsertConversation(
     pinned: Boolean(conversation.pinned),
     created_at: conversation.createdAt,
     updated_at: conversation.updatedAt,
+    // Known-only columns (audit S7): omit folder/tags/fork when
+    // the caller never carried them — undefined must not wipe
+    // stored organisation with null/[].
+    ...(conversation.folder !== undefined
+      ? { folder: normalizeFolderName(conversation.folder) }
+      : {}),
+    ...(conversation.tags !== undefined
+      ? { tags: normalizeTags(conversation.tags) }
+      : {}),
+    ...(conversation.forkedFrom !== undefined
+      ? { forked_from: conversation.forkedFrom }
+      : {}),
+    ...(conversation.forkedAtMessageId !== undefined
+      ? { forked_at_message_id: conversation.forkedAtMessageId }
+      : {}),
   };
-
-  // Try with folder/tags first (migration 20261122 applied) plus
-  // branch provenance (migration 0019). If the columns do not exist
-  // yet, PostgREST reports the missing column and we retry with the
-  // base row so sync keeps working. Forked_from / forked_at_message_id
-  // are known-only columns: omit them when the caller never carried
-  // them (undefined), or the upsert would wipe a stored forked_from
-  // with null — the same guard syncConversationMeta uses for folder/tags.
-  const { error: orgError } = await supabase
+  // A full sync means the user is actively using this chat here:
+  // clear a soft-delete marker from another device instead of
+  // leaving the chat synced-but-invisible (audit S4). Dropped
+  // automatically pre-0037 via the missing-column retry below.
+  let row: Record<string, unknown> = { ...baseRow, deleted_at: null };
+  for (let i = 0; i < 8; i++) {
+    const { error } = await supabase
+      .from("conversations")
+      .upsert(row, { onConflict: "id" });
+    if (!error) return true;
+    if (!isMissingColumnError(error)) {
+      logSyncFailure("Unable to sync conversation.", error);
+      return false;
+    }
+    const missing = missingColumnName(error);
+    if (missing && missing in row) {
+      const next = { ...row };
+      delete next[missing];
+      row = next;
+      continue;
+    }
+    break;
+  }
+  const { error } = await supabase
     .from("conversations")
     .upsert(
       {
-        ...baseRow,
-        folder: normalizeFolderName(conversation.folder),
-        tags: normalizeTags(conversation.tags),
-        ...(conversation.forkedFrom !== undefined
-          ? { forked_from: conversation.forkedFrom }
-          : {}),
-        ...(conversation.forkedAtMessageId !== undefined
-          ? { forked_at_message_id: conversation.forkedAtMessageId }
-          : {}),
+        id: conversation.id,
+        user_id: userId,
+        title: conversation.title,
+        preview: conversation.preview,
+        pinned: Boolean(conversation.pinned),
+        created_at: conversation.createdAt,
+        updated_at: conversation.updatedAt,
       },
       { onConflict: "id" }
     );
-
-  if (!orgError) return true;
-
-  const missingColumn =
-    /folder|tags|forked|column/i.test(orgError.message ?? "") ||
-    orgError.code === "PGRST204";
-
-  if (!missingColumn) {
-    console.warn("Unable to sync conversation.", orgError);
-    return false;
-  }
-
-  const { error } = await supabase
-    .from("conversations")
-    .upsert(baseRow, { onConflict: "id" });
-
   if (error) {
-    console.warn("Unable to sync conversation.", error);
+    logSyncFailure("Unable to sync conversation.", error);
     return false;
   }
-
   return true;
 }
 
@@ -403,7 +484,15 @@ export interface ReplaceMessagesOptions {
   messagesLoaded?: boolean;
 }
 
-export async function replaceMessages(
+export interface ReplaceMessagesResult {
+  ok: boolean;
+  /** Landed with some columns dropped (missing live column). Caller should back off, not retry every 10s (audit S2). */
+  legacyOnly: boolean;
+  droppedColumns: string[];
+  error?: string;
+}
+
+export async function replaceMessagesDetailed(
   userId: string,
   conversation: CloudConversation,
   // Injectable so tests can pass a fake client; every live caller uses
@@ -414,8 +503,8 @@ export async function replaceMessages(
   // outside the Next.js bundler.
   db: SupabaseClient | null = supabase,
   options: ReplaceMessagesOptions = {}
-): Promise<boolean> {
-  if (!db) return false;
+): Promise<ReplaceMessagesResult> {
+  if (!db) return { ok: false, legacyOnly: false, droppedColumns: [], error: "not-configured" };
 
   // P0 fix (audit 2026-12-05 item 1): the old code deleted every cloud
   // message FIRST and then inserted — a failed insert left the
@@ -437,7 +526,7 @@ export async function replaceMessages(
       // arrive here as [] and wipe the conversation. No-op: the
       // rows stay, and the next flush after a successful load
       // reconciles them.
-      return true;
+      return { ok: true, legacyOnly: false, droppedColumns: [] };
     }
     // Intended clear: nothing to insert, so deleting is the whole sync.
     const { error: deleteError } = await db
@@ -447,10 +536,10 @@ export async function replaceMessages(
       .eq("user_id", userId);
 
     if (deleteError) {
-      console.warn("Unable to clear cloud messages.", deleteError);
-      return false;
+      logSyncFailure("Unable to clear cloud messages.", deleteError);
+      return { ok: false, legacyOnly: false, droppedColumns: [], error: deleteError.message };
     }
-    return true;
+    return { ok: true, legacyOnly: false, droppedColumns: [] };
   }
 
   // Insert with the migration-0002 + migration-0019 + migration-0020
@@ -461,85 +550,67 @@ export async function replaceMessages(
   // a deployment whose live apply has not run yet, the first insert
   // fails with PGRST204 and this retry is what keeps chat syncing
   // instead of failing the whole write.
-  const insertFull = () =>
-    db.from("messages").upsert(
-      conversation.messages.map((message) =>
-        toMessageInsertRow(message, conversation.id, userId)
-      ),
-      { onConflict: "id" }
-    );
+  const droppedColumns: string[] = [];
+  let rows = conversation.messages.map((message) =>
+    toMessageInsertRow(message, conversation.id, userId)
+  ) as unknown as Array<Record<string, unknown>>;
+  const insertRows = () =>
+    db.from("messages").upsert(rows, { onConflict: "id" });
 
-  const { error: insertError } = await insertFull();
-
+  let { error: insertError } = await insertRows();
   if (insertError && isMissingColumnError(insertError)) {
-    // Q2 (Compare persistence, 2026-12-05): a PGRST204 here is most
-    // often a stale PostgREST schema cache, not an old schema — the
-    // cache reloads within seconds of the DDL NOTIFY. Retry the FULL
-    // insert once after a short delay before falling back to the
-    // legacy six columns: the old immediate fallback turned a
-    // transient cache lag into permanent column loss (the legacy row
-    // carries no compare_prompt / generated_image / pinned /
-    // follow_ups, and the next reload stripped the in-memory
-    // message too — Q0 §2: the stored row had pinned=true but
-    // compare_prompt NULL).
+    // Stale schema-cache lag is common right after a migration:
+    // one delayed full retry first.
     await new Promise((resolve) =>
       setTimeout(resolve, MESSAGE_FULL_INSERT_RETRY_DELAY_MS)
     );
-    const { error: retryError } = await insertFull();
-
-    if (!retryError) {
-      // Full insert landed on retry — fall through to the stale
-      // delete below.
-    } else if (!isMissingColumnError(retryError)) {
-      console.warn("Unable to sync cloud messages.", retryError);
-      return false;
-    } else {
-      const { error: legacyError } = await db.from("messages").upsert(
-        conversation.messages.map((message) => ({
-          id: message.id,
-          conversation_id: conversation.id,
-          user_id: userId,
-          role: message.role,
-          content: message.content,
-          created_at: message.createdAt,
-        })),
-        { onConflict: "id" }
-      );
-
-      if (legacyError) {
-        console.error(
-          "Unable to sync cloud messages, even with legacy columns.",
-          legacyError
-        );
-        return false;
-      }
-
-      // The legacy insert landed but dropped the 0019/0020 columns —
-      // that is silent data loss if the caller reports success, so
-      // the sync still reports failure (console.error + false below).
-      // The caller (ChatLayout flushCloudSync) surfaces a false
-      // syncConversation as "Sync failed" in the footer (setSyncError
-      // + setSyncFailed) and leaves the snapshot unmarked, so the
-      // next flush retries the full insert and the columns land once
-      // the schema cache has reloaded — instead of the loss being
-      // baked in. The stale rows are still removed below: the legacy
-      // rows ARE the new messages, so the conversation is not empty.
-      console.error(
-        "Cloud messages synced with legacy columns only — the new columns were dropped. The next sync will retry the full insert."
-      );
-      legacyOnly = true;
+    ({ error: insertError } = await insertRows());
+  }
+  // Drop ONLY the missing column(s) and retry (audit S2/S3):
+  // chips survive when some other column is the missing one.
+  for (
+    let i = 0;
+    insertError && isMissingColumnError(insertError) && i < 10;
+    i++
+  ) {
+    const missing = missingColumnName(insertError);
+    if (!missing || !rows.some((row) => missing in row)) break;
+    droppedColumns.push(missing);
+    rows = rows.map((row) => {
+      const next = { ...row };
+      delete next[missing];
+      return next;
+    });
+    ({ error: insertError } = await insertRows());
+  }
+  if (insertError && isMissingColumnError(insertError)) {
+    // Unknown missing column: legacy six as last resort.
+    const { error: legacyError } = await db.from("messages").upsert(
+      conversation.messages.map((message) => ({
+        id: message.id,
+        conversation_id: conversation.id,
+        user_id: userId,
+        role: message.role,
+        content: message.content,
+        created_at: message.createdAt,
+      })),
+      { onConflict: "id" }
+    );
+    if (legacyError) {
+      logSyncFailure("Unable to sync cloud messages, even with legacy columns.", legacyError);
+      return { ok: false, legacyOnly: true, droppedColumns, error: legacyError.message };
     }
+    droppedColumns.push("*legacy*");
+    insertError = null;
+  }
+  legacyOnly = droppedColumns.length > 0;
+  if (legacyOnly) {
+    logSyncFailure(`Cloud messages synced with columns dropped (${droppedColumns.join(", ")}). Caller should back off until the migration lands.`);
   }
 
   if (insertError) {
-    // A missing-column error was already handled above (delayed full
-    // retry, then legacy fallback); reaching here with one means the
-    // insert landed, so fall through to the stale delete. Any other
-    // error means nothing was written — return before any delete.
-    if (!isMissingColumnError(insertError)) {
-      console.warn("Unable to sync cloud messages.", insertError);
-      return false;
-    }
+    logSyncFailure("Unable to sync cloud messages.", insertError);
+    return { ok: false, legacyOnly, droppedColumns, error: insertError.message };
   }
 
   // The insert landed (full or legacy) — only now remove the rows the
@@ -551,7 +622,7 @@ export async function replaceMessages(
   // after a successful load reconciles them. Reliability (2026-12-10):
   // fail-closed — an omitted flag is treated as "not loaded".
   if (options.messagesLoaded !== true) {
-    return !legacyOnly;
+    return { ok: !legacyOnly, legacyOnly, droppedColumns };
   }
 
   const { data: existingRows, error: selectError } = await db
@@ -561,8 +632,8 @@ export async function replaceMessages(
     .eq("user_id", userId);
 
   if (selectError || !existingRows) {
-    console.warn("Unable to list cloud messages for cleanup.", selectError);
-    return false;
+    logSyncFailure("Unable to list cloud messages for cleanup.", selectError);
+    return { ok: false, legacyOnly, droppedColumns, error: selectError?.message };
   }
 
   const newIds = new Set(conversation.messages.map((message) => message.id));
@@ -582,12 +653,22 @@ export async function replaceMessages(
       .in("id", chunk);
 
     if (staleError) {
-      console.warn("Unable to remove stale cloud messages.", staleError);
-      return false;
+      logSyncFailure("Unable to remove stale cloud messages.", staleError);
+      return { ok: false, legacyOnly, droppedColumns, error: staleError.message };
     }
   }
 
-  return !legacyOnly;
+  return { ok: !legacyOnly, legacyOnly, droppedColumns };
+}
+
+/** Boolean wrapper for existing callers. */
+export async function replaceMessages(
+  userId: string,
+  conversation: CloudConversation,
+  db: SupabaseClient | null = supabase,
+  options: ReplaceMessagesOptions = {}
+): Promise<boolean> {
+  return (await replaceMessagesDetailed(userId, conversation, db, options)).ok;
 }
 
 /**
@@ -699,7 +780,7 @@ export async function sendConversationKeepalive(
       updated_at: conversation.updatedAt,
     };
     const rowBody = JSON.stringify([conversationRow]);
-    if (rowBody.length > KEEPALIVE_MAX_BODY_BYTES) return false;
+    if (new TextEncoder().encode(rowBody).length > KEEPALIVE_MAX_BODY_BYTES) return false;
     const rowResponse = await doFetch(
       `${base}/rest/v1/conversations?on_conflict=id`,
       {
@@ -733,7 +814,7 @@ export async function sendConversationKeepalive(
       toMessageInsertRow(message, conversation.id, userId)
     );
     const messagesBody = JSON.stringify(messageRows);
-    if (messagesBody.length > KEEPALIVE_MAX_BODY_BYTES) return false;
+    if (new TextEncoder().encode(messagesBody).length > KEEPALIVE_MAX_BODY_BYTES) return false;
     const messagesResponse = await doFetch(
       `${base}/rest/v1/messages?on_conflict=id`,
       {
@@ -756,7 +837,7 @@ export async function sendConversationKeepalive(
     // treated as "not loaded".
     if (options.messagesLoaded !== true) return true;
 
-    const newIds = messages.map((message) => message.id).join(",");
+    const newIds = messages.map((message) => encodeURIComponent(message.id)).join(",");
     const deleteUrl =
       `${base}/rest/v1/messages?conversation_id=eq.${encodeURIComponent(conversation.id)}` +
       `&user_id=eq.${encodeURIComponent(userId)}&id=not.in.(${newIds})`;
@@ -770,35 +851,6 @@ export async function sendConversationKeepalive(
   } catch {
     return false;
   }
-}
-
-/**
- * Manual post-migration probe (Q2, 2026-12-05) — NOT called from any
- * live path. After applying a migration that adds `messages` columns,
- * call this once (e.g. from a one-off script or the browser console
- * via an imported helper) to confirm PostgREST's schema cache
- * already knows the new columns before live use: it selects
- * compare_prompt / generated_image / pinned with limit 1, so it
- * reads at most one row and writes nothing. Returns true when the
- * cache knows the columns; false on PGRST204 means the cache is
- * still stale — wait a few seconds and probe again instead of
- * syncing. A stale cache at sync time is what the delayed full
- * retry in replaceMessages above now absorbs, but probing first is
- * cheaper than relying on the retry.
- */
-export async function probeMessageColumns(): Promise<boolean> {
-  if (!supabase) return false;
-
-  const { error } = await supabase
-    .from("messages")
-    .select("compare_prompt, generated_image, pinned")
-    .limit(1);
-
-  if (!error) return true;
-  if (isMissingColumnError(error)) return false;
-
-  console.warn("Message-column probe failed.", error);
-  return false;
 }
 
 export async function syncConversation(
@@ -826,16 +878,19 @@ export async function deleteCloudConversation(
   if (!db) return false;
 
   for (let attempt = 0; attempt < 2; attempt++) {
-    const { error } = await db
+    const { data, error } = await db
       .from("conversations")
       .delete()
       .eq("id", conversationId)
-      .eq("user_id", userId);
+      .eq("user_id", userId)
+      .select("id");
 
-    if (!error) return true;
+    // Matched-row proof (audit S8): 0 rows = gone or RLS-denied,
+    // not a successful delete we can claim.
+    if (!error) return Array.isArray(data) && data.length > 0;
 
     if (attempt === 0) continue;
-    console.warn("Unable to delete cloud conversation.", error);
+    logSyncFailure("Unable to delete cloud conversation.", error);
   }
 
   return false;
@@ -866,27 +921,25 @@ export async function softDeleteCloudConversation(
   if (!db) return false;
 
   for (let attempt = 0; attempt < 2; attempt++) {
-    const { error } = await db
+    const { data, error } = await db
       .from("conversations")
       .update({ deleted_at: new Date().toISOString() })
       .eq("id", conversationId)
-      .eq("user_id", userId);
+      .eq("user_id", userId)
+      .select("id");
 
-    if (!error) return true;
+    if (!error) return Array.isArray(data) && data.length > 0;
 
     if (isMissingColumnError(error)) {
       // Migration 0037 not applied live yet — the column does not
       // exist. Fall back to the hard delete so the delete still
       // lands instead of failing every sync.
-      console.warn(
-        "Soft delete fell back to a hard delete: deleted_at is missing (migration 0037 not applied live yet).",
-        error
-      );
+      logSyncFailure("Soft delete fell back to a hard delete: deleted_at is missing (migration 0037 not applied live yet).", error);
       return deleteCloudConversation(userId, conversationId, db);
     }
 
     if (attempt === 0) continue;
-    console.warn("Unable to soft-delete cloud conversation.", error);
+    logSyncFailure("Unable to soft-delete cloud conversation.", error);
   }
 
   return false;
@@ -907,7 +960,8 @@ function mapProjectRow(row: ProjectRow): CloudProject {
 }
 
 export async function fetchProjects(
-  userId: string
+  userId: string,
+  options?: { limit?: number }
 ): Promise<CloudProject[] | null> {
   if (!supabase) return null;
 
@@ -915,10 +969,11 @@ export async function fetchProjects(
     .from("projects")
     .select("id, name, framework, files, prompt, created_at, updated_at")
     .eq("user_id", userId)
-    .order("updated_at", { ascending: false });
+    .order("updated_at", { ascending: false })
+    .limit(options?.limit ?? 100);
 
   if (error || !data) {
-    console.warn("Unable to load cloud projects.", error);
+    logSyncFailure("Unable to load cloud projects.", error);
     return null;
   }
 
@@ -928,6 +983,7 @@ export async function fetchProjects(
 export async function insertProject(
   userId: string,
   project: {
+    id?: string;
     name: string;
     framework: string;
     files: CloudProject["files"];
@@ -936,20 +992,23 @@ export async function insertProject(
 ): Promise<CloudProject | null> {
   if (!supabase) return null;
 
+  // Idempotent when the caller supplies an id (audit S8): a
+  // retry/double-submit upserts the same row instead of dupes.
   const { data, error } = await supabase
     .from("projects")
-    .insert({
+    .upsert({
+      ...(project.id ? { id: project.id } : {}),
       user_id: userId,
       name: project.name,
       framework: project.framework,
       files: project.files,
       prompt: project.prompt ?? null,
-    })
+    }, { onConflict: "id" })
     .select("id, name, framework, files, prompt, created_at, updated_at")
     .single();
 
   if (error || !data) {
-    console.warn("Unable to save project to the cloud.", error);
+    logSyncFailure("Unable to save project to the cloud.", error);
     return null;
   }
 
@@ -968,7 +1027,7 @@ export async function updateProject(
 ): Promise<boolean> {
   if (!supabase) return false;
 
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from("projects")
     .update({
       name: project.name,
@@ -978,14 +1037,14 @@ export async function updateProject(
       updated_at: new Date().toISOString(),
     })
     .eq("id", projectId)
-    .eq("user_id", userId);
+    .eq("user_id", userId)
+    .select("id");
 
   if (error) {
-    console.warn("Unable to update cloud project.", error);
+    logSyncFailure("Unable to update cloud project.", error);
     return false;
   }
-
-  return true;
+  return Array.isArray(data) && data.length > 0;
 }
 
 // ------------------------------------------------------------------ profiles
@@ -1013,7 +1072,10 @@ export async function fetchProfile(
     return data ? mapProfileRow(data as ProfileRow) : null;
   }
 
-  if (!isMissingColumnError(error)) return null;
+  if (!isMissingColumnError(error)) {
+    logSyncFailure("Unable to load cloud profile.", error);
+    return null;
+  }
 
   const legacy = await supabase
     .from("profiles")
@@ -1084,7 +1146,7 @@ export async function upsertProfile(
   if (!extendedError) return true;
 
   if (!isMissingColumnError(extendedError)) {
-    console.warn("Unable to save profile.", extendedError);
+    logSyncFailure("Unable to save profile.", extendedError);
     return false;
   }
 
@@ -1093,7 +1155,7 @@ export async function upsertProfile(
     .upsert(baseRow, { onConflict: "id" });
 
   if (error) {
-    console.warn("Unable to save profile.", error);
+    logSyncFailure("Unable to save profile.", error);
     return false;
   }
 
@@ -1112,12 +1174,10 @@ export async function upsertProfile(
  * This updater takes exactly the columns to change — a key left out is
  * left alone, a key set to null clears that column (Clear).
  *
- * Tolerant by design: when Supabase is unconfigured, the row does not
- * exist, or the 0022 columns are not applied live yet, it returns
- * false and logs nothing the user must act on — callers treat false
- * as "kept local only", never as an error surface. (An `.update()` on
- * a missing row succeeds with zero rows matched, so a false here
- * means the write really did not land.)
+ * Tolerant by design: when Supabase is unconfigured, the row does
+ * not exist, or the 0022 columns are not applied live yet, it
+ * returns false — callers treat false as "kept local only".
+ * Matched-row proof via .select() (audit S8): zero rows = false.
  */
 export async function updateProfilePersonalisation(
   userId: string,
@@ -1142,15 +1202,16 @@ export async function updateProfilePersonalisation(
     row.personalisation_counts = patch.personalisationCounts;
   }
 
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from("profiles")
     .update(row)
-    .eq("id", userId);
+    .eq("id", userId)
+    .select("id");
 
-  if (!error) return true;
+  if (!error) return Array.isArray(data) && data.length > 0;
 
   if (isMissingColumnError(error)) return false;
 
-  console.warn("Unable to save personalisation data.", error);
+  logSyncFailure("Unable to save personalisation data.", error);
   return false;
 }
