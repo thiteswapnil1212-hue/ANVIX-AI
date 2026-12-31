@@ -404,7 +404,7 @@ function GeneratePageContent() {
       title="Generate"
       description="Turn your idea into an app."
     >
-      <main className="w-full">
+      <div className="w-full">
         <div
           className="
             mx-auto
@@ -532,11 +532,11 @@ function GeneratePageContent() {
                     {errorMessage}
                   </p>
 
-                  <Button variant="ghost"
+                  <Button variant="secondary" size="sm"
                     type="button"
                     onClick={() => void handleGenerate()}
                     disabled={!canGenerate}
-                    className="mt-3 text-micro text-red-200 hover:text-white"
+                    className="mt-3"
                   >
                     Try again
                     <ArrowRight className="h-4 w-4" />
@@ -574,7 +574,7 @@ function GeneratePageContent() {
             )}
           </div>
         </div>
-      </main>
+      </div>
     </AppShell>
   );
 }
