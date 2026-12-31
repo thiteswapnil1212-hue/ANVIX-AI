@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { TextInput } from "@/components/ui/text-input";
+import { handleMenuKeyDown } from "@/hooks/useMenuKeyboard";
 
 /**
  * One sidebar thread row — extracted render-only from ChatSidebar
@@ -218,10 +219,10 @@ relative h-auto w-full items-start justify-start gap-2.5 whitespace-normal round
             onToggleMenu(thread.id);
           }}
           className={`
-absolute right-1.5 top-2 h-7 w-7 rounded-lg text-zinc-400 hover:bg-fill-strong hover:text-zinc-100 focus-visible:opacity-100 ${
+absolute right-0 top-0 h-11 w-11 rounded-lg text-zinc-400 hover:bg-fill-strong hover:text-zinc-100 focus-visible:opacity-100 ${
               menuOpen
                 ? "bg-fill-strong text-zinc-100 opacity-100"
-                : "opacity-0 group-hover/thread:opacity-100 max-md:opacity-100"
+                : "opacity-70 group-hover/thread:opacity-100 focus-visible:opacity-100"
             }`}
         >
           <MoreHorizontal className="h-4 w-4" />
@@ -244,6 +245,7 @@ absolute right-1.5 top-2 h-7 w-7 rounded-lg text-zinc-400 hover:bg-fill-strong h
               down and scrolls into reach like the Spaces menu. */}
           <div
             role="menu"
+          onKeyDown={handleMenuKeyDown}
             aria-label="Conversation options"
             className="
               relative z-30 ml-auto mt-1 w-48 max-w-full
