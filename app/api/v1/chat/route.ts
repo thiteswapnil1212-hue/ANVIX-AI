@@ -21,10 +21,12 @@ const MAX_PROMPT_CHARS = 8000;
  * Auth: `X-API-Key: anvix_live_...` (or `Authorization: Bearer ...`).
  * Body: `{ prompt: string }`. Returns `{ reply, model }`.
  *
- * Quota (the reason this endpoint is safe to expose while BYOK is still
- * missing): per-key per-minute limit + per-key hard daily cap from the
+ * Quota: per-key per-minute limit + per-key hard daily cap from the
  * key's row, plus a global daily ceiling across all keys, all on the
- * app's shared Gemini key. See docs/public-api.md for the BYOK tie-in.
+ * app's shared Gemini key. In-app BYOK exists (Settings), but this
+ * public API is not tied into it yet — calls always run on the shared
+ * key, so the caps must not rise until that tie-in lands. See
+ * docs/public-api.md.
  *
  * A-P2-5: public-API calls ARE recorded into the owner's own meter
  * (chat scope, per key owner — see the recordUsage call below), so
@@ -75,6 +77,27 @@ export async function POST(request: Request) {
     );
   }
 
+  // Audit 2026-12-31 L5: validate the body/prompt BEFORE consuming
+  // the daily + global allowances, so malformed requests do not
+  // burn the key's daily cap. The per-minute limit above stays
+  // first as the abuse bound on key-verification hammering.
+  let body: { prompt?: unknown };
+  try {
+    body = (await request.json()) as { prompt?: unknown };
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
+  }
+  const prompt = typeof body.prompt === "string" ? body.prompt.trim() : "";
+  if (!prompt) {
+    return NextResponse.json({ error: "Prompt is required." }, { status: 400 });
+  }
+  if (prompt.length > MAX_PROMPT_CHARS) {
+    return NextResponse.json(
+      { error: `Prompt must be at most ${MAX_PROMPT_CHARS} characters.` },
+      { status: 400 }
+    );
+  }
+
   // Per-key hard daily cap.
   const day = rateLimit(
     `apikey:${verified.keyId}:day`,
@@ -113,23 +136,6 @@ export async function POST(request: Request) {
         status: 429,
         headers: { "Retry-After": String(global.retryAfterSeconds) },
       }
-    );
-  }
-
-  let body: { prompt?: unknown };
-  try {
-    body = (await request.json()) as { prompt?: unknown };
-  } catch {
-    return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
-  }
-  const prompt = typeof body.prompt === "string" ? body.prompt.trim() : "";
-  if (!prompt) {
-    return NextResponse.json({ error: "Prompt is required." }, { status: 400 });
-  }
-  if (prompt.length > MAX_PROMPT_CHARS) {
-    return NextResponse.json(
-      { error: `Prompt must be at most ${MAX_PROMPT_CHARS} characters.` },
-      { status: 400 }
     );
   }
 
