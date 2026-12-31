@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { NAV_LINKS, isNavLinkActive } from "@/lib/nav-links";
+import { handleMenuKeyDown } from "@/hooks/useMenuKeyboard";
 
 /**
  * F6 (sections arrow, 2026-12-03): the global Navbar hides on /chat
@@ -130,6 +131,7 @@ export default function SectionsMenu({
           />
           <div
             role="menu"
+          onKeyDown={handleMenuKeyDown}
             aria-label="Sections"
             className={`absolute top-full z-50 mt-2 w-64 rounded-xl border border-line bg-surface p-2 shadow-popover ${
               align === "left" ? "left-0" : "right-0"
@@ -148,7 +150,7 @@ export default function SectionsMenu({
                     role="menuitem"
                     aria-current="page"
                     onClick={closeMenu}
-                    className="flex min-h-10 cursor-default items-center justify-between rounded-lg bg-fill-strong px-3 text-sm font-medium text-white"
+                    className="flex min-h-11 cursor-default items-center justify-between rounded-lg bg-fill-strong px-3 text-sm font-medium text-white"
                   >
                     <span className="flex items-center gap-2.5">
                       <Icon
@@ -172,7 +174,7 @@ export default function SectionsMenu({
                   href={item.href}
                   role="menuitem"
                   onClick={closeMenu}
-                  className="flex min-h-10 items-center justify-between rounded-lg px-3 text-sm font-medium text-zinc-200 transition-colors hover:bg-fill hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gold/70"
+                  className="flex min-h-11 items-center justify-between rounded-lg px-3 text-sm font-medium text-zinc-200 transition-colors hover:bg-fill hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gold/70"
                 >
                   <span className="flex items-center gap-2.5">
                     <Icon
