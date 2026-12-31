@@ -13,7 +13,14 @@ import type { Session, User } from "@supabase/supabase-js";
 import { isSupabaseConfigured, supabase } from "@/lib/supabase/client";
 import { getAuthHeaders } from "@/lib/api/auth-headers";
 import { USE_OWN_KEY_STORAGE_KEY } from "@/lib/byok/client";
-import { clearStoredOpenRouterKey } from "@/lib/compare-client";
+import {
+  clearStoredOpenRouterKey,
+  setCompareKeyUserId,
+} from "@/lib/compare-client";
+import {
+  clearStoredAssistantSelection,
+  setAssistantSelectionUserId,
+} from "@/lib/assistants";
 import {
   clearCachedInferredLabels,
   resetPersonalisationProfileSession,
@@ -200,6 +207,18 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  // Per-user local stores (audit C3): the assistant selection and
+  // the OpenRouter compare key are scoped to the signed-in user.
+  // Bind on EVERY render, before children render (the ChatLayout
+  // personalisation pattern) — ChatInput reads the selection in a
+  // render-time initializer, so an effect bind would land after
+  // that first read and the selection would never restore. The
+  // setters are idempotent for the same user; null (signed out)
+  // unbinds and both stores fail closed. ChatInput/ComparePanel
+  // additionally re-read on user change for SPA account switches.
+  setAssistantSelectionUserId(session?.user?.id ?? null);
+  setCompareKeyUserId(session?.user?.id ?? null);
+
   const signOut = useCallback(async () => {
     if (!supabase) return false;
     // Clear the GitHub token cookie first, while the session is
@@ -271,7 +290,19 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
     // DeleteAccountSection all sign out through here.
     try {
       window.localStorage.removeItem(USE_OWN_KEY_STORAGE_KEY);
+      // Clear BEFORE unbinding: the clears write to the bound
+      // user's scoped key; unbinding first would leave it behind.
       clearStoredOpenRouterKey();
+      clearStoredAssistantSelection();
+      setCompareKeyUserId(null);
+      setAssistantSelectionUserId(null);
+      // Audit C3: generated project must not leak to the next
+      // account on this browser.
+      window.localStorage.removeItem("anvix.generatedProject");
+      window.localStorage.removeItem("anvix.agentPrompt");
+      window.localStorage.removeItem("anvix.landingPrompt");
+      window.sessionStorage.removeItem("anvix.generatedProject");
+      window.sessionStorage.removeItem("anvix.generatePrefill");
       clearCachedInferredLabels();
       clearSignalStore();
       resetPersonalisationProfileSession();
