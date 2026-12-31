@@ -5,6 +5,8 @@ import {
   addShareComment,
   findLiveShare,
   listShareComments,
+  loadSharedChat,
+  loadSharedProject,
   resolveShareCommentAuthor,
 } from "./store.ts";
 
@@ -221,4 +223,60 @@ test("P2-15: addShareComment defaults a blank author name to Anonymous, not Gues
     body: "hello",
   });
   assert.equal(comment?.author_name, "Anonymous");
+});
+
+test("loadSharedChat/Project pin the resource to the share owner", async () => {
+  const share = {
+    id: "share-1",
+    owner_id: "owner-1",
+    resource_type: "chat" as const,
+    resource_id: "chat-1",
+    token: "a".repeat(43),
+    permission: "view" as const,
+    expires_at: null,
+    revoked: false,
+    created_at: "2026-11-22T00:00:00.000Z",
+  };
+  const own = asClient(
+    fakeClient({
+      conversations: [
+        { id: "chat-1", user_id: "owner-1", title: "Mine", preview: "" },
+      ],
+      messages: [],
+      projects: [
+        {
+          id: "chat-1",
+          user_id: "owner-1",
+          name: "Mine",
+          framework: "nextjs",
+          files: [],
+          prompt: null,
+        },
+      ],
+    })
+  );
+  assert.equal((await loadSharedChat(own, share))?.title, "Mine");
+  assert.equal((await loadSharedProject(own, share))?.name, "Mine");
+
+  // A share row pointing at someone else's resource loads nothing.
+  const foreign = asClient(
+    fakeClient({
+      conversations: [
+        { id: "chat-1", user_id: "owner-2", title: "Theirs", preview: "" },
+      ],
+      messages: [],
+      projects: [
+        {
+          id: "chat-1",
+          user_id: "owner-2",
+          name: "Theirs",
+          framework: "nextjs",
+          files: [],
+          prompt: null,
+        },
+      ],
+    })
+  );
+  assert.equal(await loadSharedChat(foreign, share), null);
+  assert.equal(await loadSharedProject(foreign, share), null);
 });
