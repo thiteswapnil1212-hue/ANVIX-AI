@@ -69,6 +69,11 @@ export async function GET(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  // Audit 2026-12-31 M5: authed GET had no rate limiter. The client
+  // polls this while a run advances, so 60/min per caller.
+  const limited = await enforceRateLimit(request, "research-get", 60, 60_000);
+  if (limited) return limited;
+
   const { id } = await params;
   const auth = await authenticateResearchRequest(request);
   if ("error" in auth) return auth.error;
