@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 
 // F1 (2026-12-03): dictation is THE composer mic (it works in real
 // Chrome; Live cannot connect for this API key), and Live fails fast
@@ -15,10 +15,6 @@ const chatInput = readFileSync(
 );
 const dictationButton = readFileSync(
   new URL("../chat/DictationButton.tsx", import.meta.url),
-  "utf8"
-);
-const voiceButton = readFileSync(
-  new URL("./VoiceChatButton.tsx", import.meta.url),
   "utf8"
 );
 
@@ -52,52 +48,9 @@ test("F1: dictation never fails silently — start/constructor errors report", (
   );
 });
 
-test("F1: a Live connect that never settles counts as failed in 20s", () => {
+test("F1: dead VoiceChatButton stays deleted (audit 2026-12-31)", () => {
   assert.ok(
-    voiceButton.includes("withTimeout("),
-    "the connect must race a timeout"
-  );
-  assert.ok(
-    voiceButton.includes("LIVE_CONNECT_TIMEOUT_MS"),
-    "the connect timeout must be the shared 20s constant"
-  );
-  assert.ok(
-    voiceButton.includes("invalidateConnectAttempts()"),
-    "giving up must retire in-flight attempts so a late connect cannot resurrect a dead session"
-  );
-  assert.ok(
-    voiceButton.includes("attempt !== connectAttemptRef.current"),
-    "stale connect callbacks (open/message/error/close) must be ignored"
-  );
-});
-
-test("F1: the Live token fetch cannot hang or leak the held mic", () => {
-  assert.ok(
-    voiceButton.includes("AbortSignal.timeout(LIVE_TOKEN_TIMEOUT_MS)"),
-    "the token fetch must abort after 15s"
-  );
-  assert.ok(
-    voiceButton.includes(
-      '"Voice chat is not available right now. Please try again."'
-    ),
-    "a throwing token fetch must land on a plain message, not escape startSession"
-  );
-});
-
-test("F1: a local audio failure must not burn a fallback token", () => {
-  const fallbackLine = voiceButton.indexOf(
-    "Could not connect with ${first.model}. Trying the fallback voice model…"
-  );
-  const startMicCall = voiceButton.indexOf("await startMic(session, stream)");
-  assert.ok(fallbackLine > -1, "the fallback chain must stay");
-  assert.ok(
-    startMicCall > fallbackLine,
-    "startMic must run after the connect/fallback block, not inside it — an audio failure is not a model failure"
-  );
-  assert.ok(
-    voiceButton.includes(
-      '"Could not start the microphone — check it and try again."'
-    ),
-    "an audio-setup failure after a won session must say so in mic terms"
+    !existsSync(new URL("./VoiceChatButton.tsx", import.meta.url)),
+    "the unwired Live button was deleted; re-adding it needs a wired, tested surface"
   );
 });
