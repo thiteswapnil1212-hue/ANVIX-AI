@@ -32,6 +32,16 @@ export const GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token";
 
 export const OAUTH_STATE_TTL_MS = 10 * 60 * 1000; // 10 minutes
 
+// Audit 2026-12-31 (lib D2): the state nonce is also stored in this
+// httpOnly cookie by the auth-start route and checked by the
+// callback, binding the flow to the browser that started it. Without
+// it, an attacker could start a connect flow and trick a victim into
+// consenting, landing the victim's calendar tokens on the attacker's
+// account (login CSRF on the service-role callback path).
+export const GOOGLE_OAUTH_NONCE_COOKIE = "anvix_google_oauth_nonce";
+export const GOOGLE_OAUTH_NONCE_COOKIE_PATH =
+  "/api/integrations/google/callback";
+
 export interface GoogleOAuthConfig {
   clientId: string;
   clientSecret: string;
@@ -84,20 +94,34 @@ export function signOAuthState(
   key: Buffer | null = getEncryptionKey(),
   nowMs: number = Date.now()
 ): string {
+  return createOAuthState(userId, key, nowMs).state;
+}
+
+/**
+ * Sign an OAuth state and also return its nonce, so the auth-start
+ * route can store the nonce in a browser cookie for the callback to
+ * check (browser-session binding, audit 2026-12-31 lib D2).
+ */
+export function createOAuthState(
+  userId: string,
+  key: Buffer | null = getEncryptionKey(),
+  nowMs: number = Date.now()
+): { state: string; nonce: string } {
   if (!key) {
     throw new Error(
       "OAuth state cannot be signed: set GOOGLE_TOKEN_ENCRYPTION_KEY."
     );
   }
+  const nonce = randomBytes(16).toString("hex");
   const payload = base64url(
     JSON.stringify({
       userId,
-      nonce: randomBytes(16).toString("hex"),
+      nonce,
       exp: nowMs + OAUTH_STATE_TTL_MS,
     })
   );
   const sig = createHmac("sha256", key).update(payload).digest("hex");
-  return `${payload}.${sig}`;
+  return { state: `${payload}.${sig}`, nonce };
 }
 
 /** Verify a state value; returns the user id or null when invalid/expired. */
@@ -106,6 +130,20 @@ export function verifyOAuthState(
   key: Buffer | null = getEncryptionKey(),
   nowMs: number = Date.now()
 ): string | null {
+  return verifyOAuthStateWithNonce(state, key, nowMs)?.userId ?? null;
+}
+
+/**
+ * Verify a state value and return `{ userId, nonce }`. The callback
+ * compares the nonce (constant-time) against the browser cookie set
+ * at auth-start; a state minted in another browser fails there even
+ * though its signature is valid.
+ */
+export function verifyOAuthStateWithNonce(
+  state: string,
+  key: Buffer | null = getEncryptionKey(),
+  nowMs: number = Date.now()
+): { userId: string; nonce: string } | null {
   if (!key || !state) return null;
   const dot = state.lastIndexOf(".");
   if (dot <= 0) return null;
@@ -117,13 +155,23 @@ export function verifyOAuthState(
   try {
     const parsed = JSON.parse(
       Buffer.from(payload, "base64url").toString("utf8")
-    ) as { userId?: unknown; exp?: unknown };
+    ) as { userId?: unknown; nonce?: unknown; exp?: unknown };
     if (typeof parsed.userId !== "string" || !parsed.userId) return null;
+    if (typeof parsed.nonce !== "string" || !parsed.nonce) return null;
     if (typeof parsed.exp !== "number" || parsed.exp <= nowMs) return null;
-    return parsed.userId;
+    return { userId: parsed.userId, nonce: parsed.nonce };
   } catch {
     return null;
   }
+}
+
+/** Constant-time nonce comparison for the callback cookie check. */
+export function oauthNonceMatches(
+  cookieNonce: string | null | undefined,
+  stateNonce: string
+): boolean {
+  if (!cookieNonce || !stateNonce) return false;
+  return safeEqual(cookieNonce, stateNonce);
 }
 
 export interface GoogleTokens {
@@ -199,13 +247,23 @@ export async function exchangeAuthCode(
   return parseTokenResponse(json, nowMs);
 }
 
-/** Refresh an access token. Returns null on any failure. */
-export async function refreshAccessToken(
+export type RefreshAccessTokenResult =
+  | { ok: true; tokens: GoogleTokens }
+  | { ok: false; reason: "invalid_grant" | "transient" };
+
+/**
+ * Refresh an access token, distinguishing a dead refresh token
+ * (`invalid_grant` — revoked/expired, the only case where the stored
+ * connection should be deleted) from a transient failure (network,
+ * Google 5xx, bad JSON — audit 2026-12-31 lib D3: a transient blip
+ * must never permanently disconnect the user).
+ */
+export async function refreshAccessTokenDetailed(
   config: GoogleOAuthConfig,
   refreshToken: string,
   fetchFn: FetchFn = fetch,
   nowMs: number = Date.now()
-): Promise<GoogleTokens | null> {
+): Promise<RefreshAccessTokenResult> {
   let response: Response;
   try {
     response = await fetchFn(GOOGLE_TOKEN_URL, {
@@ -219,17 +277,39 @@ export async function refreshAccessToken(
       }).toString(),
     });
   } catch {
-    return null;
+    return { ok: false, reason: "transient" };
   }
-  if (!response.ok) return null;
   let json: TokenEndpointResponse;
   try {
     json = (await response.json()) as TokenEndpointResponse;
   } catch {
-    return null;
+    return { ok: false, reason: "transient" };
+  }
+  if (!response.ok) {
+    return {
+      ok: false,
+      reason: json.error === "invalid_grant" ? "invalid_grant" : "transient",
+    };
   }
   const tokens = parseTokenResponse(json, nowMs);
+  if (!tokens) return { ok: false, reason: "transient" };
   // A refresh never returns a new refresh token; the caller keeps the old one.
-  if (tokens) tokens.refreshToken = refreshToken;
-  return tokens;
+  tokens.refreshToken = refreshToken;
+  return { ok: true, tokens };
+}
+
+/** Refresh an access token. Returns null on any failure. */
+export async function refreshAccessToken(
+  config: GoogleOAuthConfig,
+  refreshToken: string,
+  fetchFn: FetchFn = fetch,
+  nowMs: number = Date.now()
+): Promise<GoogleTokens | null> {
+  const result = await refreshAccessTokenDetailed(
+    config,
+    refreshToken,
+    fetchFn,
+    nowMs
+  );
+  return result.ok ? result.tokens : null;
 }
