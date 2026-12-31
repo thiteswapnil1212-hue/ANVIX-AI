@@ -23,6 +23,28 @@ export interface SpaceMembership {
   conversationId: string;
 }
 
+function isSpace(value: unknown): value is Space {
+  if (!value || typeof value !== "object") return false;
+  const record = value as Record<string, unknown>;
+  return (
+    typeof record.id === "string" &&
+    typeof record.name === "string" &&
+    typeof record.instructions === "string" &&
+    typeof record.conversationCount === "number" &&
+    typeof record.createdAt === "string" &&
+    typeof record.updatedAt === "string"
+  );
+}
+
+function isMembership(value: unknown): value is SpaceMembership {
+  if (!value || typeof value !== "object") return false;
+  const record = value as Record<string, unknown>;
+  return (
+    typeof record.spaceId === "string" &&
+    typeof record.conversationId === "string"
+  );
+}
+
 async function readPayload(response: Response): Promise<{
   space?: Space;
   spaces?: Space[];
@@ -30,11 +52,17 @@ async function readPayload(response: Response): Promise<{
   error?: string;
 }> {
   try {
-    return (await response.json()) as {
-      space?: Space;
-      spaces?: Space[];
-      memberships?: SpaceMembership[];
-      error?: string;
+    const raw = (await response.json()) as Record<string, unknown>;
+    // Validate payload shapes instead of casting (audit L5).
+    return {
+      space: isSpace(raw.space) ? raw.space : undefined,
+      spaces: Array.isArray(raw.spaces)
+        ? raw.spaces.filter(isSpace)
+        : undefined,
+      memberships: Array.isArray(raw.memberships)
+        ? raw.memberships.filter(isMembership)
+        : undefined,
+      error: typeof raw.error === "string" ? raw.error : undefined,
     };
   } catch {
     return { error: "The server returned an unreadable response." };
@@ -82,7 +110,7 @@ export async function updateSpace(
   input: { name?: string; instructions?: string }
 ): Promise<Space> {
   const headers = await getAuthHeaders();
-  const response = await fetch(`/api/spaces/${id}`, {
+  const response = await fetch(`/api/spaces/${encodeURIComponent(id)}`, {
     method: "PATCH",
     headers: { ...headers, "Content-Type": "application/json" },
     body: JSON.stringify(input),
@@ -95,7 +123,7 @@ export async function updateSpace(
 
 export async function deleteSpace(id: string): Promise<void> {
   const headers = await getAuthHeaders();
-  const response = await fetch(`/api/spaces/${id}`, {
+  const response = await fetch(`/api/spaces/${encodeURIComponent(id)}`, {
     method: "DELETE",
     headers,
   });
@@ -108,7 +136,7 @@ export async function moveConversationToSpace(
   conversationId: string
 ): Promise<void> {
   const headers = await getAuthHeaders();
-  const response = await fetch(`/api/spaces/${spaceId}/conversations`, {
+  const response = await fetch(`/api/spaces/${encodeURIComponent(spaceId)}/conversations`, {
     method: "POST",
     headers: { ...headers, "Content-Type": "application/json" },
     body: JSON.stringify({ conversationId }),
@@ -122,7 +150,7 @@ export async function removeConversationFromSpace(
   conversationId: string
 ): Promise<void> {
   const headers = await getAuthHeaders();
-  const response = await fetch(`/api/spaces/${spaceId}/conversations`, {
+  const response = await fetch(`/api/spaces/${encodeURIComponent(spaceId)}/conversations`, {
     method: "DELETE",
     headers: { ...headers, "Content-Type": "application/json" },
     body: JSON.stringify({ conversationId }),
