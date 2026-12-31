@@ -56,35 +56,6 @@ export interface OrganizableConversation<
   messages: TMessage[];
 }
 
-/** Folders in use, sorted alphabetically, with their chat counts. */
-export function listFolders<TMessage extends OrganizableMessage>(
-  conversations: OrganizableConversation<TMessage>[]
-): { name: string; count: number }[] {
-  const counts = new Map<string, number>();
-  for (const conversation of conversations) {
-    const folder = normalizeFolderName(conversation.folder);
-    if (folder) counts.set(folder, (counts.get(folder) ?? 0) + 1);
-  }
-  return [...counts.entries()]
-    .map(([name, count]) => ({ name, count }))
-    .sort((a, b) => a.name.localeCompare(b.name));
-}
-
-/** All tags in use, sorted alphabetically, with their chat counts. */
-export function listTags<TMessage extends OrganizableMessage>(
-  conversations: OrganizableConversation<TMessage>[]
-): { name: string; count: number }[] {
-  const counts = new Map<string, number>();
-  for (const conversation of conversations) {
-    for (const tag of normalizeTags(conversation.tags)) {
-      counts.set(tag, (counts.get(tag) ?? 0) + 1);
-    }
-  }
-  return [...counts.entries()]
-    .map(([name, count]) => ({ name, count }))
-    .sort((a, b) => a.name.localeCompare(b.name));
-}
-
 export interface ChatSearchFilters {
   query?: string;
   /** Exact folder name, or null for "no folder". Undefined = any. */
