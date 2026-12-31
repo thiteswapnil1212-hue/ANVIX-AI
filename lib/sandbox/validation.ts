@@ -1,6 +1,6 @@
 import path from "node:path";
 
-import type { GeneratedProject, ProjectFile } from "@/lib/project/project-schema";
+import type { GeneratedProject, ProjectFile } from "../project/project-schema.ts";
 
 export const MAX_SANDBOX_FILES = 200;
 export const MAX_FILE_SIZE_BYTES = 1024 * 1024;
