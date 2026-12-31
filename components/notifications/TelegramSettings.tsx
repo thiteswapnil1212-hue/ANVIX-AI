@@ -160,13 +160,13 @@ export default function TelegramSettings() {
 
       <div className="mt-4">
         {authLoading ? (
-          <p className="text-xs text-zinc-400">Checking your account…</p>
+          <p role="status" className="text-xs text-zinc-400">Checking your account…</p>
         ) : !user ? (
           <p className="text-xs leading-5 text-zinc-400">
             Sign in to manage Telegram notifications.
           </p>
         ) : loading ? (
-          <p className="text-xs text-zinc-400">Checking Telegram status…</p>
+          <p role="status" className="text-xs text-zinc-400">Checking Telegram status…</p>
         ) : !configured ? (
           <div>
             <span className="eyebrow text-gold">Coming soon</span>
