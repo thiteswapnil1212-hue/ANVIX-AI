@@ -133,11 +133,11 @@ export default function PastResearchRuns() {
   };
 
   if (loading) {
-    return <p className="text-sm leading-6 text-zinc-400">Checking your account…</p>;
+    return <p role="status" className="text-sm leading-6 text-zinc-400">Checking your account…</p>;
   }
 
   if (runs === null) {
-    return <p className="text-sm leading-6 text-zinc-400">Loading your runs…</p>;
+    return <p role="status" className="text-sm leading-6 text-zinc-400">Loading your runs…</p>;
   }
 
   if (runs.length === 0) {
@@ -193,7 +193,7 @@ export default function PastResearchRuns() {
             {open && (
               <div className="border-t border-line-soft px-1 py-4">
                 {opening ? (
-                  <p className="text-sm text-zinc-400">Loading the run…</p>
+                  <p role="status" className="text-sm text-zinc-400">Loading the run…</p>
                 ) : openRun?.reportMarkdown ? (
                   <>
                     <div className="mb-3 flex justify-end">
