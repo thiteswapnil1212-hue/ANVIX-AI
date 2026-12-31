@@ -19,6 +19,10 @@ import { CHAT_MODEL_ID } from "@/lib/gemini/model-config";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+// Audit 2026-12-31 H1: cap the question (same 2,000 chars as the
+// research question cap) so it cannot burn the shared Gemini key.
+const MAX_QUESTION_LENGTH = 2000;
+
 /** The real Gemini model call behind `runCalendarAsk` (legacy SDK). */
 function createGeminiCalendarModel(): CalendarModelFn {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
@@ -96,6 +100,9 @@ export async function POST(request: Request) {
     typeof body.question === "string" ? body.question.trim() : "";
   if (!question) {
     return NextResponse.json({ error: "Question is required." }, { status: 400 });
+  }
+  if (question.length > MAX_QUESTION_LENGTH) {
+    return NextResponse.json({ error: "Question is too long." }, { status: 400 });
   }
 
   const accessToken = await getValidAccessToken(
