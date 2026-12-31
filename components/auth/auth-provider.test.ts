@@ -83,9 +83,8 @@ test("P2-18: signOut clears both per-account local flags", () => {
     "the BYOK flag key must come from its single source of truth"
   );
   assert.ok(
-    provider.includes(
-      'import { clearStoredOpenRouterKey } from "@/lib/compare-client"'
-    ),
+    provider.includes("clearStoredOpenRouterKey") &&
+      provider.includes('} from "@/lib/compare-client";'),
     "the compare-key clear must come from compare-client"
   );
 });
