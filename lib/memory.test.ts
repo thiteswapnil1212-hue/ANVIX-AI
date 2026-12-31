@@ -5,6 +5,7 @@ import {
   isDuplicateFact,
   normalizeFact,
   parseExtractedFacts,
+  parseExtractedFactsDetailed,
   selectRelevantMemories,
   shouldExtractNow,
   type MemoryRecord,
@@ -27,7 +28,7 @@ test("isDuplicateFact catches exact and reworded repeats, not new facts", () => 
   assert.equal(isDuplicateFact("prefers typescript over javascript for new projects", existing), true);
   assert.equal(
     isDuplicateFact("User prefers TypeScript over JavaScript for new projects in general", existing),
-    true
+    false // refinement with added detail is not a duplicate (audit)
   );
   assert.equal(isDuplicateFact("Building a portfolio site", existing), false);
   assert.equal(isDuplicateFact("", existing), true);
@@ -44,14 +45,14 @@ test("selectRelevantMemories ranks keyword hits first, recency breaks ties", () 
   assert.ok(picked.some((entry) => entry.id === "portfolio"));
 });
 
-test("selectRelevantMemories falls back to the 2 most recent when nothing matches", () => {
+test("selectRelevantMemories returns [] when nothing matches (no irrelevant injection)", () => {
   const memories = [
     memory("Prefers TypeScript", "2026-11-19T10:00:00Z", "a"),
     memory("Likes filter coffee", "2026-11-21T10:00:00Z", "b"),
     memory("Plays cricket on Sundays", "2026-11-20T10:00:00Z", "c"),
   ];
   const picked = selectRelevantMemories(memories, "what is the capital of France?");
-  assert.deepEqual(picked.map((entry) => entry.id), ["b", "c"]);
+  assert.deepEqual(picked, []);
 });
 
 test("selectRelevantMemories returns [] with no memories and honours the limit", () => {
@@ -89,4 +90,23 @@ test("buildExtractionPrompt includes the transcript and asks for JSON only", () 
   ]);
   assert.ok(prompt.includes("user: I prefer TypeScript"));
   assert.ok(prompt.includes("JSON array"));
+});
+
+test("parseExtractedFacts tolerates fenced/prose JSON and reports failure honestly", () => {
+  assert.deepEqual(
+    parseExtractedFacts('```json\n["Prefers TypeScript"]\n```'),
+    ["Prefers TypeScript"]
+  );
+  assert.deepEqual(
+    parseExtractedFacts('Here you go: ["Likes cricket"] hope that helps'),
+    ["Likes cricket"]
+  );
+  const bad = parseExtractedFactsDetailed("no json here");
+  assert.equal(bad.ok, false);
+  const empty = parseExtractedFactsDetailed("[]");
+  assert.deepEqual(empty, { ok: true, facts: [] });
+  const conf = parseExtractedFactsDetailed(
+    '[{"fact":"Likes cricket","confidence":0.9}]'
+  );
+  assert.equal(conf.ok && conf.facts[0]?.confidence, 0.9);
 });
