@@ -51,6 +51,32 @@ export function estimateDecodedBytes(base64: string): number {
 
 const BASE64_PATTERN = /^[A-Za-z0-9+/=_-]+$/;
 
+/**
+ * Magic-byte check (audit 2026-12-31): the declared MIME was
+ * trusted, so any bytes could ride in as "image/png". Decode only
+ * the first bytes and match the format signature.
+ */
+export function matchesAttachmentMagic(mimeType: string, data: string): boolean {
+  let head: Buffer;
+  try {
+    head = Buffer.from(data.slice(0, 24), "base64");
+  } catch {
+    return false;
+  }
+  switch (mimeType) {
+    case "image/jpeg":
+      return head.length >= 3 && head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff;
+    case "image/png":
+      return head.subarray(0, 8).equals(Buffer.from([0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a]));
+    case "image/webp":
+      return head.length >= 12 && head.subarray(0,4).toString("ascii") === "RIFF" && head.subarray(8,12).toString("ascii") === "WEBP";
+    case "application/pdf":
+      return head.subarray(0, 5).toString("ascii") === "%PDF-";
+    default:
+      return false;
+  }
+}
+
 export type ValidateAttachmentsResult =
   | { ok: true; attachments: ChatAttachmentInput[] }
   | { ok: false; error: string };
@@ -123,6 +149,13 @@ export function validateAttachments(
           mimeType === "application/pdf"
             ? `PDF "${name}" is over the 3 MB limit.`
             : `Image "${name}" is over the 2 MB limit — try a smaller image.`,
+      };
+    }
+
+    if (!matchesAttachmentMagic(mimeType as string, data)) {
+      return {
+        ok: false,
+        error: `Attachment "${name}" does not match its file type.`,
       };
     }
 
