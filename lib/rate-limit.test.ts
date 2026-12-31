@@ -60,12 +60,16 @@ test("different keys have independent buckets", () => {
   assert.equal(rateLimit("t3:user:abc", 1, 60_000, 0).ok, true);
 });
 
-test("getClientIp prefers the first x-forwarded-for entry, then x-real-ip", () => {
+test("getClientIp keys on x-real-ip / LAST x-forwarded-for hop (spoof-proof)", () => {
   assert.equal(
     getClientIp(
       requestWith({ "x-forwarded-for": "203.0.113.1, 198.51.100.2" })
     ),
-    "203.0.113.1"
+    "198.51.100.2"
+  );
+  assert.equal(
+    getClientIp(requestWith({ "x-forwarded-for": "1.2.3.4", "x-real-ip": "198.51.100.9" })),
+    "198.51.100.9"
   );
   assert.equal(
     getClientIp(requestWith({ "x-real-ip": "198.51.100.9" })),
