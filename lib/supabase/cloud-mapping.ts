@@ -413,15 +413,53 @@ export function toMessageInsertRow(
 }
 
 /**
- * True when a PostgREST error means "this deployment's tables do not
- * have the new columns yet" (unknown column, code PGRST204). Callers
- * retry without the new columns so sync keeps working on old schemas.
+ * True when a PostgREST/Postgres error means a column does not
+ * exist on this deployment. Tightened (audit S3): the old
+ * /column/i match downgraded reads to legacy on ANY error merely
+ * mentioning "column". Only PGRST204 / 42703 or the specific
+ * missing-column message shapes count.
  */
 export function isMissingColumnError(error: unknown): boolean {
   if (!error || typeof error !== "object") return false;
   const record = error as Record<string, unknown>;
-  if (record.code === "PGRST204") return true;
+  if (record.code === "PGRST204" || record.code === "42703") return true;
   const message =
     typeof record.message === "string" ? record.message : "";
-  return /column/i.test(message);
+  return (
+    /could not find the '[^']+' column/i.test(message) ||
+    /column [\w."]+ does not exist/i.test(message) ||
+    /column '[^']+' of relation/i.test(message)
+  );
+}
+
+/** The missing column's name when the error names it, else null. */
+export function missingColumnName(error: unknown): string | null {
+  if (!error || typeof error !== "object") return null;
+  const record = error as Record<string, unknown>;
+  const text = [record.message, record.details, record.hint]
+    .filter((v): v is string => typeof v === "string")
+    .join(" ");
+  const match =
+    text.match(/could not find the '([a-z_][a-z0-9_]*)' column/i) ??
+    text.match(/column (?:[a-z_][a-z0-9_]*\.)?"?([a-z_][a-z0-9_]*)"? does not exist/i) ??
+    text.match(/'([a-z_][a-z0-9_]*)' column of/i);
+  return match?.[1] ?? null;
+}
+
+/**
+ * Drop only the named missing column from a select list (audit
+ * S3: legacy fallback was all-or-nothing — one missing column
+ * stripped chips/thinking/sources/pinned on reload). Returns the
+ * reduced list, or null when the column is unknown/not present.
+ */
+export function dropMissingColumn(
+  columns: string,
+  error: unknown
+): string | null {
+  const name = missingColumnName(error);
+  if (!name) return null;
+  const parts = columns.split(",").map((c) => c.trim());
+  if (!parts.includes(name)) return null;
+  const reduced = parts.filter((c) => c !== name);
+  return reduced.length > 0 ? reduced.join(", ") : null;
 }
