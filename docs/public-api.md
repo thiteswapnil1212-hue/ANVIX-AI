@@ -1,9 +1,12 @@
 # ANVIX Public API (v1)
 
 Call ANVIX from your own scripts and apps. One endpoint for now: chat.
-Everything here draws on the app's **shared Gemini key** until BYOK
-(bring your own Gemini key) lands — so the limits below are strict on
-purpose. If a limit bites, that is the quota protection working, not a bug.
+In-app BYOK (bring your own Gemini key) has landed — signed-in users
+can store their own key (`app/api/byok/route.ts`, `lib/byok/`,
+`user_api_keys` table) and in-app chat uses it. The public API does
+**not** use it yet: everything here still draws on the app's **shared
+Gemini key**, so the limits below are strict on purpose. If a limit
+bites, that is the quota protection working, not a bug.
 
 ## Setup (owner, once)
 
@@ -78,11 +81,13 @@ the realistic abuse case, they are not billing-grade metering. If ANVIX
 grows past one instance, move the counters to Upstash/Redis behind the
 same interface.
 
-## BYOK tie-in (when it lands)
+## BYOK tie-in (not wired yet)
 
-BYOK (bring your own Gemini key, research report §1) is **not** in this
-codebase yet — another builder owns it. When it lands, the intended
-change is small and is documented here so it is not forgotten:
+BYOK itself has landed for in-app chat (see above), but `/api/v1/chat`
+does not consult the key owner's stored Gemini key — it always calls
+Gemini with the shared `GEMINI_API_KEY` under the caps above. The
+intended tie-in change is small and is documented here so it is not
+forgotten:
 
 1. Add an `owner_gemini_key` reference to the `api_keys` row (or reuse
    the BYOK `user_api_keys` table): an API key may point at its owner's
@@ -92,7 +97,7 @@ change is small and is documented here so it is not forgotten:
 3. With the owner's key carrying the quota, the per-key daily cap can be
    raised (or removed) for keys that have a BYOK key attached; keys
    without one keep the strict caps above.
-4. Until then, do **not** raise the caps — the shared key is the binding
+4. Until that tie-in is wired, do **not** raise the caps — the shared key is the binding
    constraint.
 
 ## What is NOT here (on purpose)
