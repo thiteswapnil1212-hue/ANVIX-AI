@@ -152,7 +152,7 @@ function DashboardPageContent() {
 
   return (
     <AppShell>
-      <main className="mx-auto w-full max-w-7xl px-4 sm:px-6">
+      <div className="mx-auto w-full max-w-7xl px-4 sm:px-6">
         {/* Header */}
         <div className="mb-8 flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
           <div>
@@ -162,7 +162,7 @@ function DashboardPageContent() {
             </div>
 
             <h1 className="text-h1 text-white">
-              {"Welcome back"}
+              {"Hello"}
             </h1>
 
             <p className="mt-2 max-w-2xl text-body text-zinc-400">
@@ -172,7 +172,7 @@ function DashboardPageContent() {
 
           <Link
             href="/generate"
-            className="inline-flex h-9 w-fit items-center gap-2 rounded-xl bg-gold px-3.5 text-sm font-medium text-black transition hover:bg-gold-hover"
+            className="inline-flex min-h-11 w-fit items-center gap-2 rounded-xl bg-gold px-3.5 text-sm font-medium text-black transition hover:bg-gold-hover"
           >
             <Plus className="h-4 w-4" />
             Create from a prompt
@@ -182,8 +182,8 @@ function DashboardPageContent() {
 
         {/* Start Building */}
         <PanelCard
-          title="Start building"
-          description="Describe what you want to build and let ANVIX understand, plan, and create your project."
+          title="Create something"
+          description="Describe what you want to make and ANVIX will create a first version you can open and change."
           icon={<Bot aria-hidden="true" />}
           className="mb-6 p-6 sm:p-8"
         >
@@ -201,7 +201,7 @@ function DashboardPageContent() {
 
                 <div>
                   <p className="text-sm font-medium text-white">
-                    What do you want to build?
+                    What do you want to make?
                   </p>
                   <p className="mt-1 text-small text-zinc-400">
                     Describe it in a prompt — no name needed to start
@@ -277,10 +277,10 @@ function DashboardPageContent() {
                 {cloudProjectsFailed && (
                   <p className="py-3 text-small text-zinc-400">
                     {"Couldn't load your saved projects — showing the project saved in this browser. "}
-                    <Button variant="link"
+                    <Button variant="secondary" size="sm"
                       type="button"
                       onClick={retryCloudProjects}
-                      className="h-auto px-0"
+                      className="ml-2"
                     >
                       Try again
                     </Button>
@@ -350,7 +350,7 @@ function DashboardPageContent() {
           <PanelCard
             as="aside"
             title="ANVIX Agent"
-            description="Your AI engineering agent for understanding and working across your project."
+            description="Your assistant for understanding and working across your project."
             icon={<Zap aria-hidden="true" />}
           >
 
@@ -408,7 +408,7 @@ function DashboardPageContent() {
               >
                 <span className="flex items-center gap-2">
                   <Terminal className="h-4 w-4" />
-                  Start a new build
+                  Create something new
                 </span>
 
                 <ArrowRight className="h-4 w-4 text-gold" />
@@ -416,7 +416,7 @@ function DashboardPageContent() {
             </div>
           </PanelCard>
         </div>
-      </main>
+      </div>
     </AppShell>
   );
 }
