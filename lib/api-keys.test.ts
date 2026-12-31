@@ -2,10 +2,12 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   API_KEY_PREFIX,
+  createApiKey,
   extractApiKey,
   generateApiKey,
   hashApiKey,
   keyDisplayPrefix,
+  revokeApiKey,
 } from "./api-keys.ts";
 
 test("generateApiKey produces a unique prefixed key each time", () => {
@@ -50,4 +52,84 @@ test("extractApiKey prefers X-API-Key, then Bearer anvix_live_ tokens", () => {
 
   const none = new Request("https://example.com/api/v1/chat");
   assert.equal(extractApiKey(none), null);
+});
+
+test("createApiKey inserts only owner-writable columns (0040)", async () => {
+  let inserted: Record<string, unknown> | null = null;
+  const client = {
+    from: () => ({
+      insert: (row: Record<string, unknown>) => {
+        inserted = row;
+        return {
+          select: () => ({
+            single: async () => ({
+              data: {
+                id: "k1",
+                user_id: "user-1",
+                key_prefix: row.key_prefix,
+                name: row.name,
+                scopes: ["chat"],
+                rate_limit_per_min: 30,
+                daily_cap: 100,
+                last_used_at: null,
+                created_at: "2026-12-31T00:00:00.000Z",
+                revoked_at: null,
+              },
+              error: null,
+            }),
+          }),
+        };
+      },
+    }),
+  };
+  const result = await createApiKey(client as never, "user-1", "Mine");
+  assert.equal(result.success, true);
+  assert.deepEqual(Object.keys(inserted ?? {}).sort(), [
+    "key_hash",
+    "key_prefix",
+    "name",
+    "user_id",
+  ]);
+});
+
+test("revokeApiKey: RPC first, legacy only when function missing", async () => {
+  const rpcClient = {
+    rpc: async (name: string) => {
+      assert.equal(name, "revoke_own_api_key");
+      return { data: true, error: null };
+    },
+    from: () => {
+      throw new Error("legacy must not run");
+    },
+  };
+  assert.equal(await revokeApiKey(rpcClient as never, "user-1", "k1"), true);
+
+  let legacyUpdates = 0;
+  const legacyClient = {
+    rpc: async () => ({ data: null, error: { code: "PGRST202" } }),
+    from: () => ({
+      update: () => {
+        legacyUpdates += 1;
+        const builder: Record<string, unknown> = {
+          eq: () => builder,
+          is: () => builder,
+          select: async () => ({ data: [{ id: "k1" }], error: null }),
+        };
+        return builder;
+      },
+    }),
+  };
+  assert.equal(
+    await revokeApiKey(legacyClient as never, "user-1", "k1"),
+    true
+  );
+  assert.equal(legacyUpdates, 1);
+
+  const denied = {
+    rpc: async () => ({ data: null, error: { code: "42501" } }),
+    from: () => {
+      throw new Error("legacy must not run");
+    },
+  };
+  assert.equal(await revokeApiKey(denied as never, "user-1", "k1"), false);
 });
