@@ -172,7 +172,7 @@ export default function ApiKeysPanel() {
   };
 
   if (loading) {
-    return <p className="text-sm leading-6 text-zinc-400">Checking your account…</p>;
+    return <p role="status" className="text-sm leading-6 text-zinc-400">Checking your account…</p>;
   }
 
   return (
@@ -238,7 +238,7 @@ export default function ApiKeysPanel() {
       )}
 
       {keys === null ? (
-        <p className="text-sm leading-6 text-zinc-400">Loading your keys…</p>
+        <p role="status" className="text-sm leading-6 text-zinc-400">Loading your keys…</p>
       ) : keys.length === 0 ? (
         <>
           <EmptyStateArt kind="api-keys" />
