@@ -39,7 +39,7 @@ export async function POST(request: Request) {
       {
         configured: false,
         error:
-          "Push notifications are not configured on this deployment — set VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY.",
+          "Push notifications are not configured on this deployment yet.",
       },
       { status: 503 }
     );
@@ -76,7 +76,7 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           error:
-            "Push notifications are not set up on this deployment yet — run supabase/migrations/0015_notifications_reconciliation.sql in the Supabase SQL editor.",
+            "Push notifications are not set up on this deployment yet.",
         },
         { status: 503 }
       );
