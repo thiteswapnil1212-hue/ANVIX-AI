@@ -1,6 +1,10 @@
 import { enforceRateLimit, rateLimit } from "@/lib/rate-limit";
 import { resolveCallerApiKey } from "@/lib/byok/key-resolution";
-import { recordUsage } from "@/lib/usage/meter";
+import { isOverDailyAllowance, recordUsage } from "@/lib/usage/meter";
+import {
+  checkDailyAllowance,
+  enforceDailyAllowance,
+} from "../_lib/daily-allowance";
 import { flushChatUsageWriteThrough } from "@/lib/usage/server-flush";
 import { NextResponse } from "next/server";
 import { GoogleGenerativeAI } from "@google/generative-ai";
@@ -109,6 +113,11 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
 
+/** Prompt cap (Dec 9 P1, audit High 16): history/attachments were
+ *  capped, the prompt itself was not — a signed-in quota burn on
+ *  the shared key. Aligned with agent/build routes (20,000). */
+export const MAX_CHAT_PROMPT_CHARS = 20_000;
+
 /**
  * Artifact format instruction (report §20). Short and conditional:
  * the model only emits an artifact block when the user asked for
@@ -209,6 +218,7 @@ async function quietly<T>(
 }
 
 export async function POST(request: Request) {
+  const requestStartedAt = Date.now();
   const limited = await enforceRateLimit(request, "chat", 30, 60_000);
   if (limited) return limited;
 
@@ -240,6 +250,14 @@ export async function POST(request: Request) {
   if (!prompt) {
     return NextResponse.json(
       { error: "Prompt is required." },
+      { status: 400 }
+    );
+  }
+  if (prompt.length > MAX_CHAT_PROMPT_CHARS) {
+    return NextResponse.json(
+      {
+        error: `Prompt must be at most ${MAX_CHAT_PROMPT_CHARS} characters.`,
+      },
       { status: 400 }
     );
   }
@@ -307,7 +325,7 @@ export async function POST(request: Request) {
   let customInstructions = "";
   let memoryFacts: string[] = [];
 
-  if (authed) {
+  {
     const assistantId =
       typeof body.assistantId === "string" ? body.assistantId.trim() : "";
 
@@ -435,6 +453,19 @@ export async function POST(request: Request) {
     );
   }
 
+  // Daily free allowance (audit U1): shared-key callers are
+  // enforced against today's chat allowance before the attempt is
+  // recorded; own-key (BYOK) callers are exempt. Fail-open on a
+  // usage-read error (see _lib/daily-allowance).
+  if (resolvedKey.source !== "byok") {
+    const overAllowance = await enforceDailyAllowance(
+      authed.client,
+      authed.userId,
+      "chat"
+    );
+    if (overAllowance) return overAllowance;
+  }
+
   // Quota meter: count this request (hourly-aggregated, never per-request
   // rows) and flush it to `usage_events` immediately (write-through).
   // The old throttled bulk flush left the count ~1 message behind:
@@ -458,16 +489,31 @@ export async function POST(request: Request) {
   // Fast/Smart never see tools. A resolution failure (missing
   // migration, DB down) means no tools — never a chat error.
   let mcpAccess: ResolvedMcpAccess | null = null;
+  // Daily connected-tool allowance (audit U1, mcp 50/day): read
+  // once here, then counted locally per tool call below so a
+  // single Deep answer cannot run past the cap mid-loop.
+  let mcpDailyUsed = 0;
+  let mcpDailyExhausted = false;
   if (effectiveModeId === "deep" && attachments.length === 0) {
     try {
       const resolvedAccess = await resolveMcpAccess(
         authed.client,
         authed.userId,
         "github",
-        getGitHubTokenFromRequest(request)
+        getGitHubTokenFromRequest(request, authed.userId)
       );
       if (resolvedAccess.enabled && resolvedAccess.token) {
-        mcpAccess = resolvedAccess;
+        const mcpAllowance = await checkDailyAllowance(
+          authed.client,
+          authed.userId,
+          "mcp"
+        );
+        mcpDailyUsed = mcpAllowance.used;
+        if (mcpAllowance.over) {
+          mcpDailyExhausted = true;
+        } else {
+          mcpAccess = resolvedAccess;
+        }
       }
     } catch {
       mcpAccess = null;
@@ -484,6 +530,8 @@ export async function POST(request: Request) {
   // plain model knowledge. The Space id comes from the client as a
   // hint; retrieveRagContext verifies ownership server-side.
   const ragContext = await retrieveRagContext(authed.client, {
+    // Owner filter (audit R1): retrieval fails closed without it.
+    userId: authed.userId,
     spaceId:
       typeof body.spaceId === "string" ? body.spaceId : null,
     query: prompt,
@@ -554,6 +602,18 @@ export async function POST(request: Request) {
       // merged into the final `sources` event so the "Grounded" badge
       // renders for loop research too. Empty unless the loop ran.
       let loopSources: GroundingSource[] = [];
+      // Evidence actually in the prompt (audit H2): a loop brief,
+      // loop search sources, or RAG context. The grounding-degraded
+      // note ("answered from model knowledge") is evidence-based —
+      // it must never fire when tool/RAG findings informed the
+      // answer, whichever leg served it.
+      let loopBriefPresent = false;
+      const hasEvidence = (): boolean =>
+        loopBriefPresent ||
+        loopSources.length > 0 ||
+        ragSources.length > 0 ||
+        Boolean(ragContext?.contextText?.trim());
+      const elapsedMs = (): number => Date.now() - requestStartedAt;
 
       // Immediate pre-answer status (R2): the first event on the
       // wire, enqueued before any phase work, so the client can show
@@ -627,6 +687,7 @@ export async function POST(request: Request) {
       // event to send) so emitFinalError can still word the failure
       // honestly.
       const emitGroundingDegraded = () => {
+        if (hasEvidence()) return;
         const first = !groundingDegraded;
         groundingDegraded = true;
         if (!first) return;
@@ -640,7 +701,7 @@ export async function POST(request: Request) {
           try {
             controller.enqueue(
               encoder.encode(
-                "\n\n[Note: web grounding was unavailable — this answer is from model knowledge, not live web results.]"
+                "[Note: web grounding was unavailable — this answer is from model knowledge, not live web results.]\n\n"
               )
             );
           } catch {
@@ -700,6 +761,52 @@ export async function POST(request: Request) {
           // Client may have disconnected.
         }
       };
+
+      // Sources gathered before the answering leg (loop search +
+      // RAG) must reach the UI on EVERY finish path (audit H2) —
+      // Groq finishes used to drop them.
+      const emitGatheredSources = () => {
+        if (!eventsEnabled) return;
+        const allSources = mergeGroundingSources(loopSources, ragSources);
+        if (allSources.length === 0) return;
+        try {
+          controller.enqueue(
+            encoder.encode(
+              encodeChatEvent({ t: "sources", sources: allSources })
+            )
+          );
+        } catch {
+          // Client may have disconnected.
+        }
+      };
+
+      // Disclosures (audit L6): an assistant's preferred mode
+      // overriding the picker, and an explicit GitHub-tools request
+      // that cannot run here, are said out loud in the Thinking
+      // block instead of silently changing behaviour.
+      if (assistantMode && modeId && assistantMode !== modeId) {
+        emitLoopThinking(
+          `This assistant prefers ${assistantMode[0].toUpperCase()}${assistantMode.slice(1)} mode, so this answer uses that instead of ${modeId[0].toUpperCase()}${modeId.slice(1)}.`
+        );
+      }
+      const explicitGitHubToolsRequest =
+        /\bgithub tools?\b/i.test(prompt) ||
+        /\b(use|using|check|read)\b[^.?!]{0,40}\b(github|repo|repository|readme)\b/i.test(
+          prompt
+        );
+      if (mcpDailyExhausted) {
+        emitLoopThinking(
+          "You've used today's free allowance of 50 connected-tool calls, so GitHub tools are off for the rest of today (resets at midnight UTC) — answering without them."
+        );
+      } else if (explicitGitHubToolsRequest && !mcpAccess) {
+        emitLoopThinking(
+          effectiveModeId !== "deep"
+            ? "GitHub tools only run in Deep mode — answering without them."
+            : attachments.length > 0
+              ? "GitHub tools do not run with attachments — answering without them."
+              : "GitHub tools are not connected or are turned off — answering without them."
+        );
+      }
 
       const emitInterrupted = () => {
         try {
@@ -1030,6 +1137,20 @@ export async function POST(request: Request) {
         const classification = classifyGeminiFailure(result.error);
         if (classification.status === 429) {
           last429AtByModel.set(modelId, Date.now());
+          // Prune stale per-instance health entries (audit L7) so
+          // the maps cannot grow unbounded on a warm instance.
+          for (const [id, at] of last429AtByModel) {
+            if (Date.now() - at > 24 * 60 * 60_000) {
+              last429AtByModel.delete(id);
+              deepQuota429HistoryByModel.delete(id);
+            }
+          }
+          while (last429AtByModel.size > 100) {
+            const oldest = last429AtByModel.keys().next().value;
+            if (oldest === undefined) break;
+            last429AtByModel.delete(oldest);
+            deepQuota429HistoryByModel.delete(oldest);
+          }
           deepQuota429HistoryByModel.set(
             modelId,
             recordDeep429(
@@ -1086,7 +1207,8 @@ export async function POST(request: Request) {
 
       // Groq pre-phase (Deep mode only, key configured, no
       // attachments — both chain models are text-only). The chain is
-      // GPT-OSS 120B first, Qwen 3.8 27B second; ANY pre-emit
+      // GPT-OSS 120B first, GPT-OSS 20B second, Qwen 3.8 27B third
+      // (lib/groq/config.ts); ANY pre-emit
       // failure on one model (including a future 400
       // `model_decommissioned` — the R1-distill died exactly that
       // way on 2026-11-28) tries the next model, and only after the
@@ -1209,6 +1331,7 @@ export async function POST(request: Request) {
         }
 
         if (groqDone && groqEmitted) {
+          emitGatheredSources();
           if (eventsEnabled) {
             controller.enqueue(
               encoder.encode(encodeChatEvent({ t: "done" }))
@@ -1370,6 +1493,7 @@ export async function POST(request: Request) {
       // and finish the stream, mirroring runGroqAttempt's done path.
       const finishWithText = (text: string) => {
         emitText(text);
+        emitGatheredSources();
         if (eventsEnabled) {
           controller.enqueue(
             encoder.encode(encodeChatEvent({ t: "done" }))
@@ -1593,6 +1717,16 @@ export async function POST(request: Request) {
                       error: "Tool-call rate limit reached.",
                     };
                   }
+                  // Daily mcp allowance, counted locally from the
+                  // pre-stream read (audit U1).
+                  if (isOverDailyAllowance("mcp", mcpDailyUsed)) {
+                    return {
+                      success: false as const,
+                      error:
+                        "Today's free allowance of 50 connected-tool calls is used up (resets at midnight UTC).",
+                    };
+                  }
+                  mcpDailyUsed += 1;
                   recordUsage("mcp", callerIdentity);
                   const startedAt = Date.now();
                   const result = await callRemoteMcpTool(
@@ -1624,6 +1758,19 @@ export async function POST(request: Request) {
             .filter(Boolean)
             .join("\n\n");
           loopSources = loopResult.sources;
+          loopBriefPresent = loopResult.brief.trim().length > 0;
+          if (
+            loopResult.partialFailures &&
+            loopResult.partialFailures.length > 0
+          ) {
+            emitLoopThinking(
+              loopResult.partialFailures.some((reason) =>
+                reason.startsWith("mcp-")
+              )
+                ? "Some GitHub tool checks couldn't be completed — answering from what was found."
+                : "Some checks couldn't be completed — answering from what was found."
+            );
+          }
           console.info("[ANVIX CHAT] Agentic loop completed", {
             steps: loopResult.stepsUsed,
             sources: loopResult.sources.length,
@@ -1924,14 +2071,20 @@ export async function POST(request: Request) {
         mcpAccess &&
         resolved.mode.id === "deep" &&
         attachments.length === 0 &&
-        classifyReasoningQuestion(prompt) !== "trap" &&
+        (classifyReasoningQuestion(prompt) !== "trap" ||
+          /\b(github|repo|repository|readme)\b/i.test(prompt)) &&
         looksLikeGitHubQuestion(prompt)
       ) {
         if (await runLoopPhase()) return;
       }
 
       let skipGroqPhase = false;
-      if (groqEligible) {
+      // Global deadline (audit M4): after a long loop, optional
+      // Groq vote/verify legs must not stack past maxDuration —
+      // go straight to the final Gemini leg with time to answer.
+      if (groqEligible && elapsedMs() > 90_000) {
+        skipGroqPhase = true;
+      } else if (groqEligible) {
         const phase = await runReasoningQualityPhase();
         if (phase === "finished") return;
         if (phase === "gemini") skipGroqPhase = true;
@@ -1940,7 +2093,7 @@ export async function POST(request: Request) {
         // have its chance).
       }
 
-      if (!skipGroqPhase && groqEligible) {
+      if (!skipGroqPhase && groqEligible && elapsedMs() <= 90_000) {
         for (const modelId of GROQ_DEEP_MODEL_CHAIN) {
           if (await runGroqAttempt(modelId)) return;
         }
@@ -1981,7 +2134,11 @@ export async function POST(request: Request) {
         ),
       ]);
 
-      if (firstPhase === "timeout" && orderedChain.length === 2) {
+      if (
+        firstPhase === "timeout" &&
+        orderedChain.length === 2 &&
+        elapsedMs() <= 100_000
+      ) {
         // Primary is slow (not failed — a failure would have ended
         // the race above): start the fallback in parallel and race
         // on the first chunk.
@@ -2047,7 +2204,7 @@ export async function POST(request: Request) {
 
       // Fallback-worthy failure before any emit: try the second
       // model serially (it has not run yet).
-      if (orderedChain.length === 2) {
+      if (orderedChain.length === 2 && elapsedMs() <= 105_000) {
         const second = startAttempt(orderedChain[1]);
         const secondResult = await second.promise;
         if (handleResult(orderedChain[1], secondResult)) return;
