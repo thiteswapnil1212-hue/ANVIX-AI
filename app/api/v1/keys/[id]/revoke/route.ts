@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getAuthedCaller } from "@/lib/supabase/server-user";
 import { revokeApiKey } from "@/lib/api-keys";
+import { tryRpc } from "@/lib/supabase/rpc-fallback";
 import { enforceRateLimit } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
@@ -29,7 +30,18 @@ export async function POST(
       { status: 401 }
     );
   }
-  const revoked = await revokeApiKey(caller.client, caller.userId, id);
+  // Dual-path for migration 0040: revoke via RPC first; legacy
+  // update ONLY when the function does not exist yet. The RPC
+  // returns false for not-found / not-owned / already-revoked,
+  // matching revokeApiKey's contract.
+  const rpc = await tryRpc(caller.client, "revoke_own_api_key", {
+    p_key_id: id,
+  });
+  const revoked = rpc.ok
+    ? rpc.data === true
+    : rpc.notFound
+      ? await revokeApiKey(caller.client, caller.userId, id)
+      : false;
   if (!revoked) {
     return NextResponse.json(
       { error: "API key not found, already revoked, or not yours." },
