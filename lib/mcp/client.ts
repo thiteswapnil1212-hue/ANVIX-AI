@@ -17,9 +17,10 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
  * is reported honestly — there is no ANVIX-side GitHub account
  * involved.
  *
- * Timeouts fit inside the agentic loop's 15 s step timeout: connect
- * 5 s, one tool call 10 s. One connection per operation, always
- * closed in `finally`.
+ * Timeouts fit inside the agentic loop's 15 s step timeout with
+ * headroom for executor overhead: connect 3 s, one tool call 9 s
+ * (12 s total, never racing the step timeout at the boundary).
+ * One connection per operation, always closed in `finally`.
  */
 
 export const ALLOWED_MCP_SERVER_HOSTS = [
@@ -29,10 +30,12 @@ export const ALLOWED_MCP_SERVER_HOSTS = [
 export const GITHUB_MCP_SERVER_URL =
   "https://api.githubcopilot.com/mcp/";
 
-export const MCP_CONNECT_TIMEOUT_MS = 5_000;
-export const MCP_CALL_TIMEOUT_MS = 10_000;
-/** Raw tool-result text kept before the loop's 2000-char finding cap. */
-export const MCP_RESULT_TEXT_CAP = 20_000;
+export const MCP_CONNECT_TIMEOUT_MS = 3_000;
+export const MCP_CALL_TIMEOUT_MS = 9_000;
+/** Raw tool-result text kept before the loop's finding cap. Sized
+ *  to the loop brief (not dead headroom): enough for head+tail
+ *  sampling of a large file, small enough to bound memory. */
+export const MCP_RESULT_TEXT_CAP = 8_000;
 
 export interface RemoteMcpTool {
   name: string;
@@ -57,8 +60,18 @@ export function isAllowedMcpServerUrl(rawUrl: string): boolean {
     return false;
   }
   if (url.protocol !== "https:") return false;
-  return (ALLOWED_MCP_SERVER_HOSTS as readonly string[]).includes(
-    url.hostname
+  if (url.port !== "" && url.port !== "443") return false;
+  if (url.username || url.password) return false;
+  if (
+    !(ALLOWED_MCP_SERVER_HOSTS as readonly string[]).includes(url.hostname)
+  ) {
+    return false;
+  }
+  // Pin the path too (audit M2): host-only acceptance let any path
+  // on the GitHub MCP host through. Only the documented MCP
+  // endpoints (full and read-only) are allow-listed.
+  return ["/mcp", "/mcp/", "/mcp/readonly", "/mcp/readonly/"].includes(
+    url.pathname
   );
 }
 
@@ -70,10 +83,10 @@ function notAllowListed(): { success: false; error: string } {
   };
 }
 
-function errorMessage(error: unknown): string {
-  return error instanceof Error
-    ? error.message
-    : "Could not reach the MCP server.";
+function errorMessage(): string {
+  // Never pass upstream error text to callers/UI (it can carry
+  // request details); the outcome is what callers act on.
+  return "Could not reach the MCP server.";
 }
 
 async function connectClient(
@@ -142,19 +155,29 @@ export async function listRemoteMcpTools(
         inputSchema: tool.inputSchema,
       })),
     };
-  } catch (error) {
-    return { success: false, error: errorMessage(error) };
+  } catch {
+    return { success: false, error: errorMessage() };
   } finally {
     await client?.close().catch(() => undefined);
   }
 }
 
 /**
- * Extract the text of an MCP tool result. Phase 1 is text-only:
- * non-text content (images, blobs) is reported as such and dropped,
- * never passed to the model as if it were text. Pure — unit-tested
- * without a server.
+ * Extract the text of an MCP tool result.
+ *
+ * GitHub's `get_file_contents` returns TWO blocks: a `text` block
+ * with only "successfully downloaded text file (SHA: …)" and a
+ * `resource` block whose `resource.text` is the actual file body
+ * (audit 2026-12-31 C-1 — collecting only `type:"text"` discarded
+ * every file read and the answer hallucinated behind a "Done"
+ * row). Resource text, resource links and (when nothing else
+ * carries text) structuredContent are therefore collected too.
+ * A confirmation-only result with no content block is a FAILURE,
+ * never a success. Pure — unit-tested without a server.
  */
+const CONFIRMATION_ONLY_PATTERN =
+  /^successfully downloaded\b[^\n]*\(SHA:\s*[0-9a-f]+\)\.?$/i;
+
 export function extractMcpTextContent(result: unknown): CallRemoteToolResult {
   if (!result || typeof result !== "object") {
     return { success: false, error: "The tool returned no result." };
@@ -163,22 +186,56 @@ export function extractMcpTextContent(result: unknown): CallRemoteToolResult {
   const content = Array.isArray(record.content) ? record.content : [];
   const texts: string[] = [];
   let sawNonText = false;
+  let sawContentBlock = false;
   for (const part of content) {
     if (!part || typeof part !== "object") continue;
     const item = part as Record<string, unknown>;
     if (item.type === "text" && typeof item.text === "string") {
       texts.push(item.text);
+    } else if (
+      item.type === "resource" &&
+      item.resource &&
+      typeof item.resource === "object"
+    ) {
+      const resource = item.resource as Record<string, unknown>;
+      if (typeof resource.text === "string" && resource.text.trim()) {
+        sawContentBlock = true;
+        const uri =
+          typeof resource.uri === "string" ? resource.uri.trim() : "";
+        texts.push(uri ? `[resource: ${uri}]\n${resource.text}` : resource.text);
+      } else {
+        // Binary/blob resource (resource.blob): not usable as text.
+        sawNonText = true;
+      }
+    } else if (item.type === "resource_link") {
+      const uri = typeof item.uri === "string" ? item.uri.trim() : "";
+      const name = typeof item.name === "string" ? item.name.trim() : "";
+      if (uri) {
+        sawContentBlock = true;
+        texts.push(name ? `[resource: ${name} (${uri})]` : `[resource: ${uri}]`);
+      } else {
+        sawNonText = true;
+      }
     } else {
       sawNonText = true;
+    }
+  }
+  if (texts.length === 0 && record.structuredContent !== undefined) {
+    try {
+      const structured = JSON.stringify(record.structuredContent);
+      if (structured && structured !== "{}" && structured !== "null") {
+        texts.push(structured);
+        sawContentBlock = true;
+      }
+    } catch {
+      // Unserialisable structured content is dropped, not guessed.
     }
   }
   const text = texts.join("\n").trim();
   if (record.isError === true) {
     return {
       success: false,
-      error: text
-        ? text.slice(0, 300)
-        : "The tool reported an error.",
+      error: text ? text.slice(0, 300) : "The tool reported an error.",
     };
   }
   if (!text) {
@@ -189,7 +246,23 @@ export function extractMcpTextContent(result: unknown): CallRemoteToolResult {
         : "The tool returned an empty result.",
     };
   }
-  return { success: true, text: text.slice(0, MCP_RESULT_TEXT_CAP) };
+  if (!sawContentBlock && CONFIRMATION_ONLY_PATTERN.test(text)) {
+    return {
+      success: false,
+      error:
+        "The tool confirmed a download but returned no file content.",
+    };
+  }
+  if (text.length > MCP_RESULT_TEXT_CAP) {
+    const marker = "\n…[tool result truncated]\n";
+    const keep = MCP_RESULT_TEXT_CAP - marker.length;
+    const head = Math.ceil(keep / 2);
+    return {
+      success: true,
+      text: text.slice(0, head) + marker + text.slice(text.length - (keep - head)),
+    };
+  }
+  return { success: true, text };
 }
 
 /**
@@ -230,8 +303,8 @@ export async function callRemoteMcpTool(
       }
     );
     return extractMcpTextContent(result);
-  } catch (error) {
-    return { success: false, error: errorMessage(error) };
+  } catch {
+    return { success: false, error: errorMessage() };
   } finally {
     await client?.close().catch(() => undefined);
   }
