@@ -256,7 +256,7 @@ export default function ShareButton({
           </div>
 
           {authLoading ? (
-            <p className="mt-4 text-xs text-zinc-400">
+            <p role="status" className="mt-4 text-xs text-zinc-400">
               Checking your account…
             </p>
           ) : !user ? (
@@ -324,7 +324,7 @@ export default function ShareButton({
 
               <div className="mt-4 space-y-2">
                 {loadingShares && (
-                  <p className="text-xs text-zinc-400">
+                  <p role="status" className="text-xs text-zinc-400">
                     Loading your links…
                   </p>
                 )}
