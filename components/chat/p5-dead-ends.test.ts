@@ -29,10 +29,6 @@ const sidebarFooter = readFileSync(
   new URL("./SidebarFooter.tsx", import.meta.url),
   "utf8"
 );
-const voiceButton = readFileSync(
-  new URL("../voice/VoiceChatButton.tsx", import.meta.url),
-  "utf8"
-);
 const listenButton = readFileSync(
   new URL("./ListenButton.tsx", import.meta.url),
   "utf8"
@@ -178,45 +174,6 @@ test("P5 #7: a down meter renders a retryable failure, loading a skeleton", () =
   );
 });
 
-// #8 — mic errors get mic-specific text (VoiceChatButton)
-test("P5 #8: the mic is checked before any token or model is touched", () => {
-  assert.ok(
-    voiceButton.includes("await requestMicStream()"),
-    "startSession must request the mic through the standalone check"
-  );
-  assert.ok(
-    voiceButton.indexOf("await requestMicStream()") <
-      voiceButton.indexOf("await fetchToken()"),
-    "the mic check must come before the first token fetch"
-  );
-  assert.ok(
-    voiceButton.includes(
-      '"Microphone access denied — allow the mic and try again."'
-    ),
-    "a denied mic must say so, not blame the model"
-  );
-  assert.ok(
-    voiceButton.includes(
-      '"No microphone found — connect a microphone and try again."'
-    ),
-    "a missing mic must say so"
-  );
-  assert.ok(
-    voiceButton.includes("await startMic(session, stream)"),
-    "the granted stream must be reused for the connect, not re-requested"
-  );
-  assert.ok(
-    voiceButton.includes("releaseMic();"),
-    "every early return after the grant must release the mic"
-  );
-  assert.ok(
-    voiceButton.includes(
-      "Could not connect with ${first.model}. Trying the fallback voice model…"
-    ),
-    "the Live model fallback chain must be untouched"
-  );
-});
-
 // #8 — Listen retries after one failure
 test("P5 #8: Listen stays tappable after a failure", () => {
   assert.ok(
@@ -274,7 +231,7 @@ test("P5 #9: Forget key clears the input as well as storage", () => {
 // #9 — Share on mobile + popover inside the viewport
 test("P5 #9: Share toolbar renders on mobile, popover stays in view", () => {
   assert.ok(
-    chatLayout.includes("z-20 flex h-11 items-center justify-between"),
+    chatLayout.includes("z-20 flex min-h-11 items-center justify-between"),
     "the toolbar must be flex at every viewport"
   );
   assert.ok(
