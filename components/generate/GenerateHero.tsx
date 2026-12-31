@@ -41,7 +41,7 @@ export default function GenerateHero() {
           w-80
           rounded-full
           bg-gold/10
-          blur-[110px]
+          blur-3xl
         "
       />
 
@@ -56,7 +56,7 @@ export default function GenerateHero() {
           w-72
           rounded-full
           bg-gold/10
-          blur-[100px]
+          blur-3xl
         "
       />
 
