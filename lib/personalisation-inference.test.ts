@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 import {
-  DISMISSED_ASSISTANT_EXPIRY_MS,
   isDismissedAssistantExpired,
   type GeneratedAssistantProposal,
 } from "./generated-assistants.ts";
@@ -64,6 +63,7 @@ function baseDeps(overrides: Partial<InferenceRunDeps> = {}): {
   };
   const storedAssistants: GeneratedAssistantProposal[][] = [];
   const deps: InferenceRunDeps = {
+    userId: "user-1",
     readProfile: async () => ({
       labels: [],
       updatedAt: null,
@@ -576,43 +576,12 @@ test("model-empty reply with no proposals stores nothing", async () => {
   assert.deepEqual(result.assistants, []);
 });
 
-// A6 item 40 — a dismissal expires after 90 days (dismissed_at is
-// the clock): an old dismissal stops blocking its name, and the
-// un-dismiss list hides it because there is nothing left to undo.
-test("dismissal expiry: 90 days, never on a missing or garbage timestamp", () => {
+// Dismissals never expire (user rule, audit 2026-12-31).
+test("dismissal never expires: never re-propose", () => {
   const now = Date.parse("2026-12-06T10:00:00.000Z");
-  assert.equal(
-    DISMISSED_ASSISTANT_EXPIRY_MS,
-    90 * 24 * 60 * 60 * 1000
-  );
-  assert.equal(
-    isDismissedAssistantExpired(
-      new Date(now - 60_000).toISOString(),
-      now
-    ),
-    false
-  );
-  assert.equal(
-    isDismissedAssistantExpired(
-      new Date(now - DISMISSED_ASSISTANT_EXPIRY_MS + 1000).toISOString(),
-      now
-    ),
-    false
-  );
-  assert.equal(
-    isDismissedAssistantExpired(
-      new Date(now - DISMISSED_ASSISTANT_EXPIRY_MS).toISOString(),
-      now
-    ),
-    true
-  );
-  assert.equal(
-    isDismissedAssistantExpired(
-      new Date(now - DISMISSED_ASSISTANT_EXPIRY_MS - 1000).toISOString(),
-      now
-    ),
-    true
-  );
+  for (const at of [now - 60_000, now - 365 * 24 * 60 * 60 * 1000]) {
+    assert.equal(isDismissedAssistantExpired(new Date(at).toISOString(), now), false);
+  }
   assert.equal(isDismissedAssistantExpired(null, now), false);
   assert.equal(isDismissedAssistantExpired(undefined, now), false);
   assert.equal(isDismissedAssistantExpired("not-a-date", now), false);
@@ -704,4 +673,33 @@ test("a failing message read never throws — it yields an empty deterministic r
   const result = await runPersonalisationInference(deps);
   assert.equal(result.source, "deterministic");
   assert.deepEqual(result.labels, []);
+});
+
+test("no userId fails closed: no model call, nothing stored", async () => {
+  const { deps, calls } = baseDeps({ userId: undefined });
+  const result = await runPersonalisationInference(deps);
+  assert.equal(result.reason, "missing-user-id");
+  assert.equal(result.stored, false);
+  assert.equal(calls.model, 0);
+  assert.equal(calls.storeLabels, 0);
+});
+
+test("concurrent runs for one user: second is already-running", async () => {
+  let release: () => void = () => {};
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const { deps } = baseDeps({
+    userId: "user-concurrent",
+    generateLabels: async () => {
+      await gate;
+      return '["gardening"]';
+    },
+  });
+  const first = runPersonalisationInference(deps);
+  const second = await runPersonalisationInference(deps);
+  assert.equal(second.reason, "already-running");
+  release();
+  const firstResult = await first;
+  assert.equal(firstResult.source, "model");
 });
