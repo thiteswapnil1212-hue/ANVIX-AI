@@ -49,7 +49,7 @@ export async function POST(req: Request) {
     );
   }
 
-  const token = getGitHubTokenFromRequest(req);
+  const token = getGitHubTokenFromRequest(req, authed.userId);
   if (!token) {
     return NextResponse.json(
       {
