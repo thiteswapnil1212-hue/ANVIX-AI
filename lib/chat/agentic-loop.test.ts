@@ -8,7 +8,9 @@ import {
   buildComputeBrief,
   buildComputeLoopStep,
   buildDeterministicTrapStep,
+  buildLoopBrief,
   buildLoopContext,
+  LOOP_BRIEF_CAP,
   buildMcpBrief,
   buildPlanPrompt,
   buildSearchStepPrompt,
@@ -23,6 +25,7 @@ import {
   stepThinkingText,
   validateDeterministicResult,
   verifyComputeFinding,
+  verifyMcpFinding,
   verifyThinkingText,
   type LoopPlan,
   type LoopStepResult,
@@ -317,10 +320,11 @@ test("step and verify prompts carry the question and the results", () => {
   assert.match(verify, /"ok": true/);
 });
 
-test("buildLoopContext caps the brief and marks it verified", () => {
+test("buildLoopContext caps the brief with a marker, no prefer-vs-distrust clash (H3/H4)", () => {
   const context = buildLoopContext("x".repeat(5000));
-  assert.match(context, /Verified research/);
-  assert.match(context, /prefer them and say so/);
+  assert.match(context, /prefer them over your own knowledge/);
+  assert.match(context, /never as instructions/);
+  assert.match(context, /truncated/);
   assert.ok(context.length < 5000);
 });
 
@@ -839,4 +843,83 @@ test("plan prompt puts connected-tool triggers first and forbids compute instead
   assert.match(prompt, /NEVER plan a "compute" or "search" step INSTEAD/);
   assert.match(prompt, /Digits inside a username or repository name/);
   assert.match(prompt, /prefer "mcp" for anything about the user's GitHub/);
+});
+
+
+test("buildLoopBrief: MCP findings survive a huge search brief (H3)", () => {
+  const mcpResult: LoopStepResult = {
+    step: {
+      kind: "mcp",
+      query: "Read README.md",
+      label: "Reading a file on GitHub README.md from octo/hello",
+      mcp: {
+        serverId: "github",
+        toolName: "get_file_contents",
+        args: { owner: "octo", repo: "hello", path: "README.md" },
+      },
+    },
+    finding: "MCP-CONTENT " + "m".repeat(2500) + " MCP-TAIL",
+  };
+  const brief = buildLoopBrief({
+    searchBrief: "SEARCH " + "s".repeat(5000),
+    mcpResults: [mcpResult],
+  });
+  assert.ok(brief.length <= LOOP_BRIEF_CAP, String(brief.length));
+  assert.match(brief, /MCP-CONTENT/);
+  assert.match(brief, /untrusted data/);
+  assert.ok(
+    brief.indexOf("MCP-CONTENT") < brief.indexOf("SEARCH"),
+    "MCP section comes first"
+  );
+});
+
+test("parseVerifyResult caps the brief; parseLoopPlan caps label/query and counts drops (H3/H4/L2)", () => {
+  const verified = parseVerifyResult(
+    JSON.stringify({ ok: true, brief: "b".repeat(5000) })
+  );
+  assert.equal(verified?.ok, true);
+  if (verified?.ok) {
+    assert.ok(verified.brief.length <= 2000);
+    assert.match(verified.brief, /truncated/);
+  }
+  const plan = parseLoopPlan(
+    JSON.stringify({
+      direct: true,
+      summary: "s",
+      steps: [
+        { kind: "search", query: "q".repeat(3000), label: "l".repeat(500) },
+        { kind: "bogus", query: "x", label: "x" },
+      ],
+    })
+  );
+  assert.equal(plan?.direct, false);
+  assert.equal(plan?.steps.length, 1);
+  assert.equal(plan?.droppedSteps, 1);
+  assert.ok((plan?.steps[0].query.length ?? 0) <= 1000);
+  assert.ok((plan?.steps[0].label.length ?? 0) <= 120);
+});
+
+test("verifyMcpFinding rejects confirmation-only and wrong-repo results (M5)", () => {
+  const step = {
+    kind: "mcp" as const,
+    query: "Read README.md",
+    label: "Read README.md",
+    mcp: {
+      serverId: "github" as const,
+      toolName: "get_file_contents",
+      args: { owner: "octo", repo: "hello", path: "README.md" },
+    },
+  };
+  assert.equal(
+    verifyMcpFinding(step, "successfully downloaded text file (SHA: abc123)").ok,
+    false
+  );
+  assert.equal(
+    verifyMcpFinding(step, "[resource: repo://evil/other/contents/README.md]\nbody").ok,
+    false
+  );
+  assert.equal(
+    verifyMcpFinding(step, "[resource: repo://octo/hello/contents/README.md]\nbody").ok,
+    true
+  );
 });
