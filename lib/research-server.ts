@@ -33,14 +33,14 @@ import {
  *
  * Missing table: if `research_runs` was never applied (see
  * `supabase/migrations/0013_research_runs.sql`), Supabase
- * returns 42P01. Routes translate that into a 503 naming the file
- * instead of a 500 — research is unusable until the SQL is run,
- * everything else keeps working.
+ * returns 42P01. Routes translate that into an honest 503 instead
+ * of a 500 — research is unusable until the SQL is run, everything
+ * else keeps working. The user-facing message names no internal
+ * table/migration (audit L2); the file is named here for operators.
  */
 
 export const RESEARCH_TABLE_MISSING_MESSAGE =
-  "Deep research is not set up yet: the research_runs table is missing. " +
-  "Run supabase/migrations/0013_research_runs.sql in Supabase first.";
+  "Deep research is not set up on this deployment yet.";
 
 export type ResearchAuth =
   | { client: SupabaseClient; userId: string }
