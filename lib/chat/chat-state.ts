@@ -177,39 +177,102 @@ export function normalizeMessage(
     return null;
   }
 
+  // Allow-list construction (audit L4): unknown stored fields are
+  // dropped and every known field is type-checked, so a malformed
+  // stored shape (followUps as a string, generatedImage.url as a
+  // number, …) can neither throw during load nor reach the UI.
+  const raw = value as unknown as Record<string, unknown>;
   const message: ChatMessage = {
-    ...value,
+    id: value.id,
+    role: value.role,
+    content: value.content,
     createdAt:
       typeof value.createdAt === "string"
         ? value.createdAt
         : fallbackCreatedAt,
   };
-
-  // Variants (Wave 1 feature 1) are session-only in-memory data: a
-  // stored shape that is not a string array, or an index that is not
-  // a finite number in range, is dropped rather than trusted.
   if (
-    message.variants !== undefined &&
-    (!Array.isArray(message.variants) ||
-      message.variants.some((entry) => typeof entry !== "string"))
+    raw.status === "sending" ||
+    raw.status === "sent" ||
+    raw.status === "error"
   ) {
-    delete message.variants;
-    delete message.activeVariantIndex;
-  } else if (
-    message.activeVariantIndex !== undefined &&
-    (!Number.isInteger(message.activeVariantIndex) ||
-      message.activeVariantIndex < 0 ||
-      (message.variants !== undefined &&
-        message.activeVariantIndex >= message.variants.length))
-  ) {
-    delete message.activeVariantIndex;
+    message.status = raw.status;
   }
-
-  // Pinned (Wave 1 feature 3): only literal `true` survives local
-  // normalisation — `false`, other truthy junk, and absent all mean
-  // unpinned.
-  if (message.pinned !== true) {
-    delete message.pinned;
+  if (typeof raw.statusText === "string") message.statusText = raw.statusText;
+  if (typeof raw.thinking === "string") message.thinking = raw.thinking;
+  if (Array.isArray(raw.sources)) {
+    const sources = raw.sources.filter(
+      (source): source is GroundingSource =>
+        Boolean(source) &&
+        typeof source === "object" &&
+        typeof (source as Record<string, unknown>).title === "string" &&
+        typeof (source as Record<string, unknown>).uri === "string"
+    );
+    if (sources.length > 0) message.sources = sources;
+  }
+  if (raw.groundingDegraded === true) message.groundingDegraded = true;
+  if (Array.isArray(raw.toolSteps)) {
+    const toolSteps = raw.toolSteps.filter(
+      (step): step is ToolStepState =>
+        Boolean(step) &&
+        typeof step === "object" &&
+        typeof (step as Record<string, unknown>).id === "string" &&
+        typeof (step as Record<string, unknown>).label === "string" &&
+        ["running", "done", "error"].includes(
+          String((step as Record<string, unknown>).state)
+        )
+    );
+    if (toolSteps.length > 0) message.toolSteps = toolSteps;
+  }
+  if (Array.isArray(raw.attachments)) {
+    const attachments = raw.attachments.filter(
+      (attachment): attachment is { name: string; mimeType: string } =>
+        Boolean(attachment) &&
+        typeof attachment === "object" &&
+        typeof (attachment as Record<string, unknown>).name === "string" &&
+        typeof (attachment as Record<string, unknown>).mimeType === "string"
+    );
+    if (attachments.length > 0) message.attachments = attachments;
+  }
+  if (raw.generatedImage && typeof raw.generatedImage === "object") {
+    const image = raw.generatedImage as Record<string, unknown>;
+    if (typeof image.url === "string" && image.url) {
+      message.generatedImage = {
+        url: image.url,
+        sourceUrl:
+          typeof image.sourceUrl === "string" ? image.sourceUrl : image.url,
+        prompt: typeof image.prompt === "string" ? image.prompt : "",
+      };
+    }
+  }
+  if (typeof raw.comparePrompt === "string") {
+    message.comparePrompt = raw.comparePrompt;
+  }
+  if (
+    Array.isArray(raw.variants) &&
+    raw.variants.every((entry) => typeof entry === "string")
+  ) {
+    message.variants = raw.variants as string[];
+    if (
+      Number.isInteger(raw.activeVariantIndex) &&
+      (raw.activeVariantIndex as number) >= 0 &&
+      (raw.activeVariantIndex as number) < message.variants.length
+    ) {
+      message.activeVariantIndex = raw.activeVariantIndex as number;
+    }
+  }
+  // Pinned: only literal `true` survives — `false`, other truthy
+  // junk, and absent all mean unpinned.
+  if (raw.pinned === true) message.pinned = true;
+  if (
+    Array.isArray(raw.followUps) &&
+    raw.followUps.every((entry) => typeof entry === "string")
+  ) {
+    const followUps = (raw.followUps as string[])
+      .map((entry) => entry.trim())
+      .filter(Boolean)
+      .slice(0, 3);
+    if (followUps.length > 0) message.followUps = followUps;
   }
 
   // A blob URL dies on reload — saved messages keep the Pollinations
