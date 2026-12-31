@@ -10,8 +10,17 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
  *   caller's `Authorization: Bearer <token>` header, so PostgREST runs
  *   as that user and RLS allows exactly their own rows. This is how a
  *   route reads the caller's BYOK key without needing the service
- *   role key. (A separate service-role client below is used ONLY by
- *   share lookups, narrowed to one exact unguessable token.)
+ *   role key.
+ *
+ * Service-role scope (audit 2026-12-31 D1 — the old "share lookups
+ * only" claim was stale): `serviceSupabase` bypasses RLS and is
+ * used by share lookups (exact token), account deletion, telegram
+ * webhook RPCs, api-keys last-used touch, usage increment RPC,
+ * google callback, and tasks/run. Every use MUST narrow to the
+ * exact row/caller it is entitled to; never add a broad query.
+ * This module is the single auth-boundary implementation:
+ * server-auth.ts, server-user.ts, notify/auth.ts and rate-limit.ts
+ * delegate token verification / authed-client creation here.
  *
  * Every helper returns null instead of throwing when Supabase is not
  * configured on the deployment, so routes answer 401 / NOT_CONFIGURED
@@ -87,12 +96,10 @@ export function createAuthedServerClient(
 /**
  * Server-only Supabase client (service role).
  *
- * This key bypasses row-level security, so it must NEVER ship to the
- * browser and must only be used in server routes that narrow every
- * query to exactly the row the caller is entitled to (e.g. a share
- * looked up by its exact unguessable token). When the env vars are
- * missing, `serviceSupabase` is null and the routes that need it
- * answer 503 "sharing unavailable" instead of failing open.
+ * This key bypasses row-level security, so it must NEVER ship to
+ * the browser. Known narrowed uses are listed in the header.
+ * When env vars are missing, `serviceSupabase` is null and routes
+ * that need it must fail closed (503), never fail open.
  */
 
 /**
@@ -127,7 +134,7 @@ export const serviceSupabase: SupabaseClient | null = createServiceClient(
   serviceRoleKey
 );
 
-/** True only when the server can answer share requests. */
+/** True when the service-role client is configured. */
 export function isServiceSupabaseConfigured(): boolean {
   return serviceSupabase !== null;
 }
