@@ -62,24 +62,3 @@ export function repairJsonText(text: string): string | null {
   }
 }
 
-/** Parse JSON, falling back to the comma repair when the first parse fails. */
-export function parseJsonWithRepair(
-  text: string
-): { value: unknown; repaired: boolean } | null {
-  try {
-    return { value: JSON.parse(text), repaired: false };
-  } catch {
-    // Fall through to the repair attempt below.
-  }
-
-  const repaired = repairJsonText(text);
-  if (repaired === null) {
-    return null;
-  }
-
-  try {
-    return { value: JSON.parse(repaired), repaired: true };
-  } catch {
-    return null;
-  }
-}
