@@ -6,19 +6,40 @@ import { getAuthHeaders } from "./api/auth-headers.ts";
  * The user's own OpenRouter key is kept in this browser's
  * localStorage only, and sent to ANVIX's own /api/compare route for
  * one request at a time — it is never sent anywhere else, never
- * stored server-side, and never logged. MERGE POINT: when the BYOK
- * `user_api_keys` table lands, this localStorage key moves to the
- * encrypted server-side store (see lib/crypto/user-keys.ts) and the
- * route reads it from there; the compare panel then only asks "use
- * my saved key".
+ * stored server-side, and never logged. (The BYOK server store
+ * exists for Gemini keys; this OpenRouter key remains browser-only
+ * by design, scoped per user below.)
  */
 
 const OPENROUTER_KEY_STORAGE = "anvix-openrouter-key";
 
+/**
+ * Per-user binding (audit C3): a plaintext key under a global key
+ * leaks to the next account on a shared browser. Bound id scopes
+ * storage; unbound fails closed and the legacy global key is
+ * removed, never read. Bind on sign-in, unbind on sign-out.
+ */
+let boundCompareUserId: string | null = null;
+export function setCompareKeyUserId(userId: string | null): void {
+  boundCompareUserId = userId;
+  try {
+    if (typeof window !== "undefined") {
+      window.localStorage.removeItem(OPENROUTER_KEY_STORAGE);
+    }
+  } catch { /* ignore */ }
+}
+function compareKeyStorageKey(): string | null {
+  return boundCompareUserId
+    ? `${OPENROUTER_KEY_STORAGE}:${boundCompareUserId}`
+    : null;
+}
+
 export function getStoredOpenRouterKey(): string {
   if (typeof window === "undefined") return "";
   try {
-    return window.localStorage.getItem(OPENROUTER_KEY_STORAGE) ?? "";
+    const key = compareKeyStorageKey();
+    if (!key) return "";
+    return window.localStorage.getItem(key) ?? "";
   } catch {
     return "";
   }
@@ -27,10 +48,12 @@ export function getStoredOpenRouterKey(): string {
 export function saveStoredOpenRouterKey(key: string): void {
   if (typeof window === "undefined") return;
   try {
+    const storageKey = compareKeyStorageKey();
+    if (!storageKey) return;
     if (key.trim()) {
-      window.localStorage.setItem(OPENROUTER_KEY_STORAGE, key.trim());
+      window.localStorage.setItem(storageKey, key.trim());
     } else {
-      window.localStorage.removeItem(OPENROUTER_KEY_STORAGE);
+      window.localStorage.removeItem(storageKey);
     }
   } catch {
     // Private mode / full storage: the key just doesn't persist.
@@ -42,6 +65,8 @@ export function clearStoredOpenRouterKey(): void {
   if (typeof window === "undefined") return;
   try {
     window.localStorage.removeItem(OPENROUTER_KEY_STORAGE);
+    const key = compareKeyStorageKey();
+    if (key) window.localStorage.removeItem(key);
   } catch {
     // Private mode / full storage: nothing to clear.
   }
