@@ -308,14 +308,6 @@ export function getPromptTemplate(
   return PROMPT_TEMPLATES.find((template) => template.id === id);
 }
 
-export function templatesForCategory(
-  category: PromptTemplateCategory
-): PromptTemplate[] {
-  return PROMPT_TEMPLATES.filter(
-    (template) => template.category === category
-  );
-}
-
 /** Case-insensitive search over title, description and prompt text. */
 export function searchPromptTemplates(query: string): PromptTemplate[] {
   const normalized = query.trim().toLowerCase();
@@ -339,17 +331,3 @@ export function promptPlaceholders(prompt: string): string[] {
   return seen;
 }
 
-/**
- * Fill {{placeholders}} with the given values. A placeholder with no
- * value (or a blank value) is left in place, so the user can see and
- * fill it in the composer before sending.
- */
-export function fillPromptTemplate(
-  prompt: string,
-  values: Record<string, string>
-): string {
-  return prompt.replace(PLACEHOLDER_PATTERN, (whole, name: string) => {
-    const value = values[name]?.trim();
-    return value ? value : whole;
-  });
-}
