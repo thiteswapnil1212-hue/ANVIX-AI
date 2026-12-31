@@ -804,3 +804,65 @@ test("classifier: digits glued to names are not operands, standalone numbers sti
     "compute"
   );
 });
+
+
+test("classifier traps narrowed: poem, family, PR/issue numbers (M1)", () => {
+  assert.equal(
+    classifyReasoningQuestion(
+      "Together we are stronger, more than ever — write a poem"
+    ),
+    "none"
+  );
+  assert.equal(
+    classifyReasoningQuestion("My brother and sister each has a car"),
+    "none"
+  );
+  assert.equal(classifyReasoningQuestion("PR #1234 summary please"), "none");
+  assert.equal(
+    classifyReasoningQuestion("Explain issue 12345 in my repo"),
+    "none"
+  );
+  assert.equal(
+    classifyReasoningQuestion("Verify the answer in my GitHub repo file"),
+    "none"
+  );
+  // Real shapes still classify.
+  assert.equal(
+    classifyReasoningQuestion(
+      "Ravi has 5 more than Sita. Together they have 25. How many does Ravi have?"
+    ),
+    "trap"
+  );
+  assert.equal(
+    classifyReasoningQuestion("Verify the calculation 12345 * 6789"),
+    "compute"
+  );
+});
+
+test("env seams are ignored in production (kill-switch guard)", () => {
+  const prevNodeEnv = process.env.NODE_ENV;
+  const prevDisable = process.env.ANVIX_DISABLE_GROQ;
+  const prevForce = process.env.ANVIX_FORCE_QUOTA_UNHEALTHY;
+  const prevR6 = process.env.ANVIX_DISABLE_R6_BUFFERED_DEEP;
+  try {
+    (process.env as Record<string, string>).NODE_ENV = "production";
+    process.env.ANVIX_DISABLE_GROQ = "1";
+    process.env.ANVIX_FORCE_QUOTA_UNHEALTHY = "1";
+    process.env.ANVIX_DISABLE_R6_BUFFERED_DEEP = "1";
+    assert.equal(isGroqDisabledForEval(), false);
+    assert.equal(isQuotaUnhealthyForced(), false);
+    assert.equal(isR6BufferedDeepDisabled(), false);
+  } finally {
+    if (prevNodeEnv === undefined)
+      delete (process.env as Record<string, string>).NODE_ENV;
+    else (process.env as Record<string, string>).NODE_ENV = prevNodeEnv;
+    if (prevDisable === undefined) delete process.env.ANVIX_DISABLE_GROQ;
+    else process.env.ANVIX_DISABLE_GROQ = prevDisable;
+    if (prevForce === undefined)
+      delete process.env.ANVIX_FORCE_QUOTA_UNHEALTHY;
+    else process.env.ANVIX_FORCE_QUOTA_UNHEALTHY = prevForce;
+    if (prevR6 === undefined)
+      delete process.env.ANVIX_DISABLE_R6_BUFFERED_DEEP;
+    else process.env.ANVIX_DISABLE_R6_BUFFERED_DEEP = prevR6;
+  }
+});
