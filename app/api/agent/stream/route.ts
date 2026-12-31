@@ -4,6 +4,7 @@ import { requireAuthedServerContext } from "@/lib/supabase/server-auth";
 import { resolveCallerApiKey } from "@/lib/byok/key-resolution";
 import { recordUsage } from "@/lib/usage/meter";
 import { flushUsageInBackground } from "@/lib/usage/server-flush";
+import { enforceDailyAllowance } from "../../_lib/daily-allowance";
 import { isGeneratedProject, type GeneratedProject } from "@/lib/project/project-schema";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -11,6 +12,13 @@ export const maxDuration = 300;
 
 
 const MAX_PROMPT_LENGTH = 20000;
+const MAX_PROJECT_NAME_LENGTH = 200;
+const MAX_PROJECT_FILES = 200;
+const MAX_PROJECT_FILE_PATH_LENGTH = 500;
+const MAX_PROJECT_FILE_LANGUAGE_LENGTH = 50;
+const MAX_PROJECT_FILE_CONTENT_LENGTH = 200_000;
+const MAX_PROJECT_TOTAL_CONTENT_LENGTH = 1_000_000;
+
 
 type StreamEvent =
   | { type: "agent_start" }
@@ -48,6 +56,12 @@ function validateProject(payload: unknown): GeneratedProject {
   if (!payload.name.trim() || payload.files.length === 0) {
     throw new Error("Project must include a name and at least one file");
   }
+  if (payload.name.trim().length > MAX_PROJECT_NAME_LENGTH) {
+    throw new Error("Project name is too long");
+  }
+  if (payload.files.length > MAX_PROJECT_FILES) {
+    throw new Error(`Project has too many files (max ${MAX_PROJECT_FILES})`);
+  }
 
   const paths = new Set<string>();
 
@@ -57,12 +71,29 @@ function validateProject(payload: unknown): GeneratedProject {
     if (!file.language.trim() || !file.content.trim()) {
       throw new Error("Project files must include language and content");
     }
+    if (file.path.trim().length > MAX_PROJECT_FILE_PATH_LENGTH) {
+      throw new Error("Project file path is too long");
+    }
+    if (file.language.trim().length > MAX_PROJECT_FILE_LANGUAGE_LENGTH) {
+      throw new Error("Project file language is too long");
+    }
+    if (file.content.length > MAX_PROJECT_FILE_CONTENT_LENGTH) {
+      throw new Error("Project file is too large");
+    }
 
     const normalizedPath = file.path.trim().replace(/\\/g, "/");
     if (paths.has(normalizedPath)) {
       throw new Error(`Project contains a duplicate file: ${normalizedPath}`);
     }
     paths.add(normalizedPath);
+  }
+
+  const totalContentLength = payload.files.reduce(
+    (sum, file) => sum + file.content.length,
+    0
+  );
+  if (totalContentLength > MAX_PROJECT_TOTAL_CONTENT_LENGTH) {
+    throw new Error("Project content is too large");
   }
 
   return {
@@ -132,6 +163,17 @@ export async function POST(request: Request) {
 
   // Quota meter: count this request (hourly-aggregated). The caller
   // is always a signed-in user past the gate above — never an IP.
+  // Daily free allowance (audit U1): shared-key callers only;
+  // own-key (BYOK) runs are exempt.
+  if (resolvedKey.source !== "byok") {
+    const overAllowance = await enforceDailyAllowance(
+      authed.client,
+      authed.userId,
+      "agent"
+    );
+    if (overAllowance) return overAllowance;
+  }
+
   recordUsage("agent", `user:${authed.userId}`);
   flushUsageInBackground(request);
 
