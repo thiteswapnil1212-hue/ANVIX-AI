@@ -12,6 +12,14 @@ import {
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+// Audit 2026-12-31 L3: field caps + range validation (own-calendar
+// only and Google enforces its own limits, but unbounded fields /
+// ranges should not ride through).
+const MAX_SUMMARY_LENGTH = 500;
+const MAX_DESCRIPTION_LENGTH = 5000;
+const MAX_LOCATION_LENGTH = 500;
+const MAX_RANGE_MS = 366 * 24 * 60 * 60 * 1000; // one year
+
 function jsonError(error: string, status: number) {
   return NextResponse.json({ error }, { status });
 }
@@ -41,8 +49,21 @@ export async function GET(request: Request) {
   let timeMinIso: string;
   let timeMaxIso: string;
   if (fromParam && toParam) {
-    timeMinIso = fromParam;
-    timeMaxIso = toParam;
+    const from = new Date(fromParam);
+    const to = new Date(toParam);
+    if (
+      Number.isNaN(from.getTime()) ||
+      Number.isNaN(to.getTime()) ||
+      to.getTime() <= from.getTime() ||
+      to.getTime() - from.getTime() > MAX_RANGE_MS
+    ) {
+      return jsonError(
+        "from/to must be a valid ISO range of at most one year.",
+        400
+      );
+    }
+    timeMinIso = from.toISOString();
+    timeMaxIso = to.toISOString();
   } else {
     const day = dateParam ? new Date(`${dateParam}T00:00:00`) : new Date();
     if (Number.isNaN(day.getTime())) {
@@ -105,6 +126,28 @@ export async function POST(request: Request) {
     typeof body.description === "string" ? body.description : undefined;
   const location =
     typeof body.location === "string" ? body.location : undefined;
+
+  if (!summary.trim()) {
+    return jsonError("Event title is required.", 400);
+  }
+  if (summary.length > MAX_SUMMARY_LENGTH) {
+    return jsonError("Event title is too long.", 400);
+  }
+  if (description !== undefined && description.length > MAX_DESCRIPTION_LENGTH) {
+    return jsonError("Event description is too long.", 400);
+  }
+  if (location !== undefined && location.length > MAX_LOCATION_LENGTH) {
+    return jsonError("Event location is too long.", 400);
+  }
+  const start = new Date(startIso);
+  const end = new Date(endIso);
+  if (
+    Number.isNaN(start.getTime()) ||
+    Number.isNaN(end.getTime()) ||
+    end.getTime() <= start.getTime()
+  ) {
+    return jsonError("Event start/end must be a valid time range.", 400);
+  }
 
   const accessToken = await getValidAccessToken(
     caller.client,
