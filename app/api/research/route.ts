@@ -20,6 +20,12 @@ export const dynamic = "force-dynamic";
 
 /** GET /api/research — the user's recent runs, newest first. */
 export async function GET(request: Request) {
+  // Audit 2026-12-31 M5: authed GET had no rate limiter (DB
+  // hammering by a signed-in caller). 30/min matches other status
+  // reads and runs before auth so the IP bucket absorbs floods.
+  const limited = await enforceRateLimit(request, "research-list", 30, 60_000);
+  if (limited) return limited;
+
   const auth = await authenticateResearchRequest(request);
   if ("error" in auth) return auth.error;
 
