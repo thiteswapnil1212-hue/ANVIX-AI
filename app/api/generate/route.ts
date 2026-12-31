@@ -3,6 +3,7 @@ import { enforceRateLimit, resolveRateLimitKey } from "@/lib/rate-limit";
 import { requireAuthedServerContext } from "@/lib/supabase/server-auth";
 import { callerIdentity, recordUsage } from "@/lib/usage/meter";
 import { flushUsageInBackground } from "@/lib/usage/server-flush";
+import { enforceDailyAllowance } from "../_lib/daily-allowance";
 import { NextResponse } from "next/server";
 import { GoogleGenerativeAI } from "@google/generative-ai";
 import {
@@ -59,6 +60,11 @@ async function startGeminiStream(
 // from the catch below, not a platform 504 page. The underlying
 // generation is not aborted — it is bounded by maxDuration instead.
 const GENERATE_TIMEOUT_MS = 50_000;
+
+// Audit 2026-12-31 H1: cap the prompt like /api/build (20,000 chars)
+// so a signed-in caller cannot burn the shared Gemini key with
+// MB-scale prompts.
+const MAX_PROMPT_LENGTH = 20000;
 
 async function withTimeout<T>(
   promise: Promise<T>,
@@ -131,6 +137,12 @@ export async function POST(req: Request) {
       { status: 400 }
     );
   }
+  if (prompt.length > MAX_PROMPT_LENGTH) {
+    return NextResponse.json(
+      { error: "Prompt is too long" },
+      { status: 400 }
+    );
+  }
 
   const selectedModel = getChatModel(requestedModel);
 
@@ -163,6 +175,15 @@ export async function POST(req: Request) {
   // real usage from the meter (and would under-count the day caps
   // are enforced against, G-01). Best-effort flush — see the image
   // route.
+  // Daily free allowance (audit U1): enforced before the attempt
+  // is recorded. This route always runs on the shared key.
+  const overAllowance = await enforceDailyAllowance(
+    authed.client,
+    authed.userId,
+    "generate"
+  );
+  if (overAllowance) return overAllowance;
+
   recordUsage(
     "generate",
     callerIdentity(await resolveRateLimitKey(req, "generate"))
