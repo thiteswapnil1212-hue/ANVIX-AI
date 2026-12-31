@@ -3,9 +3,9 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-import type { GeneratedProject } from "@/lib/project/project-schema";
-import { validateSandboxProject } from "@/lib/sandbox/validation";
-import type { SandboxProvider, SandboxResult } from "@/lib/sandbox/types";
+import type { GeneratedProject } from "../../project/project-schema.ts";
+import { validateSandboxProject } from "../validation.ts";
+import type { SandboxProvider, SandboxResult } from "../types.ts";
 
 const DEFAULT_TIMEOUT_MS = 120000;
 
