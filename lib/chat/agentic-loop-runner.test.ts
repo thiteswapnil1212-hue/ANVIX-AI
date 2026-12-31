@@ -113,7 +113,7 @@ test("an unparseable plan falls back without running steps", async () => {
   assert.equal(calls, 1);
 });
 
-test("a failing step falls back and never calls verify", async () => {
+test("all steps failing falls back and never calls verify (M3)", async () => {
   const seen: string[] = [];
   const generate: LoopGenerate = async (input) => {
     seen.push(input.tools);
@@ -138,8 +138,9 @@ test("a failing step falls back and never calls verify", async () => {
   if (result.outcome === "fallback") {
     assert.equal(result.reason, "step-failed:search");
   }
-  // Plan + one failed step; verify never ran.
-  assert.deepEqual(seen, ["none", "grounding"]);
+  // Plan + both steps attempted (a sibling failure no longer
+  // aborts the plan); verify never ran with no findings.
+  assert.deepEqual(seen, ["none", "grounding", "code"]);
 });
 
 test("a compute step that never executed code falls back", async () => {
@@ -692,4 +693,44 @@ test("guard: non-GitHub compute plan with catalogue present is unaffected", asyn
     },
   });
   assert.equal(result.outcome, "done");
+});
+
+
+test("one failing step keeps sibling findings as a disclosed partial brief (M3)", async () => {
+  const generate: LoopGenerate = async (input) => {
+    if (input.tools === "none" && !input.prompt.includes("verifier")) {
+      return {
+        text: planJson([
+          { kind: "search", query: "x", label: "search label" },
+          {
+            kind: "mcp",
+            server: "github",
+            tool: "get_file_contents",
+            args: { owner: "octo", repo: "hello", path: "README.md" },
+            label: "Read README.md",
+          },
+        ]),
+        sources: [],
+      };
+    }
+    throw new Error("search down");
+  };
+  const result = await runAgenticLoop({
+    prompt: "What does the README in my repo say?",
+    webAvailable: true,
+    generate,
+    signal: fakeSignal(),
+    mcpCatalogue: "GitHub tools",
+    mcpServerIds: ["github"],
+    executeMcpTool: async () => ({
+      success: true,
+      text: "[resource: repo://octo/hello/contents/README.md]\nHello from the README",
+    }),
+  });
+  assert.equal(result.outcome, "done");
+  if (result.outcome === "done") {
+    assert.match(result.brief, /Hello from the README/);
+    assert.match(result.brief, /could not be completed/);
+    assert.deepEqual(result.partialFailures, ["step-failed:search"]);
+  }
 });
