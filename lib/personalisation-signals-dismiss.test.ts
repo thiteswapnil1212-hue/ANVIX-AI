@@ -9,16 +9,15 @@ import {
   isDismissed,
   readSignalStore,
   recordDismissed,
+  recordTopicHits,
   recordShownIds,
   recordTemplateTap,
-  recordTopicHit,
   seedSignalCounts,
   setSignalStoreUserId,
 } from "./personalisation-signals.ts";
 import {
   freshRank,
   freshScore,
-  rankItems,
   scoreItem,
 } from "./personalisation.ts";
 
@@ -136,19 +135,21 @@ test("a dismissed item scores below an equal untapped item", () => {
   // And below the general set: a cold-start item scores 0.
   assert.ok(dismissed < 0);
 
-  // rankItems keeps the dismissed item last even when it matches.
-  const ranked = rankItems(
-    [
+  // freshRank never explore-picks a dismissed item back in.
+  const ranked = freshRank({
+    items: [
       { id: "cold-email", text: "Write a cold email gardening" },
       { id: "explain-code", text: "Explain code gardening" },
       { id: "dsa-practice", text: "Practise cricket drills" },
     ],
-    ["gardening"],
-    {},
-    ["cold-email"],
-    NOW
-  );
-  assert.equal(ranked[ranked.length - 1].id, "cold-email");
+    labels: ["gardening"],
+    taps: {},
+    dismissedIds: ["cold-email"],
+    limit: 2,
+    seed: 7,
+    now: NOW,
+  });
+  assert.ok(!ranked.some((item) => item.id === "cold-email"));
 });
 
 test("a dismissed chip never makes the fresh top 6", () => {
@@ -200,7 +201,7 @@ test("clear wipes taps, topics, shown-memory AND dismissed ids", () => {
   bindUser();
   try {
     recordTemplateTap("cold-email", NOW);
-    recordTopicHit("cricket", NOW);
+    recordTopicHits(["cricket"], NOW);
     recordShownIds(["cold-email", "explain-code"], NOW);
     recordDismissed("cold-email", NOW);
     const before = readSignalStore();
