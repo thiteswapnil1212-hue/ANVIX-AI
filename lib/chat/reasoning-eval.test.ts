@@ -134,3 +134,10 @@ test("the eval set has 24 questions with unique ids", () => {
     assert.ok(q.expected.length > 0);
   }
 });
+
+
+test("extractFinalNumber prefers Answer: and skips trailing year/id (L9)", () => {
+  assert.equal(extractFinalNumber("Working 150/2.\nAnswer: 75\nChecked in 2026."), 75);
+  assert.equal(extractFinalNumber("So it is 75 km/h, as of 2026"), 75);
+  assert.equal(extractFinalNumber("The count is 12. See PR #1234"), 12);
+});
