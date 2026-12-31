@@ -102,7 +102,7 @@ export default function PricingPage() {
               -translate-x-1/2
               rounded-full
               bg-primary/10
-              blur-[120px]
+              blur-3xl
             "
           />
 
@@ -118,7 +118,7 @@ export default function PricingPage() {
               -translate-x-1/2
               rounded-full
               bg-primary/10
-              blur-[100px]
+              blur-3xl
             "
           />
 
@@ -353,29 +353,6 @@ export default function PricingPage() {
 
         <section className="mx-auto max-w-xl">
 <PanelCard as="article" className="group flex flex-col p-0 transition-all duration-300 ease-out hover:border-line-strong hover:shadow-popover sm:p-0 [&>div]:flex [&>div]:flex-1 [&>div]:flex-col">
-            {/* =================================================
-                CARD GLOW
-            ================================================= */}
-
-            <div
-              aria-hidden="true"
-              className="
-                pointer-events-none
-                absolute
-                left-1/2
-                top-[-100px]
-                h-56
-                w-56
-                -translate-x-1/2
-                rounded-full
-                bg-primary/10
-                opacity-0
-                blur-[90px]
-                transition-opacity
-                duration-500
-                group-hover:opacity-100
-              "
-            />
 
             {/* =================================================
                 CARD CONTENT
@@ -398,8 +375,7 @@ export default function PricingPage() {
                   text-zinc-400
                   transition-all
                   duration-300
-                  group-hover:scale-105
-                "
+                                  "
               >
                 <Zap
                   className="h-5 w-5"
@@ -634,6 +610,8 @@ export default function PricingPage() {
                 <div key={faq.question}>
                   <Button variant="ghost"
                     type="button"
+                    aria-expanded={open}
+                    aria-controls={`faq-answer-${index}`}
                     onClick={() =>
                       setOpenFaq(open ? null : index)
                     }
@@ -659,6 +637,8 @@ export default function PricingPage() {
                   </Button>
 
                   <div
+                    id={`faq-answer-${index}`}
+                    aria-hidden={!open}
                     className={`
                       grid
                       transition-all
@@ -666,7 +646,7 @@ export default function PricingPage() {
                       ${
                         open
                           ? "grid-rows-[1fr] pb-4"
-                          : "grid-rows-[0fr]"
+                          : "invisible grid-rows-[0fr]"
                       }
                     `}
                   >
@@ -715,7 +695,7 @@ export default function PricingPage() {
               -translate-y-1/2
               rounded-full
               bg-primary/10
-              blur-[80px]
+              blur-3xl
             "
           />
 
@@ -752,7 +732,7 @@ export default function PricingPage() {
             <Button size="lg"
               type="button"
               onClick={() => router.push("/generate")}
-              className="mt-6 gap-2 rounded-xl px-5 font-semibold hover:scale-[1.02] hover:shadow-card active:scale-[0.99]"
+              className="mt-6 gap-2 rounded-xl px-5 font-semibold hover:shadow-card active:scale-[0.99]"
             >
               Start using ANVIX
               <ArrowRight className="h-4 w-4" strokeWidth={1.8} />
