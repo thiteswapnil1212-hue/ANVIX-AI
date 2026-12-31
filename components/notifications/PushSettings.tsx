@@ -138,7 +138,7 @@ export default function PushSettings() {
 
       <div className="mt-4">
         {loading ? (
-          <p className="text-xs text-zinc-400">Checking push status…</p>
+          <p role="status" className="text-xs text-zinc-400">Checking push status…</p>
         ) : !supported ? (
           <p className="text-xs leading-5 text-zinc-400">
             Web Push is not supported in this browser. Try Chrome, Edge, or
