@@ -1,9 +1,7 @@
 /**
  * RL ranking — contextual bandit core (pure logic: no storage, no
- * network, no model). RL P1 is log-only: this module defines the
- * rewards, decay, sampler, gate and cohort hash so P1 can record
- * events against them and P2 can switch the ranking on. Nothing
- * here changes any ranking yet.
+ * network, no model). Live: the bandit term blends into the home
+ * slate for the bandit cohort past the data gate (P2/P3).
  *
  * What this is NOT: LLM fine-tuning / RLHF. The app answers with
  * Gemini / Groq API models that cannot be RL fine-tuned. This
@@ -246,4 +244,45 @@ export function followThroughChipId(
   if (isResend || priorUserMessages !== 1 || !source) return null;
   if (now - source.createdAt > FOLLOW_THROUGH_WINDOW_MS) return null;
   return source.chipId;
+}
+
+/** One evaluation-log entry: which cohort/ranking produced an outcome. */
+export interface BanditEvaluationEvent {
+  armId: string;
+  kind: BanditEventKind | "impression";
+  cohort: "bandit" | "rules";
+  rankingOn: boolean;
+  at: number;
+}
+
+export function buildBanditEvaluationEvent(
+  userId: string,
+  impressions: number,
+  taps: number,
+  armId: string,
+  kind: BanditEvaluationEvent["kind"],
+  now: number = Date.now()
+): BanditEvaluationEvent {
+  return {
+    armId,
+    kind,
+    cohort: banditCohort(userId),
+    rankingOn: banditRankingOn(userId, impressions, taps),
+    at: now,
+  };
+}
+
+/** Cohort-split outcome counts — the readable A/B summary. */
+export function summariseBanditEvaluation(
+  events: readonly BanditEvaluationEvent[]
+): Record<"bandit" | "rules", Record<string, number>> {
+  const out: Record<"bandit" | "rules", Record<string, number>> = {
+    bandit: {},
+    rules: {},
+  };
+  for (const event of events) {
+    out[event.cohort][event.kind] =
+      (out[event.cohort][event.kind] ?? 0) + 1;
+  }
+  return out;
 }
