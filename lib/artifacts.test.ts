@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 
 import {
   buildSandboxedSrcDoc,
-  hasArtifact,
   parseArtifactInfo,
   parseArtifacts,
   MAX_ARTIFACT_CODE_CHARS,
@@ -178,12 +177,6 @@ test("parseArtifacts leaves an oversized interrupted fence as plain code", () =>
   assert.ok(text.includes(big));
 });
 
-test("hasArtifact is true only for renderable artifact blocks", () => {
-  assert.equal(hasArtifact(`\`\`\`artifact:html\n${HTML_DOC}\n\`\`\``), true);
-  assert.equal(hasArtifact(`\`\`\`artifact:svg\n<svg/>\n\`\`\``), false);
-  assert.equal(hasArtifact("plain text"), false);
-});
-
 test("buildSandboxedSrcDoc injects a network-blocking CSP after <head>", () => {
   const doc = buildSandboxedSrcDoc(
     "<!doctype html><html><head><title>t</title></head><body>x</body></html>"
@@ -250,4 +243,18 @@ test("parseArtifacts extracts an interrupted full-document html fence as partial
   assert.equal(artifacts[0].partial, true);
   assert.equal(artifacts[0].title, "Counter");
   assert.ok(text.includes("[Response interrupted. Please try again.]"));
+});
+
+test("buildSandboxedSrcDoc: comment-head trick cannot capture the CSP", () => {
+  const doc = buildSandboxedSrcDoc(
+    "<!--<head>--><html><head><title>t</title></head><body>x</body></html>"
+  );
+  const cspAt = doc.indexOf("Content-Security-Policy");
+  assert.ok(cspAt > doc.indexOf("<head>"), "CSP must land in the real head");
+  assert.ok(!doc.includes("<!--"), "comments are stripped");
+  const weaker = buildSandboxedSrcDoc(
+    '<html><head><meta http-equiv="Content-Security-Policy" content="default-src *"></head><body>x</body></html>'
+  );
+  assert.ok(!weaker.includes("default-src *"), "author CSP removed");
+  assert.ok(weaker.includes("connect-src 'none'"));
 });
