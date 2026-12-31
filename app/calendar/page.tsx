@@ -13,6 +13,7 @@ import {
   MessageSquareText,
   RefreshCw,
 } from "lucide-react";
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { TextInput } from "@/components/ui/text-input";
 
@@ -264,7 +265,6 @@ function CalendarPageContent() {
 
   return (
     <AppShell
-      title="Calendar"
       description="Your Google Calendar, inside ANVIX."
     >
       <div className="mx-auto w-full max-w-4xl space-y-6 px-4 pb-10 sm:px-6">
@@ -274,9 +274,9 @@ function CalendarPageContent() {
               <CalendarIcon className="h-4 w-4 text-gold" />
             </div>
             <div>
-              <h2 className="text-h1 text-white">
+              <h1 className="text-h1 text-white">
                 Google Calendar
-              </h2>
+              </h1>
               <p className="mt-0.5 text-body text-zinc-400">
                 Ask what is on your day, or add events without leaving ANVIX.
               </p>
@@ -290,7 +290,7 @@ function CalendarPageContent() {
           )}
 
           {loading ? (
-            <p className="mt-4 text-sm text-zinc-400">
+            <p role="status" className="mt-4 text-sm text-zinc-400">
               Checking your account…
             </p>
           ) : !configured ? (
@@ -305,9 +305,17 @@ function CalendarPageContent() {
                 is wrong on your side — please check back later. Chat
                 still works in the meantime.
               </p>
+              <Link href="/chat" className="mt-3 inline-flex min-h-11 items-center rounded-lg bg-gold px-4 text-sm font-semibold text-black transition hover:bg-gold-hover">
+                Open chat
+              </Link>
             </div>
           ) : statusError ? (
-            <p className="mt-4 text-sm text-zinc-400">{statusError}</p>
+            <div className="mt-4">
+              <p role="alert" className="text-sm text-zinc-400">{statusError}</p>
+              <Button type="button" variant="outline" size="sm" className="mt-3" onClick={() => window.location.reload()}>
+                Try again
+              </Button>
+            </div>
           ) : status && !status.configured ? (
             <div className="mt-4 space-y-2">
               <span className="inline-flex rounded-full border border-gold/20 bg-gold/10 px-2.5 py-1 eyebrow text-gold">
@@ -326,6 +334,9 @@ function CalendarPageContent() {
                 up. Please check back later; chat still works in the
                 meantime.
               </p>
+              <Link href="/chat" className="mt-3 inline-flex min-h-11 items-center rounded-lg bg-gold px-4 text-sm font-semibold text-black transition hover:bg-gold-hover">
+                Open chat
+              </Link>
             </div>
           ) : status && !status.connected ? (
             <div className="mt-4 space-y-3">
@@ -371,7 +382,7 @@ function CalendarPageContent() {
           ) : (
             // Status still loading (no error, no status yet): say so
             // instead of leaving the card bare below its header.
-            <p className="mt-4 text-sm text-zinc-400">
+            <p role="status" className="mt-4 text-sm text-zinc-400">
               Checking your Google Calendar connection…
             </p>
           )}
@@ -450,7 +461,7 @@ function CalendarPageContent() {
               </div>
 
               {eventsLoading ? (
-                <p className="mt-3 text-sm text-zinc-400">Loading events…</p>
+                <p role="status" className="mt-3 text-sm text-zinc-400">Loading events…</p>
               ) : eventsError ? (
                 <p className="mt-3 text-sm text-zinc-400">{eventsError}</p>
               ) : events.length === 0 ? (
