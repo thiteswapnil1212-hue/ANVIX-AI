@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { GITHUB_TOKEN_COOKIE } from "@/lib/github/server";
+import { githubTokenCookieClearHeaders } from "@/lib/github/server";
 import { requireAuthedServerContext } from "@/lib/supabase/server-auth";
 import { enforceRateLimit } from "@/lib/rate-limit";
 
@@ -25,11 +25,12 @@ export async function POST(req: Request) {
   if (authed instanceof Response) return authed;
 
   const response = NextResponse.json({ disconnected: true });
-  response.cookies.set(GITHUB_TOKEN_COOKIE, "", {
-    httpOnly: true,
-    sameSite: "lax",
-    path: "/api/github",
-    maxAge: 0,
-  });
+  // Clear both the current /api scope and the pre-fix /api/github
+  // scope so no stale token cookie survives disconnect/sign-out.
+  for (const header of githubTokenCookieClearHeaders(
+    new URL(req.url).protocol === "https:"
+  )) {
+    response.headers.append("Set-Cookie", header);
+  }
   return response;
 }
