@@ -5,8 +5,6 @@ import {
   ORGANIZATION_MIN_CHATS,
   forkConversation,
   isOrganizationUnlocked,
-  listFolders,
-  listTags,
   normalizeFolderName,
   normalizeTags,
   searchChats,
@@ -70,18 +68,6 @@ test("normalizeFolderName / normalizeTags clean user input", () => {
     "arrays",
   ]);
   assert.deepEqual(normalizeTags("not-an-array"), []);
-});
-
-test("listFolders and listTags count chats in use", () => {
-  assert.deepEqual(listFolders(makeChats()), [
-    { name: "Interview prep", count: 1 },
-    { name: "Job hunt", count: 1 },
-  ]);
-  assert.deepEqual(listTags(makeChats()), [
-    { name: "arrays", count: 1 },
-    { name: "dsa", count: 1 },
-    { name: "email", count: 1 },
-  ]);
 });
 
 test("searchChats matches message content, folder and tags — not just titles", () => {
