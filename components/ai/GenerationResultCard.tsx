@@ -1,6 +1,6 @@
 "use client";
 
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import {
   ArrowRight,
   CheckCircle2,
@@ -23,6 +23,7 @@ export default function GenerationResultCard({
   prompt,
 }: GenerationResultCardProps) {
   const router = useRouter();
+  const reduceMotion = useReducedMotion();
   const hasStack = (result.stack?.length ?? 0) > 0;
   const hasModules = (result.modules?.length ?? 0) > 0;
 
@@ -40,7 +41,7 @@ export default function GenerationResultCard({
   }
   return (
     <motion.section
-      initial={{ opacity: 0, y: 16, scale: 0.99 }}
+      initial={reduceMotion ? false : { opacity: 0, y: 16, scale: 0.99 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
       transition={{ duration: 0.35, ease: "easeOut" }}
       className="mt-6 overflow-hidden rounded-card border border-line bg-chat-canvas shadow-modal"
