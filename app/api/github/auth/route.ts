@@ -55,8 +55,7 @@ export async function GET(req: Request) {
     return NextResponse.json(
       {
         error: "github_not_configured",
-        message:
-          "GitHub export is not set up on this deployment yet (GITHUB_OAUTH_CLIENT_ID / GITHUB_OAUTH_CLIENT_SECRET missing).",
+        message: "GitHub export is not set up on this deployment yet.",
       },
       { status: 503 }
     );
@@ -70,8 +69,7 @@ export async function GET(req: Request) {
     return NextResponse.json(
       {
         error: "github_not_configured",
-        message:
-          "GitHub export is not set up on this deployment yet (GITHUB_OAUTH_CLIENT_SECRET missing).",
+        message: "GitHub export is not set up on this deployment yet.",
       },
       { status: 503 }
     );
