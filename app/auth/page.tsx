@@ -36,7 +36,7 @@ import { CHAT_MODELS } from "@/lib/chat-models";
 type AuthMode = "signin" | "signup";
 
 const NOT_CONFIGURED_MESSAGE =
-  "Authentication is not connected on this deployment yet — the Supabase environment variables are missing, so accounts are unavailable and ANVIX cannot be used here.";
+  "Sign-in is not available right now. Please try again later — there is nothing you need to do.";
 
 export default function AuthPage() {
   const router = useRouter();
@@ -56,6 +56,14 @@ export default function AuthPage() {
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [recoverySubmitting, setRecoverySubmitting] = useState(false);
   const [recoveryMessage, setRecoveryMessage] = useState("");
+  const [invalidField, setInvalidField] = useState<string | null>(null);
+  const messageIsError =
+    Boolean(message) &&
+    message !== GENERIC_SIGNUP_MESSAGE &&
+    !message.startsWith("If an account exists");
+  const recoveryIsError =
+    Boolean(recoveryMessage) &&
+    !recoveryMessage.startsWith("Your password has been updated");
 
   const isSignup = mode === "signup";
   // Where to return after sign-in: AuthGate sends signed-out
@@ -107,19 +115,23 @@ export default function AuthPage() {
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    setInvalidField(null);
     setMessage("");
 
     if (isSignup && name.trim().length < 2) {
+      setInvalidField("fullName");
       setMessage("Please enter your full name.");
       return;
     }
 
     if (password.length < 8) {
+      setInvalidField("password");
       setMessage("Password must be at least 8 characters.");
       return;
     }
 
     if (isSignup && !acceptedTerms) {
+      setInvalidField("terms");
       setMessage("Please accept the terms to continue.");
       return;
     }
@@ -192,10 +204,12 @@ export default function AuthPage() {
     event: React.FormEvent<HTMLFormElement>
   ) {
     event.preventDefault();
+    setInvalidField(null);
     setRecoveryMessage("");
 
     const validationError = validateNewPassword(newPassword, confirmPassword);
     if (validationError) {
+      setInvalidField("newPassword");
       setRecoveryMessage(validationError);
       return;
     }
@@ -232,6 +246,7 @@ export default function AuthPage() {
     setMessage("");
 
     if (!email.trim()) {
+      setInvalidField("email");
       setMessage("Enter your email above first, then tap Forgot password.");
       return;
     }
@@ -278,7 +293,7 @@ export default function AuthPage() {
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 overflow-hidden"
         >
-          <div className="absolute -left-40 -top-40 h-[450px] w-[450px] rounded-full bg-gold/10 blur-[130px]" />
+          <div className="absolute -left-40 -top-40 h-[450px] w-[450px] rounded-full bg-gold/10 blur-3xl" />
         </div>
         <p className="relative text-sm text-zinc-400" role="status">
           {authLoading
@@ -296,8 +311,8 @@ export default function AuthPage() {
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 overflow-hidden"
       >
-        <div className="absolute -left-40 -top-40 h-[450px] w-[450px] rounded-full bg-gold/10 blur-[130px]" />
-        <div className="absolute -bottom-48 -right-40 h-[500px] w-[500px] rounded-full bg-gold/10 blur-[140px]" />
+        <div className="absolute -left-40 -top-40 h-[450px] w-[450px] rounded-full bg-gold/10 blur-3xl" />
+        <div className="absolute -bottom-48 -right-40 h-[500px] w-[500px] rounded-full bg-gold/10 blur-3xl" />
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_0%,#080808_75%)]" />
       </div>
 
@@ -336,7 +351,7 @@ export default function AuthPage() {
             href="/"
             className="inline-flex items-center gap-2 text-sm text-zinc-400 transition hover:text-white"
           >
-            <ArrowLeft size={16} />
+            <ArrowLeft size={16} aria-hidden="true" />
             <span className="hidden sm:inline">Back to home</span>
             <span className="sm:hidden">Home</span>
           </Link>
@@ -349,38 +364,23 @@ export default function AuthPage() {
 
           {/* Left panel */}
           <aside className="relative hidden flex-col justify-between overflow-hidden border-r border-line bg-chat-canvas p-10 lg:flex xl:p-12">
-            <div
-              aria-hidden="true"
-              className="absolute -right-24 top-20 h-72 w-72 rounded-full border border-gold/10"
-            />
-            <div
-              aria-hidden="true"
-              className="absolute -right-12 top-32 h-48 w-48 rounded-full border border-gold/10"
-            />
-            <div
-              aria-hidden="true"
-              className="absolute bottom-20 left-10 h-64 w-64 rounded-full bg-gold/10 blur-[90px]"
-            />
-
             <div className="relative">
               <div className="mb-8 inline-flex items-center gap-2 rounded-full border border-gold/20 bg-gold/10 px-3 py-1.5 text-xs text-gold-hover">
-                <Sparkles size={16} />
-                Your AI workspace
+                <Sparkles size={16} aria-hidden="true" />
+                Your AI assistant
               </div>
 
-              <h1 className="max-w-md text-4xl font-semibold leading-[1.2] tracking-tight xl:text-5xl">
-                Think bigger.
+              <p className="max-w-md text-4xl font-semibold leading-[1.2] tracking-tight xl:text-5xl">
+                Ask anything.
                 <br />
-                Build with
+                Get help with
                 <br />
-                <span className="text-gold">
-                  intelligence.
-                </span>
-              </h1>
+                <span className="text-gold">everyday life.</span>
+              </p>
 
               <p className="mt-6 max-w-sm text-sm leading-7 text-zinc-400">
-                Explore AI models, work on ideas, and bring your projects
-                together in one thoughtfully designed workspace.
+                Ask questions, plan, write, and learn — a friendly assistant
+                for everyone, whatever your age or work.
               </p>
 
               {/* AI Models */}
@@ -393,7 +393,7 @@ export default function AuthPage() {
                 <div className="rounded-xl border border-gold/20 bg-gold/10 p-4">
                   <div className="flex items-center justify-between gap-3">
                     <div className="flex items-center gap-2">
-                      <Zap size={16} className="text-gold-hover" />
+                      <Zap size={16} aria-hidden="true" className="text-gold-hover" />
                       <span className="text-sm font-medium text-white">
                         {/* H-31: rendered from the model catalogue,
                             not a hardcoded model name. */}
@@ -432,15 +432,14 @@ export default function AuthPage() {
                   </div>
 
                   <p className="mt-2 text-xs leading-5 text-zinc-400">
-                    More models arrive as providers are connected.
-                    For now, signing up saves your workspace and
-                    syncs your projects across devices.
+                    More models arrive over time. For now, signing up saves
+                    your chats and keeps them in sync across devices.
                   </p>
                 </div>
 
                 <Link
                   href="/pricing"
-                  className="group inline-flex items-center gap-2 pt-1 text-sm font-medium text-gold transition hover:text-gold-hover"
+                  className="group inline-flex min-h-11 items-center gap-2 pt-1 text-sm font-medium text-gold underline underline-offset-4 transition hover:text-gold-hover"
                 >
                   Explore plans and pricing
                   <ArrowRight
@@ -455,12 +454,12 @@ export default function AuthPage() {
             <div className="relative mt-10 rounded-card border border-line bg-fill-soft p-5">
               <div className="flex items-center gap-3">
                 <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gold/10 text-gold-hover">
-                  <LockKeyhole size={20} />
+                  <LockKeyhole size={20} aria-hidden="true" />
                 </div>
 
                 <div>
                   <p className="text-sm font-medium">
-                    Your workspace, your way
+                    Your chats, saved for you
                   </p>
                   <p className="mt-1 text-xs text-zinc-400">
                     Sign in to access your account.
@@ -501,24 +500,24 @@ export default function AuthPage() {
                   {isRecovery
                     ? "Reset password"
                     : isSignup
-                      ? "Get started"
-                      : "Welcome back"}
+                      ? "New here"
+                      : "Sign in"}
                 </p>
 
-                <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">
+                <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
                   {isRecovery
                     ? "Set a new password"
                     : isSignup
                       ? "Create your account"
                       : "Sign in to ANVIX"}
-                </h2>
+                </h1>
 
                 <p className="mt-3 text-sm leading-6 text-zinc-400">
                   {isRecovery
                     ? "You opened a password-reset link — choose a new password for your account."
                     : isSignup
-                      ? "Create an account to explore your AI workspace."
-                      : "Enter your details to continue to your workspace."}
+                      ? "Create an account to start chatting with ANVIX."
+                      : "Enter your details to continue."}
                 </p>
               </div>
 
@@ -538,17 +537,19 @@ export default function AuthPage() {
                       htmlFor="newPassword"
                       className="mb-2 block text-sm font-medium text-white/75"
                     >
-                      New password
+                      New password <span aria-hidden="true" className="text-gold">*</span><span className="sr-only">(required)</span>
                     </label>
 
                     <div className="relative">
-                      <LockKeyhole
+                      <LockKeyhole aria-hidden="true"
                         size={20}
                         className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-zinc-400"
                       />
 
                       <TextInput
                         id="newPassword"
+                        aria-invalid={invalidField === "newPassword" || undefined}
+                        aria-describedby={invalidField === "newPassword" ? "auth-recovery-message" : undefined}
                         type={showNewPassword ? "text" : "password"}
                         autoComplete="new-password"
                         placeholder="At least 8 characters"
@@ -572,9 +573,9 @@ export default function AuthPage() {
                         className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-400 hover:bg-fill hover:text-white"
                       >
                         {showNewPassword ? (
-                          <EyeOff size={16} />
+                          <EyeOff size={16} aria-hidden="true" />
                         ) : (
-                          <Eye size={16} />
+                          <Eye size={16} aria-hidden="true" />
                         )}
                       </Button>
                     </div>
@@ -589,17 +590,19 @@ export default function AuthPage() {
                       htmlFor="confirmPassword"
                       className="mb-2 block text-sm font-medium text-white/75"
                     >
-                      Confirm new password
+                      Confirm new password <span aria-hidden="true" className="text-gold">*</span><span className="sr-only">(required)</span>
                     </label>
 
                     <div className="relative">
-                      <LockKeyhole
+                      <LockKeyhole aria-hidden="true"
                         size={20}
                         className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-zinc-400"
                       />
 
                       <TextInput
                         id="confirmPassword"
+                        aria-invalid={invalidField === "confirmPassword" || undefined}
+                        aria-describedby={invalidField === "confirmPassword" ? "auth-recovery-message" : undefined}
                         type={showNewPassword ? "text" : "password"}
                         autoComplete="new-password"
                         placeholder="Type the new password again"
@@ -614,7 +617,8 @@ export default function AuthPage() {
 
                   {recoveryMessage && (
                     <div
-                      role="status"
+                      id="auth-recovery-message"
+                      role={recoveryIsError ? "alert" : "status"}
                       className="rounded-xl border border-amber-400/20 bg-amber-400/[0.06] px-4 py-3 text-sm leading-5 text-amber-200/90"
                     >
                       {recoveryMessage}
@@ -644,7 +648,7 @@ export default function AuthPage() {
                 <Button variant="ghost" size="lg"
                   type="button"
                   onClick={() => switchMode("signin")}
-                  className={`h-10 rounded-lg text-sm font-medium ${
+                  className={`min-h-11 rounded-lg text-sm font-medium ${
                     !isSignup
                       ? "bg-gold text-black shadow-card shadow-gold/10 hover:bg-gold-hover hover:text-black"
                       : "text-zinc-400 hover:bg-transparent hover:text-white"
@@ -656,7 +660,7 @@ export default function AuthPage() {
                 <Button variant="ghost" size="lg"
                   type="button"
                   onClick={() => switchMode("signup")}
-                  className={`h-10 rounded-lg text-sm font-medium ${
+                  className={`min-h-11 rounded-lg text-sm font-medium ${
                     isSignup
                       ? "bg-gold text-black shadow-card shadow-gold/10 hover:bg-gold-hover hover:text-black"
                       : "text-zinc-400 hover:bg-transparent hover:text-white"
@@ -677,17 +681,19 @@ export default function AuthPage() {
                       htmlFor="fullName"
                       className="mb-2 block text-sm font-medium text-white/75"
                     >
-                      Full name
+                      Full name <span aria-hidden="true" className="text-gold">*</span><span className="sr-only">(required)</span>
                     </label>
 
                     <div className="relative">
-                      <UserRound
+                      <UserRound aria-hidden="true"
                         size={20}
                         className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-zinc-400"
                       />
 
                       <TextInput
                         id="fullName"
+                        aria-invalid={invalidField === "fullName" || undefined}
+                        aria-describedby={invalidField === "fullName" ? "auth-message" : undefined}
                         type="text"
                         autoComplete="name"
                         placeholder="Your full name"
@@ -706,17 +712,19 @@ export default function AuthPage() {
                     htmlFor="email"
                     className="mb-2 block text-sm font-medium text-white/75"
                   >
-                    Email address
+                    Email address <span aria-hidden="true" className="text-gold">*</span><span className="sr-only">(required)</span>
                   </label>
 
                   <div className="relative">
-                    <Mail
+                    <Mail aria-hidden="true"
                       size={20}
                       className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-zinc-400"
                     />
 
                     <TextInput
                       id="email"
+                        aria-invalid={invalidField === "email" || undefined}
+                        aria-describedby={invalidField === "email" ? "auth-message" : undefined}
                       type="email"
                       autoComplete="email"
                       placeholder="you@example.com"
@@ -734,7 +742,7 @@ export default function AuthPage() {
                       htmlFor="password"
                       className="text-sm font-medium text-white/75"
                     >
-                      Password
+                      Password <span aria-hidden="true" className="text-gold">*</span><span className="sr-only">(required)</span>
                     </label>
 
                     {!isSignup && (
@@ -750,13 +758,15 @@ export default function AuthPage() {
                   </div>
 
                   <div className="relative">
-                    <LockKeyhole
+                    <LockKeyhole aria-hidden="true"
                       size={20}
                       className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-zinc-400"
                     />
 
                     <TextInput
                       id="password"
+                        aria-invalid={invalidField === "password" || undefined}
+                        aria-describedby={invalidField === "password" ? "auth-message" : undefined}
                       type={showPassword ? "text" : "password"}
                       autoComplete={
                         isSignup ? "new-password" : "current-password"
@@ -780,9 +790,9 @@ export default function AuthPage() {
                       className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-400 hover:bg-fill hover:text-white"
                     >
                       {showPassword ? (
-                        <EyeOff size={16} />
+                        <EyeOff size={16} aria-hidden="true" />
                       ) : (
-                        <Eye size={16} />
+                        <Eye size={16} aria-hidden="true" />
                       )}
                     </Button>
                   </div>
@@ -802,21 +812,23 @@ export default function AuthPage() {
                       onChange={(e) =>
                         setAcceptedTerms(e.target.checked)
                       }
-                      className="mt-1 h-4 w-4 shrink-0 accent-gold"
+                      aria-invalid={invalidField === "terms" || undefined}
+                      aria-describedby={invalidField === "terms" ? "auth-message" : undefined}
+                      className="mt-1 h-5 w-5 shrink-0 accent-gold"
                     />
 
                     <span>
                       I agree to the{" "}
                       <Link
                         href="/terms"
-                        className="text-gold hover:underline"
+                        className="text-gold underline underline-offset-4 hover:underline"
                       >
                         Terms of Service
                       </Link>{" "}
                       and{" "}
                       <Link
                         href="/privacy"
-                        className="text-gold hover:underline"
+                        className="text-gold underline underline-offset-4 hover:underline"
                       >
                         Privacy Policy
                       </Link>
@@ -827,7 +839,8 @@ export default function AuthPage() {
 
                 {message && (
                   <div
-                    role="status"
+                    id="auth-message"
+                    role={messageIsError ? "alert" : "status"}
                     className="rounded-xl border border-amber-400/20 bg-amber-400/[0.06] px-4 py-3 text-sm leading-5 text-amber-200/90"
                   >
                     {message}
@@ -886,16 +899,16 @@ export default function AuthPage() {
               <div className="mt-5 text-center">
                 <Link
                   href="/pricing"
-                  className="inline-flex items-center gap-2 text-sm text-zinc-400 transition hover:text-gold"
+                  className="inline-flex min-h-11 items-center gap-2 text-sm text-zinc-400 underline underline-offset-4 transition hover:text-gold"
                 >
                   View ANVIX AI plans
-                  <ArrowRight size={16} />
+                  <ArrowRight size={16} aria-hidden="true" />
                 </Link>
               </div>
 
               {/* Secure access */}
               <div className="mt-8 flex items-center justify-center gap-2 text-xs text-zinc-400">
-                <CheckCircle2 size={16} />
+                <CheckCircle2 size={16} aria-hidden="true" />
                 <span>Secure account access</span>
               </div>
             </div>
