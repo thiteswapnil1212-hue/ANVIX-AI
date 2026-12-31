@@ -275,14 +275,6 @@ export function parseArtifacts(
   return { text: cleaned, artifacts, buildingArtifact, buildingArtifactTitle };
 }
 
-/**
- * Does this message contain at least one renderable artifact block?
- * Cheap pre-check for the bubble before running the full parse.
- */
-export function hasArtifact(content: string): boolean {
-  return parseArtifacts(content).artifacts.length > 0;
-}
-
 const SANDBOX_CSP =
   "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; " +
   "img-src data: blob:; media-src data: blob:; font-src data:; " +
@@ -299,15 +291,27 @@ const SANDBOX_CSP =
  */
 export function buildSandboxedSrcDoc(code: string): string {
   const meta = `<meta http-equiv="Content-Security-Policy" content="${SANDBOX_CSP}">`;
-  const headMatch = code.match(/<head[^>]*>/i);
+  // Audit 2026-12-31: a `<head>` inside an HTML comment (e.g.
+  // `<!--<head>-->`) used to capture the insertion, leaving the CSP
+  // meta commented out and the artifact free to phone home. Strip
+  // comments and any author-supplied CSP meta first (comments are
+  // inert; a weaker author CSP must not compete with ours), then
+  // insert into the real head/html. Comment stripping also removes
+  // comment-like text inside scripts — acceptable for a sandboxed
+  // preview, and it cannot weaken the CSP.
+  const cleaned = code
+    .replace(/<!--[\s\S]*?-->/g, "")
+    .replace(/<!--[\s\S]*$/, "")
+    .replace(/<meta[^>]*http-equiv\s*=\s*["']?content-security-policy["']?[^>]*>/gi, "");
+  const headMatch = cleaned.match(/<head[^>]*>/i);
   if (headMatch && headMatch.index !== undefined) {
     const insertAt = headMatch.index + headMatch[0].length;
-    return code.slice(0, insertAt) + meta + code.slice(insertAt);
+    return cleaned.slice(0, insertAt) + meta + cleaned.slice(insertAt);
   }
-  const htmlMatch = code.match(/<html[^>]*>/i);
+  const htmlMatch = cleaned.match(/<html[^>]*>/i);
   if (htmlMatch && htmlMatch.index !== undefined) {
     const insertAt = htmlMatch.index + htmlMatch[0].length;
-    return code.slice(0, insertAt) + meta + code.slice(insertAt);
+    return cleaned.slice(0, insertAt) + `<head>${meta}</head>` + cleaned.slice(insertAt);
   }
-  return meta + code;
+  return meta + cleaned;
 }
