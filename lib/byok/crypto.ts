@@ -10,7 +10,12 @@ import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:
  * the Settings UI ("BYOK not configured") instead of storing keys
  * unencrypted or in a weaker form.
  *
- * Envelope: base64 of `iv (12 bytes) || authTag (16 bytes) || ciphertext`.
+ * Envelope v2 (audit 2026-12-31): `v2.` + base64(`iv || tag || ct`)
+ * with AAD binding (`anvix-byok-v2` + optional caller context such
+ * as user/provider when supplied). Legacy unprefixed envelopes
+ * (no AAD) still decrypt, so stored BYOK/MCP rows keep working;
+ * new writes are always v2. Rotation still orphans old blobs —
+ * there is no second-secret support; that needs an ops plan.
  * The key is derived with a single SHA-256 of the env secret so the
  * operator can set any memorable string; this is key derivation for
  * storage, not password hashing — a weak secret still means weak
@@ -45,7 +50,16 @@ function deriveKey(secret: string): Buffer {
  * too-short secret — callers must check `isByokEncryptionConfigured`
  * first and refuse to store the key, never silently store plaintext.
  */
-export function encryptApiKey(plaintext: string, secret: string): string {
+const V2_PREFIX = "v2.";
+function aadFor(context?: string): Buffer {
+  return Buffer.from(context ? `anvix-byok-v2:${context}` : "anvix-byok-v2", "utf8");
+}
+
+export function encryptApiKey(
+  plaintext: string,
+  secret: string,
+  context?: string
+): string {
   if (!plaintext || !plaintext.trim()) {
     throw new Error("Cannot encrypt an empty API key.");
   }
@@ -57,6 +71,7 @@ export function encryptApiKey(plaintext: string, secret: string): string {
 
   const iv = randomBytes(IV_BYTES);
   const cipher = createCipheriv("aes-256-gcm", deriveKey(secret), iv);
+  cipher.setAAD(aadFor(context));
   const ciphertext = Buffer.concat([
     cipher.update(plaintext.trim(), "utf8"),
     cipher.final(),
@@ -65,7 +80,7 @@ export function encryptApiKey(plaintext: string, secret: string): string {
   if (tag.length !== TAG_BYTES) {
     throw new Error("Unexpected GCM auth tag length.");
   }
-  return Buffer.concat([iv, tag, ciphertext]).toString("base64");
+  return V2_PREFIX + Buffer.concat([iv, tag, ciphertext]).toString("base64");
 }
 
 /**
@@ -75,13 +90,16 @@ export function encryptApiKey(plaintext: string, secret: string): string {
  */
 export function decryptApiKey(
   encrypted: string,
-  secret: string
+  secret: string,
+  context?: string
 ): string | null {
   if (!encrypted || !isByokEncryptionConfigured(secret)) return null;
+  const isV2 = encrypted.startsWith(V2_PREFIX);
+  const payload = isV2 ? encrypted.slice(V2_PREFIX.length) : encrypted;
 
   let bytes: Buffer;
   try {
-    bytes = Buffer.from(encrypted, "base64");
+    bytes = Buffer.from(payload, "base64");
   } catch {
     return null;
   }
@@ -93,6 +111,7 @@ export function decryptApiKey(
 
   try {
     const decipher = createDecipheriv("aes-256-gcm", deriveKey(secret), iv);
+    if (isV2) decipher.setAAD(aadFor(context));
     decipher.setAuthTag(tag);
     return Buffer.concat([
       decipher.update(ciphertext),
@@ -108,5 +127,6 @@ export function decryptApiKey(
 /** Last 4 characters of a key, for display ("…wXYZ") — never the key. */
 export function keyLast4(key: string): string {
   const trimmed = key.trim();
-  return trimmed.length <= 4 ? trimmed : trimmed.slice(-4);
+  // Never return the whole key: short/junk keys show nothing.
+  return trimmed.length <= 8 ? "" : trimmed.slice(-4);
 }
