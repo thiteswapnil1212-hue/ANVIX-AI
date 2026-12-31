@@ -98,22 +98,20 @@ export default function EmailSettings() {
             Email notifications
           </h3>
           <p className="mt-1 text-xs leading-5 text-zinc-400">
-            Welcome, password-reset, and digest mail via Resend (free tier:
-            3,000/month, hard-capped at 100/day). This fills the gap left
-            by Supabase auth email, which is capped at 2/hour by default.
+            Welcome, password-reset, and digest emails from ANVIX.
           </p>
         </div>
       </div>
 
       <div className="mt-4">
         {authLoading ? (
-          <p className="text-xs text-zinc-400">Checking your account…</p>
+          <p role="status" className="text-xs text-zinc-400">Checking your account…</p>
         ) : !user ? (
           <p className="text-xs leading-5 text-zinc-400">
             Sign in to manage email notifications.
           </p>
         ) : loading ? (
-          <p className="text-xs text-zinc-400">Checking email status…</p>
+          <p role="status" className="text-xs text-zinc-400">Checking email status…</p>
         ) : !configured ? (
           <div>
             <span className="eyebrow text-gold">Coming soon</span>
