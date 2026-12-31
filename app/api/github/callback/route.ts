@@ -2,8 +2,10 @@ import { NextResponse } from "next/server";
 
 import { enforceRateLimit } from "@/lib/rate-limit";
 import {
+  encodeGitHubTokenCookie,
   GITHUB_OAUTH_STATE_COOKIE,
   GITHUB_TOKEN_COOKIE,
+  GITHUB_TOKEN_COOKIE_PATH,
   GITHUB_TOKEN_MAX_AGE_SECONDS,
 } from "@/lib/github/server";
 import { verifyGitHubOAuthState } from "@/lib/github/oauth";
@@ -26,9 +28,11 @@ export const dynamic = "force-dynamic";
  * It then exchanges the code for a user access token using the Client
  * Secret (env GITHUB_OAUTH_CLIENT_SECRET — server-side only, never
  * shipped to the browser). The token is stored in an httpOnly
- * cookie scoped to /api/github: the browser can never read it, it
- * is never written to the database, and it is only ever sent to
- * this app's own GitHub routes, which forward it to api.github.com.
+ * cookie scoped to /api (so /api/chat and /api/mcp/connections can
+ * read it too — audit 2026-12-31 H2), signed and bound to the ANVIX
+ * user id from the verified state: the browser can never read it,
+ * it is never written to the database, and no other ANVIX account
+ * on the same browser can use it.
  * No GitHub account is created here — the user authorises their
  * own existing account.
  */
@@ -69,7 +73,8 @@ export async function GET(req: Request) {
   // above binds the flow to this browser; the signature binds it to
   // the user who started it — a state minted for another user, or
   // tampered with, or expired, fails here even if the cookie matches.
-  if (!verifyGitHubOAuthState(state)) {
+  const connectedUserId = verifyGitHubOAuthState(state);
+  if (!connectedUserId) {
     return NextResponse.redirect(
       settingsUrl({ github: "error", reason: "state_mismatch" })
     );
@@ -114,14 +119,26 @@ export async function GET(req: Request) {
       );
     }
 
+    // Bind the token to the ANVIX user from the signed state; if it
+    // cannot be signed (secret rotated away mid-flow) fail closed
+    // instead of setting an unbound cookie.
+    const boundCookie = encodeGitHubTokenCookie(
+      connectedUserId,
+      data.access_token
+    );
+    if (!boundCookie) {
+      return NextResponse.redirect(
+        settingsUrl({ github: "error", reason: "not_configured" })
+      );
+    }
     const redirect = NextResponse.redirect(
       settingsUrl({ github: "connected" })
     );
-    redirect.cookies.set(GITHUB_TOKEN_COOKIE, data.access_token, {
+    redirect.cookies.set(GITHUB_TOKEN_COOKIE, boundCookie, {
       httpOnly: true,
       sameSite: "lax",
       secure: origin.startsWith("https://"),
-      path: "/api/github",
+      path: GITHUB_TOKEN_COOKIE_PATH,
       maxAge: GITHUB_TOKEN_MAX_AGE_SECONDS,
     });
     redirect.cookies.set(GITHUB_OAUTH_STATE_COOKIE, "", {
