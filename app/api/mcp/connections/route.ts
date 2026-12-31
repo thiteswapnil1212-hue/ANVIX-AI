@@ -33,8 +33,9 @@ export const dynamic = "force-dynamic";
  *                    only a token GitHub accepts is stored
  *                    (encrypted). A rejected PAT is never saved.
  *      "set-enabled" { enabled } — the Deep-mode tools toggle.
- *      "disconnect"  — delete the stored row (PAT + toggle). The
- *                    GitHub OAuth cookie is separate (GitHub panel).
+ *      "disconnect"  — clear the stored PAT and record tools OFF
+ *                    (tombstone row), so the separate GitHub OAuth
+ *                    cookie can never resurrect the connection.
  *
  * Honesty rules: a missing `mcp_connections` table (migration 0038
  * not applied yet) answers "not set up yet", a rejected token
@@ -49,19 +50,26 @@ async function statusPayload(
 ) {
   const client = authed.client;
   const state = await getMcpConnectionState(client, authed.userId, SERVER_ID);
-  const oauthConnected = getGitHubTokenFromRequest(request) !== null;
+  const oauthConnected =
+    getGitHubTokenFromRequest(request, authed.userId) !== null;
   const recent = await listRecentMcpToolCalls(client, authed.userId, 10);
   return {
     tableAvailable: state.tableAvailable,
     github: {
       enabled: state.enabled,
       hasPat: state.hasPat,
+      patUnreadable: state.patUnreadable,
       patLast4: state.patLast4,
       oauthConnected,
-      connected: state.hasPat || oauthConnected,
+      // Fail closed (H1): connected means a usable credential AND
+      // tools explicitly enabled — a bare OAuth cookie after
+      // disconnect/disable is not "connected".
+      connected:
+        state.enabled &&
+        (state.hasPat || (oauthConnected && !state.patUnreadable)),
       source: state.hasPat
         ? "pat"
-        : oauthConnected
+        : state.enabled && oauthConnected && !state.patUnreadable
           ? "oauth-cookie"
           : null,
       curatedTools: getMcpServer(SERVER_ID)?.tools.length ?? 0,
@@ -112,14 +120,17 @@ export async function POST(request: Request) {
       authed.client,
       authed.userId,
       SERVER_ID,
-      getGitHubTokenFromRequest(request)
+      getGitHubTokenFromRequest(request, authed.userId)
     );
     if (!access.token) {
       return NextResponse.json({
         connected: false,
         reconnectNeeded: true,
-        error:
-          "No GitHub token available. Connect GitHub above, or paste a personal access token.",
+        error: access.patUnreadable
+          ? "The stored GitHub token can no longer be read. Paste it again to reconnect."
+          : !access.enabled
+            ? "GitHub tools are turned off. Turn them on, or paste a personal access token."
+            : "No GitHub token available. Connect GitHub above, or paste a personal access token.",
       });
     }
     const discovery = await listRemoteMcpTools(server.url, {
@@ -174,7 +185,9 @@ export async function POST(request: Request) {
           error:
             saved.reason === "encryption-not-configured"
               ? "Token storage is not configured on this deployment yet, so the token was not saved."
-              : "The token works, but storage is not set up yet (database migration pending), so it was not saved.",
+              : saved.reason === "not-set-up"
+                ? "The token works, but storage is not set up yet on this deployment, so it was not saved."
+                : "The token works, but saving it failed. Please try again.",
         },
         { status: 503 }
       );
@@ -205,7 +218,9 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           error:
-            "Storage is not set up yet (database migration pending), so the toggle was not saved.",
+            result.reason === "not-set-up"
+              ? "Storage is not set up yet on this deployment, so the toggle was not saved."
+              : "Saving the toggle failed. Please try again.",
         },
         { status: 503 }
       );
@@ -223,7 +238,9 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           error:
-            "Storage is not set up yet (database migration pending), so there is no stored token to remove.",
+            result.reason === "not-set-up"
+              ? "Storage is not set up yet on this deployment, so there is no stored token to remove."
+              : "Disconnecting failed. Please try again.",
         },
         { status: 503 }
       );
