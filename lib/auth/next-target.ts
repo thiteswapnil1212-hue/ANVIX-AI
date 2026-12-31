@@ -28,8 +28,16 @@ export function resolveAuthNext(
   }
 
   // Same-origin path only: must start with "/" but not "//" (a
-  // protocol-relative URL would leave the site).
-  if (!decoded.startsWith("/") || decoded.startsWith("//")) {
+  // protocol-relative URL would leave the site). Backslashes are
+  // rejected anywhere: browsers treat "/\\evil.example" and
+  // "\\/evil.example" as protocol-relative (audit 2026-12-31), and
+  // control/space chars can smuggle the same past naive checks.
+  if (
+    !decoded.startsWith("/") ||
+    decoded.startsWith("//") ||
+    decoded.includes("\\") ||
+    /[\u0000-\u0020\u007f]/.test(decoded)
+  ) {
     return DEFAULT_AUTH_NEXT;
   }
 
