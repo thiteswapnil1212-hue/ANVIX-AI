@@ -425,7 +425,6 @@ function AssistantsPageContent() {
 
   return (
     <AppShell
-      title="Assistants"
       description="Reusable AI assistants with their own instructions — the skills pattern."
     >
       <div className="mx-auto w-full max-w-6xl space-y-8 px-4 pb-10 sm:px-6">
@@ -434,9 +433,9 @@ function AssistantsPageContent() {
             <p className="eyebrow text-gold">
               ANVIX / Assistants
             </p>
-            <h2 className="mt-3 text-h1 text-white">
+            <h1 className="mt-3 text-h1 text-white">
               Assistants that remember their job.
-            </h2>
+            </h1>
             <p className="mt-3 max-w-xl text-body text-zinc-400">
               A custom assistant is a name, instructions and a tool set —
               reusable across chats. Pick one in chat and it answers in
@@ -452,7 +451,7 @@ function AssistantsPageContent() {
         {shareToken && (
           <PanelCard className="border-gold/20 bg-gold/10 sm:p-5">
             {shared === null ? (
-              <p className="text-sm text-zinc-400">
+              <p role="status" className="text-sm text-zinc-400">
                 Loading the shared assistant…
               </p>
             ) : (
@@ -461,7 +460,7 @@ function AssistantsPageContent() {
                   Shared assistant: {shared.name}
                 </h3>
                 <p className="text-body text-zinc-400">
-                  {shared.description || "No description."}
+                  {shared.description || "A shared assistant you can copy into your account."}
                 </p>
                 <Button
                   type="button"
@@ -566,18 +565,18 @@ function AssistantsPageContent() {
               guarantees `user` is non-null here, so a null list
               always means "still loading", never "signed out".) */}
           {loading || assistants === null ? (
-            <p className="mt-4 text-sm text-zinc-400">
-              {loading ? "Checking your account…" : "Loading your assistants…"}
-            </p>
+            <p role="status" className="mt-4 text-sm text-zinc-400">{loading ? "Checking your account…" : "Loading your assistants…"}</p>
           ) : !configured ? (
             <p className="mt-4 rounded-card border border-line bg-surface p-5 text-body text-zinc-400">
-              Accounts are not connected on this deployment yet — the
-              Supabase environment variables are missing.
+              Assistants are not available right now — nothing you need to do.
             </p>
           ) : loadError ? (
-            <p className="mt-4 rounded-card border border-line bg-surface p-5 text-body text-zinc-400">
-              {loadError}
-            </p>
+            <div className="mt-4 rounded-card border border-line bg-surface p-5">
+              <p role="alert" className="text-body text-zinc-400">{loadError}</p>
+              <Button type="button" variant="outline" size="sm" className="mt-3" onClick={() => void load()}>
+                Try again
+              </Button>
+            </div>
           ) : assistants && assistants.length === 0 ? (
             <PanelCard as="div" className="mt-4 p-8 text-center sm:p-8 [&>div]:flex [&>div]:flex-col [&>div]:items-center">
               <EmptyAssistantsArt />
@@ -603,7 +602,7 @@ function AssistantsPageContent() {
                     </span>
                   </div>
                   <p className="mt-1.5 text-small text-zinc-400">
-                    {assistant.description || "No description."}
+                    {assistant.description || "No description added yet — open it to see its instructions."}
                   </p>
                   <div className="mt-4 flex flex-wrap gap-2">
                     <Link
@@ -860,10 +859,9 @@ export default function AssistantsPage() {
       <Suspense
         fallback={
           <AppShell
-            title="Assistants"
-            description="Reusable AI assistants with their own instructions — the skills pattern."
+                  description="Reusable AI assistants with their own instructions — the skills pattern."
           >
-            <p className="mx-auto w-full max-w-6xl pb-10 text-sm text-zinc-400">
+            <p role="status" className="mx-auto w-full max-w-6xl pb-10 text-sm text-zinc-400">
               Loading assistants…
             </p>
           </AppShell>
