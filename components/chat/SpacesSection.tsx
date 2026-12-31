@@ -5,6 +5,7 @@ import { FolderKanban, MoreHorizontal, Plus } from "lucide-react";
 import type { Space } from "@/lib/chat/spaces-api";
 import { Button } from "@/components/ui/button";
 import { TextInput } from "@/components/ui/text-input";
+import { handleMenuKeyDown } from "@/hooks/useMenuKeyboard";
 
 /**
  * Spaces section for the chat sidebar (Wave 2).
@@ -234,8 +235,8 @@ export default function SpacesSection({
             </div>
 
             {menuOpenId === space.id && !isEditing && (
-              <div role="menu" aria-label={`Options for ${space.name}`} className="mb-1 ml-2 space-y-0.5 rounded-lg border border-line bg-surface-2 p-1.5">
-                <Button variant="ghost"
+              <div role="menu" aria-label={`Options for ${space.name}`} onKeyDown={handleMenuKeyDown} className="mb-1 ml-2 space-y-0.5 rounded-lg border border-line bg-surface-2 p-1.5">
+                <Button variant="ghost" role="menuitem"
                   type="button"
                   disabled={busy}
                   onClick={() => {
@@ -248,7 +249,7 @@ export default function SpacesSection({
                 >
                   Rename
                 </Button>
-                <Button variant="ghost"
+                <Button variant="ghost" role="menuitem"
                   type="button"
                   disabled={busy}
                   onClick={() => {
@@ -261,7 +262,7 @@ export default function SpacesSection({
                 >
                   Instructions…
                 </Button>
-                <Button variant="ghost"
+                <Button variant="ghost" role="menuitem"
                   type="button"
                   disabled={busy || !activeConversationId}
                   title={
@@ -280,7 +281,7 @@ export default function SpacesSection({
                   Move current chat here
                 </Button>
                 {activeConversationSpaceId === space.id && (
-                  <Button variant="ghost"
+                  <Button variant="ghost" role="menuitem"
                     type="button"
                     disabled={busy}
                     onClick={() =>
@@ -294,7 +295,7 @@ export default function SpacesSection({
                     Remove current chat from this Space
                   </Button>
                 )}
-                <Button variant="ghost"
+                <Button variant="ghost" role="menuitem"
                   type="button"
                   disabled={busy}
                   onClick={() => {
