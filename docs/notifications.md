@@ -11,9 +11,9 @@ work.
 - Manifest: `app/manifest.ts` (installable, standalone, icons
   `/icon-192.png` + `/icon-512.png` in `public/`).
 - Service worker: Serwist via `@serwist/turbopack` (Next 16's default
-  builder is Turbopack; `@serwist/next` is the webpack plugin and cannot
-  run on it — it is installed because the brief asked for both, but only
-  the Turbopack package is wired in). Source `app/sw.ts`, compiled by
+  builder is Turbopack; `@serwist/next` is the webpack plugin, cannot
+  run on it, and was removed as a dead dependency in the 2026-12-31
+  audit fix — only the Turbopack package is wired in). Source `app/sw.ts`, compiled by
   esbuild inside the `app/serwist/[path]/route.ts` route handler and
   served at `/serwist/sw.js`; `components/PwaRegister.tsx` registers it
   with scope `/`. The old hand-written `public/sw.js` is deleted —
