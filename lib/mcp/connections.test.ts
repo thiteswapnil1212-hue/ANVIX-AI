@@ -33,24 +33,24 @@ function fakeClient(options: { missingTable?: boolean } = {}) {
         },
         order: () => builder,
         limit: async () => {
-          if (options.missingTable) return { data: null, error: { message: "missing" } };
+          if (options.missingTable) return { data: null, error: { code: "PGRST205", message: "Could not find the table in the schema cache" } };
           return { data: [...audit].reverse(), error: null };
         },
         maybeSingle: async () => {
-          if (options.missingTable) return { data: null, error: { message: "missing" } };
+          if (options.missingTable) return { data: null, error: { code: "PGRST205", message: "Could not find the table in the schema cache" } };
           const row = rows.get(
             key(String(filters.user_id), String(filters.server_id))
           );
           return { data: row ?? null, error: null };
         },
         upsert: async (values: Record<string, unknown>) => {
-          if (options.missingTable) return { error: { message: "missing" } };
+          if (options.missingTable) return { error: { code: "PGRST205", message: "Could not find the table in the schema cache" } };
           const k = key(String(values.user_id), String(values.server_id));
           rows.set(k, { ...(rows.get(k) ?? {}), ...values });
           return { error: null };
         },
         insert: async (values: Record<string, unknown>) => {
-          if (options.missingTable) return { error: { message: "missing" } };
+          if (options.missingTable) return { error: { code: "PGRST205", message: "Could not find the table in the schema cache" } };
           audit.push({
             ...values,
             created_at: new Date().toISOString(),
@@ -74,7 +74,7 @@ function fakeClient(options: { missingTable?: boolean } = {}) {
       ) => {
         if (deleting) {
           if (options.missingTable) {
-            resolve({ error: { message: "missing" } });
+            resolve({ error: { code: "PGRST205", message: "Could not find the table in the schema cache" } });
           } else {
             rows.delete(
               key(String(filters.user_id), String(filters.server_id))
@@ -130,8 +130,19 @@ test("PAT is stored encrypted (byok format) and resolves first", async () => {
   assert.equal(state.patLast4, "1234");
 });
 
-test("OAuth cookie token is the fallback; nothing connected = null", async () => {
+test("OAuth cookie token is the fallback only after explicit enable (H1)", async () => {
   const { client } = fakeClient();
+  // No row = never enabled / disconnected: cookie must not resurrect.
+  const beforeEnable = await resolveMcpAccess(
+    client,
+    "user-1",
+    "github",
+    "oauth-cookie-token",
+    SECRET
+  );
+  assert.equal(beforeEnable.enabled, false);
+  assert.equal(beforeEnable.token, null);
+  await setMcpEnabled(client, "user-1", "github", true);
   const cookieOnly = await resolveMcpAccess(
     client,
     "user-1",
@@ -140,7 +151,7 @@ test("OAuth cookie token is the fallback; nothing connected = null", async () =>
     SECRET
   );
   assert.equal(cookieOnly.source, "oauth-cookie");
-  assert.equal(cookieOnly.enabled, true); // default on after connect
+  assert.equal(cookieOnly.enabled, true);
 
   const none = await resolveMcpAccess(client, "user-1", "github", null, SECRET);
   assert.equal(none.token, null);
@@ -149,12 +160,19 @@ test("OAuth cookie token is the fallback; nothing connected = null", async () =>
 
 test("enable toggle persists and survives; disconnect deletes", async () => {
   const { client } = fakeClient();
-  await saveMcpPat(client, "user-1", "github", "github_pat_abc12345", SECRET);
+  await saveMcpPat(client, "user-1", "github", "github_pat_abc1x2345", SECRET);
   assert.deepEqual(await setMcpEnabled(client, "user-1", "github", false), {
     ok: true,
   });
-  const access = await resolveMcpAccess(client, "user-1", "github", null, SECRET);
+  const access = await resolveMcpAccess(
+    client,
+    "user-1",
+    "github",
+    "oauth-cookie-token",
+    SECRET
+  );
   assert.equal(access.enabled, false);
+  assert.equal(access.token, null); // off means no token handed out
   assert.equal(access.hasPat, true); // toggle did not wipe the PAT
 
   assert.deepEqual(
@@ -162,8 +180,18 @@ test("enable toggle persists and survives; disconnect deletes", async () => {
     { ok: true }
   );
   const after = await getMcpConnectionState(client, "user-1", "github", SECRET);
-  assert.equal(after.hasRow, false);
+  assert.equal(after.enabled, false);
   assert.equal(after.hasPat, false);
+  // Disconnect cannot be undone by the OAuth cookie (H1).
+  const resurrected = await resolveMcpAccess(
+    client,
+    "user-1",
+    "github",
+    "oauth-cookie-token",
+    SECRET
+  );
+  assert.equal(resurrected.token, null);
+  assert.equal(resurrected.enabled, false);
 });
 
 test("missing table (0038 not applied) is tolerated honestly", async () => {
@@ -172,7 +200,8 @@ test("missing table (0038 not applied) is tolerated honestly", async () => {
   assert.equal(state.tableAvailable, false);
   assert.equal(state.hasPat, false);
 
-  // OAuth-cookie path still resolves; writes report not-set-up.
+  // DB unreadable fails closed: no cookie resurrection (H1);
+  // writes report not-set-up only for a missing table (M6).
   const access = await resolveMcpAccess(
     client,
     "user-1",
@@ -180,9 +209,11 @@ test("missing table (0038 not applied) is tolerated honestly", async () => {
     "oauth-cookie-token",
     SECRET
   );
-  assert.equal(access.source, "oauth-cookie");
+  assert.equal(access.enabled, false);
+  assert.equal(access.token, null);
+  assert.equal(state.enabled, false);
   assert.deepEqual(
-    await saveMcpPat(client, "user-1", "github", "github_pat_x123456", SECRET),
+    await saveMcpPat(client, "user-1", "github", "github_pat_x12xx3456", SECRET),
     { ok: false, reason: "not-set-up" }
   );
   assert.deepEqual(await setMcpEnabled(client, "user-1", "github", false), {
@@ -194,7 +225,7 @@ test("missing table (0038 not applied) is tolerated honestly", async () => {
 test("no encryption secret = refuse to store, never plaintext", async () => {
   const { client, rows } = fakeClient();
   assert.deepEqual(
-    await saveMcpPat(client, "user-1", "github", "github_pat_x123456", null),
+    await saveMcpPat(client, "user-1", "github", "github_pat_x12xx3456", null),
     { ok: false, reason: "encryption-not-configured" }
   );
   assert.equal(rows.size, 0);
@@ -235,4 +266,97 @@ test("audit log records outcome only and lists recent calls", async () => {
     tableAvailable: false,
     calls: [],
   });
+});
+
+
+test("undecryptable PAT surfaces instead of falling through to cookie (M6)", async () => {
+  const { client, rows } = fakeClient();
+  await saveMcpPat(client, "user-1", "github", "github_pat_testtoken1234", SECRET);
+  const row = [...rows.values()][0];
+  row.encrypted_access_token = "not-a-valid-envelope";
+  const access = await resolveMcpAccess(
+    client,
+    "user-1",
+    "github",
+    "oauth-cookie-token",
+    SECRET
+  );
+  assert.equal(access.patUnreadable, true);
+  assert.equal(access.token, null);
+  const state = await getMcpConnectionState(client, "user-1", "github", SECRET);
+  assert.equal(state.patUnreadable, true);
+  assert.equal(state.hasPat, false);
+});
+
+test("saveMcpPat rejects non-PAT strings (M6)", async () => {
+  const { client, rows } = fakeClient();
+  assert.deepEqual(
+    await saveMcpPat(client, "user-1", "github", "hunter2", SECRET),
+    { ok: false, reason: "failed" }
+  );
+  assert.equal(rows.size, 0);
+});
+
+test("0040 dual-path: PAT save/load/record via RPC when present", async () => {
+  const rpcCalls: string[] = [];
+  let storedEncrypted = "";
+  const client = {
+    rpc: async (name: string, args: Record<string, unknown>) => {
+      rpcCalls.push(name);
+      if (name === "save_own_mcp_pat") {
+        storedEncrypted = String(args.p_encrypted_access_token);
+        return { data: true, error: null };
+      }
+      if (name === "get_own_mcp_connection") {
+        return {
+          data: [
+            {
+              server_id: "github",
+              server_url: "https://api.githubcopilot.com/mcp/",
+              encrypted_access_token: storedEncrypted,
+              enabled: true,
+              updated_at: null,
+            },
+          ],
+          error: null,
+        };
+      }
+      assert.equal(name, "record_mcp_tool_call");
+      return { data: true, error: null };
+    },
+    from: () => {
+      throw new Error("legacy must not run");
+    },
+  };
+  const saved = await saveMcpPat(
+    client as never,
+    "user-1",
+    "github",
+    "github_pat_1234567890abcdef1234",
+    SECRET
+  );
+  assert.deepEqual(saved, { ok: true });
+  const access = await resolveMcpAccess(
+    client as never,
+    "user-1",
+    "github",
+    null,
+    SECRET
+  );
+  assert.equal(access.source, "pat");
+  assert.equal(
+    await recordMcpToolCall(client as never, "user-1", {
+      serverId: "github",
+      toolName: "search",
+      classification: "read",
+      outcome: "success",
+      durationMs: 12,
+    }),
+    true
+  );
+  assert.deepEqual(rpcCalls, [
+    "save_own_mcp_pat",
+    "get_own_mcp_connection",
+    "record_mcp_tool_call",
+  ]);
 });
