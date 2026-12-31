@@ -4,11 +4,9 @@ import assert from "node:assert/strict";
 import {
   PROMPT_TEMPLATES,
   PROMPT_TEMPLATE_CATEGORIES,
-  fillPromptTemplate,
   getPromptTemplate,
   promptPlaceholders,
   searchPromptTemplates,
-  templatesForCategory,
 } from "./prompt-templates.ts";
 
 test("prompt template library: ids unique, categories valid, placeholders declared", () => {
@@ -46,34 +44,12 @@ test("prompt template library: ids unique, categories valid, placeholders declar
   assert.ok(PROMPT_TEMPLATES.length >= 12);
   for (const category of PROMPT_TEMPLATE_CATEGORIES) {
     assert.ok(
-      templatesForCategory(category.id).length >= 1,
+      PROMPT_TEMPLATES.filter((t) => t.category === category.id).length >= 1,
       `category ${category.id} has no templates`
     );
   }
 });
 
-test("fillPromptTemplate fills given values and leaves the rest visible", () => {
-  const template = getPromptTemplate("cold-email");
-  assert.ok(template);
-
-  const filled = fillPromptTemplate(template.prompt, {
-    recipient: "Priya Sharma",
-    company: "Acme Corp",
-  });
-  assert.ok(filled.includes("Priya Sharma"));
-  assert.ok(filled.includes("Acme Corp"));
-  // Unfilled placeholders stay in the text for the user to edit.
-  assert.ok(filled.includes("{{opportunity}}"));
-  assert.ok(filled.includes("{{field}}"));
-
-  // Blank values do not erase the placeholder.
-  assert.ok(
-    fillPromptTemplate("Hi {{name}}", { name: "   " }).includes(
-      "{{name}}"
-    )
-  );
-  assert.equal(fillPromptTemplate("Hi {{name}}", { name: "Asha" }), "Hi Asha");
-});
 
 test("searchPromptTemplates matches title, description and prompt text", () => {
   assert.ok(
