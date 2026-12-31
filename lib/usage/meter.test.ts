@@ -23,7 +23,9 @@ test("hourStartIso truncates to the UTC hour and utcDayIso to the day", () => {
 
 test("callerIdentity strips the scope off a rate-limit key", () => {
   assert.equal(callerIdentity("chat:user:abc-123"), "user:abc-123");
-  assert.equal(callerIdentity("build:ip:1.2.3.4"), "ip:1.2.3.4");
+  const ipIdentity = callerIdentity("build:ip:1.2.3.4");
+  assert.ok(ipIdentity.startsWith("ip:h") && !ipIdentity.includes("1.2.3.4"), "raw IP never stored");
+  assert.equal(ipIdentity, callerIdentity("chat:ip:1.2.3.4"));
 });
 
 test("recordUsage buckets per caller, scope and hour", () => {
@@ -187,4 +189,27 @@ test("flushUsageBuckets never throws when the sink throws", async () => {
   const result = await flushUsageBuckets(throwing, 3_000_000);
   assert.equal(result.flushedBuckets, 0);
   resetUsageStaging();
+});
+
+test("isOverDailyAllowance + concurrent flushes do not double-count", async () => {
+  const { isOverDailyAllowance, flushUsageBucketNow, hourStartIso: hs } =
+    await import("./meter.ts");
+  assert.equal(isOverDailyAllowance("mcp", 49), false);
+  assert.equal(isOverDailyAllowance("mcp", 50), true);
+  resetUsageStaging();
+  const now = new Date("2026-12-31T10:15:00Z");
+  recordUsage("chat", "user:race", now);
+  recordUsage("chat", "user:race", now);
+  let total = 0;
+  const sink = async (row: { count: number }) => {
+    await new Promise((r) => setTimeout(r, 10));
+    total += row.count;
+    return true;
+  };
+  await Promise.all([
+    flushUsageBucketNow(sink, "user:race", "chat", hs(now)),
+    flushUsageBucketNow(sink, "user:race", "chat", hs(now)),
+    flushUsageBuckets(sink, now.getTime() + 120_000),
+  ]);
+  assert.equal(total, 2);
 });
