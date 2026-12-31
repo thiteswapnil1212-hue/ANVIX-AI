@@ -53,26 +53,28 @@ export function normalizeAssistantName(name: string): string {
 }
 
 /**
- * Item 40: a dismissal blocks its name for this long, then stops
- * blocking — a deleted suggestion may come back next quarter, it is
- * not banned forever. The clock is the row's dismissed_at (0024);
- * there is no expiry column, and expired rows are left in place,
- * never deleted by the app — they are simply ignored by the
- * never-re-propose check and hidden from the un-dismiss list.
- * 90 days: long enough that a deletion feels permanent, short
- * enough that a topic can return.
+ * Dismissals NEVER expire (user rule, audit 2026-12-31): a
+ * dismissed generated assistant is never re-proposed. The old
+ * 90-day expiry contradicted that rule. Kept as a named
+ * predicate so callers filtering dismissed rows stay correct.
  */
-export const DISMISSED_ASSISTANT_EXPIRY_MS = 90 * 24 * 60 * 60 * 1000;
-
-/** True when a dismissal at `dismissedAt` no longer blocks. */
 export function isDismissedAssistantExpired(
-  dismissedAt: string | null | undefined,
-  now: number = Date.now()
+  _dismissedAt?: string | null,
+  _now: number = Date.now()
 ): boolean {
-  if (!dismissedAt) return false;
-  const at = Date.parse(dismissedAt);
-  if (Number.isNaN(at)) return false;
-  return now - at >= DISMISSED_ASSISTANT_EXPIRY_MS;
+  void _dismissedAt;
+  void _now;
+  return false;
+}
+
+/** Truncate at a sentence/word boundary, never mid-word. */
+function truncateClean(text: string, max: number): string {
+  if (text.length <= max) return text;
+  const cut = text.slice(0, max);
+  const sentence = Math.max(cut.lastIndexOf(". "), cut.lastIndexOf("! "), cut.lastIndexOf("? "));
+  if (sentence >= max * 0.5) return cut.slice(0, sentence + 1).trim();
+  const space = cut.lastIndexOf(" ");
+  return (space > 0 ? cut.slice(0, space) : cut).trim();
 }
 
 /**
@@ -91,15 +93,11 @@ export function cleanAssistantProposal(
   const name = typeof record.name === "string" ? record.name.trim() : "";
   const description =
     typeof record.description === "string"
-      ? record.description
-          .trim()
-          .slice(0, MAX_GENERATED_ASSISTANT_DESCRIPTION_CHARS)
+      ? truncateClean(record.description.trim(), MAX_GENERATED_ASSISTANT_DESCRIPTION_CHARS)
       : "";
   const instructions =
     typeof record.instructions === "string"
-      ? record.instructions
-          .trim()
-          .slice(0, MAX_GENERATED_ASSISTANT_INSTRUCTIONS_CHARS)
+      ? truncateClean(record.instructions.trim(), MAX_GENERATED_ASSISTANT_INSTRUCTIONS_CHARS)
       : "";
   if (!name || !instructions) return null;
   const validated = validateAssistantInput({
