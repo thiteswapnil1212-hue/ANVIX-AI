@@ -48,8 +48,7 @@ export async function GET(
     return NextResponse.json(
       {
         error: "sharing_unavailable",
-        message:
-          "Sharing is not set up on this deployment yet (server key or database tables missing).",
+        message: "Sharing is not set up on this deployment yet.",
       },
       { status: 503 }
     );
@@ -61,8 +60,7 @@ export async function GET(
     return NextResponse.json(
       {
         error: "sharing_unavailable",
-        message:
-          "Sharing is not set up on this deployment yet (database tables missing).",
+        message: "Sharing is not set up on this deployment yet.",
       },
       { status: 503 }
     );
@@ -78,6 +76,27 @@ export async function GET(
   }
 
   const { share } = lookup;
+
+  // Audit 2026-12-31 (security M3): the service-role loaders fetch
+  // the resource by id alone. Verify here, API-side, that the
+  // resource actually belongs to the share's owner before serving
+  // it — a share row pointing at someone else's conversation/project
+  // (inserted directly via PostgREST, bypassing the client-side
+  // ownership check) must read as not_found, never as their content.
+  const ownerTable =
+    share.resource_type === "chat" ? "conversations" : "projects";
+  const { data: ownedResource, error: ownerError } = await serviceSupabase
+    .from(ownerTable)
+    .select("id")
+    .eq("id", share.resource_id)
+    .eq("user_id", share.owner_id)
+    .maybeSingle();
+  if (ownerError || !ownedResource) {
+    return NextResponse.json(
+      { error: "not_found", message: "The shared item no longer exists." },
+      { status: 404 }
+    );
+  }
 
   const resource =
     share.resource_type === "chat"
