@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 
 import { enforceRateLimit } from "@/lib/rate-limit";
 import { getAuthedCaller } from "@/lib/supabase/server-user.ts";
+import { logApiError } from "@/app/api/_lib/structured-log";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -110,15 +111,44 @@ export async function DELETE(request: Request, context: RouteContext) {
     return spacesError(400, "Send the conversationId to remove.");
   }
 
-  const { error } = await caller.client
+  // Audit 2026-12-31 L4: check ownership like POST does (space AND
+  // conversation must be the caller's) instead of relying on RLS
+  // alone, and report honestly whether a link was actually removed.
+  const { data: space, error: spaceError } = await caller.client
+    .from("spaces")
+    .select("id")
+    .eq("user_id", caller.userId)
+    .eq("id", spaceId)
+    .maybeSingle();
+  if (spaceError || !space) {
+    return spacesError(404, "That Space does not exist.");
+  }
+
+  const { data: conversation, error: convError } = await caller.client
+    .from("conversations")
+    .select("id")
+    .eq("user_id", caller.userId)
+    .eq("id", conversationId)
+    .maybeSingle();
+  if (convError || !conversation) {
+    return spacesError(404, "That conversation does not exist.");
+  }
+
+  const { data: removedRows, error } = await caller.client
     .from("space_conversations")
     .delete()
     .eq("space_id", spaceId)
-    .eq("conversation_id", conversationId);
+    .eq("conversation_id", conversationId)
+    .select("space_id");
   if (error) {
-    console.error("Space unlink failed:", error);
+    logApiError(
+      "spaces/conversations",
+      caller.userId,
+      "unlink-failed",
+      error
+    );
     return spacesError(500, "Could not remove the chat. Try again.");
   }
 
-  return NextResponse.json({ removed: true });
+  return NextResponse.json({ removed: (removedRows?.length ?? 0) > 0 });
 }
