@@ -1,14 +1,14 @@
 import { randomUUID } from "node:crypto";
 
-import type { GeneratedProject } from "@/lib/project/project-schema";
-import { LocalDockerSandboxProvider } from "@/lib/sandbox/providers/local-docker";
-import { validateSandboxProject } from "@/lib/sandbox/validation";
+import type { GeneratedProject } from "../project/project-schema.ts";
+import { LocalDockerSandboxProvider } from "./providers/local-docker.ts";
+import { validateSandboxProject } from "./validation.ts";
 import type {
   SandboxProject,
   SandboxProvider,
   SandboxResult,
   SandboxStatus,
-} from "@/lib/sandbox/types";
+} from "./types.ts";
 
 export class SandboxManager {
   private readonly provider: SandboxProvider;
@@ -25,16 +25,23 @@ export class SandboxManager {
       : "failed";
   }
 
-  private buildSandbox(project: GeneratedProject): SandboxProject {
+  private buildSandbox(
+    project: GeneratedProject,
+    ownerId?: string | null
+  ): SandboxProject {
     return {
       id: randomUUID(),
+      ownerId: ownerId ?? null,
       project,
       status: "created",
       createdAt: new Date().toISOString(),
     };
   }
 
-  async create(project: GeneratedProject): Promise<SandboxResult & { sandbox?: SandboxProject }> {
+  async create(
+    project: GeneratedProject,
+    ownerId?: string | null
+  ): Promise<SandboxResult & { sandbox?: SandboxProject }> {
     const validation = validateSandboxProject(project);
 
     if (!validation.ok) {
@@ -46,7 +53,7 @@ export class SandboxManager {
       };
     }
 
-    const sandbox = this.buildSandbox(validation.project);
+    const sandbox = this.buildSandbox(validation.project, ownerId);
     this.sandboxes.set(sandbox.id, sandbox);
 
     const result = await this.provider.create(validation.project);
@@ -66,8 +73,28 @@ export class SandboxManager {
     };
   }
 
-  async getStatus(id: string): Promise<SandboxResult & { sandbox?: SandboxProject }> {
+  /**
+   * Owner gate (audit Lane B): a sandbox bound to an owner at
+   * create time answers only to that owner — a missing or foreign
+   * ownerId reads as "not found", never as a permission hint.
+   * Unbound sandboxes (created without an ownerId, the pre-binding
+   * route shape) keep working until the route passes the id.
+   */
+  private ownedSandbox(
+    id: string,
+    ownerId?: string | null
+  ): SandboxProject | undefined {
     const sandbox = this.sandboxes.get(id);
+    if (!sandbox) return undefined;
+    if (sandbox.ownerId && sandbox.ownerId !== ownerId) return undefined;
+    return sandbox;
+  }
+
+  async getStatus(
+    id: string,
+    ownerId?: string | null
+  ): Promise<SandboxResult & { sandbox?: SandboxProject }> {
+    const sandbox = this.ownedSandbox(id, ownerId);
 
     if (!sandbox) {
       return {
@@ -90,8 +117,11 @@ export class SandboxManager {
     };
   }
 
-  async stop(id: string): Promise<SandboxResult & { sandbox?: SandboxProject }> {
-    const sandbox = this.sandboxes.get(id);
+  async stop(
+    id: string,
+    ownerId?: string | null
+  ): Promise<SandboxResult & { sandbox?: SandboxProject }> {
+    const sandbox = this.ownedSandbox(id, ownerId);
 
     if (!sandbox) {
       return {
@@ -114,8 +144,11 @@ export class SandboxManager {
     };
   }
 
-  async destroy(id: string): Promise<SandboxResult & { sandbox?: SandboxProject }> {
-    const sandbox = this.sandboxes.get(id);
+  async destroy(
+    id: string,
+    ownerId?: string | null
+  ): Promise<SandboxResult & { sandbox?: SandboxProject }> {
+    const sandbox = this.ownedSandbox(id, ownerId);
 
     if (!sandbox) {
       return {
