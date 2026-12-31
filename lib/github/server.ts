@@ -10,6 +10,8 @@
  * BUILD_LOG.md); without them the auth routes answer 503.
  */
 
+import { createHmac, timingSafeEqual } from "node:crypto";
+
 import {
   checkImportCaps,
   isImportablePath,
@@ -20,6 +22,14 @@ import {
 export const GITHUB_TOKEN_COOKIE = "anvix_github_token";
 export const GITHUB_OAUTH_STATE_COOKIE = "anvix_github_oauth_state";
 export const GITHUB_TOKEN_MAX_AGE_SECONDS = 90 * 24 * 60 * 60;
+// Audit 2026-12-31 H2: the token cookie used to be scoped to
+// /api/github, so browsers never sent it to /api/chat or
+// /api/mcp/connections, which also read it — the MCP OAuth fallback
+// was dead. Scope it to /api (still never sent to pages/assets).
+export const GITHUB_TOKEN_COOKIE_PATH = "/api";
+// Pre-fix scope; disconnect/status clear this too so a stale cookie
+// from before the path change cannot linger.
+export const GITHUB_TOKEN_COOKIE_LEGACY_PATH = "/api/github";
 
 /** Read one cookie value from a Cookie header. */
 export function readCookie(
@@ -34,8 +44,86 @@ export function readCookie(
   return null;
 }
 
-export function getGitHubTokenFromRequest(req: Request): string | null {
-  return readCookie(req.headers.get("cookie"), GITHUB_TOKEN_COOKIE);
+/**
+ * Audit 2026-12-31 (security M2): the token cookie is bound to the
+ * ANVIX user who connected GitHub. The cookie value is a signed
+ * envelope `v1.<base64url(userId)>.<base64url(token)>.<hmac-hex>`
+ * (HMAC-SHA256 keyed by the GitHub OAuth client secret, the same
+ * secret that signs the OAuth state). On a shared browser, a second
+ * ANVIX account presenting the first user's cookie gets null — the
+ * token is never usable by anyone but its owner. Legacy plain-token
+ * cookies (pre-binding) are rejected: the user reconnects once.
+ * `key` is a test seam; routes omit it and use the env secret.
+ */
+export function encodeGitHubTokenCookie(
+  userId: string,
+  token: string,
+  key: string | null = process.env.GITHUB_OAUTH_CLIENT_SECRET?.trim() ||
+    null
+): string | null {
+  if (!key || !userId || !token) return null;
+  const body = `v1.${Buffer.from(userId, "utf8").toString("base64url")}.${Buffer.from(token, "utf8").toString("base64url")}`;
+  const sig = createHmac("sha256", key).update(body).digest("hex");
+  return `${body}.${sig}`;
+}
+
+export function decodeGitHubTokenCookie(
+  value: string | null,
+  expectedUserId: string | null | undefined,
+  key: string | null = process.env.GITHUB_OAUTH_CLIENT_SECRET?.trim() ||
+    null
+): string | null {
+  // Fail closed: without a verified caller id there is nobody to
+  // bind against, so the token is never handed out.
+  if (!key || !value || !expectedUserId) return null;
+  const parts = value.split(".");
+  if (parts.length !== 4 || parts[0] !== "v1") return null;
+  const body = parts.slice(0, 3).join(".");
+  const expected = createHmac("sha256", key).update(body).digest("hex");
+  const sigBuf = Buffer.from(parts[3], "utf8");
+  const expectedBuf = Buffer.from(expected, "utf8");
+  if (
+    sigBuf.length !== expectedBuf.length ||
+    !timingSafeEqual(sigBuf, expectedBuf)
+  ) {
+    return null;
+  }
+  try {
+    const userId = Buffer.from(parts[1], "base64url").toString("utf8");
+    if (userId !== expectedUserId) return null;
+    const token = Buffer.from(parts[2], "base64url").toString("utf8");
+    return token || null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The caller's GitHub OAuth token, or null. `userId` must be the
+ * verified ANVIX user id of the current caller — omitting it (or a
+ * cookie bound to a different user) returns null, fail-closed.
+ */
+/**
+ * Serialized Set-Cookie headers clearing the token cookie at BOTH
+ * the current /api scope and the pre-fix /api/github scope. Raw
+ * headers because NextResponse.cookies.set() keeps one cookie per
+ * name — a second set() would silently replace the first.
+ */
+export function githubTokenCookieClearHeaders(secure: boolean): string[] {
+  return [GITHUB_TOKEN_COOKIE_PATH, GITHUB_TOKEN_COOKIE_LEGACY_PATH].map(
+    (path) =>
+      `${GITHUB_TOKEN_COOKIE}=; Path=${path}; Max-Age=0; HttpOnly; SameSite=Lax${secure ? "; Secure" : ""}`
+  );
+}
+
+export function getGitHubTokenFromRequest(
+  req: Request,
+  userId?: string | null
+): string | null {
+  return decodeGitHubTokenCookie(
+    readCookie(req.headers.get("cookie"), GITHUB_TOKEN_COOKIE),
+    userId
+  );
 }
 
 interface GitHubErrorBody {
