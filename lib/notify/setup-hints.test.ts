@@ -93,22 +93,36 @@ test("P2-30/33: no live file points at the deleted notifications.sql", () => {
     [],
     `deleted ${DELETED_NOTIFICATIONS} still referenced: ${JSON.stringify(hits)}`
   );
-  // The corrected target is named in every hint that used to name it.
-  for (const rel of [
-    "app/api/notifications/telegram/link-code/route.ts",
-    "app/api/notifications/telegram/send-test/route.ts",
-    "app/api/push/send/route.ts",
-    "app/api/push/subscribe/route.ts",
-    "app/api/push/unsubscribe/route.ts",
-    "lib/notify/auth.ts",
-    "docs/notifications.md",
-    ".env.example",
-  ]) {
+  // Operator-facing files still name the corrected target.
+  for (const rel of ["lib/notify/auth.ts", "docs/notifications.md", ".env.example"]) {
     assert.ok(
       read(rel).includes(
         "supabase/migrations/0015_notifications_reconciliation.sql"
       ),
       `${rel} must name the 0015 migration`
+    );
+  }
+  // User-facing routes answer with honest copy instead (audit
+  // 2026-12-31 L2: internal migration/env names removed from user
+  // view) — pin the exact honest strings and keep internals out.
+  const honestCopy: Record<string, string> = {
+    "app/api/notifications/telegram/link-code/route.ts":
+      "Telegram notifications are not set up on this deployment yet.",
+    "app/api/notifications/telegram/send-test/route.ts":
+      "Telegram notifications are not set up on this deployment yet.",
+    "app/api/push/send/route.ts":
+      "Push notifications are not set up on this deployment yet.",
+    "app/api/push/subscribe/route.ts":
+      "Push notifications are not set up on this deployment yet.",
+    "app/api/push/unsubscribe/route.ts":
+      "Push notifications are not set up on this deployment yet.",
+  };
+  for (const [rel, copy] of Object.entries(honestCopy)) {
+    const source = read(rel);
+    assert.ok(source.includes(copy), `${rel} must keep the honest setup copy`);
+    assert.ok(
+      !source.includes("supabase/migrations"),
+      `${rel} must not name internal migrations to users`
     );
   }
 });
@@ -120,11 +134,17 @@ test("P2-30/33: no live file points at the deleted byok-usage.sql", () => {
     [],
     `deleted ${DELETED_BYOK_USAGE} still referenced: ${JSON.stringify(hits)}`
   );
+  // Settings is user-facing: the BYOK hint no longer names the
+  // internal migration (audit L2). Pin that internals stay out
+  // while the BYOK section itself still exists.
+  const settings = read("app/settings/page.tsx");
   assert.ok(
-    read("app/settings/page.tsx").includes(
-      "supabase/migrations/0017_usage_meter.sql"
-    ),
-    "settings BYOK hint must name the 0017 migration"
+    !settings.includes("supabase/migrations"),
+    "settings must not name internal migrations to users"
+  );
+  assert.ok(
+    settings.includes("byok-settings"),
+    "settings BYOK section must still exist"
   );
 });
 
@@ -141,12 +161,18 @@ test("P2-30/33: no live file points at the deleted research-runs file", () => {
       `${rel} must name the 0013 migration`
     );
   }
-  // The user-facing 503 names the corrected file, not the old one.
+  // The user-facing 503 is honest copy with no internal names
+  // (audit L2); the operator comment still names the file (above).
+  const researchServer = read("lib/research-server.ts");
   assert.ok(
-    read("lib/research-server.ts").includes(
-      "Run supabase/migrations/0013_research_runs.sql in Supabase first."
+    researchServer.includes(
+      "Deep research is not set up on this deployment yet."
     ),
-    "research 503 must name the 0013 migration"
+    "research 503 must keep the honest copy"
+  );
+  assert.ok(
+    !researchServer.includes("Run supabase/migrations/0013"),
+    "research 503 must not instruct users to run a migration"
   );
 });
 
@@ -169,11 +195,15 @@ test("P2-30/33: no live file points at the deleted chat-organization file", () =
 
 test("P2-30/33: schema.sql survives only as the documented pointer note", () => {
   const hits = occurrences(POINTER_SCHEMA);
-  assert.deepEqual(
-    hits.map((h) => `${h.file}:${h.line}`),
-    [`${join(ROOT, "supabase", "README.md")}:41`],
+  // Exactly one surviving mention, in the supabase README pointer
+  // note (line number moves as migrations are added — pin the
+  // file and the wording, not the line).
+  assert.equal(
+    hits.length,
+    1,
     `supabase/schema.sql must appear only in the supabase/README pointer note, found: ${JSON.stringify(hits)}`
   );
+  assert.equal(hits[0].file, join(ROOT, "supabase", "README.md"));
   assert.ok(
     hits[0].text.includes("is a pointer to `0001_base.sql`"),
     "the surviving mention must say the file runs nothing"
@@ -192,11 +222,16 @@ test("P2-30/33: schema.sql survives only as the documented pointer note", () => 
     read("lib/api-keys.ts").includes("supabase/migrations/0001_base.sql"),
     "api-keys comment must name 0001 as the verify_api_key home"
   );
+  // The api-keys error is user-facing: honest copy, no internal
+  // migration name (audit L2).
+  const apiKeys = read("lib/api-keys.ts");
   assert.ok(
-    read("lib/api-keys.ts").includes(
-      "run supabase/migrations/0018_missing_schema_sections.sql first"
-    ),
-    "api-keys error must name 0018 (the live-apply file for api_keys)"
+    apiKeys.includes("Could not create an API key. Please try again."),
+    "api-keys error must keep the honest copy"
+  );
+  assert.ok(
+    !apiKeys.includes("0018_missing_schema_sections"),
+    "api-keys error must not name internal migrations to users"
   );
   for (const rel of [
     "lib/google/connections.ts",
