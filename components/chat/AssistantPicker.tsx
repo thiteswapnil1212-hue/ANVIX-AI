@@ -22,6 +22,7 @@ import {
   topTopicLabels,
 } from "@/lib/personalisation-signals";
 import { Button } from "@/components/ui/button";
+import { handleMenuKeyDown } from "@/hooks/useMenuKeyboard";
 
 /**
  * Assistant picker (P2 rebuild) — replaces the native <select> that
@@ -277,6 +278,7 @@ export default function AssistantPicker({
             shadow-popover
           "
           role="listbox"
+          onKeyDown={handleMenuKeyDown}
           aria-label="Choose an assistant"
         >
           <button
@@ -285,7 +287,7 @@ export default function AssistantPicker({
             aria-selected={value === "none"}
             onClick={() => pick("none")}
             className="
-              flex w-full items-center justify-between gap-3
+              flex min-h-11 w-full items-center justify-between gap-3
               rounded-lg px-2.5 py-2 text-left
               text-sm font-medium transition-colors
               hover:bg-fill-strong
@@ -318,7 +320,7 @@ export default function AssistantPicker({
                     aria-selected={value === optionValue}
                     onClick={() => pick(optionValue)}
                     className="
-                      flex w-full items-center justify-between gap-3
+                      flex min-h-11 w-full items-center justify-between gap-3
                       rounded-lg px-2.5 py-2 text-left
                       text-sm font-medium transition-colors
                       hover:bg-fill-strong
@@ -360,7 +362,7 @@ export default function AssistantPicker({
                     aria-selected={value === optionValue}
                     onClick={() => pick(optionValue)}
                     className="
-                      flex w-full items-center justify-between gap-3
+                      flex min-h-11 w-full items-center justify-between gap-3
                       rounded-lg px-2.5 py-2 text-left
                       text-sm font-medium transition-colors
                       hover:bg-fill-strong
