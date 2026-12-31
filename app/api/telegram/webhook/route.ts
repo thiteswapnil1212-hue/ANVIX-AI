@@ -1,3 +1,5 @@
+import { timingSafeEqual } from "node:crypto";
+
 import { NextResponse } from "next/server";
 import { serviceSupabase } from "@/lib/supabase/server";
 import {
@@ -91,7 +93,14 @@ export async function POST(request: Request) {
     );
   }
   const header = request.headers.get("x-telegram-bot-api-secret-token");
-  if (header !== secret) {
+  // Audit 2026-12-31 L1: constant-time compare (like the cron route),
+  // not !==, so the secret cannot be guessed byte-by-byte by timing.
+  const headerBuf = Buffer.from(header ?? "", "utf8");
+  const secretBuf = Buffer.from(secret, "utf8");
+  const secretMatches =
+    headerBuf.length === secretBuf.length &&
+    timingSafeEqual(headerBuf, secretBuf);
+  if (!secretMatches) {
     return NextResponse.json({ error: "Forbidden." }, { status: 401 });
   }
 
