@@ -2,6 +2,7 @@ import { enforceRateLimit, resolveRateLimitKey } from "@/lib/rate-limit";
 import { requireAuthedServerContext } from "@/lib/supabase/server-auth";
 import { callerIdentity, recordUsage } from "@/lib/usage/meter";
 import { flushUsageInBackground } from "@/lib/usage/server-flush";
+import { enforceDailyAllowance } from "../../_lib/daily-allowance";
 
 import { GoogleGenerativeAI } from "@google/generative-ai";
 
@@ -118,6 +119,15 @@ export async function POST(req: Request) {
   // Quota meter: count this build before streaming starts, like the
   // chat route counts before generating. Best-effort flush — see the
   // image route.
+  // Daily free allowance (audit U1): enforced before the attempt
+  // is recorded. This route always runs on the shared key.
+  const overAllowance = await enforceDailyAllowance(
+    authed.client,
+    authed.userId,
+    "build"
+  );
+  if (overAllowance) return overAllowance;
+
   recordUsage(
     "build",
     callerIdentity(await resolveRateLimitKey(req, "build"))
