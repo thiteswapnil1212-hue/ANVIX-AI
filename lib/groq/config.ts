@@ -28,17 +28,19 @@
  * CURRENT CHAIN (verified against Groq's own reasoning docs,
  * console.groq.com/docs/reasoning, crawled 2026-11-28, and its
  * deprecations page): primary `openai/gpt-oss-120b` — Groq's own
- * repeatedly recommended replacement for reasoning workloads — and
- * secondary `qwen/qwen3.8-27b`, the successor of qwen3.6-27b with
- * thinking modes. Both accept `reasoning_effort` low/medium/high
+ * repeatedly recommended replacement for reasoning workloads —
+ * then `openai/gpt-oss-20b`, then `qwen/qwen3.8-27b` (R10 order,
+ * see GROQ_DEEP_MODEL_CHAIN below: Qwen is Preview, so the
+ * production 20B sits ahead of it even though Qwen out-reasons
+ * it). All three accept `reasoning_effort` low/medium/high
  * (Groq docs), so the thinking toggle now maps onto the Groq leg
- * instead of being ignored. The leg tries the primary, then the
- * secondary on ANY pre-emit failure (including a future 400
+ * instead of being ignored. The leg tries each model in order on
+ * ANY pre-emit failure (including a future 400
  * `model_decommissioned`), then the Gemini chain — so one future
  * decommission can never silently kill the leg again.
  *
- * THIRD MEMBER (reasoning-quality lane, option 6, 2026-11-29):
- * `openai/gpt-oss-20b`, after Qwen. Re-checked against Groq's OWN
+ * 20B MEMBER (reasoning-quality lane, option 6, 2026-11-29):
+ * `openai/gpt-oss-20b`. Re-checked against Groq's OWN
  * models page (console.groq.com/docs/models, crawled 2026-11-29):
  * production table (not preview), 1000 tok/s, 65,536 max completion
  * tokens — exactly as the plan stated, so the option proceeded.
@@ -47,9 +49,13 @@
  * weaker (20B vs 120B) — its role is a fallback, not a primary.
  * It matters because Qwen is a PREVIEW model ("intended for
  * evaluation purposes only and should not be used in production
- * environments as they may be discontinued at short notice"): if
- * Qwen disappears without notice, the chain keeps a second
- * fallback instead of dropping to one model. It is also the fastest
+ * environments as they may be discontinued at short notice"):
+ * Qwen is kept THIRD with that documented risk (audit M10
+ * decision: a Preview model that only runs after two production
+ * models fail cannot take the leg down with it, and dropping it
+ * would lose the strongest fallback). If Qwen disappears without
+ * notice, the chain keeps a second fallback instead of dropping
+ * to one model. The 20B is also the fastest
  * model on the page, so as a last resort it still answers quickly.
  *
  * The Groq leg is Deep-mode only and opt-in by key: without
@@ -200,7 +206,7 @@ export type GroqDeepEligibility = {
 /**
  * Whether Deep mode should try Groq first. All three must hold:
  * mode is Deep, a Groq key is configured, and the request carries no
- * attachments — both chain models are text-only, so an image/PDF
+ * attachments — all three chain models are text-only, so an image/PDF
  * message stays on the Gemini path, which handles inline data parts.
  * Fast/Smart never try Groq.
  */
