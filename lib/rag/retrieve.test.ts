@@ -80,7 +80,7 @@ class FakeBuilder {
 
   private rows(): Row[] {
     if (this.table === "spaces") {
-      return this.db.spaces.map((id) => ({ id }));
+      return this.db.spaces.map((id) => ({ id, user_id: "user-1" }));
     }
     return this.db.documents;
   }
@@ -153,7 +153,7 @@ function document(
   spaceId: string | null,
   status = "ready"
 ): Row {
-  return { id, title: `Doc ${id}`, space_id: spaceId, status };
+  return { id, title: `Doc ${id}`, space_id: spaceId, status, user_id: "user-1" };
 }
 
 test("scoped retrieval passes the space filter and returns in-scope chunks", async () => {
@@ -171,6 +171,7 @@ test("scoped retrieval passes the space filter and returns in-scope chunks", asy
     spaceId: SPACE_A,
     query: "what is the sync code?",
     apiKey: "test-key",
+    userId: "user-1",
     embedQueryFn: stubEmbedding,
   });
   assert.ok(result);
@@ -210,6 +211,7 @@ test("fallback: the code-side filter still drops out-of-scope rows (A4 item 19)"
     spaceId: SPACE_A,
     query: "what is the sync code?",
     apiKey: "test-key",
+    userId: "user-1",
     embedQueryFn: stubEmbedding,
   });
   assert.ok(result);
@@ -234,6 +236,7 @@ test("out-of-scope rows are dropped even when the scoped call returns them", asy
     spaceId: SPACE_A,
     query: "what is the sync code?",
     apiKey: "test-key",
+    userId: "user-1",
     embedQueryFn: stubEmbedding,
   });
   assert.equal(result, null);
@@ -252,6 +255,7 @@ test("a foreign space returns null without an embedding call", async () => {
     spaceId: "space-other",
     query: "what is the sync code?",
     apiKey: "test-key",
+    userId: "user-1",
     embedQueryFn: async () => {
       embedded = true;
       return stubEmbedding();
@@ -275,6 +279,7 @@ test("no ready documents in scope returns null without an embedding call", async
     spaceId: SPACE_A,
     query: "what is the sync code?",
     apiKey: "test-key",
+    userId: "user-1",
     embedQueryFn: async () => {
       embedded = true;
       return stubEmbedding();
@@ -297,6 +302,7 @@ test("global scope passes a null space filter and returns unscoped docs", async 
     spaceId: null,
     query: "what is in the global docs?",
     apiKey: "test-key",
+    userId: "user-1",
     embedQueryFn: stubEmbedding,
   });
   assert.ok(result);
@@ -305,4 +311,27 @@ test("global scope passes a null space filter and returns unscoped docs", async 
     result.chunks.map((entry) => entry.documentId),
     [DOC_A]
   );
+});
+
+test("no userId fails closed: no retrieval, no embedding call", async () => {
+  const db: FakeDb = {
+    spaces: [SPACE_A],
+    documents: [document(DOC_A, SPACE_A)],
+    rpcScopedRows: [chunk("c1", DOC_A, "ZOR-4417 is the sync code.", 0.9)],
+    rpcUnscopedRows: [],
+    rpcCalls: [],
+  };
+  let embedded = false;
+  const result = await retrieveRagContext(createFakeClient(db), {
+    spaceId: SPACE_A,
+    query: "what is the sync code?",
+    apiKey: "test-key",
+    embedQueryFn: async () => {
+      embedded = true;
+      return stubEmbedding();
+    },
+  });
+  assert.equal(result, null);
+  assert.equal(embedded, false);
+  assert.equal(db.rpcCalls.length, 0);
 });
