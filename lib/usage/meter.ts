@@ -86,6 +86,14 @@ export function buildQuotaMeter(scope: UsageScope, used: number): QuotaMeter {
   };
 }
 
+/** Enforcement helper for routes (audit U1): true when today's
+ * used count has reached the daily allowance for the scope.
+ * Routes (Lane A/B) call this before the provider call for
+ * shared-key callers; BYOK callers are exempt by route policy. */
+export function isOverDailyAllowance(scope: UsageScope, usedToday: number): boolean {
+  return Math.max(0, Math.floor(usedToday)) >= DAILY_FREE_ALLOWANCE[scope];
+}
+
 export function buildQuotaMeters(
   usedByScope: Record<UsageScope, number>
 ): QuotaMeter[] {
@@ -112,7 +120,19 @@ export function utcDayIso(date: Date = new Date()): string {
  */
 export function callerIdentity(rateLimitKey: string): string {
   const rest = rateLimitKey.split(":").slice(1).join(":");
-  return rest || rateLimitKey;
+  const identity = rest || rateLimitKey;
+  // Raw IPs must not be stored in usage_events (audit): hash the
+  // IP part. User ids are already pseudonymous UUIDs.
+  if (identity.startsWith("ip:")) {
+    let hash = 0x811c9dc5;
+    const ip = identity.slice(3);
+    for (let i = 0; i < ip.length; i++) {
+      hash ^= ip.charCodeAt(i);
+      hash = Math.imul(hash, 0x01000193);
+    }
+    return `ip:h${(hash >>> 0).toString(16)}`;
+  }
+  return identity;
 }
 
 // ------------------------------------------------------- in-memory staging
@@ -123,7 +143,10 @@ interface StagingBucket {
   hourStart: string;
   count: number;
   flushed: number;
+  /** Count claimed by an in-flight flush (double-count guard). */
+  claimed: number;
 }
+const MAX_STAGING_BUCKETS = 5000;
 
 const staging = new Map<string, StagingBucket>();
 
@@ -147,12 +170,25 @@ export function recordUsage(
   if (bucket) {
     bucket.count += 1;
   } else {
+    // Bound the staging Map (audit): evict fully-flushed/oldest.
+    if (staging.size >= MAX_STAGING_BUCKETS) {
+      for (const [k, b] of staging) {
+        if (b.count - b.flushed - b.claimed <= 0) staging.delete(k);
+        if (staging.size < MAX_STAGING_BUCKETS) break;
+      }
+      while (staging.size >= MAX_STAGING_BUCKETS) {
+        const oldest = staging.keys().next().value;
+        if (oldest === undefined) break;
+        staging.delete(oldest);
+      }
+    }
     staging.set(key, {
       callerKey,
       scope,
       hourStart,
       count: 1,
       flushed: 0,
+      claimed: 0,
     });
   }
 }
@@ -281,9 +317,13 @@ export async function flushUsageBuckets(
   lastFlushAttemptMs = nowMs;
 
   let flushedBuckets = 0;
-  for (const bucket of staging.values()) {
-    const pending = bucket.count - bucket.flushed;
-    if (pending <= 0) continue;
+  for (const [key, bucket] of [...staging.entries()]) {
+    const pending = bucket.count - bucket.flushed - bucket.claimed;
+    if (pending <= 0) {
+      if (bucket.count - bucket.flushed <= 0 && bucket.claimed === 0) staging.delete(key);
+      continue;
+    }
+    bucket.claimed += pending;
 
     let ok = false;
     try {
@@ -297,6 +337,7 @@ export async function flushUsageBuckets(
       ok = false;
     }
 
+    bucket.claimed -= pending;
     if (!ok) {
       // Table/RPC missing (or DB down): stop trying for a while.
       unavailableUntilMs = nowMs + FLUSH_BACKOFF_MS;
@@ -305,6 +346,7 @@ export async function flushUsageBuckets(
 
     bucket.flushed += pending;
     flushedBuckets += 1;
+    if (bucket.count - bucket.flushed <= 0) staging.delete(key);
   }
 
   return { flushedBuckets, skipped: false };
@@ -345,11 +387,13 @@ export async function flushUsageBucketNow(
 ): Promise<FlushSingleBucketResult> {
   if (nowMs < unavailableUntilMs) return { flushed: false, skipped: true };
 
-  const bucket = staging.get(bucketKey(callerKey, scope, hourStart));
-  const pending = bucket ? bucket.count - bucket.flushed : 0;
+  const key = bucketKey(callerKey, scope, hourStart);
+  const bucket = staging.get(key);
+  const pending = bucket ? bucket.count - bucket.flushed - bucket.claimed : 0;
   if (!bucket || pending <= 0) {
     return { flushed: false, skipped: false };
   }
+  bucket.claimed += pending;
 
   let ok = false;
   try {
@@ -363,6 +407,7 @@ export async function flushUsageBucketNow(
     ok = false;
   }
 
+  bucket.claimed -= pending;
   if (!ok) {
     // Same backoff as the bulk flush: stop trying for a while.
     unavailableUntilMs = nowMs + FLUSH_BACKOFF_MS;
@@ -370,5 +415,6 @@ export async function flushUsageBucketNow(
   }
 
   bucket.flushed += pending;
+  if (bucket.count - bucket.flushed <= 0) staging.delete(key);
   return { flushed: true, skipped: false };
 }
