@@ -92,6 +92,10 @@ export async function loadSharedChat(
     .from("conversations")
     .select("id, title, preview")
     .eq("id", share.resource_id)
+    // Defence in depth (audit Lane B): service-role bypasses RLS,
+    // so pin the resource to the share owner here too — a share row
+    // pointing at someone else's chat must load nothing.
+    .eq("user_id", share.owner_id)
     .maybeSingle();
 
   if (error || !conversation) {
@@ -141,6 +145,7 @@ export async function loadSharedProject(
     .from("projects")
     .select("id, name, framework, files, prompt")
     .eq("id", share.resource_id)
+    .eq("user_id", share.owner_id)
     .maybeSingle();
 
   if (error || !data) {
