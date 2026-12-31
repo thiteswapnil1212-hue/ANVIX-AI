@@ -17,6 +17,7 @@ import {
   getBearerToken,
   verifyAccessToken,
 } from "@/lib/supabase/server";
+import { saveOwnByokKey } from "@/lib/byok/save-key";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -162,30 +163,23 @@ export async function POST(request: Request) {
   }
 
   const verifiedAt = new Date().toISOString();
-  // Columns are the live `user_api_keys` shape from migration
-  // 0005_byok_keys.sql (`key_hint`, `is_valid`, `last_validated_at`;
-  // unique on (user_id, provider)).
-  const { error } = await client.from("user_api_keys").upsert(
-    {
-      user_id: userId,
-      provider: "gemini",
-      encrypted_key: encrypted,
-      key_hint: keyLast4(key),
-      is_valid: true,
-      last_validated_at: verifiedAt,
-      updated_at: verifiedAt,
-    },
-    { onConflict: "user_id,provider" }
-  );
-
-  if (error) {
-    if (isMissingTableError(error)) {
+  // Storage switch lives in lib (saveOwnByokKey): migration 0040
+  // dual-path — save_own_byok_key RPC first, legacy upsert only
+  // while the function does not exist; real errors never fall back.
+  const saved = await saveOwnByokKey(client, {
+    userId,
+    provider: "gemini",
+    encryptedKey: encrypted,
+    keyHint: keyLast4(key),
+  });
+  if (!saved.ok) {
+    if (isMissingTableError(saved.error)) {
       return jsonError(
-        "The BYOK tables have not been created in Supabase yet (migration 0005_byok_keys.sql). Your key was verified but not stored.",
+        "Your own key can't be stored on this deployment yet. Your key was verified but not stored.",
         503
       );
     }
-    console.error("[ANVIX BYOK] Failed to store key:", error);
+    console.error("[ANVIX BYOK] Failed to store key:", saved.error);
     return jsonError("Could not store the key. Please try again.", 500);
   }
 
@@ -197,6 +191,12 @@ export async function POST(request: Request) {
 }
 
 export async function DELETE(request: Request) {
+  // Audit 2026-12-31 M5: DELETE was the only BYOK method without a
+  // limiter (also exposed via /api/user-keys re-export). 10/min is
+  // far above legit use (one deliberate revoke click).
+  const limited = await enforceRateLimit(request, "byok-delete", 10, 60_000);
+  if (limited) return limited;
+
   const userId = await requireUserId(request);
   if (!userId) {
     return jsonError("Sign in to manage your API key.", 401);
