@@ -74,7 +74,7 @@ export default function ShareComments({
 
       {comments.length === 0 ? (
         <p className="mt-3 text-xs leading-5 text-zinc-400">
-          No comments yet.
+          No comments yet — be the first to add one below.
         </p>
       ) : (
         <ul className="mt-4 space-y-3">
