@@ -2,8 +2,8 @@ import { NextResponse } from "next/server";
 
 import { enforceRateLimit } from "@/lib/rate-limit";
 import {
-  GITHUB_TOKEN_COOKIE,
   getGitHubTokenFromRequest,
+  githubTokenCookieClearHeaders,
 } from "@/lib/github/server";
 import { requireAuthedServerContext } from "@/lib/supabase/server-auth";
 
@@ -33,7 +33,7 @@ export async function GET(req: Request) {
   if (authed instanceof Response) return authed;
 
   const configured = Boolean(process.env.GITHUB_OAUTH_CLIENT_ID);
-  const token = getGitHubTokenFromRequest(req);
+  const token = getGitHubTokenFromRequest(req, authed.userId);
 
   if (!token) {
     return NextResponse.json({ configured, connected: false });
@@ -51,12 +51,11 @@ export async function GET(req: Request) {
 
     if (!response.ok) {
       const cleared = NextResponse.json({ configured, connected: false });
-      cleared.cookies.set(GITHUB_TOKEN_COOKIE, "", {
-        httpOnly: true,
-        sameSite: "lax",
-        path: "/api/github",
-        maxAge: 0,
-      });
+      for (const header of githubTokenCookieClearHeaders(
+        new URL(req.url).protocol === "https:"
+      )) {
+        cleared.headers.append("Set-Cookie", header);
+      }
       return cleared;
     }
 
