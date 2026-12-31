@@ -10,6 +10,7 @@ import {
 } from "@/lib/chat/chat-export";
 import type { ChatConversation } from "@/lib/chat/chat-state";
 import { Button } from "@/components/ui/button";
+import { handleMenuKeyDown } from "@/hooks/useMenuKeyboard";
 
 /**
  * Single-chat export button (Wave 1 feature 2) — sits in the chat
@@ -89,6 +90,7 @@ export default function ChatExportButton({
       {menuOpen && !disabled ? (
         <div
           role="menu"
+          onKeyDown={handleMenuKeyDown}
           aria-label="Export format"
           className="
             absolute right-0 top-12 z-30 w-64 rounded-xl border
