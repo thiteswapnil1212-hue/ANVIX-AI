@@ -36,22 +36,6 @@ export default function GenerateButton({
       aria-busy={loading}
       className={`group relative mt-6 min-h-14 w-full gap-2.5 overflow-hidden rounded-card border-gold-hover/40 px-6 py-4 font-semibold shadow-card ${interactiveClasses} disabled:border-zinc-800 disabled:bg-zinc-800 disabled:text-zinc-400 disabled:shadow-none`}
     >
-      {/* Subtle shimmer */}
-      {!isDisabled && (
-        <span
-          aria-hidden="true"
-          className="
-            pointer-events-none absolute inset-0
-            -translate-x-full
-            bg-gradient-to-r
-            from-transparent via-white/25 to-transparent
-            transition-transform duration-700
-            group-hover:translate-x-full
-            motion-reduce:hidden
-          "
-        />
-      )}
-
       <span className="relative z-10 inline-flex items-center justify-center gap-2.5">
         {loading ? (
           <>
