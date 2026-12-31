@@ -41,8 +41,8 @@ test("A-P2-3: /api/sandbox returns only the generic error to the client", () => 
     "the catch must not branch on the error's message at all"
   );
   assert.ok(
-    catchBlock.includes("console.error("),
-    "the detail must still be logged server-side"
+    catchBlock.includes("logApiError("),
+    "the detail must still be logged server-side (structured, audit 2026-12-31)"
   );
 });
 
