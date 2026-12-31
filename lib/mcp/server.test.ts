@@ -67,3 +67,14 @@ test("anvix_calendar_create fails honestly when Calendar is not connected", asyn
   assert.equal(result.isError, true);
   await client.close();
 });
+
+
+test("anvix_chat rejects an over-long prompt (M11 cap)", async () => {
+  const client = await linkedClient();
+  const result = await client.callTool({
+    name: "anvix_chat",
+    arguments: { prompt: "x".repeat(20_001) },
+  });
+  assert.equal(result.isError, true);
+  await client.close();
+});
