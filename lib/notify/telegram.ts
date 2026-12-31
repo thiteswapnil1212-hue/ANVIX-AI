@@ -8,8 +8,9 @@ import type { SupabaseClient } from "@supabase/supabase-js";
  *   reports itself as not configured.
  * - `TELEGRAM_BOT_USERNAME` — optional; when set, Settings shows a
  *   one-tap `t.me/<username>?start=<code>` link.
- * - `TELEGRAM_WEBHOOK_SECRET` — optional; when set, the webhook route
- *   rejects calls without the matching
+ * - `TELEGRAM_WEBHOOK_SECRET` — REQUIRED for the webhook: the route
+ *   fails closed without it (audit correction — it is not optional
+ *   in effect) and rejects calls without the matching
  *   `X-Telegram-Bot-Api-Secret-Token` header.
  * - Webhook URL (set once, by the deployer, via the Bot API — see
  *   docs/notifications.md): `https://<site>/api/telegram/webhook`.
@@ -82,6 +83,9 @@ export function chunkTelegramMessage(
   while (rest.length > maxLength) {
     let cut = rest.lastIndexOf("\n", maxLength);
     if (cut <= 0) cut = maxLength;
+    // Never split a surrogate pair (emoji) across chunks.
+    const before = rest.charCodeAt(cut - 1);
+    if (before >= 0xd800 && before <= 0xdbff && cut > 1) cut -= 1;
     chunks.push(rest.slice(0, cut));
     rest = rest.slice(cut).replace(/^\n/, "");
   }
@@ -92,15 +96,34 @@ export function chunkTelegramMessage(
 // Per-chat send throttle (in-memory; per server instance — see the
 // rate-limit.ts header for why that is acceptable at this scale).
 const lastSentAtByChat = new Map<string, number>();
+const MAX_THROTTLE_CHATS = 1000;
+// Per-chat promise chain: concurrent sends to one chat serialise
+// instead of racing the throttle map (audit).
+const chatChains = new Map<string, Promise<void>>();
 
 async function waitForChatSlot(chatId: string): Promise<void> {
-  const now = Date.now();
-  const last = lastSentAtByChat.get(chatId) ?? 0;
-  const waitMs = MIN_MS_BETWEEN_MESSAGES - (now - last);
-  if (waitMs > 0) {
-    await new Promise((resolve) => setTimeout(resolve, waitMs));
+  const prior = chatChains.get(chatId) ?? Promise.resolve();
+  let release!: () => void;
+  const mine = new Promise<void>((resolve) => { release = resolve; });
+  const chained = prior.then(() => mine);
+  chatChains.set(chatId, chained);
+  await prior;
+  try {
+    const now = Date.now();
+    const last = lastSentAtByChat.get(chatId) ?? 0;
+    const waitMs = MIN_MS_BETWEEN_MESSAGES - (now - last);
+    if (waitMs > 0) {
+      await new Promise((resolve) => setTimeout(resolve, waitMs));
+    }
+    if (lastSentAtByChat.size >= MAX_THROTTLE_CHATS && !lastSentAtByChat.has(chatId)) {
+      const oldest = lastSentAtByChat.keys().next().value;
+      if (oldest !== undefined) lastSentAtByChat.delete(oldest);
+    }
+    lastSentAtByChat.set(chatId, Date.now());
+  } finally {
+    release();
+    if (chatChains.get(chatId) === chained) chatChains.delete(chatId);
   }
-  lastSentAtByChat.set(chatId, Date.now());
 }
 
 export type TelegramSendResult =
@@ -196,7 +219,11 @@ export async function sendTelegramToUser(
   let sent = 0;
   for (const chunk of chunkTelegramMessage(text)) {
     const result = await sendTelegramMessage(chatId, chunk);
-    if (!result.ok) return result;
+    if (!result.ok) {
+      // Report partial progress so a caller retry does not blindly
+      // re-send already-delivered chunks (audit).
+      return { ...result, sent } as typeof result & { sent: number };
+    }
     sent += 1;
   }
   return { ok: true, sent };
