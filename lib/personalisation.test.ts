@@ -13,7 +13,6 @@ import {
   matchScore,
   normalizeInterestLabel,
   normalizeInterestLabels,
-  rankItems,
   scoreItem,
 } from "./personalisation.ts";
 import { PROMPT_TEMPLATES } from "./prompt-templates.ts";
@@ -445,31 +444,17 @@ test("scoreItem sinks a dismissed item below an untapped one", () => {
   assert.ok(dismissed < plain);
 });
 
-test("rankItems keeps default order on cold start", () => {
+test("scoreItem: cold start ties at 0; taps lift above a match", () => {
   const items = [
     { id: "a", text: "Cricket match highlights" },
     { id: "b", text: "Rose garden watering guide" },
-    { id: "c", text: "Tomato harvest tips" },
   ];
-  assert.deepEqual(
-    rankItems(items, [], {}).map((item) => item.id),
-    ["a", "b", "c"]
-  );
-});
-
-test("rankItems lifts a tapped item above an untapped match", () => {
-  const items = [
-    { id: "a", text: "Cricket match highlights" },
-    { id: "b", text: "Rose garden watering guide" },
-    { id: "c", text: "Tomato harvest tips" },
-  ];
-  const ranked = rankItems(items, ["cricket"], {
-    b: { count: 5, lastAt: NOW },
-  }, [], NOW);
-  assert.deepEqual(
-    ranked.map((item) => item.id),
-    ["b", "a", "c"]
-  );
+  for (const item of items) {
+    assert.equal(scoreItem({ id: item.id, text: item.text, labels: [], now: NOW }), 0);
+  }
+  const tapped = scoreItem({ id: "b", text: items[1].text, labels: ["cricket"], usage: { count: 5, lastAt: NOW }, now: NOW });
+  const matched = scoreItem({ id: "a", text: items[0].text, labels: ["cricket"], now: NOW });
+  assert.ok(tapped > matched);
 });
 
 // ---------------------------------------------------------- fresh feed (v5)
