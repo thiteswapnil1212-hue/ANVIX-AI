@@ -141,7 +141,7 @@ export default function RagDocumentsSection() {
 
   if (authLoading) {
     return (
-      <p className="text-sm leading-6 text-zinc-400">
+      <p role="status" className="text-sm leading-6 text-zinc-400">
         Loading your documents…
       </p>
     );
@@ -157,7 +157,7 @@ export default function RagDocumentsSection() {
 
   if (loading) {
     return (
-      <p className="text-sm leading-6 text-zinc-400">
+      <p role="status" className="text-sm leading-6 text-zinc-400">
         Loading your documents…
       </p>
     );
@@ -226,7 +226,7 @@ export default function RagDocumentsSection() {
       {documents.length === 0 ? (
         <>
           <EmptyStateArt kind="documents" />
-          <p className="text-sm text-zinc-400">No documents yet.</p>
+          <p className="text-sm text-zinc-400">No documents yet. Upload one above, then ask ANVIX about it in chat.</p>
         </>
       ) : (
         <ul>
