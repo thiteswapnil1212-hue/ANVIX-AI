@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 import { serviceSupabase } from "./supabase/server.ts";
+import { tryRpc } from "./supabase/rpc-fallback.ts";
 import {
   API_KEY_DAILY_CAP,
   API_KEY_RATE_LIMIT_PER_MIN,
@@ -30,7 +31,6 @@ import {
 
 export const API_KEY_PREFIX = "anvix_live_";
 const KEY_BYTES = 32;
-const DEFAULT_SCOPES = ["chat"];
 // H-31: values live in lib/ui-limits.ts (client-safe) so UI copy
 // renders the same numbers the backend enforces.
 export const DEFAULT_RATE_LIMIT_PER_MIN = API_KEY_RATE_LIMIT_PER_MIN;
@@ -102,6 +102,9 @@ export async function createApiKey(
 ): Promise<CreateApiKeyResult> {
   const trimmedName = name.trim() || "Default key";
   const key = generateApiKey();
+  // Migration 0040: insert ONLY the owner-writable columns —
+  // scopes/caps come from column defaults + the 0039 guard
+  // trigger, and inserting them is revoked after 0040.
   const { data, error } = await client
     .from("api_keys")
     .insert({
@@ -109,9 +112,6 @@ export async function createApiKey(
       key_hash: hashApiKey(key),
       key_prefix: keyDisplayPrefix(key),
       name: trimmedName,
-      scopes: DEFAULT_SCOPES,
-      rate_limit_per_min: DEFAULT_RATE_LIMIT_PER_MIN,
-      daily_cap: DEFAULT_DAILY_CAP,
     })
     .select(
       "id, user_id, key_prefix, name, scopes, rate_limit_per_min, daily_cap, last_used_at, created_at, revoked_at"
@@ -121,8 +121,8 @@ export async function createApiKey(
   if (error || !data) {
     return {
       success: false,
-      error:
-        "Could not create an API key. The api_keys table may not be set up yet — run supabase/migrations/0018_missing_schema_sections.sql first.",
+      // Honest user copy, no internal migration names (audit L2).
+      error: "Could not create an API key. Please try again.",
     };
   }
   const row = data as Record<string, unknown>;
@@ -171,12 +171,22 @@ export async function listApiKeys(
   }));
 }
 
-/** Revoke one of the user's keys. Returns false when not found / not owned. */
+/**
+ * Revoke one of the user's keys. Returns false when not found /
+ * not owned. Migration 0040 dual-path: `revoke_own_api_key` RPC
+ * first (direct revoked_at updates are revoked there); the legacy
+ * update runs only while the function does not exist yet.
+ */
 export async function revokeApiKey(
   client: SupabaseClient,
   userId: string,
   keyId: string
 ): Promise<boolean> {
+  const rpc = await tryRpc(client, "revoke_own_api_key", {
+    p_key_id: keyId,
+  });
+  if (rpc.ok) return rpc.data === true;
+  if (!rpc.notFound) return false;
   const { data, error } = await client
     .from("api_keys")
     .update({ revoked_at: new Date().toISOString() })
@@ -211,9 +221,19 @@ export function extractApiKey(request: Request): string | null {
  */
 export async function verifyApiKey(
   key: string,
-  client: SupabaseClient | null = anonClient()
+  client?: SupabaseClient | null
 ): Promise<VerifiedApiKey | null> {
-  if (!key.startsWith(API_KEY_PREFIX) || !client) return null;
+  // Migration 0040 revokes anon/authenticated EXECUTE on
+  // verify_api_key — verification must run through the
+  // service-role client. Prefer it whenever configured; without
+  // it, fall back to the anon client, which works pre-0040 and
+  // fails closed (permission error -> null) after. Confirm
+  // SUPABASE_SERVICE_ROLE_KEY in production BEFORE applying 0040,
+  // or the public API stops accepting keys.
+  const verifyClient =
+    client !== undefined ? client : (serviceSupabase ?? anonClient());
+  if (!key.startsWith(API_KEY_PREFIX) || !verifyClient) return null;
+  client = verifyClient;
   let rows: unknown;
   try {
     const { data, error } = await client.rpc("verify_api_key", {
