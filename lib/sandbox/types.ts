@@ -1,4 +1,4 @@
-import type { GeneratedProject } from "@/lib/project/project-schema";
+import type { GeneratedProject } from "../project/project-schema.ts";
 
 export type SandboxStatus =
   | "created"
@@ -9,6 +9,8 @@ export type SandboxStatus =
 
 export interface SandboxProject {
   id: string;
+  /** Creator's user id when bound at create time (audit Lane B). */
+  ownerId?: string | null;
   project: GeneratedProject;
   status: SandboxStatus;
   createdAt: string;
