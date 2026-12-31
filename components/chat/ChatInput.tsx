@@ -196,6 +196,17 @@ function ChatInput({
     []
   );
 
+  // Audit C3: the selection store is per-user bound. The
+  // initializer above may run before AuthProvider binds (first
+  // paint) or hold the previous account's pick after an SPA
+  // account switch — re-read whenever the user changes.
+  const selectionUserId = user?.id ?? null;
+  useEffect(() => {
+    void (async () => {
+      setAssistantSelection(readStoredAssistantSelection());
+    })();
+  }, [selectionUserId]);
+
   useEffect(() => {
     if (!user) return;
     let cancelled = false;
@@ -260,6 +271,10 @@ function ChatInput({
   // later tap re-checks (a disabled toggle would stay dead if the
   // tab lives past midnight UTC).
   const [researchUsedToday, setResearchUsedToday] = useState(false);
+  // Audit H1: pending state while the used-today check runs, so the
+  // toggle reacts instantly and a double-click cannot cancel itself.
+  const [researchPending, setResearchPending] = useState(false);
+  const researchPendingRef = useRef(false);
 
   /**
    * P5 #9 — research pre-check: GET /api/research (it already
@@ -359,14 +374,27 @@ function ChatInput({
     hasMessage && !isSubmitting && !isGenerating && !isPreparingFiles;
 
   const handleResearchToggle = useCallback(async () => {
-    if (!researchEnabled) {
-      // Turning ON: pre-check first — if a run already exists
-      // today, stay off and say so instead of 429ing after send.
-      const used = await checkResearchUsedToday();
-      if (used) return;
-      setAttachments([]);
+    if (researchPendingRef.current) return;
+    if (researchEnabled) {
+      setResearchEnabled(false);
+      return;
     }
-    setResearchEnabled((current) => !current);
+    // Turning ON: optimistic — show ON + "Checking…" immediately,
+    // then revert if today's run is already spent.
+    researchPendingRef.current = true;
+    setResearchPending(true);
+    setResearchEnabled(true);
+    try {
+      const used = await checkResearchUsedToday();
+      if (used) {
+        setResearchEnabled(false);
+        return;
+      }
+      setAttachments([]);
+    } finally {
+      researchPendingRef.current = false;
+      setResearchPending(false);
+    }
   }, [researchEnabled, checkResearchUsedToday]);
 
   // Apply a prompt seeded from outside the composer (template chip).
@@ -893,7 +921,8 @@ function ChatInput({
                 type="button"
                 role="switch"
                 aria-checked={researchEnabled}
-                disabled={controlsDisabled}
+                aria-busy={researchPending || undefined}
+                disabled={controlsDisabled || researchPending}
                 onClick={() => void handleResearchToggle()}
                 title={
                   researchUsedToday
@@ -905,8 +934,12 @@ function ChatInput({
                       : "border-line-soft bg-fill-soft text-zinc-400 hover:bg-fill hover:text-zinc-200"
                   }`}
               >
-                <Search className="h-4 w-4" aria-hidden="true" />
-                Research
+                {researchPending ? (
+                  <LoaderCircle className="h-4 w-4 motion-safe:animate-spin" aria-hidden="true" />
+                ) : (
+                  <Search className="h-4 w-4" aria-hidden="true" />
+                )}
+                {researchPending ? "Checking…" : "Research"}
               </Button>
 
               <Button variant="secondary" size="icon-sm"
@@ -925,6 +958,18 @@ function ChatInput({
             {researchUsedToday && (
               <p className="px-1 pb-1 text-micro text-zinc-400">
                 Research used today — returns tomorrow
+              </p>
+            )}
+            {webEnabled && researchEnabled && !researchUsedToday && (
+              <p className="px-1 pb-1 text-micro text-zinc-400">
+                Both on: Research runs a deep cited report for your next
+                message; Web adds live results to normal replies.
+              </p>
+            )}
+            {researchEnabled && !webEnabled && !researchUsedToday && (
+              <p className="px-1 pb-1 text-micro text-zinc-400">
+                Research on: your next message gets a deep cited report
+                ({RESEARCH_DAILY_LIMIT}/day). Attachments are off while it is on.
               </p>
             )}
 
