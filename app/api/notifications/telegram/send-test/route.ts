@@ -30,7 +30,7 @@ export async function POST(request: Request) {
       {
         configured: false,
         error:
-          "Telegram notifications are not configured on this deployment — set TELEGRAM_BOT_TOKEN.",
+          "Telegram notifications are not configured on this deployment yet.",
       },
       { status: 503 }
     );
@@ -54,7 +54,7 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           error:
-            "Telegram notifications are not set up on this deployment yet — run supabase/migrations/0015_notifications_reconciliation.sql in the Supabase SQL editor.",
+            "Telegram notifications are not set up on this deployment yet.",
         },
         { status: 503 }
       );
