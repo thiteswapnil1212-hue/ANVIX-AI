@@ -13,8 +13,11 @@ import {
   AGENTIC_LOOP_MAX_STEPS,
   AGENTIC_LOOP_STEP_TIMEOUT_MS,
   LOOP_FINDING_CAP,
-  buildComputeBrief,
-  buildMcpBrief,
+  buildLoopBrief,
+  capLoopFinding,
+  remainingLoopBudgetMs,
+  truncateWithMarker,
+  verifyMcpFinding,
   buildComputeStepPrompt,
   buildPlanPrompt,
   buildSearchStepPrompt,
@@ -40,13 +43,14 @@ import {
  * response). That keeps this file unit-testable with a fake
  * `generate` and keeps every provider detail in the route.
  *
- * Failure semantics (same as the Groq→Gemini fallback): ANY loop
- * failure — plan unparseable, a step throwing/timing out, a compute
- * step that never executed code, a failed verify — returns
- * `{ outcome: "fallback" }` and the route runs the plain Deep answer.
- * The user never sees a loop error. Thinking events already emitted
- * stay visible (they describe real work that happened); a plan that
- * fails before any step emits nothing at all.
+ * Failure semantics (same as the Groq→Gemini fallback): a plan
+ * failure, or EVERY step failing, returns `{ outcome: "fallback" }`
+ * and the route runs the plain Deep answer. A single step failure
+ * no longer discards successful findings (audit M3): the loop
+ * returns a partial brief that discloses what could not be
+ * checked. The user never sees a loop error. Thinking events
+ * already emitted stay visible (they describe real work that
+ * happened); a plan that fails before any step emits nothing.
  */
 
 export type LoopTools = "none" | "grounding" | "code";
@@ -140,12 +144,15 @@ export type LoopRunResult =
        * text the model generated.
        */
       results: LoopStepResult[];
+      /** Failure reasons for steps that did not complete, when the
+       *  brief is partial (audit M3). Absent = every step ran. */
+      partialFailures?: string[];
     }
   | { outcome: "direct" }
   | { outcome: "fallback"; reason: string };
 
 function capFinding(text: string): string {
-  return text.slice(0, LOOP_FINDING_CAP);
+  return capLoopFinding(text);
 }
 
 export async function runAgenticLoop(
@@ -156,7 +163,7 @@ export async function runAgenticLoop(
   const stepTimeoutMs =
     input.stepTimeoutMs ?? AGENTIC_LOOP_STEP_TIMEOUT_MS;
   const startedAt = now();
-  const remaining = () => budgetMs - (now() - startedAt);
+  const remaining = () => remainingLoopBudgetMs(startedAt, now(), budgetMs);
 
   // One generation with its own timeout, aborted early on a client
   // disconnect. The timeout RACES the call (agent.ts withTimeout
@@ -245,16 +252,26 @@ export async function runAgenticLoop(
   }
 
   input.onThinking?.(planThinkingText(plan));
+  if (plan.droppedSteps && plan.droppedSteps > 0) {
+    input.onThinking?.(
+      `${plan.droppedSteps} planned step${plan.droppedSteps === 1 ? " was" : "s were"} not usable and skipped.`
+    );
+  }
 
   // --- ACT ------------------------------------------------------------------
   const results: LoopStepResult[] = [];
   const allSources: GroundingSource[] = [];
   const seenUris = new Set<string>();
+  // Partial-failure record (M3): reasons for the route, labels for
+  // the brief disclosure. Successful findings survive a sibling
+  // step's failure.
+  const failures: { reason: string; label: string }[] = [];
 
   for (let index = 0; index < plan.steps.length; index++) {
     const step: LoopStep = plan.steps[index];
     if (remaining() <= 0) {
-      return { outcome: "fallback", reason: "budget-exceeded" };
+      failures.push({ reason: "budget-exceeded", label: step.label });
+      break;
     }
     input.onThinking?.(stepThinkingText(step, index, plan.steps.length));
 
@@ -262,14 +279,14 @@ export async function runAgenticLoop(
       // Connected-tool step (MCP Phase 1): no model call — the
       // injected executor talks to the MCP server. Same step
       // timeout race as generate calls, same finding cap, counts
-      // against the same 5-step budget. ANY failure falls the
-      // whole loop back (plain Deep answer + honest note from the
-      // route) — partial tool findings never dress up as verified.
+      // against the same 5-step budget. A failure is recorded and
+      // disclosed; other steps' findings still count (M3).
       const stepId = `mcp-${index}`;
       input.onToolStep?.({ id: stepId, label: step.label, state: "running" });
       if (!input.executeMcpTool || !step.mcp) {
         input.onToolStep?.({ id: stepId, label: step.label, state: "error" });
-        return { outcome: "fallback", reason: "mcp-not-configured" };
+        failures.push({ reason: "mcp-not-configured", label: step.label });
+        continue;
       }
       const timeoutMs = Math.max(0, Math.min(stepTimeoutMs, remaining()));
       const ac = new AbortController();
@@ -282,7 +299,10 @@ export async function runAgenticLoop(
       });
       const onOuterAbort = () => ac.abort();
       input.signal.addEventListener("abort", onOuterAbort, { once: true });
-      let toolResult: Awaited<ReturnType<McpToolExecutor>>;
+      let toolResult: Awaited<ReturnType<McpToolExecutor>> = {
+        success: false,
+        error: "MCP tool step failed.",
+      };
       try {
         toolResult = await Promise.race([
           input.executeMcpTool(step, ac.signal),
@@ -290,20 +310,33 @@ export async function runAgenticLoop(
         ]);
       } catch {
         input.onToolStep?.({ id: stepId, label: step.label, state: "error" });
-        return {
-          outcome: "fallback",
+        failures.push({
           reason: `mcp-failed:${step.mcp.toolName}`,
-        };
+          label: step.label,
+        });
+        continue;
       } finally {
         clearTimeout(timer!);
         input.signal.removeEventListener("abort", onOuterAbort);
       }
       if (!toolResult.success || !toolResult.text.trim()) {
         input.onToolStep?.({ id: stepId, label: step.label, state: "error" });
-        return {
-          outcome: "fallback",
+        failures.push({
           reason: `mcp-failed:${step.mcp.toolName}`,
-        };
+          label: step.label,
+        });
+        continue;
+      }
+      // Sanity check (M5): confirmation-only / wrong-repo results
+      // are failures, not "done" findings.
+      const sanity = verifyMcpFinding(step, toolResult.text);
+      if (!sanity.ok) {
+        input.onToolStep?.({ id: stepId, label: step.label, state: "error" });
+        failures.push({
+          reason: `mcp-failed:${step.mcp.toolName}`,
+          label: step.label,
+        });
+        continue;
       }
       input.onToolStep?.({ id: stepId, label: step.label, state: "done" });
       results.push({ step, finding: capFinding(toolResult.text) });
@@ -320,7 +353,11 @@ export async function runAgenticLoop(
         tools: step.kind === "search" ? "grounding" : "code",
       });
     } catch {
-      return { outcome: "fallback", reason: `step-failed:${step.kind}` };
+      failures.push({
+        reason: `step-failed:${step.kind}`,
+        label: step.label,
+      });
+      continue;
     }
 
     if (step.kind === "compute") {
@@ -328,7 +365,11 @@ export async function runAgenticLoop(
       // successfully — a text-only answer is not a verified
       // calculation, and passing it off as one would be dishonest.
       if (!generated.code || !isCodeExecutionOk(generated.code)) {
-        return { outcome: "fallback", reason: "compute-not-executed" };
+        failures.push({
+          reason: "compute-not-executed",
+          label: step.label,
+        });
+        continue;
       }
       const finding = capFinding(
         [generated.text, formatCodeExecutionFinding(generated.code)]
@@ -336,7 +377,8 @@ export async function runAgenticLoop(
           .join("\n")
       );
       if (!finding.trim()) {
-        return { outcome: "fallback", reason: "step-empty:compute" };
+        failures.push({ reason: "step-empty:compute", label: step.label });
+        continue;
       }
       results.push({ step, finding, code: generated.code });
       continue;
@@ -344,6 +386,13 @@ export async function runAgenticLoop(
 
     // Search step: narration + source list (the brief cites them,
     // and the route emits the sources event from `allSources`).
+    // Sources are only recorded for a non-empty finding, and the
+    // citation line is reserved inside the cap so it is never the
+    // first thing truncated away (audit H3).
+    if (!generated.text.trim()) {
+      failures.push({ reason: "step-empty:search", label: step.label });
+      continue;
+    }
     for (const source of generated.sources) {
       if (seenUris.has(source.uri)) continue;
       seenUris.add(source.uri);
@@ -355,11 +404,23 @@ export async function runAgenticLoop(
             .map((source) => `${source.title} (${source.uri})`)
             .join(", ")}`
         : "";
-    const finding = capFinding(`${generated.text}${sourceLine}`);
-    if (!finding.trim()) {
-      return { outcome: "fallback", reason: "step-empty:search" };
-    }
+    const finding =
+      sourceLine && sourceLine.length < LOOP_FINDING_CAP / 2
+        ? truncateWithMarker(
+            generated.text,
+            LOOP_FINDING_CAP - sourceLine.length
+          ) + sourceLine
+        : capFinding(`${generated.text}${sourceLine}`);
     results.push({ step, finding });
+  }
+
+  // Every step failed: the plain fallback, with the first failure
+  // as the reason (mcp-* reasons drive the route's honest note).
+  if (results.length === 0) {
+    return {
+      outcome: "fallback",
+      reason: failures[0]?.reason ?? "no-results",
+    };
   }
 
   // --- VERIFY ---------------------------------------------------------------
@@ -369,17 +430,21 @@ export async function runAgenticLoop(
   // must never re-derive arithmetic (live 2026-11-28, the verify
   // model rejected a correct Python result for 987654321 x
   // 123456789). Only search findings go to the model verify call.
-  const searchResults = results.filter((r) => r.step.kind === "search");
-  const computeResults = results.filter(
-    (r) => r.step.kind === "compute"
-  );
+  let searchResults = results.filter((r) => r.step.kind === "search");
+  let computeResults = results.filter((r) => r.step.kind === "compute");
+  const mcpResults = results.filter((r) => r.step.kind === "mcp");
 
+  // Unverified compute findings are dropped, not fatal to sibling
+  // findings (M3); only when nothing usable remains does the loop
+  // fall back, with the original reason.
+  const verifiedCompute: typeof computeResults = [];
   for (const result of computeResults) {
     if (!result.code) {
-      return {
-        outcome: "fallback",
+      failures.push({
         reason: "compute-unverified:no code extract",
-      };
+        label: result.step.label,
+      });
+      continue;
     }
     const checked = verifyComputeFinding(
       input.prompt,
@@ -387,59 +452,77 @@ export async function runAgenticLoop(
       result.code
     );
     if (!checked.ok) {
-      return {
-        outcome: "fallback",
+      failures.push({
         reason: `compute-unverified:${checked.issue.slice(0, 120)}`,
-      };
+        label: result.step.label,
+      });
+      continue;
     }
+    verifiedCompute.push(result);
   }
+  computeResults = verifiedCompute;
 
   let searchBrief = "";
   if (searchResults.length > 0) {
+    let verifyFailure: string | null = null;
     if (remaining() <= 0) {
-      return { outcome: "fallback", reason: "budget-exceeded" };
+      verifyFailure = "budget-exceeded";
+    } else {
+      input.onThinking?.(verifyThinkingText());
+      try {
+        const verifyText = (
+          await callWithTimeout({
+            prompt: buildVerifyPrompt(input.prompt, plan, searchResults),
+            tools: "none",
+          })
+        ).text;
+        const verified = parseVerifyResult(verifyText);
+        if (!verified) {
+          verifyFailure = "verify-unparseable";
+        } else if (!verified.ok) {
+          verifyFailure = `verify-rejected:${verified.issue.slice(0, 120)}`;
+        } else {
+          searchBrief = verified.brief;
+        }
+      } catch {
+        verifyFailure = "verify-call-failed";
+      }
     }
-    input.onThinking?.(verifyThinkingText());
-
-    let verifyText: string;
-    try {
-      verifyText = (
-        await callWithTimeout({
-          prompt: buildVerifyPrompt(input.prompt, plan, searchResults),
-          tools: "none",
-        })
-      ).text;
-    } catch {
-      return { outcome: "fallback", reason: "verify-call-failed" };
+    if (verifyFailure) {
+      // Search findings that did not verify are dropped; MCP and
+      // compute findings still answer, with disclosure (M3).
+      for (const result of searchResults) {
+        failures.push({ reason: verifyFailure, label: result.step.label });
+      }
+      searchResults = [];
+      searchBrief = "";
     }
-
-    const verified = parseVerifyResult(verifyText);
-    if (!verified) {
-      return { outcome: "fallback", reason: "verify-unparseable" };
-    }
-    if (!verified.ok) {
-      return {
-        outcome: "fallback",
-        reason: `verify-rejected:${verified.issue.slice(0, 120)}`,
-      };
-    }
-    searchBrief = verified.brief;
   }
 
-  const mcpResults = results.filter((r) => r.step.kind === "mcp");
-  const brief = [
+  const usableResults = [...mcpResults, ...searchResults, ...computeResults];
+  if (usableResults.length === 0) {
+    return {
+      outcome: "fallback",
+      reason: failures[0]?.reason ?? "no-results",
+    };
+  }
+
+  const brief = buildLoopBrief({
     searchBrief,
-    buildComputeBrief(computeResults),
-    buildMcpBrief(mcpResults),
-  ]
-    .filter(Boolean)
-    .join("\n");
+    computeResults,
+    mcpResults,
+    partialFailures: failures.map((failure) => failure.label),
+  });
 
   return {
     outcome: "done",
     brief,
-    sources: allSources,
-    stepsUsed: results.length,
-    results,
+    // Sources only ride along when search findings actually did.
+    sources: searchResults.length > 0 ? allSources : [],
+    stepsUsed: usableResults.length,
+    results: usableResults,
+    ...(failures.length > 0
+      ? { partialFailures: failures.map((failure) => failure.reason) }
+      : {}),
   };
 }
