@@ -290,12 +290,17 @@ export async function triggerPersonalisationInference(): Promise<{
 } | null> {
   if (triggeredThisSession) return null;
   triggeredThisSession = true;
+  // Cross-account race guard (audit P1): capture who this run is
+  // for; if the bound user changed while in flight, drop the
+  // result instead of caching A's labels under B.
+  const runForUserId = boundUserId;
   try {
     const headers = await getAuthHeaders();
     const response = await fetch("/api/personalisation/infer", {
       method: "POST",
       headers: { ...headers, "Content-Type": "application/json" },
     });
+    if (boundUserId !== runForUserId) return null;
     if (!response.ok) return null;
     const data: unknown = await response.json();
     if (!data || typeof data !== "object" || Array.isArray(data)) {
