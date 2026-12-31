@@ -43,3 +43,11 @@ test("follow-ups: at most 3 are kept", () => {
     ["One?", "Two?", "Three?"]
   );
 });
+
+
+test("follow-ups: brackets in prose do not break the parse; duplicates deduped (M7)", () => {
+  assert.deepEqual(
+    parseFollowUps('Notes [draft] then ["One?", "one?", "Two?"] and [end]'),
+    ["One?", "Two?"]
+  );
+});
