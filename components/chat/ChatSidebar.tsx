@@ -114,7 +114,6 @@ interface ChatSidebarProps {
    */
   spaceDocuments?: SpaceDocument[];
   userName?: string;
-  plan?: string;
   syncLabel?: string;
   syncTone?: "ok" | "warn" | "idle";
   /**
@@ -202,7 +201,6 @@ function ChatSidebar({
   activeConversationSpaceId = null,
   spaceDocuments = [],
   userName = "Your account",
-  plan = "Free plan",
   syncLabel,
   syncTone,
   hideCollapse = false,
@@ -960,7 +958,6 @@ h-auto w-full justify-start gap-2.5 whitespace-normal rounded-xl border border-l
       <SidebarFooter
         collapsed={collapsed}
         userName={userName}
-        plan={plan}
         syncLabel={syncLabel}
         syncTone={syncTone}
         usageRefreshKey={`${activeThread}:${usageRefreshNonce}`}
