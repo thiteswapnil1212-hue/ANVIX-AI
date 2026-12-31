@@ -7,13 +7,13 @@ import "./globals.css";
 
 const plusJakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
-  variable: "--font-sans",
+  variable: "--font-jakarta",
   display: "swap",
 });
 
 const jetbrainsMono = JetBrains_Mono({
   subsets: ["latin"],
-  variable: "--font-mono",
+  variable: "--font-jetbrains",
   display: "swap",
 });
 
@@ -23,21 +23,21 @@ const siteUrl =
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: {
-    default: "ANVIX AI — Build Beyond Limits",
+    default: "ANVIX AI — Your AI assistant for everyday life",
     template: "%s | ANVIX AI",
   },
   description:
-    "ANVIX AI is an intelligent AI assistant and software engineering platform for building, exploring, and shipping AI-powered products faster.",
+    "ANVIX AI is a friendly AI assistant for everyone — ask questions, plan, write, learn, and get everyday things done, whatever your age or work.",
   applicationName: "ANVIX AI",
   manifest: "/manifest.webmanifest",
   keywords: [
     "ANVIX AI",
-    "AI software engineering",
-    "AI development platform",
-    "AI coding platform",
-    "AI developer tools",
-    "AI workspace",
-    "AI-powered development",
+    "AI assistant",
+    "AI chat",
+    "AI helper",
+    "AI for students",
+    "AI for families",
+    "AI writing help",
   ],
   authors: [{ name: "ANVIX AI" }],
   creator: "ANVIX AI",
@@ -69,16 +69,16 @@ export const metadata: Metadata = {
     type: "website",
     locale: "en_US",
     url: siteUrl,
-    title: "ANVIX AI — Build Beyond Limits",
+    title: "ANVIX AI — Your AI assistant for everyday life",
     description:
-      "Build, explore, and ship AI-powered software with an intelligent development platform designed for speed and scale.",
+      "Ask questions, plan your day, write, learn, and get everyday things done with a friendly AI assistant for everyone.",
     siteName: "ANVIX AI",
   },
   twitter: {
     card: "summary_large_image",
-    title: "ANVIX AI — Build Beyond Limits",
+    title: "ANVIX AI — Your AI assistant for everyday life",
     description:
-      "Build, explore, and ship AI-powered products faster with ANVIX AI.",
+      "Ask, plan, write, and learn with ANVIX AI — a friendly AI assistant for everyone.",
   },
 };
 
