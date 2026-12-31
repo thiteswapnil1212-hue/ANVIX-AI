@@ -32,14 +32,24 @@ import { shouldUseOwnKey } from "@/lib/byok/client";
 import {
   fetchConversationList,
   fetchConversationMessages,
+  fetchMessagesByIds,
   fetchProfile,
+  isCompleteMessagePage,
+  replaceMessagesDetailed,
+  runExclusiveCloudSync,
   sendConversationKeepalive,
   softDeleteCloudConversation,
   syncConversation,
   syncConversationMeta,
   updateProfilePersonalisation,
+  upsertConversation,
   type CloudConversation as CloudConversationShape,
 } from "@/lib/supabase/cloud";
+import {
+  clearDeleteTombstone,
+  pendingDeleteIds,
+  recordDeleteTombstone,
+} from "@/lib/supabase/delete-tombstones";
 import {
   clearGuestKeys,
   readGuestConversations,
@@ -160,6 +170,10 @@ import {
   generateChatTitle,
 } from "@/lib/chat/chat-title";
 import { shouldExtractNow } from "@/lib/memory";
+import {
+  extractMemoriesOnClose,
+  requestMemoryExtraction,
+} from "@/lib/memory-extract-client";
 import type { ChatArtifact } from "@/lib/artifacts";
 import {
   canStartResearch,
@@ -292,6 +306,11 @@ function hashMessages(messages: ChatMessage[]): string {
   return (hash >>> 0).toString(36);
 }
 
+// Retry backoff: 10 s doubling to a 5-minute cap.
+function retryDelayMs(attempt: number): number {
+  return Math.min(10_000 * 2 ** attempt, 300_000);
+}
+
 export default function ChatLayout() {
   // Signed-in-only (AuthGate): the conversation list starts empty
   // and loads from the cloud on sign-in. There is no local guest
@@ -319,6 +338,18 @@ export default function ChatLayout() {
     useState<string | null>(null);
 
   const [isTyping, setIsTyping] = useState(false);
+  // Audit H3: announce when a streamed reply finishes.
+  const [replyAnnouncement, setReplyAnnouncement] = useState("");
+  const wasTypingRef = useRef(false);
+  useEffect(() => {
+    if (wasTypingRef.current && !isTyping) {
+      setReplyAnnouncement("Reply complete.");
+      const timer = setTimeout(() => setReplyAnnouncement(""), 4000);
+      wasTypingRef.current = isTyping;
+      return () => clearTimeout(timer);
+    }
+    wasTypingRef.current = isTyping;
+  }, [isTyping]);
 
   // P5 #7 / P2-28: bumps after every send completes — success, stop,
   // or failure — so the usage chip refetches. A stopped or failed
@@ -491,6 +522,24 @@ export default function ChatLayout() {
     text: string;
     nonce: number;
   } | null>(null);
+
+  // Landing example asks arrive as /chat?ask=… — seed the composer
+  // with that exact question (audit Medium-15), then strip the
+  // param so a reload does not re-seed it.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const ask = params.get("ask")?.trim();
+    if (!ask) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- URL is an external system read once after mount; lazy init would break hydration
+    setComposerSeed({ text: ask.slice(0, 500), nonce: Date.now() });
+    params.delete("ask");
+    const query = params.toString();
+    window.history.replaceState(
+      null,
+      "",
+      `${window.location.pathname}${query ? `?${query}` : ""}`
+    );
+  }, []);
 
   // Personalisation (P1, fresh feed v5): the local signal store is
   // the ranking input — taps + chat topics, observed only, never
@@ -686,6 +735,23 @@ export default function ChatLayout() {
   const listLoadRetryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
     null
   );
+  // Audit 2026-12-31: retry backoff — 10 s doubling to a 5-minute
+  // cap, reset on success, instead of a full retry every 10 s
+  // forever.
+  const cloudSyncRetryAttemptRef = useRef(0);
+  // Latest exclusive-flush wrapper for the retry timer inside
+  // flushCloudSyncOnce (a direct dep would cycle: wrapper ->
+  // Once -> wrapper, recreating both every render).
+  const flushCloudSyncRef = useRef<
+    | ((
+        list: ChatMeta[],
+        messagesByConversation: Record<string, ChatMessage[]>,
+        options?: { keepalive?: boolean }
+      ) => Promise<void>)
+    | null
+  >(null);
+  const listLoadRetryAttemptRef = useRef(0);
+
   const syncedSnapshotsRef = useRef(new Map<string, string>());
   const knownCloudIdsRef = useRef(new Set<string>());
   const conversationListRef = useRef<ChatMeta[]>([]);
@@ -766,12 +832,15 @@ export default function ChatLayout() {
       // older pages load on demand, and the flush must not
       // stale-delete rows it never saw. `handleLoadEarlierMessages`
       // marks the id complete when a short/empty page arrives.
-      if (fetched.length < 100) {
+      if (isCompleteMessagePage(fetched.length, 100)) {
         loadedMessageIdsRef.current.add(id);
       }
       setMessagesById((prev) => ({ ...prev, [id]: fetched }));
-      earlierAvailableRef.current.set(id, fetched.length === 100);
-      setHasEarlierMessages(fetched.length === 100);
+      earlierAvailableRef.current.set(
+        id,
+        !isCompleteMessagePage(fetched.length, 100)
+      );
+      setHasEarlierMessages(!isCompleteMessagePage(fetched.length, 100));
       // These messages just came from the cloud, so the next sync
       // pass must not re-upload them as if they were local changes.
       const meta = conversationListRef.current.find(
@@ -905,16 +974,19 @@ export default function ChatLayout() {
         );
         setListLoadFailed(true);
         if (listLoadRetryTimerRef.current === null) {
+          const delay = retryDelayMs(listLoadRetryAttemptRef.current);
+          listLoadRetryAttemptRef.current += 1;
           listLoadRetryTimerRef.current = setTimeout(() => {
             listLoadRetryTimerRef.current = null;
             setListLoadRetryTick((tick) => tick + 1);
-          }, 10_000);
+          }, delay);
         }
         return;
       }
       // Reliability (2026-12-10) — C1: the load succeeded — clear
       // the failure flag and any pending retry.
       setListLoadFailed(false);
+      listLoadRetryAttemptRef.current = 0;
       if (listLoadRetryTimerRef.current) {
         clearTimeout(listLoadRetryTimerRef.current);
         listLoadRetryTimerRef.current = null;
@@ -922,7 +994,20 @@ export default function ChatLayout() {
 
       // Render the cloud list now — the guest import below must
       // not block the sidebar.
-      const cloudList = sortConversations(list);
+      // Durable delete tombstones (audit S5): a chat deleted in a
+      // previous session whose cloud delete never confirmed must
+      // not resurrect from this list. Filter it out here; it stays
+      // in knownCloudIdsRef below so the flush replays the delete.
+      // A tombstone whose row is already gone is cleared.
+      const pendingDeletes = pendingDeleteIds(userId);
+      for (const tombstoneId of pendingDeletes) {
+        if (!list.some((meta) => meta.id === tombstoneId)) {
+          clearDeleteTombstone(userId, tombstoneId);
+        }
+      }
+      const cloudList = sortConversations(
+        list.filter((meta) => !pendingDeletes.has(meta.id))
+      );
       // Branch A item 4: preserve an unflushed local-only
       // conversation across a same-user re-run — the cloud list
       // alone would drop a chat created but not yet flushed. Only
@@ -953,7 +1038,7 @@ export default function ChatLayout() {
           ? activeConversationId
           : (mergedList[0]?.id ?? null);
       setActiveConversationId(activeId);
-      setHasMoreConversations(list.length === 20);
+      setHasMoreConversations(!isCompleteMessagePage(list.length, 20));
 
       // Branch A item 2: the active conversation's messages come
       // from the in-memory set when already loaded (a re-run must
@@ -984,14 +1069,16 @@ export default function ChatLayout() {
           // ensureMessagesLoaded — a full 100-message first page
           // is not a complete set, so the id stays unmarked and
           // the flush stays upsert-only until the older pages load.
-          if (activeMessages.length < 100) {
+          if (isCompleteMessagePage(activeMessages.length, 100)) {
             loadedMessageIdsRef.current.add(activeId);
           }
           earlierAvailableRef.current.set(
             activeId,
-            activeMessages.length === 100
+            !isCompleteMessagePage(activeMessages.length, 100)
           );
-          setHasEarlierMessages(activeMessages.length === 100);
+          setHasEarlierMessages(
+            !isCompleteMessagePage(activeMessages.length, 100)
+          );
         }
         // Failed fetch: no entry, no earlier flags — the
         // conversation stays unloaded and syncs meta-only.
@@ -1035,9 +1122,7 @@ export default function ChatLayout() {
         }
       }
       syncedSnapshotsRef.current = nextSnapshots;
-      knownCloudIdsRef.current = new Set(
-        cloudList.map((meta) => meta.id)
-      );
+      knownCloudIdsRef.current = new Set(list.map((meta) => meta.id));
       loadedUserIdRef.current = userId;
       cloudReadyRef.current = true;
 
@@ -1046,17 +1131,19 @@ export default function ChatLayout() {
       // sign-in instead of being deleted unimported.
       const local = readGuestConversations(window.localStorage);
       const cloudIds = new Set(list.map((meta) => meta.id));
-      const missing = selectMissingConversations(local, cloudIds);
+      const missing = selectMissingConversations(local, cloudIds).filter(
+        (conversation) => !pendingDeletes.has(conversation.id)
+      );
       if (missing.length === 0) return;
       let importedOk = true;
       for (const conversation of missing) {
         // Reliability (2026-12-10) — B2: the fail-closed default
         // treats an omitted flag as "not loaded". Guest imports are
         // complete local copies, so pass the complete set explicitly.
-        const ok = await syncConversation(
-          userId,
-          toCloudConversation(conversation),
-          { messagesLoaded: true }
+        const ok = await runExclusiveCloudSync(() =>
+          syncConversation(userId, toCloudConversation(conversation), {
+            messagesLoaded: true,
+          })
         );
         if (!ok) importedOk = false;
       }
@@ -1318,20 +1405,25 @@ export default function ChatLayout() {
         ok: boolean;
         missing: string[];
       }> => {
-        const stored = await fetchConversationMessages(
+        // Audit S1: look the chipped messages up BY ID. The old
+        // latest-100 scan (and Lane C's backward paging over it)
+        // could declare an older chipped message permanently
+        // "missing"; a direct id lookup cannot.
+        const stored = await fetchMessagesByIds(
           userId,
-          conversation.id
+          conversation.id,
+          chipped.map((message) => message.id)
         );
         if (stored === null) {
           // Read failed — the write reported success, so do not
           // fail the sync on an unreadable read.
           return { ok: true, missing: [] };
         }
+        const found = new Map<string, boolean>(
+          stored.map((row) => [row.id, Boolean(row.followUps?.length)])
+        );
         const missing = chipped
-          .filter((message) => {
-            const row = stored.find((item) => item.id === message.id);
-            return !row?.followUps || row.followUps.length === 0;
-          })
+          .filter((message) => !found.get(message.id))
           .map((message) => message.id);
         return { ok: missing.length === 0, missing };
       };
@@ -1400,7 +1492,7 @@ export default function ChatLayout() {
   // pagehide pattern; a flush racing tab teardown is best-effort
   // by nature, and the footer never claims "Synced" while a flush
   // is still pending (see syncPending).
-  const flushCloudSync = useCallback(
+  const flushCloudSyncOnce = useCallback(
     async (
       list: ChatMeta[],
       messagesByConversation: Record<string, ChatMessage[]>,
@@ -1426,6 +1518,11 @@ export default function ChatLayout() {
         // footer on "Sync failed" until a later flush fully
         // succeeds — the banner alone auto-clears after 10 s.
         let flushFailed = false;
+        // Audit S2: a write that landed with columns dropped
+        // (missing live column) will keep dropping them until the
+        // migration lands — back off to the retry cap instead of
+        // re-uploading every 10 s.
+        let legacyOnlyBackoff = false;
 
         for (const meta of list) {
           currentIds.add(meta.id);
@@ -1444,14 +1541,32 @@ export default function ChatLayout() {
           if (syncedSnapshotsRef.current.get(meta.id) !== serialized) {
             // Loaded conversations sync fully; metadata-only ones
             // (messages not loaded yet) sync just the row.
-            const syncNormal = () =>
-              messages !== undefined
-                ? syncConversation(userId, toCloudConversation(full), {
-                    messagesLoaded,
-                    clearMessages:
-                      messages.length === 0 && messagesLoaded,
-                  })
-                : syncConversationMeta(userId, meta);
+            const syncNormal = async (): Promise<{
+              ok: boolean;
+              legacyOnly: boolean;
+            }> => {
+              if (messages === undefined) {
+                return {
+                  ok: await syncConversationMeta(userId, meta),
+                  legacyOnly: false,
+                };
+              }
+              const cloud = toCloudConversation(full);
+              if (!(await upsertConversation(userId, cloud))) {
+                return { ok: false, legacyOnly: false };
+              }
+              const detailed = await replaceMessagesDetailed(
+                userId,
+                cloud,
+                undefined,
+                {
+                  messagesLoaded,
+                  clearMessages:
+                    messages.length === 0 && messagesLoaded,
+                }
+              );
+              return { ok: detailed.ok, legacyOnly: detailed.legacyOnly };
+            };
             // A2 item 30: keepalive first on a tab-close flush.
             // A success marks the snapshot and skips the normal
             // sync (the space-join block below still runs); a
@@ -1459,6 +1574,7 @@ export default function ChatLayout() {
             // keepalive path can never lose a write the old path
             // would have landed.
             let ok: boolean;
+            let legacyOnly = false;
             if (options?.keepalive) {
               ok = await sendConversationKeepalive(
                 userId,
@@ -1474,9 +1590,28 @@ export default function ChatLayout() {
                     messagesLoaded,
                 }
               );
-              if (!ok) ok = await syncNormal();
+              if (!ok) {
+                const detailed = await syncNormal();
+                ok = detailed.ok;
+                legacyOnly = detailed.legacyOnly;
+              }
             } else {
-              ok = await syncNormal();
+              const detailed = await syncNormal();
+              ok = detailed.ok;
+              legacyOnly = detailed.legacyOnly;
+            }
+            if (legacyOnly) {
+              // Landed, but with columns dropped: the snapshot
+              // stays unmarked (the dropped data is not synced),
+              // the footer stays honest, and the retry backs off
+              // to the cap (audit S2) instead of hammering.
+              flushFailed = true;
+              legacyOnlyBackoff = true;
+              setSyncFailed(true);
+              setSyncError(
+                "Some chat details couldn't sync yet — retrying in a few minutes."
+              );
+              continue;
             }
             if (ok) {
               // Reliability (2026-12-10) — Task 2: the write landed,
@@ -1547,11 +1682,16 @@ export default function ChatLayout() {
             // Reliability (2026-12-10): the delete is a SOFT delete
             // (migration 0037) — the row is marked deleted_at and
             // its messages survive for restore / the 30-day purge.
+            // Record delete intent durably BEFORE the attempt
+            // (audit S5): a reload/crash before confirmation
+            // replays it on next load instead of resurrecting.
+            recordDeleteTombstone(userId, knownId);
             const deleted = await softDeleteCloudConversation(
               userId,
               knownId
             );
             if (deleted) {
+              clearDeleteTombstone(userId, knownId);
               knownCloudIdsRef.current.delete(knownId);
               syncedSnapshotsRef.current.delete(knownId);
             } else {
@@ -1566,6 +1706,7 @@ export default function ChatLayout() {
 
         if (!flushFailed) {
           setSyncFailed(false);
+          cloudSyncRetryAttemptRef.current = 0;
           // A flush landed, so no retry is pending.
           if (cloudSyncRetryTimerRef.current) {
             clearTimeout(cloudSyncRetryTimerRef.current);
@@ -1579,14 +1720,24 @@ export default function ChatLayout() {
           // it re-arms itself on another failure, and the debounced
           // effect clears it when a real change lands first.
           if (cloudSyncRetryTimerRef.current === null) {
+            if (legacyOnlyBackoff) {
+              // Jump straight to the 5-minute cap: the missing
+              // column will not appear in 10 s (audit S2).
+              cloudSyncRetryAttemptRef.current = Math.max(
+                cloudSyncRetryAttemptRef.current,
+                5
+              );
+            }
+            const delay = retryDelayMs(cloudSyncRetryAttemptRef.current);
+            cloudSyncRetryAttemptRef.current += 1;
             cloudSyncRetryTimerRef.current = setTimeout(() => {
               cloudSyncRetryTimerRef.current = null;
               if (!cloudReadyRef.current) return;
-              void flushCloudSync(
+              void flushCloudSyncRef.current?.(
                 conversationListRef.current,
                 messagesByIdRef.current
               );
-            }, 10_000);
+            }, delay);
           }
         }
       } finally {
@@ -1600,6 +1751,25 @@ export default function ChatLayout() {
     },
     [user, toCloudConversation, verifyFollowUpsPersisted]
   );
+
+  // Serialise flushes (audit S5): debounced, pagehide, pin and
+  // retry flushes must not race upserts/stale-deletes. Every
+  // caller goes through this wrapper; the retry timer inside
+  // flushCloudSyncOnce re-enters here and queues behind itself.
+  const flushCloudSync = useCallback(
+    (
+      list: ChatMeta[],
+      messagesByConversation: Record<string, ChatMessage[]>,
+      options?: { keepalive?: boolean }
+    ) =>
+      runExclusiveCloudSync(() =>
+        flushCloudSyncOnce(list, messagesByConversation, options)
+      ),
+    [flushCloudSyncOnce]
+  );
+  useEffect(() => {
+    flushCloudSyncRef.current = flushCloudSync;
+  }, [flushCloudSync]);
 
   // Debounced cloud sync: the flush runs ~900 ms after the last
   // change, so a burst of edits (e.g. streaming) upserts once.
@@ -2032,6 +2202,10 @@ export default function ChatLayout() {
       if (activeConversationId === id) {
         handleStop();
       }
+      // Durable delete intent first (audit S5): if the tab closes
+      // inside the sync debounce, the next load filters this chat
+      // out and replays the cloud delete.
+      if (user) recordDeleteTombstone(user.id, id);
 
       // Wave 2 Spaces: drop the deleted chat's membership (and any
       // queued join) — the cloud row delete does not touch
@@ -2073,7 +2247,7 @@ export default function ChatLayout() {
         return remaining;
       });
     },
-    [activeConversationId, handleStop, ensureMessagesLoaded]
+    [activeConversationId, handleStop, ensureMessagesLoaded, user]
   );
 
   // --- Spaces (Wave 2) -------------------------------------------------
@@ -2212,6 +2386,9 @@ export default function ChatLayout() {
       const page = await Promise.race([
         fetchConversationList(user.id, {
           before: oldest?.updatedAt,
+          // Composite cursor (audit S6): timestamp ties at the
+          // page boundary are not skipped.
+          beforeId: oldest?.id,
         }),
         new Promise<null>((resolve) =>
           setTimeout(() => resolve(null), LOAD_MORE_TIMEOUT_MS)
@@ -2221,7 +2398,23 @@ export default function ChatLayout() {
       const existingIds = new Set(
         conversationListRef.current.map((meta) => meta.id)
       );
-      const fresh = page.filter((meta) => !existingIds.has(meta.id));
+      const pendingDeletes = pendingDeleteIds(user.id);
+      const fresh = page.filter(
+        (meta) => !existingIds.has(meta.id) && !pendingDeletes.has(meta.id)
+      );
+      // Loaded-more chats are cloud-known (audit S5): without
+      // this, deleting one never reached the flush delete loop
+      // (it iterates knownCloudIdsRef) and the chat resurrected.
+      // The meta snapshot stops the flush re-uploading them.
+      for (const meta of fresh) {
+        knownCloudIdsRef.current.add(meta.id);
+        if (!syncedSnapshotsRef.current.has(meta.id)) {
+          syncedSnapshotsRef.current.set(
+            meta.id,
+            JSON.stringify({ ...meta, messages: [] })
+          );
+        }
+      }
       if (fresh.length > 0) {
         // A2 item 10: dedupe against the updater's prev as well
         // as the ref — the ref can lag state when two page loads
@@ -2236,7 +2429,7 @@ export default function ChatLayout() {
             : prev;
         });
       }
-      setHasMoreConversations(page.length === 20);
+      setHasMoreConversations(!isCompleteMessagePage(page.length, 20));
     } finally {
       setLoadingMoreConversations(false);
     }
@@ -2270,15 +2463,26 @@ export default function ChatLayout() {
         conversationListRef.current[
           conversationListRef.current.length - 1
         ]?.updatedAt;
+      let beforeId =
+        conversationListRef.current[
+          conversationListRef.current.length - 1
+        ]?.id;
+      const pendingDeletes = pendingDeleteIds(user.id);
       for (;;) {
-        const page = await fetchConversationList(user.id, { before });
+        const page = await fetchConversationList(user.id, {
+          before,
+          beforeId,
+        });
         if (!page || page.length === 0) break;
-        const fresh = page.filter((meta) => !seen.has(meta.id));
+        const fresh = page.filter(
+          (meta) => !seen.has(meta.id) && !pendingDeletes.has(meta.id)
+        );
         if (fresh.length === 0) break;
         for (const meta of fresh) seen.add(meta.id);
         setChipTopicMetas((prev) => [...prev, ...fresh]);
-        if (page.length < 20) break;
+        if (isCompleteMessagePage(page.length, 20)) break;
         before = page[page.length - 1].updatedAt;
+        beforeId = page[page.length - 1].id;
       }
     })();
   }, [user, messages.length, hasMoreConversations, handleLoadMoreConversations]);
@@ -2295,6 +2499,9 @@ export default function ChatLayout() {
     try {
       const page = await fetchConversationMessages(user.id, id, {
         before: oldest.createdAt,
+        // Composite cursor (audit S6): same-timestamp messages at
+        // the boundary are not skipped.
+        beforeId: oldest.id,
       });
       if (!page || page.length === 0) {
         earlierAvailableRef.current.set(id, false);
@@ -2310,11 +2517,15 @@ export default function ChatLayout() {
         ...prev,
         [id]: [...fresh, ...(prev[id] ?? [])],
       }));
-      earlierAvailableRef.current.set(id, page.length === 100);
-      setHasEarlierMessages(page.length === 100);
+      earlierAvailableRef.current.set(
+        id,
+        !isCompleteMessagePage(page.length, 100)
+      );
+      setHasEarlierMessages(!isCompleteMessagePage(page.length, 100));
       // Reliability (2026-12-10) — B1: a short page means no older
-      // messages remain — the set is complete now.
-      if (page.length < 100) {
+      // messages remain — the set is complete now. Exactly-limit
+      // is NOT complete (audit S6).
+      if (isCompleteMessagePage(page.length, 100)) {
         loadedMessageIdsRef.current.add(id);
       }
     } finally {
@@ -2544,9 +2755,13 @@ export default function ChatLayout() {
   );
 
   // Memory v2 extraction, batched: at most once per 6 user turns in a
-  // chat (never per message), fire-and-forget. A failed call is
-  // invisible — a missing memory is never an error the user sees.
-  const extractedTurnsRef = useRef<Set<string>>(new Set());
+  // chat (never per message), fire-and-forget via the lib client
+  // helper (dedupe per conversation:turnCount, non-200 is final, no
+  // retry). A failed call is invisible — a missing memory is never
+  // an error the user sees. lastExtractedTurnCountRef tracks the
+  // last attempted turn count per conversation so extract-on-close
+  // below only fires for unextracted turns.
+  const lastExtractedTurnCountRef = useRef<Map<string, number>>(new Map());
   const maybeExtractMemories = useCallback(
     (
       conversationId: string,
@@ -2554,31 +2769,68 @@ export default function ChatLayout() {
       transcript: { role: "user" | "assistant"; content: string }[]
     ) => {
       if (!user) return;
-      if (!shouldExtractNow(userTurnCount, null)) return;
-      const key = `${conversationId}:${userTurnCount}`;
-      if (extractedTurnsRef.current.has(key)) return;
-      extractedTurnsRef.current.add(key);
-
-      void (async () => {
-        try {
-          await fetch("/api/memory/extract", {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              ...(await getAuthHeaders()),
-            },
-            body: JSON.stringify({
-              conversationId,
-              messages: transcript.slice(-10),
-            }),
-          });
-        } catch {
-          // Best-effort: extraction failing must never surface in chat.
-        }
-      })();
+      if (
+        !shouldExtractNow(
+          userTurnCount,
+          lastExtractedTurnCountRef.current.get(conversationId) ?? null
+        )
+      ) {
+        return;
+      }
+      lastExtractedTurnCountRef.current.set(conversationId, userTurnCount);
+      void requestMemoryExtraction({
+        conversationId,
+        userTurnCount,
+        messages: transcript,
+      });
     },
     [user]
   );
+
+  // Extract-on-close (audit M1): chats under the 6-turn cadence never
+  // extracted. On tab hide/close, extract the active chat once if it
+  // has at least 2 unextracted user turns (the lib helper gates on
+  // shouldExtractOnClose and sends with keepalive so it survives
+  // unload; its dedupe makes a double hide/pagehide a no-op).
+  useEffect(() => {
+    if (!user || !activeConversationId) return;
+    const conversationId = activeConversationId;
+    const extractOnClose = () => {
+      const messages = messagesByIdRef.current[conversationId] ?? [];
+      const userTurnCount = messages.filter(
+        (message) => message.role === "user"
+      ).length;
+      const lastExtractedTurnCount =
+        lastExtractedTurnCountRef.current.get(conversationId) ?? null;
+      void extractMemoriesOnClose({
+        conversationId,
+        userTurnCount,
+        lastExtractedTurnCount,
+        messages: messages.map((message) => ({
+          role: message.role,
+          content: message.content,
+        })),
+      }).then((result) => {
+        // Attempted (not gated out): record it so a later hide does
+        // not re-fire for the same turns.
+        if (result) {
+          lastExtractedTurnCountRef.current.set(
+            conversationId,
+            userTurnCount
+          );
+        }
+      });
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "hidden") extractOnClose();
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    window.addEventListener("pagehide", extractOnClose);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      window.removeEventListener("pagehide", extractOnClose);
+    };
+  }, [user, activeConversationId]);
   // Advance one research step (one short server call). On `done` the
   // finished report is also appended to chat history, so it survives
   // the panel being closed. After 3 consecutive failed advances the
@@ -3611,6 +3863,12 @@ export default function ChatLayout() {
           method: "POST",
           headers: { ...headers, "Content-Type": "application/json" },
           body: JSON.stringify({
+            // Audit M7: bind to the stored message; the server
+            // prefers its own rows and uses this text only while
+            // the reply's sync is still in flight.
+            conversationId: activeConversationId,
+            messageId: assistantMessageId,
+            useOwnKey: shouldUseOwnKey(),
             question: questionMessage.content,
             answer: answer.content,
           }),
@@ -3725,7 +3983,7 @@ export default function ChatLayout() {
       if (!result.ok) {
         setTemplateNotice(
           result.error === "not-set-up"
-            ? "Templates aren't set up yet — the 0021 migration needs applying in Supabase first."
+            ? "Saving templates is not available yet — nothing you need to do."
             : "Could not save the template. Try again."
         );
         return;
@@ -4136,7 +4394,6 @@ export default function ChatLayout() {
               onExportAllChats={handleExportAllChats}
               exportingAllChats={exportingAllChats}
               userName={authLoading ? "Loading…" : user?.email ?? "Signed in"}
-              plan=""
               syncLabel={footerSyncLabel}
               syncTone={footerSyncTone}
               onPersonalisationCleared={handlePersonalisationCleared}
@@ -4209,7 +4466,7 @@ export default function ChatLayout() {
                     </p>
 
                     <p className="text-micro text-zinc-400">
-                      Expert Partner
+                      Your AI assistant
                     </p>
                   </div>
                 </Link>
@@ -4267,8 +4524,7 @@ export default function ChatLayout() {
                   onExportAllChats={handleExportAllChats}
                   exportingAllChats={exportingAllChats}
                   userName={authLoading ? "Loading…" : user?.email ?? "Signed in"}
-                  plan=""
-                  syncLabel={footerSyncLabel}
+                      syncLabel={footerSyncLabel}
                   syncTone={footerSyncTone}
                   onPersonalisationCleared={handlePersonalisationCleared}
                   // F-P1-1: same loaded chat count as the desktop
@@ -4343,7 +4599,7 @@ export default function ChatLayout() {
                   </p>
 
                   <p className="text-micro text-zinc-400">
-                    Expert Partner
+                    Your AI assistant
                   </p>
                 </div>
               </Link>
@@ -4525,13 +4781,21 @@ export default function ChatLayout() {
                 sits below the bar, so no message text ever sits
                 under it while still. P5 #9: renders on mobile too
                 (was `hidden md:flex`) — Share was desktop-only. */}
+            <p aria-live="polite" role="status" className="sr-only">
+              {replyAnnouncement}
+            </p>
+            {messages.length > 0 && (
+              <h1 className="sr-only">
+                {activeConversation?.title ?? "Chat"}
+              </h1>
+            )}
             {messages.length > 0 && activeConversationId && (
-              <div className="absolute inset-x-0 top-0 z-20 flex h-11 items-center justify-between bg-[linear-gradient(to_bottom,#0B0B0C_0%,#0B0B0C_55%,transparent_100%)] px-4">
+              <div className="absolute inset-x-0 top-0 z-20 flex min-h-11 items-center justify-between bg-[linear-gradient(to_bottom,#0B0B0C_0%,#0B0B0C_55%,transparent_100%)] px-4">
                 <p className="min-w-0 truncate text-small font-medium text-zinc-300">
                   {activeConversation?.title ?? "Chat"}
                 </p>
                 <div className="flex shrink-0 items-center gap-1">
-                  <Button variant="ghost" size="icon-sm"
+                  <Button variant="ghost" size="sm"
                     type="button"
                     onClick={() => setFindOpen((open) => !open)}
                     aria-label="Find in this chat"
@@ -4544,6 +4808,7 @@ export default function ChatLayout() {
                       }`}
                   >
                     <Search className="h-4 w-4" aria-hidden="true" />
+                    <span className="hidden sm:inline">Find</span>
                   </Button>
                   <ChatExportButton conversation={activeConversation} />
                   <ShareButton
@@ -4623,11 +4888,11 @@ export default function ChatLayout() {
                     <p className="eyebrow text-gold">ANVIX AI</p>
 
                     <h1 className="mt-5 text-h1 text-white">
-                      How can I help you today?
+                      What would you like help with?
                     </h1>
 
                     <p className="mx-auto mt-3 max-w-2xl text-body text-zinc-400">
-                      Built for thinking. Designed for building.
+                      Ask a question, plan your day, write something, or learn a new topic.
                     </p>
 
                     {/* Starter templates — one tap fills the composer.
@@ -4671,14 +4936,13 @@ export default function ChatLayout() {
                               aria-label={`Not interested in ${template.title}`}
                               title="Not interested"
                               className="
-absolute -right-1.5 -top-1.5 h-5 w-5 rounded-full border border-line bg-surface-3 text-zinc-400 opacity-0 hover:border-gold/40 hover:bg-surface-3 hover:text-gold-hover
+absolute -right-3 -top-3 flex h-11 w-11 items-center justify-center rounded-full bg-transparent text-zinc-400 opacity-70 hover:text-gold-hover [&>svg]:h-5 [&>svg]:w-5 [&>svg]:rounded-full [&>svg]:border [&>svg]:border-line [&>svg]:bg-surface-3 [&>svg]:p-0.5
                               focus-visible:opacity-100
                               focus-visible:outline-none
                               focus-visible:ring-2
                               focus-visible:ring-gold/70
                               group-hover:opacity-100
                               group-focus-within:opacity-100
-                              max-sm:opacity-100
                             "
                             >
                               <X
@@ -4737,14 +5001,13 @@ absolute -right-1.5 -top-1.5 h-5 w-5 rounded-full border border-line bg-surface-
                                 aria-label={`Not interested in ${chip.label}`}
                                 title="Not interested"
                                 className="
-absolute -right-1.5 -top-1.5 h-5 w-5 rounded-full border border-line bg-surface-3 text-zinc-400 opacity-0 hover:border-gold/40 hover:bg-surface-3 hover:text-gold-hover
+absolute -right-3 -top-3 flex h-11 w-11 items-center justify-center rounded-full bg-transparent text-zinc-400 opacity-70 hover:text-gold-hover [&>svg]:h-5 [&>svg]:w-5 [&>svg]:rounded-full [&>svg]:border [&>svg]:border-line [&>svg]:bg-surface-3 [&>svg]:p-0.5
                               focus-visible:opacity-100
                               focus-visible:outline-none
                               focus-visible:ring-2
                               focus-visible:ring-gold/70
                               group-hover:opacity-100
                               group-focus-within:opacity-100
-                              max-sm:opacity-100
                             "
                               >
                                 <X
