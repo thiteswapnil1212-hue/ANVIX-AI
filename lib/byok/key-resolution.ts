@@ -44,7 +44,10 @@ export interface StoredByokKey {
 
 /** Gemini API keys start with `AIza`; accept 20+ trailing chars. */
 export function isValidGeminiKeyFormat(key: string): boolean {
-  return /^AIza[0-9A-Za-z_-]{20,}$/.test(key.trim());
+  // AIza… is the classic AI Studio format; AQ.… is the newer one.
+  // The live verify call is the real check — this only rejects
+  // obvious non-keys before spending a request.
+  return /^(AIza[0-9A-Za-z_-]{20,}|AQ\.[0-9A-Za-z_-]{20,})$/.test(key.trim());
 }
 
 /**
@@ -83,6 +86,15 @@ export function resolveApiKeySource(options: {
     );
   }
 
+  if (options.useOwnKey && (!options.encryptedKey || !secret)) {
+    // Honest surfacing (audit C2): "use my key" silently running
+    // on shared quota must at least be visible in server logs.
+    console.warn(
+      "[ANVIX BYOK] Own key requested but " +
+        (!secret ? "encryption is not configured" : "no stored key was readable") +
+        "; falling back to the shared key."
+    );
+  }
   if (options.sharedKey) {
     return { key: options.sharedKey, source: "shared", userId: null };
   }
@@ -178,6 +190,9 @@ export async function fetchStoredByokKey(
     // types), so treat the row as unknown and narrow it here —
     // the same pattern lib/api-keys.ts uses for verify_api_key.
     const row = (data ?? null) as Record<string, unknown> | null;
+    if (error) {
+      console.warn("[ANVIX BYOK] Stored-key RPC failed; falling back.", error.code ?? "");
+    }
     if (
       error ||
       !row ||
@@ -286,7 +301,7 @@ export async function verifyGeminiKey(
   if (!isValidGeminiKeyFormat(apiKey)) {
     return {
       valid: false,
-      error: "That doesn't look like a Gemini API key (it starts with AIza).",
+      error: "That doesn't look like a Gemini API key from AI Studio.",
     };
   }
 
@@ -295,10 +310,12 @@ export async function verifyGeminiKey(
 
   try {
     const response = await fetchFn(
-      `https://generativelanguage.googleapis.com/v1beta/models?pageSize=1&key=${encodeURIComponent(
-        apiKey.trim()
-      )}`,
-      { signal: controller.signal }
+      // Header, never query string: URLs land in logs (audit).
+      "https://generativelanguage.googleapis.com/v1beta/models?pageSize=1",
+      {
+        signal: controller.signal,
+        headers: { "x-goog-api-key": apiKey.trim() },
+      }
     );
 
     if (response.ok) return { valid: true };
