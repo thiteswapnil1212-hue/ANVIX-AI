@@ -167,7 +167,7 @@ export default function ScheduledTasksSection() {
 
   if (authLoading) {
     return (
-      <p className="text-sm leading-6 text-zinc-400">
+      <p role="status" className="text-sm leading-6 text-zinc-400">
         Loading scheduled tasks…
       </p>
     );
@@ -183,7 +183,7 @@ export default function ScheduledTasksSection() {
 
   if (loading) {
     return (
-      <p className="text-sm leading-6 text-zinc-400">
+      <p role="status" className="text-sm leading-6 text-zinc-400">
         Loading scheduled tasks…
       </p>
     );
@@ -204,15 +204,14 @@ export default function ScheduledTasksSection() {
       <p className="text-sm leading-6 text-zinc-400">
         Run a prompt on a schedule — a morning digest, a daily reminder,
         a weekly summary. Results land as a new chat, on Telegram, or as
-        a push notification. Runs need the scheduler connected
-        (CRON_SECRET + an external trigger); until then tasks are saved
-        but do not run.
+        a push notification. Scheduled runs are not switched on yet,
+        so tasks you save here will not run until they are.
       </p>
 
       {tasks.length === 0 ? (
         <>
           <EmptyStateArt kind="tasks" />
-          <p className="text-sm text-zinc-400">No scheduled tasks yet.</p>
+          <p className="text-sm text-zinc-400">No scheduled tasks yet. Create your first one with the form below.</p>
         </>
       ) : (
         <ul>
