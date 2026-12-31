@@ -18,6 +18,7 @@ import { useAuth } from "@/components/auth/AuthProvider";
 import { accountInitials } from "@/lib/account-initials";
 import { Button } from "@/components/ui/button";
 import { NAV_LINKS, isNavLinkActive } from "@/lib/nav-links";
+import { handleMenuKeyDown } from "@/hooks/useMenuKeyboard";
 
 // H-11/H-18: links come from the one NAV_LINKS source (lib/nav-links)
 // mapped to desktop + mobile below; Settings is included, Calendar is
@@ -251,6 +252,7 @@ export default function Navbar() {
                 />
                 <div
                   role="menu"
+          onKeyDown={handleMenuKeyDown}
                   aria-label="Account menu"
                   className="absolute right-0 top-full z-50 mt-2 w-64 rounded-xl border border-line-soft bg-surface p-2 shadow-popover"
                 >
@@ -261,7 +263,7 @@ export default function Navbar() {
                     href="/settings"
                     role="menuitem"
                     onClick={closeAccountMenu}
-                    className="flex min-h-10 items-center gap-2.5 rounded-lg px-3 text-sm font-medium text-zinc-200 transition-colors hover:bg-fill hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gold/70"
+                    className="flex min-h-11 items-center gap-2.5 rounded-lg px-3 text-sm font-medium text-zinc-200 transition-colors hover:bg-fill hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gold/70"
                   >
                     <Settings className="h-4 w-4 text-zinc-400" aria-hidden="true" strokeWidth={1.8} />
                     Settings
@@ -271,7 +273,7 @@ export default function Navbar() {
                     role="menuitem"
                     onClick={handleSignOut}
                     disabled={signingOut}
-                    className="flex min-h-10 w-full items-center gap-2.5 rounded-lg px-3 text-sm font-medium text-zinc-200 transition-colors hover:bg-fill hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gold/70 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="flex min-h-11 w-full items-center gap-2.5 rounded-lg px-3 text-sm font-medium text-zinc-200 transition-colors hover:bg-fill hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gold/70 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <LogOut className="h-4 w-4 text-zinc-400" aria-hidden="true" strokeWidth={1.8} />
                     {signingOut ? "Signing out…" : "Sign out"}
