@@ -80,49 +80,42 @@ const settingsSections = [
     title: "Profile",
     description: "Manage your identity and workspace preferences.",
     icon: User,
-    status: "Quick settings",
     target: "account-settings",
   },
   {
     title: "Usage",
     description: "Your usage today, against the shared daily guide.",
     icon: Activity,
-    status: "Quick settings",
     target: "usage-settings",
   },
   {
     title: "API Keys",
     description: "Use your own free Gemini key (optional) — the shared key stays the default.",
     icon: KeyRound,
-    status: "Optional",
     target: "byok-settings",
   },
   {
     title: "Public API keys",
     description: "Keys for the public API (/api/v1/chat) — create, list, revoke.",
     icon: KeyRound,
-    status: "Optional",
     target: "public-api-settings",
   },
   {
     title: "Deep research",
     description: "Your past deep research runs — reopen a finished report.",
     icon: FileSearch,
-    status: "Quick settings",
     target: "research-settings",
   },
   {
     title: "Scheduled tasks",
     description: "Prompts that run themselves on a schedule.",
     icon: CalendarClock,
-    status: "Quick settings",
     target: "scheduled-tasks",
   },
   {
     title: "Your documents",
     description: "Upload documents and chat with them.",
     icon: FileText,
-    status: "Quick settings",
     target: "rag-documents",
   },
   {
@@ -130,7 +123,6 @@ const settingsSections = [
     description:
       "Tell ANVIX how to answer you in every chat — tone, language, defaults.",
     icon: SlidersHorizontal,
-    status: "Quick settings",
     target: "custom-instructions",
   },
   {
@@ -138,7 +130,6 @@ const settingsSections = [
     description:
       "Facts ANVIX remembers about you from chats. View, edit or delete any of them.",
     icon: Brain,
-    status: "Quick settings",
     target: "memory-settings",
   },
   {
@@ -146,14 +137,12 @@ const settingsSections = [
     description:
       "Install ANVIX and choose how it reaches you. Some options are coming soon.",
     icon: Bell,
-    status: "Quick settings",
     target: "notifications-settings",
   },
   {
     title: "GitHub",
     description: "Connect GitHub to work with your repositories.",
     icon: Code2,
-    status: "Optional",
     target: "github-settings",
   },
   {
@@ -161,14 +150,12 @@ const settingsSections = [
     description:
       "Connected tools ANVIX can use in Deep-mode chat — GitHub, read-only.",
     icon: Wrench,
-    status: "Optional",
     target: "integrations-settings",
   },
   {
     title: "Keyboard shortcuts",
     description: "Handy shortcuts for your workflow.",
     icon: Keyboard,
-    status: "Quick settings",
     target: "keyboard-shortcuts",
   },
   {
@@ -176,7 +163,6 @@ const settingsSections = [
     description:
       "Reusable assistants with their own instructions — the skills pattern.",
     icon: Bot,
-    status: "Open",
     target: "/assistants",
   },
   {
@@ -184,7 +170,6 @@ const settingsSections = [
     description:
       "See your day and add events from ANVIX — connect on the Calendar page.",
     icon: Calendar,
-    status: "Open",
     target: "/calendar",
   },
 ];
@@ -483,7 +468,6 @@ function SettingsPageContent() {
 
   return (
     <AppShell
-      title="Settings"
       description="Customize your ANVIX workspace and AI experience."
     >
       <div className="mx-auto w-full max-w-6xl space-y-8 px-4 pb-10 sm:px-6">
@@ -491,7 +475,7 @@ function SettingsPageContent() {
         <section className="relative isolate overflow-hidden rounded-card border border-line bg-surface">
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute -right-24 -top-28 -z-10 h-72 w-72 rounded-full bg-gold/10 blur-[100px]"
+            className="pointer-events-none absolute -right-24 -top-28 -z-10 h-72 w-72 rounded-full bg-gold/10 blur-3xl"
           />
 
           <div className="relative p-5 sm:p-8 lg:p-9">
@@ -503,24 +487,23 @@ function SettingsPageContent() {
                   </div>
 
                   <span className="eyebrow text-gold">
-                    ANVIX / Control center
+                    Settings
                   </span>
                 </div>
 
-                <h2 className="text-h1 text-white">
+                <h1 className="text-h1 text-white">
                   Make it yours.
-                </h2>
+                </h1>
 
                 <p className="mt-3 max-w-xl text-body text-zinc-400">
-                  Manage your account and see what is available in
-                  your workspace.
+                  Manage your account and how ANVIX works for you.
                 </p>
               </div>
 
               <div className="flex w-fit items-center gap-2 rounded-full border border-line-soft bg-fill-soft px-3 py-2">
                 <span className="h-1.5 w-1.5 rounded-full bg-gold" />
                 <span className="text-micro text-zinc-400">
-                  Workspace preferences
+                  Your preferences
                 </span>
               </div>
             </div>
@@ -531,28 +514,26 @@ function SettingsPageContent() {
         <section>
           <div className="mb-5">
             <p className="eyebrow text-gold">
-              Configuration
+              Your settings
             </p>
 
             <h2 className="mt-2 text-h2 text-white">
-              Workspace settings
+              Settings sections
             </h2>
 
             <p className="mt-1 text-body text-zinc-400">
-              Explore the settings available for your workspace.
+              Choose a section to change how ANVIX works for you.
             </p>
           </div>
 
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
             {settingsSections.map((section) => {
               const Icon = section.icon;
-              const available = section.status !== "Coming soon";
 
               return (
                 <button
                   key={section.title}
                   type="button"
-                  disabled={!available}
                   onClick={() => {
                     if (section.target.startsWith("/")) {
                       router.push(section.target);
@@ -587,13 +568,7 @@ function SettingsPageContent() {
                         {section.title}
                       </h3>
 
-                      {available ? (
-                        <ChevronRight className="h-4 w-4 shrink-0 text-zinc-400 transition-transform group-hover:translate-x-0.5 group-hover:text-zinc-300" />
-                      ) : (
-                        <span className="shrink-0 rounded-full border border-line-soft px-2 py-1 text-micro text-zinc-400">
-                          Coming soon
-                        </span>
-                      )}
+                      <ChevronRight className="h-4 w-4 shrink-0 text-zinc-400 transition-transform group-hover:translate-x-0.5 group-hover:text-zinc-300" />
                     </div>
 
                     <p className="mt-1.5 text-small text-zinc-400">
@@ -620,14 +595,12 @@ function SettingsPageContent() {
 
           <PanelCard as="div" className="sm:p-5">
             {loading ? (
-              <p className="text-body text-zinc-400">
+              <p role="status" className="text-body text-zinc-400">
                 Checking your account…
               </p>
             ) : !configured ? (
               <p className="text-body text-zinc-400">
-                Accounts are not connected on this deployment yet — the
-                Supabase environment variables are missing. Sign-in is
-                unavailable here.
+                Sign-in is not available right now — nothing you need to do.
               </p>
             ) : (
               <div className="space-y-4">
@@ -744,7 +717,7 @@ function SettingsPageContent() {
 
           <PanelCard as="div" className="sm:p-5">
             {!usageLoaded ? (
-              <p className="text-body text-zinc-400">
+              <p role="status" className="text-body text-zinc-400">
                 Loading your usage…
               </p>
             ) : !usage ? (
@@ -815,11 +788,11 @@ function SettingsPageContent() {
 
           <PanelCard as="div" className="sm:p-5">
             {loading ? (
-              <p className="text-body text-zinc-400">
+              <p role="status" className="text-body text-zinc-400">
                 Checking your account…
               </p>
             ) : !byokLoaded ? (
-              <p className="text-body text-zinc-400">
+              <p role="status" className="text-body text-zinc-400">
                 Loading your key status…
               </p>
             ) : !byokStatus ? (
@@ -830,26 +803,16 @@ function SettingsPageContent() {
               </p>
             ) : byokStatus && !byokStatus.encryptionConfigured ? (
               <p className="text-body text-zinc-400">
-                Your own key can&apos;t be stored on this deployment yet —
-                the server&apos;s key encryption is not configured. The
-                shared key stays the default, and nothing you paste here
-                would be stored. (Deployment owner: set{" "}
-                <code className="text-zinc-300">BYOK_ENCRYPTION_KEY</code>{" "}
-                and run{" "}
-                <code className="text-zinc-300">
-                  supabase/migrations/0017_usage_meter.sql
-                </code>
-                .)
+                Saving your own key is not available yet — nothing you
+                need to do. Your chats keep using the shared key.
               </p>
             ) : (
               <div className="space-y-4">
                 {byokStatus?.keyStatus === "undecryptable" && (
                   <p className="rounded-lg border border-amber-900/60 bg-amber-950/40 px-3 py-2 text-small text-amber-300">
-                    Your saved key can&apos;t be decrypted on this
-                    deployment — the server&apos;s encryption key may
-                    have changed — so your chats are using the shared
-                    key instead. Paste your key again below to re-save
-                    it (it is verified with Google before storing).
+                    Your saved key could not be read, so your chats are
+                    using the shared key instead. Paste your key again
+                    below to re-save it (it is checked before storing).
                   </p>
                 )}
                 {byokStatus?.hasKey ? (
@@ -1114,13 +1077,12 @@ function SettingsPageContent() {
             </p>
 
             {memoriesLoading ? (
-              <p className="mt-4 text-body text-zinc-400">
+              <p role="status" className="mt-4 text-body text-zinc-400">
                 Loading memories…
               </p>
             ) : memories === null ? (
               <p className="mt-4 text-body text-zinc-400">
-                Could not load memories. The memories table may not be
-                applied on this deployment yet.
+                Could not load memories right now. Please try again later.
               </p>
             ) : memories.length === 0 ? (
               <>
