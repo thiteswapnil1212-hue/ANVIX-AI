@@ -37,6 +37,15 @@ export interface McpToolArg {
   required: boolean;
   /** One short phrase, planner-facing. */
   hint: string;
+  /** Allowed string values (case-insensitive match, canonical kept). */
+  enum?: readonly string[];
+  /** Number args must be whole numbers. */
+  integer?: boolean;
+  /** Inclusive numeric bounds; out-of-range optional values clamp. */
+  min?: number;
+  max?: number;
+  /** String shape the value must match to be accepted. */
+  pattern?: RegExp;
 }
 
 export interface McpToolDefinition {
@@ -66,18 +75,23 @@ const owner: McpToolArg = {
   type: "string",
   required: true,
   hint: "repository owner (user or org login)",
+  pattern: /^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?$/,
 };
 const repo: McpToolArg = {
   name: "repo",
   type: "string",
   required: true,
   hint: "repository name, without the owner",
+  pattern: /^[A-Za-z0-9._-]+$/,
 };
 const perPage: McpToolArg = {
   name: "perPage",
   type: "number",
   required: false,
   hint: "how many results (keep small, e.g. 10)",
+  integer: true,
+  min: 1,
+  max: 100,
 };
 
 export const GITHUB_MCP_READONLY_URL =
@@ -106,12 +120,14 @@ export const MCP_REGISTRY: McpServerDefinition[] = [
             type: "string",
             required: false,
             hint: "file or folder path; omit for the repo root",
+            pattern: /^(?!\/)(?!.*(?:^|\/)\.\.(?:\/|$))[^\\\u0000-\u001f]+$/,
           },
           {
             name: "ref",
             type: "string",
             required: false,
             hint: "branch, tag or commit; omit for the default branch",
+            pattern: /^[^\s\\\u0000-\u001f]+$/,
           },
         ],
       },
@@ -171,6 +187,7 @@ export const MCP_REGISTRY: McpServerDefinition[] = [
             type: "string",
             required: false,
             hint: "branch or commit to list from; omit for default",
+            pattern: /^[^\s\\\u0000-\u001f]+$/,
           },
           perPage,
         ],
@@ -189,6 +206,7 @@ export const MCP_REGISTRY: McpServerDefinition[] = [
             type: "string",
             required: true,
             hint: "commit SHA",
+            pattern: /^[^\s\\\u0000-\u001f]+$/,
           },
         ],
       },
@@ -206,6 +224,7 @@ export const MCP_REGISTRY: McpServerDefinition[] = [
             type: "string",
             required: false,
             hint: "OPEN or CLOSED; omit for open",
+            enum: ["OPEN", "CLOSED"],
           },
           perPage,
         ],
@@ -222,6 +241,7 @@ export const MCP_REGISTRY: McpServerDefinition[] = [
             type: "string",
             required: true,
             hint: "always \"get\"",
+            enum: ["get"],
           },
           owner,
           repo,
@@ -230,6 +250,8 @@ export const MCP_REGISTRY: McpServerDefinition[] = [
             type: "number",
             required: true,
             hint: "issue number",
+            integer: true,
+            min: 1,
           },
         ],
       },
@@ -247,6 +269,7 @@ export const MCP_REGISTRY: McpServerDefinition[] = [
             type: "string",
             required: false,
             hint: "open, closed or all; omit for open",
+            enum: ["open", "closed", "all"],
           },
           perPage,
         ],
@@ -264,6 +287,7 @@ export const MCP_REGISTRY: McpServerDefinition[] = [
             type: "string",
             required: true,
             hint: "always \"get\"",
+            enum: ["get"],
           },
           owner,
           repo,
@@ -272,6 +296,8 @@ export const MCP_REGISTRY: McpServerDefinition[] = [
             type: "number",
             required: true,
             hint: "pull request number",
+            integer: true,
+            min: 1,
           },
         ],
       },
@@ -322,9 +348,13 @@ export function buildMcpCataloguePrompt(
 /**
  * Validate planner-supplied args against the curated definition.
  * Unknown args are dropped (the planner inventing a parameter must
- * not reach GitHub), wrong-typed args are dropped, and a missing
+ * not reach GitHub), wrong-typed / out-of-enum / malformed args
+ * are dropped (or fail the step when required), numbers must be
+ * integers in range when the definition says so, and a missing
  * required arg fails the step honestly. Returns the cleaned args,
- * or null when a required arg is missing/unusable.
+ * or null when a required arg is missing/unusable. (Audit M2:
+ * shape-only validation let `state:"OPEN; DROP"`, `perPage:-99999`,
+ * `issue_number:1.5` and `method:"get_comments"` through.)
  */
 export function validateMcpToolArgs(
   tool: McpToolDefinition,
@@ -341,27 +371,54 @@ export function validateMcpToolArgs(
       if (arg.required) return null;
       continue;
     }
+    let accepted: string | number | boolean | undefined;
     if (arg.type === "string" && typeof value === "string") {
-      cleaned[arg.name] = value.slice(0, 500);
-    } else if (
-      arg.type === "number" &&
-      typeof value === "number" &&
-      Number.isFinite(value)
-    ) {
-      cleaned[arg.name] = value;
-    } else if (
-      arg.type === "number" &&
-      typeof value === "string" &&
-      /^-?\d+$/.test(value.trim())
-    ) {
-      // Planners emit numbers as strings often enough to accept the
-      // clean integer form; anything else is dropped, not guessed.
-      cleaned[arg.name] = Number(value.trim());
+      const trimmed = value.trim().slice(0, 500);
+      if (arg.enum) {
+        accepted = arg.enum.find(
+          (allowed) => allowed.toLowerCase() === trimmed.toLowerCase()
+        );
+      } else if (
+        trimmed &&
+        !/[\u0000-\u001f\u007f]/.test(trimmed) &&
+        (!arg.pattern || arg.pattern.test(trimmed)) &&
+        !(arg.name === "repo" && (trimmed === "." || trimmed === ".."))
+      ) {
+        accepted = trimmed;
+      }
+    } else if (arg.type === "number") {
+      const numeric =
+        typeof value === "number" && Number.isFinite(value)
+          ? value
+          : typeof value === "string" && /^-?\d+$/.test(value.trim())
+            ? Number(value.trim())
+            : undefined;
+      if (numeric !== undefined) {
+        if (arg.integer && !Number.isInteger(numeric)) {
+          accepted = undefined;
+        } else if (
+          arg.required &&
+          ((arg.min !== undefined && numeric < arg.min) ||
+            (arg.max !== undefined && numeric > arg.max))
+        ) {
+          accepted = undefined;
+        } else {
+          // Optional out-of-range values clamp to the bound instead
+          // of reaching GitHub as -99999 / 100000.
+          accepted = Math.min(
+            arg.max ?? numeric,
+            Math.max(arg.min ?? numeric, numeric)
+          );
+        }
+      }
     } else if (arg.type === "boolean" && typeof value === "boolean") {
-      cleaned[arg.name] = value;
-    } else if (arg.required) {
-      return null;
+      accepted = value;
     }
+    if (accepted === undefined) {
+      if (arg.required) return null;
+      continue;
+    }
+    cleaned[arg.name] = accepted;
   }
   return cleaned;
 }
@@ -374,12 +431,13 @@ export function validateMcpToolArgs(
  * When a connection is enabled AND this heuristic matches, the chat
  * route runs the loop loop-first (the planner still decides — it may
  * answer `direct`). Non-matching questions keep today's behaviour
- * exactly: no planner call, trap/compute paths untouched. The cost
- * is honest and known: a GitHub question with none of these words
- * ("what's in my README?") gets no tools in Phase 1.
+ * exactly: no planner call, trap/compute paths untouched. Bare
+ * generic words ("I have an issue with my laptop") do NOT match —
+ * issue/commit/branch need repo/GitHub context (audit M1) — while
+ * "what does my README say?" does.
  */
 const GITHUB_QUESTION_PATTERN =
-  /\b(github|repo|repository|repositories|pull request|merge request|issue|issues|commit|commits|branch|branches|codebase)\b|\b[\w.-]+\/[\w.-]+\b.*\b(file|code|readme|issue|pr|commit)\b|\bpr\s*#?\d+\b/i;
+  /\b(github|repo|repository|repositories|codebase|readme)\b|\bpull request\b|\bpr\s*#?\d+\b|\b[\w.-]+\/[\w.-]+\b.*\b(file|code|readme|issue|pr|commit|branch)\b|\b(issue|commit|branch)(e?s)?\b[^.?!]{0,40}\b(repo|repository|github|codebase)\b|\bmy (code|commits|branches|pull requests)\b/i;
 
 export function looksLikeGitHubQuestion(prompt: string): boolean {
   return GITHUB_QUESTION_PATTERN.test(prompt);
