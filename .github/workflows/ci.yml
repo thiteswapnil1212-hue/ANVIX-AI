@@ -6,10 +6,25 @@ on:
   pull_request:
     branches: [main]
 
+# Least-privilege token (2026-12-31 audit H3): CI only reads the repo.
+permissions:
+  contents: read
+
+# A newer push to the same ref supersedes a still-running check.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   check:
     runs-on: ubuntu-latest
+    # Hung build must not burn the 6 h default.
+    timeout-minutes: 20
     steps:
+      # NOTE: actions are pinned by major tag, not commit SHA.
+      # SHA-pinning was deferred in the 2026-12-31 audit fix because
+      # the SHAs could not be verified from the repo/offline; pin to
+      # verified SHAs (with the version in a comment) when next online.
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
@@ -17,5 +32,6 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run lint
+      - run: npm run typecheck
       - run: npm test
       - run: npm run build
