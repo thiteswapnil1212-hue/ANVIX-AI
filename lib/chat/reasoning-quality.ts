@@ -123,16 +123,23 @@ export function isDeepQuotaHealthy(
 // These exist so the quota-unhealthy branch and the Gemini path can
 // be exercised against a LOCAL dev server. They are read from the
 // server's own environment, so a deployed server (which never sets
-// them) cannot be switched by any client request.
+// them) cannot be switched by any client request. Defence in depth
+// (audit Lane F): in production the seams are ignored outright, so
+// a stray env var on the deployment cannot disable a model leg.
+
+function localSeamEnabled(name: string): boolean {
+  if (process.env.NODE_ENV === "production") return false;
+  return process.env[name] === "1";
+}
 
 /** Local dev only: `ANVIX_DISABLE_GROQ=1` skips the Groq phase. */
 export function isGroqDisabledForEval(): boolean {
-  return process.env.ANVIX_DISABLE_GROQ === "1";
+  return localSeamEnabled("ANVIX_DISABLE_GROQ");
 }
 
 /** Local dev only: `ANVIX_FORCE_QUOTA_UNHEALTHY=1` trips the guard. */
 export function isQuotaUnhealthyForced(): boolean {
-  return process.env.ANVIX_FORCE_QUOTA_UNHEALTHY === "1";
+  return localSeamEnabled("ANVIX_FORCE_QUOTA_UNHEALTHY");
 }
 
 /** A/B seam for the R6 buffered Deep fast path (P1-11):
@@ -143,7 +150,7 @@ export function isQuotaUnhealthyForced(): boolean {
  *  Unset (the default) keeps the current buffered behaviour
  *  until that A/B lands; never a request body field. */
 export function isR6BufferedDeepDisabled(): boolean {
-  return process.env.ANVIX_DISABLE_R6_BUFFERED_DEEP === "1";
+  return localSeamEnabled("ANVIX_DISABLE_R6_BUFFERED_DEEP");
 }
 
 // --- Classifier ----------------------------------------------------------
@@ -204,13 +211,27 @@ export type TrapShape =
 export function trapShape(prompt: string): TrapShape | null {
   if (ALL_BUT_PATTERN.test(prompt)) return "all-but";
   if (HOW_MANY_MONTHS_PATTERN.test(prompt)) return "months";
-  if (EACH_HAS_PATTERN.test(prompt) && SIBLING_PATTERN.test(prompt)) {
+  if (
+    EACH_HAS_PATTERN.test(prompt) &&
+    SIBLING_PATTERN.test(prompt) &&
+    // Narrowed (audit M1): "my brother and sister each has a car"
+    // is not the shared-sibling trap — require a counted group or
+    // the classic each-daughter/son-has shape.
+    (/\b\d+\s+(daughters|sons|sisters|brothers|children)\b/i.test(prompt) ||
+      /\beach\s+(daughter|son|sister|brother)\s+has\b/i.test(prompt))
+  ) {
     return "siblings";
   }
   if (BAT_BALL_PATTERN.test(prompt)) return "bat-ball";
   if (
     MORE_THAN_TOGETHER_PATTERN.test(prompt) &&
-    /\bmore than\b/i.test(prompt)
+    /\bmore than\b/i.test(prompt) &&
+    // Narrowed (audit M1): a poem with "together … more than" is
+    // not a trap — the shape needs numbers and a total/cost frame.
+    /\d/.test(prompt) &&
+    /\b(cost|costs|total|have|has|together\s+(?:they|is|are|was|were)?\s*(?:have\s+)?\d|\d[^.?!]{0,20}\btogether)\b/i.test(
+      prompt
+    )
   ) {
     return "more-than-together";
   }
@@ -260,6 +281,12 @@ function hasLongOperand(prompt: string): boolean {
       prompt.slice(end).match(/^[A-Za-z]+/)?.[0].length ?? 0;
     if (lettersBefore >= 3 || lettersAfter >= 2) continue;
     if (prompt[start - 1] === "_" || prompt[end] === "_") continue;
+    // PR / issue numbers are identifiers, not operands (audit M1):
+    // "PR #1234 summary", "Explain issue 12345 in my repo".
+    const before = prompt.slice(Math.max(0, start - 24), start);
+    if (/(?:\bpr\b|\bpull request\b|\bissue\b|#)\s*#?\s*$/i.test(before)) {
+      continue;
+    }
     return true;
   }
   return false;
@@ -282,8 +309,17 @@ function isComputeQuestion(prompt: string): boolean {
   // One "%" (a profit percentage, a single rate) is not a chain.
   const percentCount = (prompt.match(/%/g) ?? []).length;
   if (percentCount >= 2) return true;
-  if (EXACTNESS_PATTERN.test(prompt) && /\d/.test(prompt)) return true;
-  if (VERIFY_CALCULATION_PATTERN.test(prompt)) return true;
+  // "Verify the answer in my GitHub repo file" / "exact text in
+  // the README" is a tool question, not arithmetic (audit M1).
+  const toolContext =
+    /\b(github|repo|repository|readme|file|codebase)\b/i.test(prompt) &&
+    !/\b(calculation|arithmetic|sum|product|multiply|divide|equation)\b/i.test(
+      prompt
+    );
+  if (!toolContext && EXACTNESS_PATTERN.test(prompt) && /\d/.test(prompt)) {
+    return true;
+  }
+  if (!toolContext && VERIFY_CALCULATION_PATTERN.test(prompt)) return true;
   return false;
 }
 
