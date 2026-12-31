@@ -160,7 +160,7 @@ const STOPWORDS: ReadonlySet<string> = new Set([
 function tokenize(text: string): string[] {
   return text
     .toLowerCase()
-    .split(/[^a-z0-9]+/)
+    .split(/[^\p{L}\p{N}]+/u)
     .filter(
       (token) =>
         token.length >= 2 &&
@@ -248,12 +248,15 @@ export function extractInterestLabels(
 ): string[] {
   const counts = new Map<string, number>();
   for (const message of messages) {
-    for (const token of tokenize(message)) {
+    // Count once per message: a word repeated inside one message
+    // is not a recurring topic.
+    for (const token of new Set(tokenize(message))) {
       counts.set(token, (counts.get(token) ?? 0) + 1);
     }
   }
   const capped = Math.max(1, Math.min(limit, 5));
-  return [...counts.entries()]
+  // Noise gate (audit): single-occurrence words are not labels.
+  return [...counts.entries()].filter(([, count]) => count >= 2)
     .sort(
       (a, b) =>
         b[1] - a[1] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)
@@ -386,8 +389,7 @@ export interface ScoreItemInput {
  * - recency: 0–1, decaying with SCORE_DECAY_TAU_MS.
  * - dismiss: SCORE_DISMISS_PENALTY when dismissed (P2); a dismissed
  *   item always scores below any non-dismissed one.
- * Cold start (no labels, no usage): 0 for every item, so rankItems
- * keeps the default order.
+ * Cold start (no labels, no usage): 0 for every item.
  */
 export function scoreItem(input: ScoreItemInput): number {
   const {
@@ -413,35 +415,6 @@ export function scoreItem(input: ScoreItemInput): number {
 export interface RankableItem {
   id: string;
   text: string;
-}
-
-/**
- * Rank items by score, highest first. Ties keep the input order
- * (stable sort) — so cold start shows the GENERAL neutral set in
- * its current default order, and the order only changes once the
- * user actually does something.
- */
-export function rankItems<T extends RankableItem>(
-  items: readonly T[],
-  labels: string[],
-  taps: Readonly<Record<string, ItemUsage>>,
-  dismissedIds: readonly string[] = [],
-  now: number = Date.now()
-): T[] {
-  const scored = items.map((item, index) => ({
-    item,
-    index,
-    score: scoreItem({
-      id: item.id,
-      text: item.text,
-      labels,
-      usage: taps[item.id] ?? null,
-      dismissedIds,
-      now,
-    }),
-  }));
-  scored.sort((a, b) => b.score - a.score || a.index - b.index);
-  return scored.map((entry) => entry.item);
 }
 
 // -------------------------------------------------------- fresh feed (v5)
@@ -500,6 +473,20 @@ export interface FreshRankInput<T extends RankableItem> {
 }
 
 /**
+ * Deterministic per-(seed, arm) random source for the Beta sample:
+ * re-renders with the same seed sample the SAME theta instead of
+ * reshuffling the slate (and inflating impressions) every render
+ * (audit R-RL1). A new seed (new day/session) re-samples.
+ */
+export function seededBanditRandom(seed: number, armId: string): () => number {
+  let state = Math.floor(seededValue(seed, armId) * 4294967296) >>> 0;
+  return () => {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+    return state / 4294967296;
+  };
+}
+
+/**
  * Fresh score for one item: base score + hot-topic boost − ignored
  * penalty. Ignored = shown last time and NOT tapped since (a tap
  * after the show clears it). The penalty (5) exceeds the max base
@@ -525,6 +512,7 @@ export function freshScore(
     banditStates?: Readonly<Record<string, BanditArmState>>;
     banditOn?: boolean;
     banditRandom?: () => number;
+    seed?: number;
     now?: number;
   } = {}
 ): number {
@@ -556,7 +544,11 @@ export function freshScore(
   const blended = banditOn
     ? base -
       (Math.min(usage?.count ?? 0, 10) / 10) * 2 +
-      banditTerm(banditStates?.[item.id], now, banditRandom)
+      banditTerm(
+        banditStates?.[item.id],
+        now,
+        banditRandom ?? seededBanditRandom(opts.seed ?? 0, item.id)
+      )
     : base;
   const hot = hotLabels.some((label) => matchScore(label, item.text) > 0)
     ? FRESH_HOT_BOOST
@@ -636,11 +628,13 @@ export function freshRank<T extends RankableItem>(
       return !tap || tap.lastAt <= lastShownAt;
     })
   );
+  const dismissed = new Set(dismissedIds);
   const explore = rest
     .filter(
       (entry) =>
         entry.count <= FRESH_EXPLORE_MAX_COUNT &&
-        !ignoredIds.has(entry.item.id)
+        !ignoredIds.has(entry.item.id) &&
+        !dismissed.has(entry.item.id)
     )
     .sort(
       (a, b) =>
