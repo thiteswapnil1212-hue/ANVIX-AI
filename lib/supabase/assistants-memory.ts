@@ -1,5 +1,6 @@
 import { supabase } from "./client";
 import { isMissingColumnError } from "./cloud-mapping";
+import { isFunctionNotFoundError } from "./rpc-fallback";
 import {
   filterAssistantTools,
   parseAssistantMode,
@@ -249,7 +250,13 @@ export async function deleteAssistant(
   return true;
 }
 
-/** Public read for a share link — RLS allows select on public rows. */
+/**
+ * Public read for a share link. Migration 0040 dual-path:
+ * `get_public_assistant_by_share_token` RPC first (anon can no
+ * longer SELECT share_token/owner_id there, and the RPC returns
+ * neither — ownerId/shareToken map to ""), legacy table read only
+ * while the function does not exist.
+ */
 export async function fetchPublicAssistantByShareToken(
   shareToken: string
 ): Promise<AssistantRecord | null> {
@@ -260,6 +267,30 @@ export async function fetchPublicAssistantByShareToken(
 
   const { signal, cancel } = timeoutSignal();
   try {
+    const rpc = await db
+      .rpc("get_public_assistant_by_share_token", {
+        p_share_token: shareToken,
+      })
+      .abortSignal(signal);
+    if (!rpc.error) {
+      const rows = Array.isArray(rpc.data) ? rpc.data : [];
+      const row = rows[0] as Record<string, unknown> | undefined;
+      if (!row) return null;
+      return mapAssistantRow({
+        ...(row as unknown as AssistantRow),
+        owner_id: "",
+        share_token: "",
+      });
+    }
+    if (!isFunctionNotFoundError(rpc.error)) {
+      console.warn(
+        "Unable to load shared assistant.",
+        rpc.error.code,
+        rpc.error
+      );
+      return null;
+    }
+
     const runQuery = async (columns: string) =>
       db
         .from("assistants")
