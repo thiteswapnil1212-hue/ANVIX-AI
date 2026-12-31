@@ -257,7 +257,7 @@ const markdownComponents: Components = {
     return (
       <div className="my-4 min-w-0 overflow-hidden rounded-xl border border-line bg-background">
         <div className="
-          flex min-h-10 items-center justify-between gap-3
+          flex min-h-11 items-center justify-between gap-3
           border-b border-line-soft bg-fill-soft
           px-3 py-2
         ">
