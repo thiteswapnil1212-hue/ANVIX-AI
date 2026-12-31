@@ -74,3 +74,17 @@ test("chat POST runs on nodejs with a 120s budget", () => {
     "the route must keep its 120s max duration"
   );
 });
+
+
+test("chat POST caps the prompt (Dec 9 P1) and grounding note is evidence-based (H2)", () => {
+  assert.ok(route.includes("MAX_CHAT_PROMPT_CHARS = 20_000"));
+  assert.ok(route.includes("prompt.length > MAX_CHAT_PROMPT_CHARS"));
+  assert.ok(
+    route.includes("if (hasEvidence()) return;"),
+    "grounding-degraded must not fire when tool/RAG findings informed the answer"
+  );
+  assert.ok(
+    route.includes("emitGatheredSources();"),
+    "Groq finishes must emit loop/RAG sources"
+  );
+});
