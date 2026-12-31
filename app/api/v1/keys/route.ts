@@ -13,6 +13,12 @@ export const dynamic = "force-dynamic";
  * Signed-in users only; the `api_keys` table must exist (supabase/migrations/0018_missing_schema_sections.sql).
  */
 export async function GET(request: Request) {
+  // Audit 2026-12-31 M5: authed GET had no rate limiter (DB
+  // hammering by a signed-in caller). 30/min matches other status
+  // reads and runs before auth so the IP bucket absorbs floods.
+  const limited = await enforceRateLimit(request, "api-keys-list", 30, 60_000);
+  if (limited) return limited;
+
   const caller = await getAuthedCaller(request);
   if (!caller) {
     return NextResponse.json(
