@@ -141,10 +141,17 @@ export function extractGroundingSources(chunk: unknown): GroundingSource[] {
     const web = entry.web as Record<string, unknown>;
     if (typeof web.uri !== "string" || !web.uri.trim()) continue;
     const uri = web.uri.trim();
-    const title =
+    // Only http(s) URIs are linkable sources; anything else
+    // (javascript:, data:, markdown-smuggling forms) is dropped.
+    if (!/^https?:\/\//i.test(uri) || /[\s<>()\[\]]/.test(uri)) continue;
+    const rawTitle =
       typeof web.title === "string" && web.title.trim()
         ? web.title.trim()
         : hostLabel(uri);
+    // Titles render inside markdown/link contexts downstream:
+    // strip markdown structure chars so a title cannot break out
+    // into a fake link/image (audit 2026-12-31).
+    const title = rawTitle.replace(/[\[\]()<>`]/g, "").slice(0, 200) || hostLabel(uri);
     sources.push({ title, uri });
   }
 
