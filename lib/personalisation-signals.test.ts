@@ -18,7 +18,6 @@ import {
   recordSeedAttribution,
   recordShownIds,
   recordTemplateTap,
-  recordTopicHit,
   recordTopicHits,
   seedSignalCounts,
   setSignalStoreUserId,
@@ -95,7 +94,7 @@ test("signal store never throws without localStorage", () => {
   // cannot persist without storage.
   const tapped = recordTemplateTap("dsa-practice", NOW);
   assert.equal(tapped.templateTaps["dsa-practice"].count, 1);
-  const hit = recordTopicHit("cricket", NOW);
+  const hit = recordTopicHits(["cricket"], NOW);
   assert.equal(hit.topicHits["cricket"].count, 1);
   // A fresh read still finds nothing persisted.
   assert.deepEqual(readSignalStore().templateTaps, {});
@@ -136,12 +135,12 @@ test("signal store tolerates corrupt stored JSON", () => {
   }
 });
 
-test("recordTopicHit normalises the label before counting", () => {
+test("recordTopicHits normalises the label before counting", () => {
   const storage = installStorageStub();
   bindUser();
   try {
-    recordTopicHit("  Cricket ", NOW);
-    recordTopicHit("cricket", NOW);
+    recordTopicHits(["  Cricket "], NOW);
+    recordTopicHits(["cricket"], NOW);
     assert.equal(readSignalStore().topicHits["cricket"].count, 2);
     assert.equal(readSignalStore().topicHits["Cricket"], undefined);
   } finally {
@@ -245,14 +244,14 @@ test("two accounts never share the signal store (per-user keys)", () => {
   try {
     bindUser("user-a");
     recordTemplateTap("cold-email", NOW);
-    recordTopicHit("gardening", NOW);
+    recordTopicHits(["gardening"], NOW);
     recordDismissed("explain-code", NOW);
 
     bindUser("user-b");
     assert.deepEqual(readSignalStore().templateTaps, {});
     assert.deepEqual(readSignalStore().topicHits, {});
     assert.deepEqual(readSignalStore().dismissedIds, {});
-    recordTopicHit("cricket", NOW);
+    recordTopicHits(["cricket"], NOW);
 
     bindUser("user-a");
     const backToA = readSignalStore();
@@ -283,7 +282,7 @@ test("sign-out clear empties the store and the next user starts empty", () => {
   try {
     bindUser("user-a");
     recordTemplateTap("cold-email", NOW);
-    recordTopicHit("gardening", NOW);
+    recordTopicHits(["gardening"], NOW);
     clearSignalStore();
     assert.deepEqual(readSignalStore().templateTaps, {});
     assert.deepEqual(readSignalStore().topicHits, {});
@@ -305,7 +304,7 @@ test("clearing the store unbound sweeps every per-user counts key (A1 item 8)", 
     bindUser("user-a");
     recordTemplateTap("cold-email", NOW);
     bindUser("user-b");
-    recordTopicHit("cricket", NOW);
+    recordTopicHits(["cricket"], NOW);
     // Unbind WITHOUT clearing, as a sign-out from a never-bound
     // page would — both keys are still stored.
     unbindUser();
