@@ -74,7 +74,7 @@ export default function PromptBuilder({
           w-80
           rounded-full
           bg-gold/10
-          blur-[100px]
+          blur-3xl
         "
       />
 
