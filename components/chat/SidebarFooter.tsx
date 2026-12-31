@@ -12,6 +12,7 @@ import { useAuth } from "@/components/auth/AuthProvider";
 import { fetchUsage, type UsageStatus } from "@/lib/byok/client";
 import { accountInitials } from "@/lib/account-initials";
 import { Button } from "@/components/ui/button";
+import { handleMenuKeyDown } from "@/hooks/useMenuKeyboard";
 
 /**
  * Sidebar footer — extracted render-only from ChatSidebar (P1 split)
@@ -32,15 +33,7 @@ import { Button } from "@/components/ui/button";
 interface SidebarFooterProps {
   collapsed: boolean;
   userName: string;
-  plan: string;
-  /**
-   * P6 #11: the second line under the account name is sync status,
-   * not a plan — there is no plan/billing system in the app, so
-   * `plan` is empty and this label carries the truth instead
-   * ("Synced", "Sync failed", "Saved on this device"). `plan` is
-   * kept as the override: if a plan system ever lands and passes a
-   * real plan name, it wins the line and the sync label drops away.
-   */
+  /** Second line under the account name: sync status, never a fake plan. */
   syncLabel?: string;
   syncTone?: "ok" | "warn" | "idle";
   usageRefreshKey: string;
@@ -324,7 +317,6 @@ function UsageChip({
 export default function SidebarFooter({
   collapsed,
   userName,
-  plan,
   syncLabel,
   syncTone = "idle",
   usageRefreshKey,
@@ -487,13 +479,7 @@ group/account h-auto w-full justify-start gap-2.5 whitespace-normal rounded-xl p
                     {email}
                   </p>
                 )}
-                {/* P6 #11: a real plan name when one exists; otherwise
-                    the sync status with its dot — never a fake plan. */}
-                {plan ? (
-                  <p className="mt-0.5 truncate text-micro text-zinc-400">
-                    {plan}
-                  </p>
-                ) : syncLabel ? (
+                {syncLabel ? (
                   <p className="mt-0.5 flex items-center gap-1.5 truncate text-micro text-zinc-400">
                     <span
                       aria-hidden="true"
@@ -521,6 +507,7 @@ group/account h-auto w-full justify-start gap-2.5 whitespace-normal rounded-xl p
         {menuOpen && (
           <div
             role="menu"
+          onKeyDown={handleMenuKeyDown}
             aria-label="Account menu"
             // In-flow in both variants: the sidebar clips
             // (overflow-hidden), so an overlay beside the 68px
@@ -537,7 +524,7 @@ group/account h-auto w-full justify-start gap-2.5 whitespace-normal rounded-xl p
                 setMenuOpen(false);
                 onOpenAccount();
               }}
-              className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-small text-zinc-200 transition hover:bg-fill hover:text-white focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-gold/70 ${collapsed ? "justify-center" : ""}`}
+              className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-small text-zinc-200 transition hover:bg-fill hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/70 ${collapsed ? "justify-center" : ""}`}
             >
               <User className="h-4 w-4 shrink-0 text-zinc-400" />
               {!collapsed && "Account"}
@@ -551,7 +538,7 @@ group/account h-auto w-full justify-start gap-2.5 whitespace-normal rounded-xl p
                 setMenuOpen(false);
                 onOpenSettings();
               }}
-              className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-small text-zinc-200 transition hover:bg-fill hover:text-white focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-gold/70 ${collapsed ? "justify-center" : ""}`}
+              className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-small text-zinc-200 transition hover:bg-fill hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/70 ${collapsed ? "justify-center" : ""}`}
             >
               <Settings className="h-4 w-4 shrink-0 text-zinc-400" />
               {!collapsed && "Settings"}
@@ -564,7 +551,7 @@ group/account h-auto w-full justify-start gap-2.5 whitespace-normal rounded-xl p
               title={collapsed ? "Sign out" : undefined}
               onClick={() => void handleSignOut()}
               disabled={signingOut}
-              className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-small text-zinc-200 transition hover:bg-fill hover:text-white focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-gold/70 disabled:opacity-50 ${collapsed ? "justify-center" : ""}`}
+              className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-small text-zinc-200 transition hover:bg-fill hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/70 disabled:opacity-50 ${collapsed ? "justify-center" : ""}`}
             >
               <LogOut className="h-4 w-4 shrink-0 text-zinc-400" />
               {!collapsed && (signingOut ? "Signing out…" : "Sign out")}
