@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 
 import {
   consumeDaily,
-  dailyRemaining,
   enforceDailyCap,
   utcDay,
 } from "./daily-cap.ts";
@@ -52,9 +51,8 @@ test("different keys have independent daily buckets", () => {
   const t = Date.parse("2026-11-22T10:00:00Z");
   assert.equal(consumeDaily("cap3-a", 1, t).ok, true);
   assert.equal(consumeDaily("cap3-b", 1, t).ok, true);
-  assert.equal(dailyRemaining("cap3-a", 1, t), 0);
-  assert.equal(dailyRemaining("cap3-b", 1, t), 0);
-  assert.equal(dailyRemaining("cap3-c", 1, t), 1);
+  assert.equal(consumeDaily("cap3-a", 1, t).ok, false);
+  assert.equal(consumeDaily("cap3-c", 1, t).ok, true);
 });
 
 test("enforceDailyCap returns null until the cap, then a 429", async () => {
