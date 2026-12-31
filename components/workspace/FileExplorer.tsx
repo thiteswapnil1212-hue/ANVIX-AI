@@ -20,6 +20,7 @@ import {
 } from "react";
 
 import type { ProjectFile } from "@/lib/project/project-schema";
+import { handleMenuKeyDown } from "@/hooks/useMenuKeyboard";
 
 type FileType =
   | "folder"
@@ -301,11 +302,12 @@ function FileTreeItem({
         onClick={handleClick}
         aria-expanded={isFolder ? isOpen : undefined}
         aria-selected={isSelected}
+        aria-level={depth + 1}
         title={item.path}
         className={`
           group
           flex
-          min-h-7
+          min-h-11
           w-full
           items-center
           gap-1.5
@@ -315,7 +317,7 @@ function FileTreeItem({
           text-left
           transition-colors
           focus-visible:outline-none
-          focus-visible:ring-1
+          focus-visible:ring-2
           focus-visible:ring-inset
           focus-visible:ring-gold/70
           ${
@@ -552,6 +554,21 @@ export default function FileExplorer({
         "
         role="tree"
         aria-label={`${projectName} files`}
+        onKeyDown={(event) => {
+          if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
+            const el = document.activeElement as HTMLElement | null;
+            const expanded = el?.getAttribute("aria-expanded");
+            if (el && expanded !== null) {
+              const wantOpen = event.key === "ArrowRight";
+              if ((expanded === "true") !== wantOpen) {
+                event.preventDefault();
+                el.click();
+              }
+            }
+            return;
+          }
+          handleMenuKeyDown(event);
+        }}
       >
         {fileTree.length === 0 ? (
           <div className="flex h-full min-h-[160px] flex-col items-center justify-center px-4 text-center">
