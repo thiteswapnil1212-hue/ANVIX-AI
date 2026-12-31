@@ -41,7 +41,7 @@ export async function POST(request: Request) {
       {
         configured: false,
         error:
-          "Email is not configured on this deployment — set RESEND_API_KEY.",
+          "Email is not configured on this deployment yet.",
       },
       { status: 503 }
     );
