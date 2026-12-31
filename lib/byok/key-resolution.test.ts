@@ -63,7 +63,7 @@ test("resolveApiKeySource logs the fallback when a stored key fails to decrypt (
       "the fallback log must never carry key material"
     );
 
-    // No stored key at all: shared, no warn — nothing is broken.
+    // No stored key but own-key requested: shared + honest warn.
     warnings.length = 0;
     assert.equal(
       resolveApiKeySource({
@@ -74,7 +74,8 @@ test("resolveApiKeySource logs the fallback when a stored key fails to decrypt (
       }).source,
       "shared"
     );
-    assert.equal(warnings.length, 0);
+    assert.equal(warnings.length, 1);
+    warnings.length = 0;
 
     // BYOK decrypts fine: no warn.
     assert.equal(
