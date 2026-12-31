@@ -121,3 +121,68 @@ test("refreshAccessToken keeps the old refresh token", async () => {
   assert.equal(tokens?.refreshToken, "1//old-refresh");
   assert.equal(tokens?.expiresAt, now + 1_800_000);
 });
+
+// Audit 2026-12-31 lib D2/D3 + API M2 (behaviour): state nonce is
+// returned for the browser cookie and verified; refresh distinguishes
+// invalid_grant from transient failures.
+import {
+  createOAuthState,
+  oauthNonceMatches,
+  refreshAccessTokenDetailed,
+  verifyOAuthStateWithNonce,
+} from "./oauth.ts";
+
+test("createOAuthState nonce verifies and binds to the browser cookie value", () => {
+  const now = 1_700_000_000_000;
+  const { state, nonce } = createOAuthState("user-42", KEY, now);
+  const verified = verifyOAuthStateWithNonce(state, KEY, now + 60_000);
+  assert.deepEqual(verified, { userId: "user-42", nonce });
+  assert.ok(oauthNonceMatches(nonce, verified!.nonce));
+  // A consent link minted in another browser carries a nonce the
+  // victim's browser never stored.
+  assert.ok(!oauthNonceMatches("attacker-browser-nonce", verified!.nonce));
+  assert.ok(!oauthNonceMatches(null, verified!.nonce));
+  assert.ok(!oauthNonceMatches("", verified!.nonce));
+  // signOAuthState/verifyOAuthState remain compatible.
+  assert.equal(verifyOAuthState(state, KEY, now + 60_000), "user-42");
+});
+
+test("refreshAccessTokenDetailed: invalid_grant vs transient", async () => {
+  const invalidGrant = (async () =>
+    new Response(JSON.stringify({ error: "invalid_grant" }), {
+      status: 400,
+      headers: { "Content-Type": "application/json" },
+    })) as typeof fetch;
+  assert.deepEqual(
+    await refreshAccessTokenDetailed(CONFIG, "refresh", invalidGrant),
+    { ok: false, reason: "invalid_grant" }
+  );
+
+  const serverError = (async () =>
+    new Response(JSON.stringify({ error: "backend_error" }), {
+      status: 500,
+      headers: { "Content-Type": "application/json" },
+    })) as typeof fetch;
+  assert.deepEqual(
+    await refreshAccessTokenDetailed(CONFIG, "refresh", serverError),
+    { ok: false, reason: "transient" }
+  );
+
+  const networkDown = (async () => {
+    throw new Error("network down");
+  }) as typeof fetch;
+  assert.deepEqual(
+    await refreshAccessTokenDetailed(CONFIG, "refresh", networkDown),
+    { ok: false, reason: "transient" }
+  );
+
+  const ok = (async () =>
+    new Response(
+      JSON.stringify({ access_token: "new-access", expires_in: 3600 }),
+      { status: 200, headers: { "Content-Type": "application/json" } }
+    )) as typeof fetch;
+  const result = await refreshAccessTokenDetailed(CONFIG, "refresh", ok);
+  assert.ok(result.ok);
+  assert.equal(result.tokens.accessToken, "new-access");
+  assert.equal(result.tokens.refreshToken, "refresh");
+});
