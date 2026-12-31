@@ -43,17 +43,17 @@ const buttonVariants = cva(
           "border-destructive/20 bg-destructive/10 text-destructive hover:bg-destructive/20",
 
         link:
-          "h-auto rounded-none p-0 text-primary underline-offset-4 hover:underline",
+          "h-auto min-h-11 rounded-none p-0 text-primary underline underline-offset-4 hover:underline",
       },
 
       size: {
-        default: "h-9 gap-2 px-3.5",
-        xs: "h-6 gap-1 rounded-md px-2 text-xs",
-        sm: "h-8 gap-1.5 rounded-lg px-3 text-xs",
+        default: "h-11 min-w-11 gap-2 px-3.5",
+        xs: "h-11 min-w-11 gap-1 rounded-md px-2 text-xs",
+        sm: "h-11 min-w-11 gap-1.5 rounded-lg px-3 text-xs",
         lg: "h-11 gap-2.5 rounded-xl px-5 text-sm",
-        icon: "size-9",
-        "icon-xs": "size-6 rounded-md",
-        "icon-sm": "size-8 rounded-lg",
+        icon: "size-11",
+        "icon-xs": "size-11 rounded-md",
+        "icon-sm": "size-11 rounded-lg",
         "icon-lg": "size-11 rounded-xl",
       },
     },
