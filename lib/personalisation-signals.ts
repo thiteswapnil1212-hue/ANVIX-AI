@@ -28,6 +28,7 @@ import {
   FOLLOW_THROUGH_WINDOW_MS,
   decayFactor,
   type BanditArmState,
+  type BanditEvaluationEvent,
   type BanditEventKind,
 } from "./ranking-bandit.ts";
 
@@ -94,10 +95,9 @@ export interface SignalStore {
    */
   armImpressions: Record<string, SignalEntry>;
   /**
-   * RL P1: the bandit ledger — decayed success/failure mass per
-   * arm (same shape as the `ranking_arm_stats` table, migration
-   * 0026). Local-only in P1; the cloud sync lands in P2. Ranking
-   * reads none of this yet.
+   * Bandit ledger — decayed success/failure mass per arm (same
+   * shape as `ranking_arm_stats`, migration 0026), cloud-synced
+   * via ranking-bandit-sync; ranking reads it past the gate.
    */
   armStats: Record<string, BanditArmState>;
   /**
@@ -108,6 +108,8 @@ export interface SignalStore {
    * new one lands, so the record never grows without bound.
    */
   pendingFollowThrough: Record<string, ChipSource>;
+  /** Capped cohort evaluation log (audit R-RL1). */
+  evaluationEvents: BanditEvaluationEvent[];
   /** ISO timestamp of the last write. */
   updatedAt: string;
 }
@@ -129,6 +131,7 @@ export function emptySignalStore(): SignalStore {
     armImpressions: {},
     armStats: {},
     pendingFollowThrough: {},
+    evaluationEvents: [],
     updatedAt: new Date().toISOString(),
   };
 }
@@ -277,6 +280,13 @@ function readRaw(): SignalStore | null {
       pendingFollowThrough: asChipSourceRecord(
         record.pendingFollowThrough
       ),
+      evaluationEvents: Array.isArray(record.evaluationEvents)
+        ? (record.evaluationEvents.filter(
+            (e): e is BanditEvaluationEvent =>
+              Boolean(e) && typeof e === "object" &&
+              typeof (e as BanditEvaluationEvent).armId === "string"
+          ) as BanditEvaluationEvent[]).slice(-500)
+        : [],
       updatedAt:
         typeof record.updatedAt === "string"
           ? record.updatedAt
@@ -329,20 +339,6 @@ export function recordTemplateTap(
   // success). Dynamic chips (`dynamic:<slug>`) are topics, not
   // template arms — applyBanditEvent skips them.
   applyBanditEvent(store, templateId, "tap", now);
-  store.updatedAt = new Date(now).toISOString();
-  writeRaw(store);
-  return store;
-}
-
-/** Record one topic hit (label is normalised first). */
-export function recordTopicHit(
-  label: string,
-  now: number = Date.now()
-): SignalStore {
-  const store = readSignalStore();
-  const normalized = normalizeInterestLabel(label);
-  if (!normalized) return store;
-  bump(store.topicHits, normalized, now);
   store.updatedAt = new Date(now).toISOString();
   writeRaw(store);
   return store;
@@ -495,17 +491,34 @@ function applyBanditEvent(
 
 /**
  * Record one bandit event for an arm (tap / follow-through /
- * dismiss / ignore). Log-only in P1: nothing reads armStats yet.
+ * dismiss / ignore), optionally with cohort evaluation metadata.
  * Returns the updated store. Never throws. No-op (no write) for
  * empty or dynamic ids.
  */
+export function recordBanditEvaluation(
+  event: BanditEvaluationEvent
+): SignalStore {
+  const store = readSignalStore();
+  store.evaluationEvents = [...(store.evaluationEvents ?? []), event].slice(-500);
+  store.updatedAt = new Date(event.at).toISOString();
+  writeRaw(store);
+  return store;
+}
+
 export function recordBanditEvent(
   armId: string,
   kind: BanditEventKind,
-  now: number = Date.now()
+  now: number = Date.now(),
+  evaluation?: Omit<BanditEvaluationEvent, "armId" | "kind" | "at">
 ): SignalStore {
   const store = readSignalStore();
   if (!applyBanditEvent(store, armId, kind, now)) return store;
+  if (evaluation) {
+    store.evaluationEvents = [
+      ...(store.evaluationEvents ?? []),
+      { ...evaluation, armId, kind, at: now },
+    ].slice(-500);
+  }
   store.updatedAt = new Date(now).toISOString();
   writeRaw(store);
   return store;
@@ -527,7 +540,8 @@ export function recordBanditEvent(
  */
 export function recordArmShown(
   ids: string[],
-  now: number = Date.now()
+  now: number = Date.now(),
+  evaluation?: Omit<BanditEvaluationEvent, "armId" | "kind" | "at">
 ): SignalStore {
   const store = readSignalStore();
   const shown = [
@@ -552,6 +566,12 @@ export function recordArmShown(
   }
   for (const id of shown) {
     bump(store.armImpressions, id, now);
+    if (evaluation) {
+      store.evaluationEvents = [
+        ...(store.evaluationEvents ?? []),
+        { ...evaluation, armId: id, kind: "impression" as const, at: now },
+      ].slice(-500);
+    }
   }
   store.updatedAt = new Date(now).toISOString();
   writeRaw(store);
@@ -894,14 +914,13 @@ export function seedArmStats(
 ): boolean {
   try {
     const store = readSignalStore();
-    if (
-      Object.keys(store.armStats).length > 0 ||
-      Object.keys(store.armImpressions).length > 0
-    ) {
-      return false;
-    }
-    const armStats: Record<string, BanditArmState> = {};
-    const armImpressions: Record<string, SignalEntry> = {};
+    // Merge, don't only-seed-empty (audit): per arm keep the newer
+    // ledger state and the larger impression count, so multi-device
+    // ledgers converge instead of diverging.
+    const armStats: Record<string, BanditArmState> = { ...store.armStats };
+    const armImpressions: Record<string, SignalEntry> = {
+      ...store.armImpressions,
+    };
     for (const row of rows) {
       if (
         !row ||
@@ -920,15 +939,21 @@ export function seedArmStats(
       ) {
         continue;
       }
-      armStats[row.armId] = {
-        successes: row.successes,
-        failures: row.failures,
-        updatedAt: row.updatedAt,
-      };
-      armImpressions[row.armId] = {
-        count: row.impressions,
-        lastAt: row.updatedAt,
-      };
+      const local = armStats[row.armId];
+      if (!local || row.updatedAt > local.updatedAt) {
+        armStats[row.armId] = {
+          successes: row.successes,
+          failures: row.failures,
+          updatedAt: row.updatedAt,
+        };
+      }
+      const localImp = armImpressions[row.armId];
+      if (!localImp || row.impressions > localImp.count) {
+        armImpressions[row.armId] = {
+          count: row.impressions,
+          lastAt: Math.max(row.updatedAt, localImp?.lastAt ?? 0),
+        };
+      }
     }
     if (
       Object.keys(armStats).length === 0 &&
