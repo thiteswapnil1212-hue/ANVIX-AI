@@ -38,3 +38,10 @@ test("resolveAuthNext decodes a percent-encoded path", () => {
   );
   assert.equal(resolveAuthNext("%E0%A4%A"), DEFAULT_AUTH_NEXT);
 });
+
+test("resolveAuthNext rejects backslash protocol-relative forms", () => {
+  assert.equal(resolveAuthNext("/\\evil.example.com"), DEFAULT_AUTH_NEXT);
+  assert.equal(resolveAuthNext("\\\\evil.example.com"), DEFAULT_AUTH_NEXT);
+  assert.equal(resolveAuthNext("/%5cevil.example.com"), DEFAULT_AUTH_NEXT);
+  assert.equal(resolveAuthNext("/chat\\@evil.example.com"), DEFAULT_AUTH_NEXT);
+});
