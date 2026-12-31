@@ -27,6 +27,7 @@ interface McpStatus {
   github: {
     enabled: boolean;
     hasPat: boolean;
+    patUnreadable: boolean;
     patLast4: string | null;
     oauthConnected: boolean;
     connected: boolean;
@@ -308,10 +309,28 @@ export default function IntegrationsSection() {
                       />
                       Reconnect needed — {check.message}
                     </>
+                  ) : github.patUnreadable ? (
+                    <>
+                      Your saved GitHub token can no longer be read on
+                      this deployment. Paste it again below to
+                      reconnect — tools stay off until you do.
+                    </>
+                  ) : github.hasPat && !github.enabled ? (
+                    <>
+                      Token saved (…{github.patLast4}), but GitHub
+                      tools are turned off. Turn them on to use them
+                      in Deep-mode chat.
+                    </>
                   ) : github.hasPat ? (
                     <>
                       Token saved (…{github.patLast4}). Run a check to
                       confirm GitHub still accepts it.
+                    </>
+                  ) : github.oauthConnected && !github.enabled ? (
+                    <>
+                      Your GitHub sign-in is connected, but GitHub
+                      tools are turned off. Turn them on to use them
+                      in Deep-mode chat.
                     </>
                   ) : github.oauthConnected ? (
                     <>
@@ -325,17 +344,13 @@ export default function IntegrationsSection() {
                       a personal access token below.
                     </>
                   )}
-                  {!github.enabled && github.connected
-                    ? " Tools are currently turned off."
-                    : ""}
                 </p>
 
                 {!status.tableAvailable ? (
                   <p className="mt-2 text-small text-zinc-400">
-                    Token storage is not set up yet on this deployment
-                    (database migration pending). The GitHub sign-in
-                    path above can still work; saving a token and the
-                    on/off toggle need that setup first.
+                    Saving a token is not available yet — nothing you
+                    need to do. The GitHub sign-in path above can still
+                    work.
                   </p>
                 ) : null}
 
@@ -346,6 +361,11 @@ export default function IntegrationsSection() {
                     size="sm"
                     onClick={() => void runCheck()}
                     disabled={check.kind === "checking" || !github.connected}
+                    title={
+                      github.connected
+                        ? undefined
+                        : "Turn GitHub tools on first"
+                    }
                   >
                     {check.kind === "checking" ? (
                       <Loader2 className="animate-spin" aria-hidden="true" />
@@ -354,7 +374,7 @@ export default function IntegrationsSection() {
                     )}
                     Check connection
                   </Button>
-                  {github.connected ? (
+                  {github.hasPat || github.oauthConnected ? (
                     <Button
                       type="button"
                       variant="outline"
@@ -367,7 +387,7 @@ export default function IntegrationsSection() {
                         : "Turn tools on"}
                     </Button>
                   ) : null}
-                  {github.hasPat ? (
+                  {github.hasPat || github.patUnreadable ? (
                     <Button
                       type="button"
                       variant="ghost"
@@ -445,8 +465,7 @@ export default function IntegrationsSection() {
                   </h4>
                   {!status.auditAvailable ? (
                     <p className="mt-1 text-small text-zinc-400">
-                      Activity history is not set up yet on this
-                      deployment (database migration pending).
+                      Activity history is not available yet.
                     </p>
                   ) : status.recentCalls.length === 0 ? (
                     <p className="mt-1 text-small text-zinc-400">
