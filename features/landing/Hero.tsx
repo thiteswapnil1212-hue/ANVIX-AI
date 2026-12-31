@@ -30,11 +30,11 @@ export default function Hero() {
           costing a ~12 MB download on every visit). */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute left-[-180px] top-[-220px] h-[520px] w-[520px] rounded-full bg-gold/10 blur-[150px]"
+        className="pointer-events-none absolute left-[-180px] top-[-220px] h-[520px] w-[520px] rounded-full bg-gold/10 blur-3xl"
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute bottom-[-240px] right-[-120px] h-[380px] w-[380px] rounded-full bg-gold/10 blur-[120px]"
+        className="pointer-events-none absolute bottom-[-240px] right-[-120px] h-[380px] w-[380px] rounded-full bg-gold/10 blur-3xl"
       />
 
       <div className="relative z-10 mx-auto grid max-w-6xl gap-12 lg:grid-cols-[1.15fr_0.85fr] lg:items-center lg:gap-16">
@@ -96,15 +96,15 @@ export default function Hero() {
             Things you could ask today
           </h2>
           <p className="mt-1 text-body text-zinc-400">
-            Pick one to open the chat, or bring your own question.
+            Pick one and it will be ready in the chat box — or bring your own question.
           </p>
 
           <ul className="mt-4 divide-y divide-line-soft">
             {exampleAsks.map((ask) => (
               <li key={ask}>
                 <Link
-                  href="/chat"
-                  className="group flex items-center justify-between gap-3 py-3 text-sm text-zinc-300 transition-colors hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-gold"
+                  href={`/chat?ask=${encodeURIComponent(ask)}`}
+                  className="group flex min-h-11 items-center justify-between gap-3 py-3 text-sm text-zinc-300 transition-colors hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-gold"
                 >
                   <span>“{ask}”</span>
                   <ArrowUpRight
