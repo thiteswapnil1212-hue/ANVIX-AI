@@ -96,9 +96,9 @@ test("Branch A item 2: a failed message fetch never writes []", () => {
 });
 
 test("Branch A item 3: the flush passes loaded-ness to both sync paths", () => {
-  const start = chatLayout.indexOf("const flushCloudSync = useCallback(");
+  const start = chatLayout.indexOf("const flushCloudSyncOnce = useCallback(");
   assert.ok(start !== -1, "flushCloudSync must exist");
-  const body = chatLayout.slice(start, start + 8000);
+  const body = chatLayout.slice(start, start + 14000);
   assert.ok(
     body.includes(
       "const messagesLoaded = loadedMessageIdsRef.current.has(meta.id);"
@@ -151,8 +151,8 @@ test("Branch A item 5: a failed flush arms one delayed retry", () => {
     "a failed flush must arm a delayed retry timer"
   );
   assert.ok(
-    chatLayout.includes("}, 10_000);"),
-    "the delayed retry must fire after ~10 s"
+    chatLayout.includes("retryDelayMs(cloudSyncRetryAttemptRef.current)"),
+    "the delayed retry must back off (10 s doubling, 5 min cap)"
   );
   assert.ok(
     chatLayout.includes("if (!cloudReadyRef.current) return;"),
@@ -203,7 +203,7 @@ const cloud = readFileSync(
 );
 
 test("Reliability A1: flushCloudSync itself refuses to run before the initial load succeeds", () => {
-  const start = chatLayout.indexOf("const flushCloudSync = useCallback(");
+  const start = chatLayout.indexOf("const flushCloudSyncOnce = useCallback(");
   assert.ok(start !== -1, "flushCloudSync must exist");
   const body = chatLayout.slice(start, start + 1500);
   const gateAt = body.indexOf("if (!cloudReadyRef.current) return;");
@@ -281,7 +281,9 @@ test("Reliability B1: a full 100-message page is not a complete set", () => {
   const ensureAt = chatLayout.indexOf("const ensureMessagesLoaded");
   assert.ok(ensureAt !== -1, "ensureMessagesLoaded must exist");
   const ensureBody = chatLayout.slice(ensureAt, ensureAt + 2000);
-  const shortPageAt = ensureBody.indexOf("if (fetched.length < 100) {");
+  const shortPageAt = ensureBody.indexOf(
+    "if (isCompleteMessagePage(fetched.length, 100)) {"
+  );
   assert.ok(
     shortPageAt !== -1,
     "a full page must not mark the conversation loaded"
@@ -293,7 +295,7 @@ test("Reliability B1: a full 100-message page is not a complete set", () => {
   // Load effect: same rule for the active conversation's first page.
   const body = loadEffectBody(chatLayout);
   assert.ok(
-    body.includes("if (activeMessages.length < 100) {"),
+    body.includes("if (isCompleteMessagePage(activeMessages.length, 100)) {"),
     "the load effect must not mark a full first page loaded either"
   );
   // Load-earlier: a short/empty page completes the set.
@@ -301,7 +303,7 @@ test("Reliability B1: a full 100-message page is not a complete set", () => {
   assert.ok(earlierAt !== -1, "handleLoadEarlierMessages must exist");
   const earlierBody = chatLayout.slice(earlierAt, earlierAt + 2500);
   assert.ok(
-    earlierBody.includes("if (page.length < 100) {"),
+    earlierBody.includes("if (isCompleteMessagePage(page.length, 100)) {"),
     "a short earlier page must complete the set"
   );
 });
@@ -321,8 +323,8 @@ test("Reliability C1: a failed list load shows Sync failed and retries", () => {
     "a failed list load must arm a retry"
   );
   assert.ok(
-    body.includes("}, 10_000);"),
-    "the list-load retry must fire after ~10 s"
+    body.includes("retryDelayMs(listLoadRetryAttemptRef.current)"),
+    "the list-load retry must back off (10 s doubling, 5 min cap)"
   );
   // The footer must stay on "Sync failed" while the flag is up —
   // the banner auto-dismisses after 10 s, so the footer cannot
@@ -339,9 +341,9 @@ test("Reliability C1: a failed list load shows Sync failed and retries", () => {
 });
 
 test("Reliability (b): reload preserves messages + chips — the flush verifies follow_ups before marking synced", () => {
-  const start = chatLayout.indexOf("const flushCloudSync = useCallback(");
+  const start = chatLayout.indexOf("const flushCloudSyncOnce = useCallback(");
   assert.ok(start !== -1, "flushCloudSync must exist");
-  const body = chatLayout.slice(start, start + 9000);
+  const body = chatLayout.slice(start, start + 14000);
   const verifyAt = body.indexOf("await verifyFollowUpsPersisted(");
   assert.ok(
     verifyAt !== -1,
@@ -364,8 +366,8 @@ test("Reliability (b): reload preserves messages + chips — the flush verifies 
   assert.ok(helperAt !== -1, "verifyFollowUpsPersisted must exist");
   const helper = chatLayout.slice(helperAt, helperAt + 5000);
   assert.ok(
-    helper.includes("await fetchConversationMessages("),
-    "the verify must read the conversation back from the cloud"
+    helper.includes("await fetchMessagesByIds("),
+    "the verify must read the chipped messages back by id (audit S1)"
   );
   assert.ok(
     helper.includes("await syncConversation("),
@@ -390,7 +392,7 @@ test("Reliability (b): reload preserves messages + chips — the flush verifies 
 test("Reliability (c): the flush is skipped when the load has not succeeded", () => {
   // A1 gate (top of flushCloudSync) + A2 fire-time re-check +
   // pagehide flush gate: three independent places, all must hold.
-  const flushAt = chatLayout.indexOf("const flushCloudSync = useCallback(");
+  const flushAt = chatLayout.indexOf("const flushCloudSyncOnce = useCallback(");
   const flushBody = chatLayout.slice(flushAt, flushAt + 1500);
   assert.ok(
     flushBody.includes("if (!cloudReadyRef.current) return;"),
