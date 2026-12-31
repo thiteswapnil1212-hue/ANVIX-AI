@@ -82,8 +82,8 @@ test("P6 #11: the footer shows sync status, never an invented plan", () => {
     "ChatLayout must not pass 'Cloud sync on' as the plan"
   );
   assert.ok(
-    chatLayout.includes('plan=""'),
-    "ChatLayout must pass an empty plan (no plan system exists)"
+    !chatLayout.includes("plan="),
+    "no plan prop plumbing (no plan system exists)"
   );
   assert.ok(
     sidebarFooter.includes("syncLabel"),
