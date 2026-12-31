@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { Scale } from "lucide-react";
@@ -12,6 +12,7 @@ import {
   saveStoredOpenRouterKey,
   type CompareResult,
 } from "@/lib/compare-client";
+import { useAuth } from "@/components/auth/AuthProvider";
 import { Button } from "@/components/ui/button";
 import { TextInput } from "@/components/ui/text-input";
 
@@ -26,7 +27,17 @@ import { TextInput } from "@/components/ui/text-input";
  * both are stated on the panel, not hidden.
  */
 export default function ComparePanel({ prompt }: { prompt: string }) {
+  const { user } = useAuth();
   const [key, setKey] = useState(getStoredOpenRouterKey);
+  // Audit C3: the stored key is per-user bound — re-read on user
+  // change so an SPA account switch never shows (or sends) the
+  // previous account's key.
+  const compareUserId = user?.id ?? null;
+  useEffect(() => {
+    void (async () => {
+      setKey(getStoredOpenRouterKey());
+    })();
+  }, [compareUserId]);
   const [model, setModel] = useState(OPENROUTER_FREE_MODELS[0]?.id ?? "");
   const [result, setResult] = useState<CompareResult | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -145,8 +156,11 @@ export default function ComparePanel({ prompt }: { prompt: string }) {
           </label>
 
           <p className="text-xs leading-5 text-zinc-400">
-            Your key stays in this browser only (it moves to ANVIX&apos;s
-            encrypted key store when BYOK lands). Free OpenRouter models:
+            Your key is saved in this browser so you do not have to
+            paste it each time, and it is removed when you sign out.
+            Anyone who can use this browser profile could read it, so
+            use &ldquo;Forget key&rdquo; on a shared computer. Free
+            OpenRouter models:
             50 requests/day per key, the lineup rotates, and only about
             half answer on a given day — free providers may also train
             on prompts.
