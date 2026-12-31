@@ -25,7 +25,7 @@ export async function GET(req: Request) {
   const authed = await requireAuthedServerContext(req);
   if (authed instanceof Response) return authed;
 
-  const token = getGitHubTokenFromRequest(req);
+  const token = getGitHubTokenFromRequest(req, authed.userId);
   if (!token) {
     return NextResponse.json(
       {
