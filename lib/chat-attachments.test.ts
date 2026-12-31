@@ -15,7 +15,7 @@ const smallPng = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8
 test("validateAttachments accepts a valid image and PDF", () => {
   const result = validateAttachments([
     { name: "photo.png", mimeType: "image/png", data: smallPng },
-    { name: "doc.pdf", mimeType: "application/pdf", data: smallPng },
+    { name: "doc.pdf", mimeType: "application/pdf", data: Buffer.from("%PDF-1.4 fake").toString("base64") },
   ]);
 
   assert.equal(result.ok, true);
@@ -103,4 +103,11 @@ test("attachmentsToInlineDataParts shapes Gemini inlineData parts", () => {
   assert.deepEqual(parts, [
     { inlineData: { mimeType: "image/png", data: smallPng } },
   ]);
+});
+
+test("validateAttachments rejects MIME/magic mismatch", () => {
+  const result = validateAttachments([
+    { name: "photo.png", mimeType: "image/png", data: Buffer.from("%PDF-1.4 fake").toString("base64") },
+  ]);
+  assert.equal(result.ok, false);
 });
