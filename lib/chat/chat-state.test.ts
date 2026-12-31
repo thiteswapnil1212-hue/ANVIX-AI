@@ -151,3 +151,26 @@ test("normalizeMessage keeps pinned true and drops anything else", () => {
     assert.equal(message.pinned, undefined);
   }
 });
+
+
+test("normalizeMessage drops unknown/malformed stored fields without throwing (L4)", () => {
+  const message = normalizeMessage(
+    {
+      id: "m1",
+      role: "assistant",
+      content: "hi",
+      followUps: "not-an-array",
+      toolSteps: [{ id: 1, label: "x", state: "done" }, { id: "a", label: "Read", state: "done" }],
+      groundingDegraded: "yes",
+      generatedImage: { url: 42 },
+      evil: "drop me",
+    },
+    "2026-11-22T09:00:00.000Z"
+  );
+  assert.ok(message);
+  assert.equal(message.followUps, undefined);
+  assert.deepEqual(message.toolSteps, [{ id: "a", label: "Read", state: "done" }]);
+  assert.equal(message.groundingDegraded, undefined);
+  assert.equal(message.generatedImage, undefined);
+  assert.equal("evil" in message, false);
+});
