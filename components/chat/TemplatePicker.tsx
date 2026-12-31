@@ -50,6 +50,7 @@ import {
 } from "@/lib/personalisation-signals";
 import { Button } from "@/components/ui/button";
 import { TextInput } from "@/components/ui/text-input";
+import { handleMenuKeyDown } from "@/hooks/useMenuKeyboard";
 
 /**
  * Dismiss (P2): a dismissed template sinks to the bottom of its
@@ -298,7 +299,7 @@ gap-1.5 rounded-full border px-2.5 text-xs font-medium
         </div>
       </div>
 
-      <div className="space-y-0.5" role="listbox" aria-label="Templates">
+      <div className="space-y-0.5" role="group" aria-label="Templates" onKeyDown={handleMenuKeyDown}>
         {/* My templates (Wave 2): the user's own saved prompts, in
             their own section above the static list. Each row has a ×
             to delete it (v1's only manage spot — there is no
@@ -311,8 +312,6 @@ gap-1.5 rounded-full border px-2.5 text-xs font-medium
             {rankedUserTemplates.map((template) => (
               <div
                 key={template.id}
-                role="option"
-                aria-selected={false}
                 className="flex w-full items-start gap-1 rounded-lg transition-colors hover:bg-fill-strong"
               >
                 <Button variant="ghost" size="xs"
@@ -369,8 +368,6 @@ gap-1.5 rounded-full border px-2.5 text-xs font-medium
         {rankedTemplates.map((template) => (
           <div
             key={template.id}
-            role="option"
-            aria-selected={false}
             className="flex w-full items-start gap-1 rounded-lg transition-colors hover:bg-fill-strong"
           >
             <Button variant="ghost" size="xs"
