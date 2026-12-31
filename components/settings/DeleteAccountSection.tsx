@@ -6,6 +6,8 @@ import { Trash2 } from "lucide-react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { getAuthHeaders } from "@/lib/api/auth-headers";
 import { USE_OWN_KEY_STORAGE_KEY } from "@/lib/byok/client";
+import { clearStoredAssistantSelection } from "@/lib/assistants";
+import { clearStoredOpenRouterKey } from "@/lib/compare-client";
 import { Button } from "@/components/ui/button";
 import { TextInput } from "@/components/ui/text-input";
 
@@ -68,6 +70,15 @@ export default function DeleteAccountSection() {
       try {
         window.localStorage.removeItem(USE_OWN_KEY_STORAGE_KEY);
         window.localStorage.removeItem(COMPARE_KEY_STORAGE);
+        // Audit C3: scoped per-user keys too (bound user is this
+        // account until signOut below unbinds).
+        clearStoredOpenRouterKey();
+        clearStoredAssistantSelection();
+        window.localStorage.removeItem("anvix.generatedProject");
+        window.localStorage.removeItem("anvix.agentPrompt");
+        window.localStorage.removeItem("anvix.landingPrompt");
+        window.sessionStorage.removeItem("anvix.generatedProject");
+        window.sessionStorage.removeItem("anvix.generatePrefill");
       } catch {
         // Non-fatal: the keys are inert without the account.
       }
@@ -134,7 +145,11 @@ export default function DeleteAccountSection() {
         {busy ? "Deleting…" : "Delete my account"}
       </Button>
 
-      {status && <p className="text-xs text-red-300">{status}</p>}
+      {status && (
+        <p role="alert" aria-live="assertive" className="text-xs text-red-300">
+          {status}
+        </p>
+      )}
     </div>
   );
 }
