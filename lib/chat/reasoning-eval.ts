@@ -45,9 +45,33 @@ const ENDPOINT_ERROR_MARKERS = [
  * strings, and `extractFinalNumber` below parses one for scoring.
  */
 export function extractFinalNumberText(reply: string): string | null {
-  const matches = reply.match(/-?\d[\d,]*(?:\.\d+)?/g);
-  if (!matches || matches.length === 0) return null;
-  return matches[matches.length - 1].replace(/,/g, "");
+  // An explicit "Answer: N" wins wherever it sits (audit L9).
+  const explicit = [...reply.matchAll(/\banswer\s*[:=]\s*(-?\d[\d,]*(?:\.\d+)?)/gi)];
+  if (explicit.length > 0) {
+    return explicit[explicit.length - 1][1].replace(/,/g, "");
+  }
+  const matches = [...reply.matchAll(/-?\d[\d,]*(?:\.\d+)?/g)];
+  if (matches.length === 0) return null;
+  // Otherwise the last number, skipping trailing years and #ids in
+  // prose ("…so 75 km/h, as of 2026" / "see PR #1234").
+  for (let index = matches.length - 1; index >= 0; index--) {
+    const match = matches[index];
+    const value = match[0].replace(/,/g, "");
+    const before = reply.slice(Math.max(0, (match.index ?? 0) - 12), match.index);
+    if (/#\s*$/.test(before)) continue;
+    if (
+      index === matches.length - 1 &&
+      matches.length > 1 &&
+      /^\d{4}$/.test(value) &&
+      Number(value) >= 1900 &&
+      Number(value) <= 2099 &&
+      /\b(in|of|as of|year|since|by)\s*$/i.test(before)
+    ) {
+      continue;
+    }
+    return value;
+  }
+  return matches[matches.length - 1][0].replace(/,/g, "");
 }
 
 export function extractFinalNumber(reply: string): number | null {
