@@ -55,6 +55,7 @@ export default function ThinkingControl({
     ];
 
   return (
+    <span className="group/thinking relative inline-flex shrink-0">
     <Button variant="ghost" size="sm"
       type="button"
       disabled={disabled}
@@ -70,5 +71,13 @@ export default function ThinkingControl({
       <Brain className="h-4 w-4" aria-hidden="true" />
       Thinking: {THINKING_LABELS[thinking]}
     </Button>
+    <span
+      aria-hidden="true"
+      className="pointer-events-none absolute bottom-full left-1/2 z-20 mb-2 w-52 -translate-x-1/2 rounded-lg border border-line bg-surface-2 px-3 py-2 text-micro text-zinc-300 opacity-0 shadow-lg transition-opacity group-hover/thinking:opacity-100 group-focus-within/thinking:opacity-100"
+    >
+      Thinking: {THINKING_LABELS[thinking]} — {THINKING_HINTS[thinking]}.
+      Tap for {THINKING_LABELS[next]} thinking ({THINKING_HINTS[next]}).
+    </span>
+    </span>
   );
 }
