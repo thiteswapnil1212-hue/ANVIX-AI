@@ -16,7 +16,7 @@ const sections: { heading: string; body: string[] }[] = [
   {
     heading: "2. What ANVIX is",
     body: [
-      "ANVIX AI is an AI-assisted software development tool. You describe what you want to build in natural language, and the service uses large language models (currently Google Gemini) to generate chat responses, plans, and project code that you can view, edit, and download.",
+      "ANVIX AI is an AI assistant for everyone. You can ask questions, plan, write, and learn in plain language, and you can also describe something you want to make; the service uses large language models (currently Google Gemini) to generate chat responses, plans, and project code that you can view, edit, and download.",
       "ANVIX is under active development. Features may change, be added, or be removed at any time, and some models or capabilities shown in the interface may be marked as locked or unavailable until they are connected.",
     ],
   },
