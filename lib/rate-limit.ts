@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+
+import { verifyAccessToken as verifyTokenShared } from "./supabase/server.ts";
 
 /**
  * Sliding-window rate limiter for the AI API routes.
@@ -43,11 +44,25 @@ const MAX_KEYS = 10_000;
 // Longer than any window in use (all current windows are 60s).
 const STALE_KEY_MS = 3_600_000;
 
+let lastPruneMs = 0;
 function prune(now: number) {
-  if (windows.size < MAX_KEYS) return;
+  // Prune on a cadence, not only past 10k keys (audit: prune only
+  // >=10k meant stale keys lingered and the map hit the cap in a
+  // burst). At/over the cap, also evict oldest-seen keys so the
+  // map is hard-bounded even under same-window key churn.
+  if (windows.size < MAX_KEYS && now - lastPruneMs < 60_000) return;
+  lastPruneMs = now;
   for (const [key, stamps] of windows) {
     const newest = stamps[stamps.length - 1];
     if (newest === undefined || newest < now - STALE_KEY_MS) {
+      windows.delete(key);
+    }
+  }
+  if (windows.size >= MAX_KEYS) {
+    const byNewest = [...windows.entries()].sort(
+      (a, b) => (a[1][a[1].length - 1] ?? 0) - (b[1][b[1].length - 1] ?? 0)
+    );
+    for (const [key] of byNewest.slice(0, windows.size - MAX_KEYS + 1)) {
       windows.delete(key);
     }
   }
@@ -99,29 +114,24 @@ export function rateLimit(
 }
 
 export function getClientIp(request: Request): string {
+  // XFF spoofing (audit 2026-12-31): the FIRST entry is whatever
+  // the client sent — trusting it lets one caller mint unlimited
+  // IP buckets. The platform proxy appends the real peer as the
+  // LAST entry, so key on that. x-real-ip (set by the platform,
+  // overwritten per request on Vercel) is preferred when present.
+  const realIp = request.headers.get("x-real-ip")?.trim();
+  if (realIp) return realIp;
   const forwarded = request.headers.get("x-forwarded-for");
   if (forwarded) {
-    const first = forwarded.split(",")[0]?.trim();
-    if (first) return first;
+    const parts = forwarded.split(",").map((p) => p.trim()).filter(Boolean);
+    const last = parts[parts.length - 1];
+    if (last) return last;
   }
-  return request.headers.get("x-real-ip") ?? "unknown";
+  return "unknown";
 }
 
 // --- Signed-in caller identity -------------------------------------------
 
-let serverSupabase: SupabaseClient | null | undefined;
-
-function getServerSupabase(): SupabaseClient | null {
-  if (serverSupabase !== undefined) return serverSupabase;
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  serverSupabase =
-    url && anonKey ? createClient(url, anonKey) : null;
-  return serverSupabase;
-}
-
-// Never let token verification stall a request: fail open to IP keying.
-const VERIFY_TIMEOUT_MS = 2000;
 
 // Verified-token cache (perf): verifyAccessToken costs one Supabase
 // Auth round-trip per signed-in request (capped at 2 s). A short-lived
@@ -206,25 +216,9 @@ async function cachedVerifyToken(
   return userId;
 }
 
-/** Returns the Supabase user id for a valid access token, else null. */
+/** Delegates to the single auth boundary (lib/supabase/server.ts). */
 async function verifyAccessToken(token: string): Promise<string | null> {
-  const client = getServerSupabase();
-  if (!client) return null;
-
-  try {
-    const userId = await Promise.race([
-      client.auth
-        .getUser(token)
-        .then(({ data }) => data.user?.id ?? null),
-      new Promise<null>((resolve) =>
-        setTimeout(() => resolve(null), VERIFY_TIMEOUT_MS)
-      ),
-    ]);
-    return userId;
-  } catch {
-    // Auth unreachable, token invalid, anything else: fall back to IP.
-    return null;
-  }
+  return verifyTokenShared(token).catch(() => null);
 }
 
 export interface RateLimitKeyOptions {
