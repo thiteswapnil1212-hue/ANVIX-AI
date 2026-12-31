@@ -49,6 +49,13 @@ export function consumeDaily(
     for (const [k, bucket] of buckets) {
       if (bucket.day !== day) buckets.delete(k);
     }
+    // Hard bound: same-day key churn must not grow the map past
+    // the cap (audit). Evict oldest-inserted buckets.
+    while (buckets.size >= MAX_KEYS && !buckets.has(key)) {
+      const oldest = buckets.keys().next().value;
+      if (oldest === undefined) break;
+      buckets.delete(oldest);
+    }
   }
 
   let bucket = buckets.get(key);
@@ -63,17 +70,6 @@ export function consumeDaily(
 
   bucket.count += 1;
   return { ok: true, remaining: limit - bucket.count, resetsAt };
-}
-
-/** How many units of `scope` the caller has left today (no consume). */
-export function dailyRemaining(
-  key: string,
-  limit: number,
-  nowMs: number = Date.now()
-): number {
-  const bucket = buckets.get(key);
-  if (!bucket || bucket.day !== utcDay(nowMs)) return limit;
-  return Math.max(0, limit - bucket.count);
 }
 
 export interface DailyCapOptions extends RateLimitKeyOptions {
