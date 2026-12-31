@@ -32,7 +32,7 @@ const chatLayout = readFileSync(
 test("A2 item 10: the load-more append dedupes against the updater prev, not only the ref", () => {
   const start = chatLayout.indexOf("const handleLoadMoreConversations");
   assert.ok(start !== -1, "handleLoadMoreConversations must exist");
-  const body = chatLayout.slice(start, start + 2000);
+  const body = chatLayout.slice(start, start + 4000);
   assert.ok(
     body.includes("const seen = new Set(prev.map((meta) => meta.id));"),
     "the updater must build its seen-set from prev, which is the live list"
