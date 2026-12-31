@@ -2,6 +2,7 @@ import { enforceRateLimit, resolveRateLimitKey } from "@/lib/rate-limit";
 import { requireAuthedServerContext } from "@/lib/supabase/server-auth";
 import { callerIdentity, recordUsage } from "@/lib/usage/meter";
 import { flushUsageInBackground } from "@/lib/usage/server-flush";
+import { enforceDailyAllowance } from "../_lib/daily-allowance";
 
 import { GoogleGenerativeAI } from "@google/generative-ai";
 import { NextResponse } from "next/server";
@@ -89,6 +90,15 @@ export async function POST(req: Request) {
   // real usage from the meter (and would under-count the day caps
   // are enforced against, G-01). Best-effort flush — see the image
   // route.
+  // Daily free allowance (audit U1): enforced before the attempt
+  // is recorded. This route always runs on the shared key.
+  const overAllowance = await enforceDailyAllowance(
+    authed.client,
+    authed.userId,
+    "build"
+  );
+  if (overAllowance) return overAllowance;
+
   recordUsage(
     "build",
     callerIdentity(await resolveRateLimitKey(req, "build"))
