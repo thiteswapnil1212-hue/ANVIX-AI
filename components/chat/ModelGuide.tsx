@@ -347,7 +347,7 @@ export default function ModelGuide({ onClose }: ModelGuideProps) {
   return (
     <article
       key={model.id}
-      className="group relative flex min-w-0 flex-col overflow-hidden rounded-card border border-line bg-surface p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-gold/20 hover:bg-surface-3 hover:shadow-card motion-reduce:transform-none motion-reduce:transition-none xl:p-5"
+      className="group relative flex min-w-0 flex-col overflow-hidden rounded-card border border-line bg-surface p-4 transition-all duration-200 hover:border-gold/20 hover:bg-surface-3 hover:shadow-card motion-reduce:transform-none motion-reduce:transition-none xl:p-5"
     >
       <div
         aria-hidden="true"
@@ -571,7 +571,7 @@ export default function ModelGuide({ onClose }: ModelGuideProps) {
           </aside>
 
           {/* Library */}
-          <main className="flex min-h-0 min-w-0 flex-1 flex-col">
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col">
             {/* Search and filters */}
             <div className="shrink-0 space-y-4 border-b border-line-soft px-4 py-4 sm:px-6 lg:px-7 lg:py-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
@@ -753,7 +753,7 @@ export default function ModelGuide({ onClose }: ModelGuideProps) {
                 </>
               )}
             </div>
-          </main>
+          </div>
         </div>
 
         {/* Footer */}
