@@ -86,7 +86,7 @@ Telegram + web push + Resend email (`docs/notifications.md`); routes `app/api/no
 
 ### 🔗 Share links
 
-Tables `shares`, `share_links`, `share_comments`, `share_reports`; `app/share/[token]/`, `app/api/share/[token]/`; `SUPABASE_SERVICE_ROLE_KEY` is required or sharing 503s.
+Tables `shares`, `share_comments`, `share_reports`; `app/share/[token]/`, `app/api/share/[token]/`; `SUPABASE_SERVICE_ROLE_KEY` is required or sharing 503s. (The old `share_links` system was dropped by migration `0029_drop_dead_share_links_system.sql` — it is not a live table.)
 
 ### 🧠 Memories
 
@@ -106,15 +106,17 @@ Tables `shares`, `share_links`, `share_comments`, `share_reports`; `app/share/[t
 
 ### 🌐 Public API (v1)
 
-`app/api/v1/chat`, `app/api/v1/keys`; `api_keys` table; keys prefixed `anvix_live_` (`lib/api-keys.ts`); `docs/public-api.md`.
+`app/api/v1/chat`, `app/api/v1/keys`; `api_keys` table; keys prefixed `anvix_live_` (`lib/api-keys.ts`); `docs/public-api.md`. Note: in-app BYOK has landed (above), but `/api/v1/chat` still draws on the app's shared Gemini key under strict per-key/global caps — the BYOK tie-in for the public API is not wired yet, so the caps stay.
 
 ### 🎙️ Voice chat (Gemini Live)
 
 Distinct from dictation: `components/voice/VoiceChatButton.tsx`; `app/api/live/token/`; `lib/live/` (primary `gemini-3.8-live`); ephemeral token, the app key never reaches the browser.
 
-### 🔌 MCP server
+### 🔌 MCP — server and client
 
-`app/api/mcp/route.ts` (tools `anvix_chat`, `anvix_calendar_today`, `anvix_calendar_create`); `lib/mcp/server.ts`.
+**Server:** `app/api/mcp/route.ts` (tools `anvix_chat`, `anvix_calendar_today`, `anvix_calendar_create`); `lib/mcp/server.ts`. Other MCP clients can call ANVIX with a Supabase session token or an ANVIX API key.
+
+**Client (connected tools, Phase 1 — GitHub read-only):** Settings → Integrations connects GitHub's hosted MCP server in read-only mode (`https://api.githubcopilot.com/mcp/readonly`, the only allow-listed server — no custom URLs, no local/stdio servers, no write tools). In Deep mode, GitHub-looking questions run the agentic loop with a curated subset of 10 read tools (repo/file read, code search, issues, pull requests, commits — `lib/mcp/registry.ts`, `lib/mcp/client.ts`); step rows in the answer show each tool call that actually ran, and any tool failure falls back to the plain Deep answer with a one-line note. Auth: a pasted fine-grained PAT (stored AES-256-GCM-encrypted in `mcp_connections`, migration 0038; the connections API returns only `hasPat`/`patLast4`, never the token) wins, otherwise the existing GitHub OAuth cookie token is reused server-side. Tool output enters the brief framed as untrusted data; the audit log (`mcp_tool_calls`) stores tool name + outcome + duration only — never arguments or results. Routes: `app/api/mcp/connections/`, `app/api/mcp/client/tools`. Full notes: `docs/integrations.md`.
 
 ### 🔬 Research runs
 
@@ -266,7 +268,7 @@ flowchart LR
 
 The agentic loop runs only on the Gemini Deep path — never on the Groq leg (Groq stays one-shot) — and is skipped when the message has attachments. Any loop failure falls back to the plain Deep answer, never an error.
 
-### Data model — Supabase (migrations 0001–0026)
+### Data model — Supabase (apply all migrations in `supabase/migrations/` in order)
 
 ```mermaid
 flowchart TB
@@ -295,7 +297,7 @@ flowchart TB
     AUTH --> DIS
 ```
 
-Every table has row-level security; writes are own-rows only, but reads have public/share-link exceptions: `assistants` has an `assistants: public read` policy (`is_public = true`, migration 0001), `share_comments` are readable via an active share link (migration 0007), and `share_reports` are readable by the share owner (migration 0001). Also in the same database (not drawn): `memories`, `shares` (+ `share_comments`, `share_reports`), `api_keys`, `google_connections`, `research_runs`, `push_subscriptions`, `telegram_links`, `telegram_link_codes`, `scheduled_tasks`, `assistant_files`, `custom_assistants`, `space_conversations`, `usage_ledger`, `user_api_keys`, `share_links`.
+Every table has row-level security; writes are own-rows only, but reads have public/share exceptions (e.g. `assistants` has an `assistants: public read` policy, `is_public = true`, migration 0001; shared content is read through the share-token route, not direct table reads). Also in the same database (not drawn): `memories`, `shares` (+ `share_comments`, `share_reports`), `api_keys`, `google_connections`, `research_runs`, `push_subscriptions`, `telegram_links`, `telegram_link_codes`, `scheduled_tasks`, `assistant_files`, `custom_assistants`, `space_conversations`, `usage_ledger`, `user_api_keys`, `mcp_connections`, `mcp_tool_calls`. (The dead `share_links` table was dropped by migration 0029.)
 
 ## Tech stack
 
@@ -303,9 +305,9 @@ Every table has row-level security; writes are own-rows only, but reads have pub
 |---|---|
 | Framework | Next.js 16 (App Router) · React 19 · TypeScript |
 | Styling | Tailwind CSS v4 · shadcn/ui · Framer Motion · lucide-react |
-| AI | Gemini via `@google/generative-ai` (chat, build, agent — 3.5 Flash-Lite primary, 3.8 Flash fallback) · Groq (Deep reasoning chain: GPT-OSS 120B → 20B → Qwen 3.8 27B) · `@google/genai` (RAG embeddings, `gemini-embedding-001`, + Gemini Live voice via `/api/live/token`) |
+| AI | Gemini via `@google/generative-ai` (chat, build, agent — 3.5 Flash-Lite primary, 3.8 Flash fallback) · Groq (Deep reasoning chain: GPT-OSS 120B → 20B → Qwen 3.8 27B) · `@google/genai` (RAG embeddings, `gemini-embedding-001`, + Gemini Live voice via `/api/live/token`). Known debt: `@google/generative-ai` is Google's legacy/deprecated SDK line and still carries most call sites beside the newer `@google/genai`; migrating it is deferred code work — do not add new call sites on the legacy SDK. |
 | Data | Supabase (Auth + Postgres + RLS) for accounts and cloud sync · browser localStorage for per-user personalisation caches and display data |
-| Tests | Node test runner (`node --test`, `npm test`) — 1,145 tests passing, 0 failing (verified by running the suite in this repo) |
+| Tests | Node test runner (`npm test`) — recount any time with `npm test`; the runner's own summary line is the authority (1,395 passing, 0 failing at the 2026-12-31 audit; the number drifts as tests are added, so do not quote it without re-running) |
 
 ## Getting started
 
@@ -313,9 +315,15 @@ Every table has row-level security; writes are own-rows only, but reads have pub
 npm install
 npm run dev      # http://localhost:3000
 npm run build    # production build
-npm test         # node test suite
+npm test         # node test suite (runner summary = test count)
 npm run lint     # eslint
+npm run typecheck # tsc --noEmit
+npm run smoke    # post-deploy smoke check (scripts/smoke-check.mjs)
 ```
+
+Node ≥ 22.6 is required (`engines` in `package.json`; CI runs Node 24) — the test script uses `--experimental-strip-types`, which older Node does not have.
+
+Testing honesty: most `lib/` tests are behaviour tests, but many `app/`/`components/`/migration tests pin source/SQL text instead of executing handlers or SQL (2026-12-31 audit classification: 93 behaviour / 15 mixed / 82 source-pin of 191 files). `tests/route-handlers.test.ts` behaviour-tests critical route handlers (auth gate, MCP connections, account deletion) by bundling the real handler with mocked dependencies; component/UI behaviour tests (jsdom/testing-library) do not exist yet. `npm run test:coverage` prints Node's built-in coverage report.
 
 Create `.env.local` before running. Verified variables:
 
@@ -336,9 +344,13 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=
 BYOK_ENCRYPTION_KEY=...
 ```
 
-Supabase is required (sign-in is required, there is no guest mode): add `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` to `.env.local`, run the migrations in `supabase/migrations/` in order, `0001` through `0026` (see `supabase/README.md`) once in the Supabase SQL editor (profiles, conversations, messages, projects with row-level security), and add your deployment URL under Authentication → URL Configuration in the Supabase dashboard.
+Supabase is required (sign-in is required, there is no guest mode): add `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` to `.env.local`, apply **all** migrations in `supabase/migrations/` in filename order (0001 through the latest file present — 0038 at the 2026-12-31 audit, with newer migrations added by later lanes; see `supabase/README.md`) once in the Supabase SQL editor (profiles, conversations, messages, projects with row-level security), and add your deployment URL under Authentication → URL Configuration in the Supabase dashboard.
 
-Deploying: automatic Git deployments are OFF (`vercel.json`: `git.deploymentEnabled: false`) — pushing to `main` does not deploy. Create a deployment manually (Vercel dashboard or API) once per finished lane, then check it is READY before calling it live.
+Deploying: automatic Git deployments are OFF (`vercel.json`: `git.deploymentEnabled: false`) — pushing to `main` does not deploy. Create a deployment manually (Vercel dashboard or API) once per finished lane, then check it is READY before calling it live, and run `npm run smoke` (post-deploy checks against the live URL; see `scripts/smoke-check.mjs`).
+
+Local-dev kill-switches (documented in `.env.example`; never set these in production — they silently change Deep-mode behaviour): `ANVIX_DISABLE_GROQ=1` skips the Groq phase, `ANVIX_FORCE_QUOTA_UNHEALTHY=1` trips the Deep quota guard, `ANVIX_DISABLE_R6_BUFFERED_DEEP=1` disables the buffered-Deep path (`lib/chat/reasoning-quality.ts`).
+
+License: MIT (see `LICENSE`). `package.json` also sets `"private": true`, which only blocks publishing to npm — it does not restrict reuse of the code under the MIT grant.
 
 ## Project structure
 
@@ -401,7 +413,7 @@ components/
 ├── github/        # GitHubPanel
 └── ui/ layout/ generate/ workspace/ assistants/ ...  # shared UI
 supabase/
-├── migrations/     # 0001–0026, run in order
+├── migrations/     # apply ALL files in filename order (0001 → latest)
 └── README.md       # the migration chain
 ```
 
