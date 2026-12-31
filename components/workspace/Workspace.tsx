@@ -6,12 +6,10 @@ import { useRouter } from "next/navigation";
 import {
   Bot,
   CheckCircle2,
-  ChevronDown,
   Code2,
   Download,
   Eye,
   Folder,
-  GitBranch,
   Redo2,
   Rocket,
   RotateCcw,
@@ -163,6 +161,7 @@ export default function Workspace({
   );
   const [selectedFilePath, setSelectedFilePath] = useState<string | null>(null);
   const [activeView, setActiveView] = useState<"code" | "preview">("code");
+  const [mobileFilesOpen, setMobileFilesOpen] = useState(false);
 
   const [aiPrompt, setAiPrompt] = useState("");
   const [agentActivities, setAgentActivities] = useState<AgentActivity[]>([]);
@@ -671,7 +670,6 @@ export default function Workspace({
                   {projectName}
                 </h1>
 
-                <ChevronDown className="h-4 w-4 shrink-0 text-zinc-400" />
               </div>
 
               <p className="text-xs text-zinc-400">
@@ -690,17 +688,22 @@ export default function Workspace({
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5">
-          {/* Branch — a static label; there is no branch picker yet. */}
-          <span className="hidden items-center gap-1.5 rounded-lg border border-line bg-chat-canvas px-3 py-2 text-xs font-medium text-zinc-400 sm:flex">
-            <GitBranch className="h-4 w-4" />
-            main
-          </span>
-
+        <div className="flex min-w-0 items-center gap-1.5 overflow-x-auto">
+          <Button variant="secondary" size="sm"
+            type="button"
+            className="md:hidden"
+            aria-expanded={mobileFilesOpen}
+            onClick={() => setMobileFilesOpen((open) => !open)}
+            title="Show project files"
+          >
+            <Folder className="h-4 w-4" aria-hidden="true" />
+            Files
+          </Button>
           <Button size="sm"
             type="button"
             onClick={handleSave}
-           
+            aria-label="Save"
+            title="Save your changes"
             disabled={!isDirty}
           >
             <CheckCircle2 className="h-4 w-4" />
@@ -714,6 +717,7 @@ export default function Workspace({
             type="button"
            
             onClick={handleReset}
+            aria-label="Reset"
             disabled={!isDirty || !selectedFilePath}
             title="Discard unsaved edits to this file"
           >
@@ -725,6 +729,7 @@ export default function Workspace({
           <Button variant="secondary" size="sm"
             type="button"
             onClick={handleUndo}
+            aria-label="Undo"
             disabled={!canUndo(history) || isAgentStreaming}
             title="Undo the last agent edit"
            
@@ -737,6 +742,7 @@ export default function Workspace({
           <Button variant="secondary" size="sm"
             type="button"
             onClick={handleRedo}
+            aria-label="Redo"
             disabled={!canRedo(history) || isAgentStreaming}
             title="Redo the undone agent edit"
            
@@ -758,6 +764,7 @@ export default function Workspace({
           <Button variant="secondary" size="sm"
             type="button"
             onClick={handleExportZip}
+            aria-label="Export"
             disabled={!project}
             title="Download the project as a ZIP file"
            
@@ -784,7 +791,32 @@ export default function Workspace({
       </header>
 
       {/* BODY */}
-      <div className="flex min-h-0 flex-1 overflow-hidden">
+      <div className="relative flex min-h-0 flex-1 overflow-hidden">
+        {/* Mobile file explorer (audit M-23): same tree, overlay. */}
+        {mobileFilesOpen && (
+          <aside className="absolute inset-y-0 left-0 z-30 flex w-[260px] max-w-[85vw] flex-col overflow-hidden border-r border-line bg-chat-canvas shadow-popover md:hidden">
+            <div className="flex min-h-11 shrink-0 items-center justify-between border-b border-line-soft px-3">
+              <span className="text-xs font-semibold uppercase tracking-[0.14em] text-zinc-400">
+                Explorer
+              </span>
+              <Button variant="ghost" size="sm" type="button" onClick={() => setMobileFilesOpen(false)}>
+                Close
+              </Button>
+            </div>
+            <div className="min-h-0 flex-1 overflow-hidden">
+              <FileExplorer
+                files={project.files}
+                projectName={project.name}
+                selectedFile={selectedFilePath ?? undefined}
+                onFileSelect={(path) => {
+                  handleFileSelect(path);
+                  setMobileFilesOpen(false);
+                }}
+              />
+            </div>
+          </aside>
+        )}
+
         {/* SIDEBAR */}
         <aside className="hidden min-h-0 w-[200px] shrink-0 flex-col overflow-hidden border-r border-line-soft bg-chat-canvas md:flex lg:w-[220px]">
           <div className="flex h-11 shrink-0 items-center justify-between border-b border-line-soft px-3">
