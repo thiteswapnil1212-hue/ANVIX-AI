@@ -5,6 +5,8 @@ import {
   verifySetupPayload,
 } from "@/lib/google/setup-cookie";
 import { enforceRateLimit } from "@/lib/rate-limit";
+import { saveGoogleConnection } from "@/lib/google/connections";
+import { decryptToken } from "@/lib/google/crypto";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -13,10 +15,15 @@ export const dynamic = "force-dynamic";
  * Complete a Google connect started without a service-role key: reads the
  * signed, httpOnly setup cookie set by the callback, verifies it, checks
  * the cookie's user id matches the caller's Bearer token, and writes the
- * connection row through RLS as that user. The cookie holds tokens that
- * are already AES-256-GCM encrypted, so they are stored as-is — no
- * plaintext token ever passes through this route. The cookie is cleared
- * whether the save succeeds or not (single use).
+ * connection row through RLS as that user. The save goes through
+ * saveGoogleConnection (migration 0040 dual-path: the
+ * save_own_google_connection RPC first, legacy upsert only while the
+ * function does not exist) — a direct upsert here would break once
+ * 0040 revokes direct ciphertext writes. The cookie holds tokens that
+ * are already AES-256-GCM encrypted and the helper encrypts what it is
+ * given, so they are decrypted in server memory first (never logged,
+ * never sent to the client) instead of being double-encrypted. The
+ * cookie is cleared whether the save succeeds or not (single use).
  */
 export async function POST(request: Request) {
   // A-P1-4 (2026-12-07, audit: state-changing route with no rate limit):
@@ -72,21 +79,27 @@ export async function POST(request: Request) {
     );
   }
 
-  const { error } = await caller.client
-    .from("google_connections")
-    .upsert({
-      user_id: caller.userId,
-      provider: "google",
-      encrypted_refresh_token: payload.encryptedRefreshToken,
-      encrypted_access_token: payload.encryptedAccessToken,
-      access_token_expires_at: new Date(
-        payload.accessTokenExpiresAt
-      ).toISOString(),
+  let refreshToken: string | null = null;
+  let accessToken: string | null = null;
+  try {
+    refreshToken = decryptToken(payload.encryptedRefreshToken);
+    if (payload.encryptedAccessToken) {
+      accessToken = decryptToken(payload.encryptedAccessToken);
+    }
+  } catch {
+    // Encryption key not configured — same honest 503 as a failed save.
+    refreshToken = null;
+  }
+  const saved =
+    refreshToken !== null &&
+    (await saveGoogleConnection(caller.client, caller.userId, {
+      refreshToken,
+      accessToken: accessToken ?? "",
+      expiresAt: payload.accessTokenExpiresAt,
       scope: payload.scope,
-      updated_at: new Date().toISOString(),
-    });
+    }));
 
-  if (error) {
+  if (!saved) {
     // P2-32: a failed save is the service being unavailable (the
     // database write failed — table missing or Supabase down), not a
     // client error — 503 with the same honest message, not a bare 500.
