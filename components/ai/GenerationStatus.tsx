@@ -1,7 +1,7 @@
 
 "use client";
 
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import {
   AlertCircle,
   CheckCircle2,
@@ -40,6 +40,7 @@ export default function GenerationStatus({
   message,
   detail,
 }: GenerationStatusProps) {
+  const reduceMotion = useReducedMotion();
   const styles = status === "idle" ? null : statusStyles[status];
 
   const Icon =
@@ -56,9 +57,9 @@ export default function GenerationStatus({
           key={status}
           role={status === "error" ? "alert" : "status"}
           aria-live={status === "error" ? "assertive" : "polite"}
-          initial={{ opacity: 0, y: 6 }}
+          initial={reduceMotion ? false : { opacity: 0, y: 6 }}
           animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -6 }}
+          exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -6 }}
           transition={{ duration: 0.2, ease: "easeOut" }}
           className={`mt-5 rounded-card border px-4 py-3.5 ${styles.container}`}
         >
@@ -67,7 +68,7 @@ export default function GenerationStatus({
               <Icon
                 size={16}
                 className={`${styles.icon} ${
-                  status === "loading" ? "animate-spin" : ""
+                  status === "loading" ? "animate-spin motion-reduce:animate-none" : ""
                 }`}
                 aria-hidden="true"
               />
