@@ -52,7 +52,7 @@ export default function AuthGate({ children }: { children: ReactNode }) {
         <p className="text-sm font-semibold uppercase tracking-[0.4em] text-gold">
           ANVIX AI
         </p>
-        <p className="mt-4 text-sm leading-6 text-zinc-400">
+        <p role="status" className="mt-4 text-sm leading-6 text-zinc-400">
           Checking your session…
         </p>
         {loading && timedOut && (
