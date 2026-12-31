@@ -65,14 +65,18 @@ export function armStatsRowsForSync(
     const impressions = store.armImpressions[armId];
     const lastEventAt =
       state?.updatedAt ?? impressions?.lastAt ?? now;
+    // Validate/clamp before sync (audit: owner-writable ledger —
+    // DB-side constraints are Lane E; code never writes junk).
+    const clamp = (v: number | undefined, max: number) =>
+      Number.isFinite(v) ? Math.min(max, Math.max(0, v as number)) : 0;
     rows.push({
       user_id: userId,
       surface: ARM_STATS_SURFACE,
-      arm_id: armId,
-      successes: state?.successes ?? 0,
-      failures: state?.failures ?? 0,
-      impressions: impressions?.count ?? 0,
-      taps: store.templateTaps[armId]?.count ?? 0,
+      arm_id: armId.slice(0, 200),
+      successes: clamp(state?.successes, 100000),
+      failures: clamp(state?.failures, 100000),
+      impressions: Math.floor(clamp(impressions?.count, 1000000)),
+      taps: Math.floor(clamp(store.templateTaps[armId]?.count, 1000000)),
       last_event_at: new Date(lastEventAt).toISOString(),
       updated_at: new Date(now).toISOString(),
     });
