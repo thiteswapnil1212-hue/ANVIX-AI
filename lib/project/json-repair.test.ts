@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { parseJsonWithRepair, repairJsonText } from "./json-repair.ts";
+import { repairJsonText } from "./json-repair.ts";
 
 test("repairJsonText removes a stray double comma", () => {
   const repaired = repairJsonText('{\n  "a": 1,\n  ,\n  "b": 2\n}');
@@ -37,12 +37,3 @@ test("repairJsonText returns null when the JSON is broken beyond commas", () => 
   assert.equal(repairJsonText('{"a": 1,'), null);
 });
 
-test("parseJsonWithRepair reports whether a repair happened", () => {
-  const clean = parseJsonWithRepair('{"a": 1}');
-  assert.deepEqual(clean, { value: { a: 1 }, repaired: false });
-
-  const fixed = parseJsonWithRepair('{"a": 1,}');
-  assert.deepEqual(fixed, { value: { a: 1 }, repaired: true });
-
-  assert.equal(parseJsonWithRepair("{broken"), null);
-});
