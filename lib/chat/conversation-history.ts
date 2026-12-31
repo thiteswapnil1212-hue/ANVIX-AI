@@ -86,9 +86,15 @@ export function normalizeHistoryTurns(
   turns: ChatHistoryTurn[]
 ): ChatHistoryTurn[] {
   const cleaned: ChatHistoryTurn[] = [];
-  for (const turn of turns) {
+  // Bound the work before cleaning (audit M9): only the recent
+  // tail can survive the caps anyway, and each message is sliced
+  // before the regex cleaning so a huge array/message is never
+  // fully processed per request.
+  for (const turn of turns.slice(-MAX_HISTORY_MESSAGES * 2)) {
     if (turn.role !== "user" && turn.role !== "assistant") continue;
-    const content = cleanHistoryContent(turn.content)
+    const content = cleanHistoryContent(
+      turn.content.slice(0, MAX_HISTORY_TOTAL_CHARS)
+    )
       .slice(0, MAX_HISTORY_MESSAGE_CHARS)
       .trim();
     if (!content) continue;
@@ -146,7 +152,7 @@ export function buildHistoryForRequest(
 export function parseChatHistory(value: unknown): ChatHistoryTurn[] {
   if (!Array.isArray(value)) return [];
   const turns: ChatHistoryTurn[] = [];
-  for (const entry of value) {
+  for (const entry of value.slice(-MAX_HISTORY_MESSAGES * 2)) {
     if (!entry || typeof entry !== "object") continue;
     const record = entry as Record<string, unknown>;
     const role = record.role;
