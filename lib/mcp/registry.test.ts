@@ -118,3 +118,40 @@ test("mcpStepLabel names the target in plain language", () => {
     "Searching code on GitHub"
   );
 });
+
+
+test("validateMcpToolArgs enforces enums, integer and range rules (M2)", () => {
+  const issues = getMcpTool("github", "list_issues")!;
+  assert.deepEqual(
+    validateMcpToolArgs(issues, { owner: "octo", repo: "hello", state: "OPEN; DROP", perPage: -99999 }),
+    { owner: "octo", repo: "hello", perPage: 1 }
+  );
+  assert.deepEqual(
+    validateMcpToolArgs(issues, { owner: "octo", repo: "hello", state: "closed", perPage: 2.7 }),
+    { owner: "octo", repo: "hello", state: "CLOSED" }
+  );
+  const issue = getMcpTool("github", "issue_read")!;
+  assert.equal(
+    validateMcpToolArgs(issue, { method: "get_comments", owner: "octo", repo: "hello", issue_number: 3 }),
+    null
+  );
+  assert.equal(
+    validateMcpToolArgs(issue, { method: "get", owner: "octo", repo: "hello", issue_number: 1.5 }),
+    null
+  );
+  const file = getMcpTool("github", "get_file_contents")!;
+  assert.deepEqual(
+    validateMcpToolArgs(file, { owner: "octo", repo: "hello", path: "../secret" }),
+    { owner: "octo", repo: "hello" }
+  );
+  assert.equal(
+    validateMcpToolArgs(file, { owner: "octo org", repo: "hello" }),
+    null
+  );
+});
+
+test("looksLikeGitHubQuestion: generic issue is not GitHub, README is (M1)", () => {
+  assert.equal(looksLikeGitHubQuestion("I have an issue with my laptop battery"), false);
+  assert.equal(looksLikeGitHubQuestion("What does my README say?"), true);
+  assert.equal(looksLikeGitHubQuestion("Show recent commits in my repo"), true);
+});
