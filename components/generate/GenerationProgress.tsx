@@ -95,7 +95,7 @@ export default function GenerateProgress({
           w-64
           rounded-full
           bg-gold/10
-          blur-[90px]
+          blur-3xl
         "
       />
 
