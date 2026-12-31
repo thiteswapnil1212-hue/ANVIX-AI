@@ -47,6 +47,12 @@ export function taskRowToTask(row: ScheduledTaskRow) {
 
 /** GET /api/tasks — the caller's scheduled tasks, newest first. */
 export async function GET(request: Request) {
+  // Audit 2026-12-31 M5: authed GET had no rate limiter (DB
+  // hammering by a signed-in caller). 30/min matches other status
+  // reads and runs before auth so the IP bucket absorbs floods.
+  const limited = await enforceRateLimit(request, "tasks-list", 30, 60_000);
+  if (limited) return limited;
+
   const caller = await getAuthedCaller(request);
   if (!caller) {
     return taskError(401, "Sign in to manage scheduled tasks.");
