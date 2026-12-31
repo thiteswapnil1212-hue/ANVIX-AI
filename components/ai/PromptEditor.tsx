@@ -221,7 +221,7 @@ export default function PromptEditor() {
           pointer-events-none absolute
           -right-32 -top-40 h-96 w-96
           rounded-full bg-gold/10
-          blur-[100px]
+          blur-3xl
         "
       />
 
@@ -231,7 +231,7 @@ export default function PromptEditor() {
           pointer-events-none absolute
           -bottom-40 -left-32 h-72 w-72
           rounded-full bg-gold/10
-          blur-[90px]
+          blur-3xl
         "
       />
 
