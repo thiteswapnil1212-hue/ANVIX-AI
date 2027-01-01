@@ -103,9 +103,6 @@ export const GROQ_DECOMMISSIONED_MODEL_IDS = [
   "deepseek-r1-distill-qwen-32b",
 ] as const;
 
-/** Server env var holding the Groq key (never public, never logged). */
-export const GROQ_API_KEY_ENV_VAR = "GROQ_API_KEY";
-
 /**
  * Overall stream timeout for one Groq call. Groq is fast (sub-second
  * time to first token normally); the chat route also enforces its own
