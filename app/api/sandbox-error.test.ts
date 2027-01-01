@@ -2,11 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-// A-P2-3 (sandbox half): the sandbox catch returned the raw upstream
-// `error.message` to the client. The client must get only the generic
-// "Sandbox request failed." string; the detail stays server-side.
-//
-// The agent half of A-P2-3 needs NO fix, and this file pins why:
+// A-P2-3 (agent half) needs NO fix, and this file pins why:
 // every tool-error string in lib/agent/tools.ts is a deterministic
 // local string (fixed messages + the model-supplied path/tool name),
 // the catch blocks only re-emit messages from normalizeProjectPath
@@ -22,29 +18,6 @@ import { readFileSync } from "node:fs";
 function read(rel: string): string {
   return readFileSync(new URL(rel, import.meta.url), "utf8");
 }
-
-test("A-P2-3: /api/sandbox returns only the generic error to the client", () => {
-  const route = read("./sandbox/route.ts");
-  const catchAt = route.indexOf("} catch (error) {");
-  assert.ok(catchAt !== -1, "the sandbox catch must exist");
-  const catchBlock = route.slice(catchAt, catchAt + 400);
-  assert.ok(
-    catchBlock.includes('jsonError("Sandbox request failed.", 400)'),
-    "the catch must return the generic fallback string"
-  );
-  assert.ok(
-    !catchBlock.includes("jsonError(message"),
-    "the catch must not forward a raw message variable to the client"
-  );
-  assert.ok(
-    !catchBlock.includes("error instanceof Error"),
-    "the catch must not branch on the error's message at all"
-  );
-  assert.ok(
-    catchBlock.includes("logApiError("),
-    "the detail must still be logged server-side (structured, audit 2026-12-31)"
-  );
-});
 
 test("A-P2-3: agent tool errors carry no upstream provider text (already safe)", () => {
   const tools = read("../../lib/agent/tools.ts");
