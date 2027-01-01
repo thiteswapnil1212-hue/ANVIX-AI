@@ -18,8 +18,6 @@ export interface AgentToolResult<T = unknown> {
   error?: string;
 }
 
-export type ListFilesInput = Record<string, never>;
-
 export interface ListFilesOutput {
   files: string[];
 }
