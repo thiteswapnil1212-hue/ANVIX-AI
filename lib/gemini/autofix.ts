@@ -30,17 +30,6 @@ const FIX_TIMEOUT_MS = 60000;
 const MAX_FILE_CHARS = 6000;
 const MAX_TOTAL_CHARS = 30000;
 
-export interface AutoFixSummary {
-  /** Issues found before the fix pass. */
-  issues: string[];
-  /** How many files the fix pass returned. */
-  fixedFileCount: number;
-  /** Issues still present after the fix pass. */
-  remainingIssues: string[];
-  /** False when the fix pass failed or returned nothing usable. */
-  applied: boolean;
-}
-
 function languageForPath(path: string): string {
   if (path.endsWith(".tsx")) return "tsx";
   if (path.endsWith(".ts")) return "typescript";
