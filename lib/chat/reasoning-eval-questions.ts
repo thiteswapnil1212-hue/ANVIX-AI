@@ -219,6 +219,3 @@ export const REASONING_EVAL_QUESTIONS: EvalQuestion[] = [
  * own chats. When he does, add them here with their expected
  * answers and remove this note.
  */
-export const REAL_USER_QUESTIONS_PENDING =
-  "Awaiting 3-5 real questions from the user's own chats — not fabricated.";
-
