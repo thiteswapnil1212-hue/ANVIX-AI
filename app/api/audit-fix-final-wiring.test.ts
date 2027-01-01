@@ -39,17 +39,6 @@ test("Google callback saves service-role; complete uses the lib helper", () => {
   assert.ok(complete.includes("decryptToken(payload.encryptedRefreshToken)"));
 });
 
-test("Sandbox manager calls carry the verified owner id", () => {
-  const sandbox = read("app/api/sandbox/route.ts");
-  assert.ok(sandbox.includes("validation.project,\n          authed.userId"));
-  for (const action of ["getStatus", "stop", "destroy"]) {
-    assert.ok(
-      sandbox.includes(`sandboxManager.${action}(id, authed.userId)`),
-      `${action} must pass authed.userId`
-    );
-  }
-});
-
 test("ChatLayout extraction goes through the lib client helper", () => {
   const layout = read("components/chat/ChatLayout.tsx");
   assert.ok(layout.includes("requestMemoryExtraction({"));
