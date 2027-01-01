@@ -35,7 +35,6 @@
 
 export const PACED_REVEAL_CHARS_PER_TICK = 60;
 
-export const PACED_REVEAL_CHARS_PER_SECOND = 600;
 
 /**
  * Advance the displayed text toward the arrived text. Pure: the
