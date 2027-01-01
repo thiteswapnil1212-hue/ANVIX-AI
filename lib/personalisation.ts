@@ -17,9 +17,6 @@
 
 import { banditTerm, type BanditArmState } from "./ranking-bandit.ts";
 
-/** One inferred interest label — free text, open vocabulary. */
-export type InterestLabel = string;
-
 /**
  * Small English + common Hinglish stopword set for the fallback
  * extractor. These are filler words that carry no topic signal;
@@ -424,7 +421,6 @@ export interface RankableItem {
  * similar interests — but a visibly different mix each open.
  */
 export const FRESH_HOT_BOOST = 0.5;
-export const FRESH_HOT_WINDOW_MS = 24 * 60 * 60 * 1000;
 /** An ignored item (shown, not tapped) can never outrank a fresh one. */
 export const FRESH_IGNORED_PENALTY = 5;
 /** Exploration picks are unseen (0 taps) or low-count (≤1) items. */
