@@ -8,7 +8,6 @@ import {
 } from "./model-config.ts";
 
 export const MODEL_RETRY_DELAYS_MS = [250, 700] as const;
-export const MODEL_FALLBACK_DELAY_MS = 400;
 
 export function getErrorMessage(error: unknown): string {
   if (error instanceof Error && error.message) {
