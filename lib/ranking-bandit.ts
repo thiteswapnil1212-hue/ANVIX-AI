@@ -254,35 +254,3 @@ export interface BanditEvaluationEvent {
   rankingOn: boolean;
   at: number;
 }
-
-export function buildBanditEvaluationEvent(
-  userId: string,
-  impressions: number,
-  taps: number,
-  armId: string,
-  kind: BanditEvaluationEvent["kind"],
-  now: number = Date.now()
-): BanditEvaluationEvent {
-  return {
-    armId,
-    kind,
-    cohort: banditCohort(userId),
-    rankingOn: banditRankingOn(userId, impressions, taps),
-    at: now,
-  };
-}
-
-/** Cohort-split outcome counts — the readable A/B summary. */
-export function summariseBanditEvaluation(
-  events: readonly BanditEvaluationEvent[]
-): Record<"bandit" | "rules", Record<string, number>> {
-  const out: Record<"bandit" | "rules", Record<string, number>> = {
-    bandit: {},
-    rules: {},
-  };
-  for (const event of events) {
-    out[event.cohort][event.kind] =
-      (out[event.cohort][event.kind] ?? 0) + 1;
-  }
-  return out;
-}
