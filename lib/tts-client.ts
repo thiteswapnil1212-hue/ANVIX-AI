@@ -187,12 +187,3 @@ export async function startReadAloud(
   const stopBrowser = await speakWithBrowserVoice(text, onEnd);
   return { source: "browser", stop: stopBrowser };
 }
-
-/** Is browser speech available in this browser at all? */
-export function isBrowserSpeechAvailable(): boolean {
-  return (
-    typeof window !== "undefined" &&
-    "speechSynthesis" in window &&
-    typeof window.speechSynthesis?.speak === "function"
-  );
-}
