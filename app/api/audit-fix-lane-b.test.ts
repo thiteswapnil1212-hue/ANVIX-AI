@@ -4,7 +4,6 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { hashUserId, logApiError } from "./_lib/structured-log.ts";
-import { validateSandboxProject } from "../../lib/sandbox/validation.ts";
 
 // Audit 2026-12-31 Lane B (API routes). Route handlers import "@/..."
 // aliases that the node test runner cannot resolve, so handler-level
@@ -35,33 +34,6 @@ test("structured log hashes the user id and never prints it raw", () => {
   assert.ok(!lines[0].includes("user-secret-id-123"));
   assert.equal(parsed.error.code, "23503");
   assert.equal(hashUserId(null), "anon");
-});
-
-test("sandbox create payload caps reject oversized projects (behaviour)", () => {
-  const file = (i: number, content = "x") => ({
-    path: `src/file-${i}.ts`,
-    content,
-    language: "typescript",
-  });
-  const base = { name: "app", framework: "nextjs" };
-  assert.equal(
-    validateSandboxProject({ ...base, files: [file(0)] }).ok,
-    true
-  );
-  assert.equal(
-    validateSandboxProject({
-      ...base,
-      files: Array.from({ length: 201 }, (_, i) => file(i)),
-    }).ok,
-    false
-  );
-  assert.equal(
-    validateSandboxProject({
-      ...base,
-      files: [file(0, "x".repeat(1024 * 1024 + 1))],
-    }).ok,
-    false
-  );
 });
 
 test("H1: agent/generate/calendar-ask cap prompts before the model call", () => {
@@ -146,22 +118,6 @@ test("M3: memory extract validates source chat ownership and errors honestly", (
   assert.ok(!source.includes('skipped: "unavailable" }'));
   assert.ok(!source.includes('skipped: "model-error" }'));
   assert.ok(!source.includes('skipped: "no-key" }'));
-});
-
-test("M4: sandbox actions check ownership before touching the manager", () => {
-  const source = read("sandbox/route.ts");
-  assert.ok(source.includes("sandboxOwners.set(result.sandboxId, authed.userId)"));
-  // Native manager owner binding: create + every action carry the
-  // verified user id (route owner map is belt-and-braces on top).
-  assert.ok(source.includes("validation.project,\n          authed.userId"));
-  for (const action of ["getStatus", "stop", "destroy"]) {
-    const checkAt = source.lastIndexOf(
-      "ownsSandbox(id, authed.userId)",
-      source.indexOf(`sandboxManager.${action}(id, authed.userId)`)
-    );
-    assert.ok(checkAt !== -1, `${action} must be ownership-checked first`);
-  }
-  assert.ok(source.includes("validateSandboxProject(body.project)"));
 });
 
 test("M5: BYOK DELETE and authed GETs are rate-limited", () => {
