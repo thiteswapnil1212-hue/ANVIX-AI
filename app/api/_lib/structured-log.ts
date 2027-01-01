@@ -6,7 +6,7 @@ import { createHash } from "node:crypto";
  * no server logging anywhere in the sync path; note chat sync itself
  * goes browser -> Supabase directly and has no API route, so this
  * covers the message-adjacent routes that do exist: memory extract,
- * spaces conversations, sandbox, OAuth callbacks).
+ * spaces conversations, OAuth callbacks).
  *
  * Logs one JSON line: route, a short hash of the user id (never the
  * raw id, never PII/secrets/message content), a context label, and
