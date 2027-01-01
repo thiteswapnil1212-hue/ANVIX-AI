@@ -272,14 +272,6 @@ export function parseExtractedFacts(raw: unknown): string[] {
   return parseExtractedFactsDetailed(raw).facts.map((f) => f.fact);
 }
 
-/** Validate a client-supplied source chat id shape (UUID) before FK use. */
-export function isValidSourceChatId(value: unknown): value is string {
-  return (
-    typeof value === "string" &&
-    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)
-  );
-}
-
 /** The extraction prompt: durable facts only, JSON array only. */
 export function buildExtractionPrompt(
   messages: { role: string; content: string }[]
