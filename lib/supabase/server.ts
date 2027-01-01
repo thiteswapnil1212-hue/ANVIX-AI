@@ -133,8 +133,3 @@ export const serviceSupabase: SupabaseClient | null = createServiceClient(
   serviceUrl,
   serviceRoleKey
 );
-
-/** True when the service-role client is configured. */
-export function isServiceSupabaseConfigured(): boolean {
-  return serviceSupabase !== null;
-}
