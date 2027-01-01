@@ -489,22 +489,6 @@ function applyBanditEvent(
   return true;
 }
 
-/**
- * Record one bandit event for an arm (tap / follow-through /
- * dismiss / ignore), optionally with cohort evaluation metadata.
- * Returns the updated store. Never throws. No-op (no write) for
- * empty or dynamic ids.
- */
-export function recordBanditEvaluation(
-  event: BanditEvaluationEvent
-): SignalStore {
-  const store = readSignalStore();
-  store.evaluationEvents = [...(store.evaluationEvents ?? []), event].slice(-500);
-  store.updatedAt = new Date(event.at).toISOString();
-  writeRaw(store);
-  return store;
-}
-
 export function recordBanditEvent(
   armId: string,
   kind: BanditEventKind,
